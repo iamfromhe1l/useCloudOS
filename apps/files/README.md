@@ -53,5 +53,22 @@ Preview text supports small UTF-8 .txt, .md, .log, .csv, .json, .yaml and .yml
 files up to 64 KiB. It uses the existing gateway and displays only plain text,
 including for Markdown. Ordinary downloads are unchanged.
 
+### Browser regression
+
+From the repository root, install the locked dependencies and run:
+
+```bash
+npm ci
+npm run build:shared
+npx playwright install chromium
+npm run test:e2e -w @usecloud/files
+```
+
+The test mounts the real Files custom element in Chromium at compact/light
+and desktop/dark widths. It supplies synthetic gateway responses: no Core,
+VM, credentials or user files are required. The fixture is a test-only Vite
+page and is not included in the Files production bundle. The browser test
+complements rather than replaces the Debian `make files-check` integration.
+
 Deferred: recursive copy, media previews, Trash, bulk file operations, complex ACL
 editing and remote/S3 roots. Delete is permanent and requires confirmation.
