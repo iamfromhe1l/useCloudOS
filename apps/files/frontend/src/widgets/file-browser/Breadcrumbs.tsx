@@ -1,4 +1,5 @@
 import { Icon } from '@usecloud/ui'
+import { useEffect, useRef } from 'react'
 export function Breadcrumbs({
   path,
   navigate,
@@ -6,13 +7,19 @@ export function Breadcrumbs({
   path: string
   navigate: (path: string) => void
 }) {
+  const rail = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (rail.current) rail.current.scrollLeft = path ? rail.current.scrollWidth : 0
+  }, [path])
   const segments = path.split('/').filter(Boolean)
   return (
     <nav
+      ref={rail}
       aria-label="Storage path"
       className="flex min-w-0 items-center gap-1 overflow-x-auto text-label-large whitespace-nowrap"
     >
       <button
+        aria-current={path === '' ? 'location' : undefined}
         onClick={() => navigate('')}
         className="flex min-h-11 shrink-0 items-center gap-2 rounded-shape-small px-3 hover:bg-secondary-container"
       >

@@ -42,10 +42,9 @@ export function useEntries(
     offset: String(offset),
     limit: '100',
   })
-  // Encode literal dots in the search term so the SDK's API path guard sees only route syntax.
-  const query = search
-    ? '&' + new URLSearchParams({ q: search }).toString().replaceAll('.', '%2E')
-    : ''
+  if (search) params.set('q', search)
+  // Keep data dots encoded so the SDK's API path guard sees only route syntax.
+  const query = params.toString().replaceAll('.', '%2E')
   return useQuery<EntriesPage>({
     queryKey: [...fileKeys.all, 'entries', path, sort, hidden, search, offset],
     placeholderData: (previous, previousQuery) =>
@@ -55,7 +54,7 @@ export function useEntries(
       previousQuery.queryKey[5] === search
         ? previous
         : undefined,
-    queryFn: ({ signal }) => api.request<EntriesPage>('/entries?' + params + query, { signal }),
+    queryFn: ({ signal }) => api.request<EntriesPage>('/entries?' + query, { signal }),
   })
 }
 export function formatBytes(n: number) {

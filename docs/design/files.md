@@ -1,7 +1,10 @@
 # Files application
 
 Core window → path/toolbar → efficient list → capacity/count footer.
-Breadcrumbs scroll for deep paths. Search matches names across all pages in the current folder, without scanning subfolders.
+Breadcrumbs show the current location and scroll for deep paths. Back, Forward,
+Up one folder and Go to folder are keyboard-accessible. Direct paths resolve only
+within shared storage and do not change the current folder on failure. History
+belongs to the current window; moving folders clears search and selection. Search matches names across all pages in the current folder, without scanning subfolders.
 Submit with Enter or Search; Clear returns to the first unfiltered page. The View menu owns layout, sort and hidden files.
 List is the default; Grid uses type icons and keeps the same actions, selection
 and pagination. Layout stays selected while browsing and resets when Files is reopened.
