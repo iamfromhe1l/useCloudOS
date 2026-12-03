@@ -5,17 +5,18 @@ interface BackupSetupProps {
   className: string
   pending: boolean
   mediaConfigured: boolean
-  onSave: (plan: { source: string; sourceKind: string; destination: string }) => void
+  onSave: (plan: { name: string; source: string; sourceKind: string; destination: string }) => void
 }
 
 export function BackupSetup({ className, pending, mediaConfigured, onSave }: BackupSetupProps) {
+  const [name, setName] = useState('')
   const [source, setSource] = useState('')
   const [sourceKind, setSourceKind] = useState('file')
   const [destination, setDestination] = useState('local')
 
   function createPlan(event: FormEvent) {
     event.preventDefault()
-    onSave({ source, sourceKind, destination })
+    onSave({ name, source, sourceKind, destination })
   }
 
   return (
@@ -26,6 +27,15 @@ export function BackupSetup({ className, pending, mediaConfigured, onSave }: Bac
           Protect a file or folder from shared storage in an encrypted local repository.
         </p>
       </div>
+      <label className="grid gap-2">
+        Plan name (optional)
+        <input
+          className="min-w-0 rounded-xl border border-outline bg-surface p-3"
+          value={name}
+          maxLength={120}
+          onChange={(event) => setName(event.target.value)}
+        />
+      </label>
       <label className="grid gap-2">
         Source type
         <select

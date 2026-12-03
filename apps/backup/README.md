@@ -1,6 +1,6 @@
 # Backup
 
-Backup is an independently packaged native app. It protects one file or folder
+Backup is an independently packaged native app. Each manual plan protects a file or folder
 from shared storage and keeps encrypted versions in a local restic repository.
 Recovery downloads a historical file or a TAR archive of the selected folder.
 
@@ -24,7 +24,7 @@ mkdir -p "$staging/frontend" "$staging/backend" artifacts
 cp apps/backup/manifest/manifest.yaml "$staging/manifest.yaml"
 cp -R apps/backup/frontend/dist/. "$staging/frontend/"
 GOOS=linux go build -o "$staging/backend/backup-service" ./apps/backup/backend/cmd/backup-service
-go run ./core/backend/cmd/usecloud app pack "$staging" artifacts/backup-0.2.0.usecloud
+go run ./core/backend/cmd/usecloud app pack "$staging" artifacts/backup-0.3.0.usecloud
 ```
 
 Install through Store → Install from file under the platform trust policy.
@@ -33,26 +33,28 @@ it using a trusted publisher key for production.
 
 ## Use and recover
 
-1. Put a file or folder in Files. In Backup, select its type and enter the
-   path relative to shared storage.
-2. Select **App storage** or the **Configured backup drive** when available.
-3. Choose **Back up now**. In **Restore**, select a date and download the
-   file or folder archive. Extract folder archives into a fresh directory.
-4. In **Settings**, run an integrity check or export the recovery password.
+1. Put a file or folder in Files. Use **Add plan** in Backup and supply
+   its path relative to shared storage. A plan name is optional.
+2. Select **App storage** or **Configured backup drive** when available.
+3. Select the intended plan, then choose **Back up now**. In **Restore**,
+   select a date and download the file or folder archive. Extract folder
+   archives into a fresh directory.
+4. In **Settings**, check the selected repository or export its recovery
+   password. Keep each export with the matching repository.
 
-Existing 0.1.0 plans and snapshots continue to use app storage and restore as
-individual files. A plan's source and destination are fixed for this release.
-Do not downgrade a new folder or drive plan to 0.1.0. That version
-interprets plans as app-storage file backups. Keep copies of the repository
-and recovery password before any downgrade.
+Backup 0.3.0 lists the existing 0.1/0.2 plan automatically. It leaves that
+plan's state, history, recovery password and repository at their original
+paths. Previously saved points retain their original file or TAR format.
+The old unscoped API continues to address this original plan. New plans use
+independent private directories at `plans/<plan-id>/` under app data. A
+local repository lives at `repository/` within its plan directory. A
+configured drive gets a separate private `usecloud-*` repository for each
+plan. Older packages cannot list or operate on the new plan directories,
+although the original plan remains accessible to the release that created it.
 
-The built-in repository is `repository/` under the app's persistent data
-directory. A configured drive gets one private `usecloud-*` directory when
-the plan is saved. The service stores the recovery password in app data
-for either destination. Export it before removing the app or moving disks.
-Standard uninstall preserves the repository and app data. Even an explicit
-app-data purge leaves the external directory alone and removes the app's
-local password and plan, so retain the export and protect it.
+Standard uninstall preserves plan data. Even explicit app-data purge leaves
+external repositories alone and removes their local passwords and plans. Export
+each password first and keep it somewhere secure.
 
 With a copied repository and exported password, recover without useCloudOS:
 
@@ -105,10 +107,12 @@ most 2 GiB of staging space. A download has a two-minute body write deadline,
 and its restore preparation has 35 seconds to fit the Core gateway time limit.
 A full staging filesystem fails the operation before a partial restore is sent.
 Backup and integrity operations run independently of browser requests and
-serialize with restore preparation. Interrupted background jobs are reconciled
+serialize with restore preparation across all plans. One prepared restore
+may download concurrently with a backup. The app supports up to 32 fixed
+manual plans. Interrupted background jobs are reconciled
 on restart.
 
-Capacity preflight, plan editing, multiple plans, folder browsing, selective
+Capacity preflight, plan editing or deletion, folder browsing, selective
 restore, scheduling, retention, notifications and quantitative progress are
 deferred. The app does not manage mounts, partition disks, or discover devices.
 
@@ -160,7 +164,7 @@ For example, with Core forwarded to local port 18080:
 
 ```sh
 VITE_API_PROXY_TARGET=http://127.0.0.1:18080 \
-  USECLOUD_BACKUP_PACKAGE="$PWD/artifacts/backup-0.2.0.usecloud" \
+  USECLOUD_BACKUP_PACKAGE="$PWD/artifacts/backup-0.3.0.usecloud" \
   npm run visual:test -w @usecloud/core-frontend -- --project=desktop backup-lifecycle.spec.ts
 ```
 
@@ -171,3 +175,30 @@ data deletion checkbox clear. It verifies the registry, gateway and Core
 health, then reinstalls and compares the downloaded historical file's bytes.
 It removes the app again and leaves the test repository in the disposable
 VM. Start with a fresh app-data directory on every run.
+
+## Multiple-plan upgrade integration test
+
+On the same disposable systemd/Core setup, start with an empty Backup
+registry and no existing app data. Use the verified Restic binary and the
+original Backup 0.2.0 package alongside the newly built 0.3.0 package.
+Create the fixtures in the VM's shared storage root before the browser run:
+
+```sh
+printf '%s' 'Legacy plan fixture' > /data/shared/legacy.txt
+printf '%s' 'Second plan fixture' > /data/shared/second.txt
+printf '%s' 'Third plan fixture' > /data/shared/third.txt
+chmod 0644 /data/shared/legacy.txt /data/shared/second.txt /data/shared/third.txt
+```
+
+Set `USECLOUD_BACKUP_PASSWORD` for the disposable owner as above and run:
+
+```sh
+VITE_API_PROXY_TARGET=http://127.0.0.1:18080 \
+  USECLOUD_BACKUP_LEGACY_PACKAGE="$PWD/artifacts/backup-0.2.0.usecloud" \
+  USECLOUD_BACKUP_PACKAGE="$PWD/artifacts/backup-0.3.0.usecloud" \
+  npm run visual:test -w @usecloud/core-frontend -- --project=desktop backup-plans.spec.ts
+```
+
+This scenario installs and backs up with 0.2.0, upgrades in Store, restores
+its original bytes, and creates and restores two distinct additional plans.
+It leaves the disposable installation and its three plans available for inspection.
