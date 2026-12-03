@@ -28,6 +28,13 @@ on a server holding real files. Configure Core and its development proxy as
 described in the [developer documentation](../../docs/development/frontend.md).
 If login is required, the harness accepts the disposable owner password through
 the local process environment, never through an argument or test report.
+For signed acceptance, sign both packages with the same disposable publisher
+key. Set `USECLOUD_FILES_PUBLISHER_RECORD` to its public publisher JSON to
+register the key using the authenticated owner and assert verified trust on both
+installed versions. Keep the signing key outside the checkout. For HTTPS,
+configure the browser to trust the disposable endpoint's certificate, including
+for file downloads. Set `USECLOUD_FILES_SCREENSHOT_DIR` to save screenshots
+before and after the upgrade.
 
 ```sh
 USECLOUD_FILES_UPGRADE=1 \

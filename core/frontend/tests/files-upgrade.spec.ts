@@ -1,4 +1,5 @@
-import { readFile } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 
 import { expect, test } from '@playwright/test'
 
@@ -11,6 +12,7 @@ test.use({
 interface FilesApp {
   manifest: { metadata: { id: string; version: string } }
   status: string
+  trust?: string
 }
 
 test('Store sideloads Files 0.3.0 then upgrades to 0.4.0 preserving data', async ({
@@ -18,6 +20,8 @@ test('Store sideloads Files 0.3.0 then upgrades to 0.4.0 preserving data', async
   request,
 }, testInfo) => {
   const upgradeArtifact = process.env.USECLOUD_FILES_PACKAGE
+  const publisherRecord = process.env.USECLOUD_FILES_PUBLISHER_RECORD
+  const screenshots = process.env.USECLOUD_FILES_SCREENSHOT_DIR
   test.skip(
     process.env.USECLOUD_FILES_UPGRADE !== '1' ||
       !baseArtifact ||
@@ -54,12 +58,21 @@ test('Store sideloads Files 0.3.0 then upgrades to 0.4.0 preserving data', async
     await expect
       .poll(async () => {
         const app = await filesApp()
+        if (publisherRecord && app?.manifest.metadata.version === version) {
+          expect(app.trust).toBe('verified')
+        }
         return app && app.status === 'running' && app.manifest.metadata.version === version
       })
       .toBe(true)
   }
 
   try {
+    if (publisherRecord) {
+      const trust = await request.post('/api/v1/publishers', {
+        data: JSON.parse(await readFile(publisherRecord, 'utf8')),
+      })
+      expect(trust.status()).toBe(204)
+    }
     expect(
       await filesApp(),
       'Run on a fresh isolated Core with no existing Files installation',
@@ -81,6 +94,11 @@ test('Store sideloads Files 0.3.0 then upgrades to 0.4.0 preserving data', async
     await report.getByRole('button', { name: 'Close', exact: true }).click()
     await expect(page.getByRole('button', { name, exact: true })).toBeVisible()
 
+    if (screenshots) {
+      await mkdir(screenshots, { recursive: true })
+      await page.screenshot({ path: join(screenshots, 'files-0.3.0-before-upgrade.png') })
+    }
+
     await sideload(upgradeArtifact!, 'Update', '0.4.0')
     await page.goto('/apps/files')
     await expect(page.locator('usecloud-files-v0-4-0')).toBeVisible()
@@ -95,6 +113,9 @@ test('Store sideloads Files 0.3.0 then upgrades to 0.4.0 preserving data', async
     const saved = await downloadEvent
     expect(saved.suggestedFilename()).toBe(name)
     expect(await readFile(await saved.path())).toEqual(Buffer.from(content))
+    if (screenshots) {
+      await page.screenshot({ path: join(screenshots, 'files-0.4.0-after-upgrade.png') })
+    }
   } finally {
     await request.post('/api/v1/logout').catch(() => {})
   }
