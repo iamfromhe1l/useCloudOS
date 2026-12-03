@@ -25,13 +25,15 @@ type Batch = {
 
 export function UploadFile({
   path,
-  disabled,
+  writable,
+  startDisabled,
   max,
   portal,
   dropTarget,
 }: {
   path: string
-  disabled: boolean
+  writable: boolean
+  startDisabled: boolean
   max: number
   portal: HTMLElement
   dropTarget?: RefObject<HTMLDivElement | null>
@@ -46,9 +48,11 @@ export function UploadFile({
   const [error, setError] = useState('')
   const client = useQueryClient()
   const host = useAppContext()
+  const disabled = !writable || startDisabled
   const hovering = useFileDrop(
     dropTarget,
-    disabled || reports.length > 0,
+    disabled,
+    reports.length > 0,
     (files) => {
       void select(files)
     },
@@ -65,16 +69,16 @@ export function UploadFile({
     [],
   )
   useEffect(() => {
-    if (!disabled || !batch.current) return
+    if (writable || !batch.current) return
     batch.current.stop = true
     batch.current.cancel?.()
-  }, [disabled])
+  }, [writable])
   useEffect(() => {
     if (!running && reports.length) close.current?.focus()
   }, [running, reports.length])
 
   async function select(files: File[]) {
-    if (disabled || batch.current || !files.length) return
+    if (disabled || reports.length || batch.current || !files.length) return
     setError('')
     if (files.length > MAX_UPLOAD_SELECTION) {
       setError('Select up to 20 files at a time.')

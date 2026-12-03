@@ -5,13 +5,14 @@ import { isFileDrag, readDroppedFiles } from './file-drop'
 export function useFileDrop(
   target: RefObject<HTMLDivElement | null> | undefined,
   blocked: boolean,
+  modalOpen: boolean,
   onFiles: (files: File[]) => void,
   onError: (message: string) => void,
 ) {
   const [hovering, setHovering] = useState(false)
-  const canDrop = useEffectEvent(() => !blocked)
+  const canDrop = useEffectEvent(() => !blocked && !modalOpen)
   const accept = useEffectEvent((transfer: DataTransfer) => {
-    if (blocked) return
+    if (blocked || modalOpen) return
     const result = readDroppedFiles(transfer)
     if (result.error) onError(result.error)
     else if (result.files.length) onFiles(result.files)
@@ -76,5 +77,22 @@ export function useFileDrop(
     }
   }, [target])
 
-  return hovering && !blocked
+  useEffect(() => {
+    if (!modalOpen) return
+    function suppressFileDrop(event: DragEvent) {
+      if (!event.dataTransfer || !isFileDrag(event.dataTransfer)) return
+      event.preventDefault()
+      event.dataTransfer.dropEffect = 'none'
+      event.stopPropagation()
+    }
+    // The upload dialog is portalled outside the folder drop target.
+    window.addEventListener('dragover', suppressFileDrop, true)
+    window.addEventListener('drop', suppressFileDrop, true)
+    return () => {
+      window.removeEventListener('dragover', suppressFileDrop, true)
+      window.removeEventListener('drop', suppressFileDrop, true)
+    }
+  }, [modalOpen])
+
+  return hovering && !blocked && !modalOpen
 }

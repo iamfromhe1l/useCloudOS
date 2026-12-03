@@ -91,6 +91,13 @@ test('drops regular files into the open folder and rejects folder and read-only 
   const modal = page.getByRole('dialog', { name: 'Upload files' })
   await expect(modal.getByRole('status')).toHaveText('1 of 1 uploaded')
   expect(writes).toEqual([{ path: 'Projects/Dropped.txt', bytes: 'drop bytes' }])
+  const backdrop = page.locator('usecloud-files-v0-4-0 [data-state="open"].fixed.inset-0')
+  for (const surface of [modal, backdrop]) {
+    expect(await dispatchDrag(surface, 'dragover', 'file')).toMatchObject({ prevented: true })
+    expect(await dispatchDrag(surface, 'drop', 'file')).toMatchObject({ prevented: true })
+    expect(await dispatchDrag(surface, 'drop', 'url')).toMatchObject({ prevented: false })
+  }
+  expect(writes).toHaveLength(1)
   await modal.getByRole('button', { name: 'Close' }).click()
   await expect(folder.getByRole('button', { name: 'Dropped.txt', exact: true })).toBeVisible()
 

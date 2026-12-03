@@ -26,8 +26,14 @@ Use an isolated Debian/systemd Core with no Files installation, the baseline
 package from accepted main and the candidate package. Do not run this scenario
 on a server holding real files. Configure Core and its development proxy as
 described in the [developer documentation](../../docs/development/frontend.md).
-If login is required, the harness accepts the disposable owner password through
-the local process environment, never through an argument or test report.
+Generate a fresh test ID with `openssl rand -hex 32`. Configure the disposable
+Core's loopback proxy upstream of Vite to serve that ID as the exact plain-text
+body (no newline) at `GET /api/files-acceptance-instance`. Configure that proxy
+only after confirming its upstream is the fresh test Core. Pass the same ID as
+`USECLOUD_FILES_INSTANCE_ID`. The harness checks the loopback URL and marker
+before login, then checks the empty app registry before trusting a publisher.
+Pass the disposable owner password as `USECLOUD_FILES_PASSWORD` in the local
+process environment.
 For signed acceptance, sign both packages with the same disposable publisher
 key. Set `USECLOUD_FILES_PUBLISHER_RECORD` to its public publisher JSON to
 register the key using the authenticated owner and assert verified trust on both
@@ -38,6 +44,7 @@ before and after the upgrade.
 
 ```sh
 USECLOUD_FILES_UPGRADE=1 \
+USECLOUD_FILES_INSTANCE_ID="$test_instance_id" \
 USECLOUD_FILES_BASE_PACKAGE=/path/to/files-0.3.0.usecloud \
 USECLOUD_FILES_PACKAGE=/path/to/files-0.4.0.usecloud \
 npm run visual:test -w @usecloud/core-frontend -- --project=desktop files-upgrade.spec.ts

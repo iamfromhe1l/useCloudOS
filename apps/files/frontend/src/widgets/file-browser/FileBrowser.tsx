@@ -100,8 +100,10 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
           />
           <CreateFolder path={path} disabled={!writable} portal={portal} />
           <UploadFile
+            key={path}
             path={path}
-            disabled={!writable || entries.isPending || entries.isError}
+            writable={writable}
+            startDisabled={entries.isPending || entries.isError}
             max={root.data?.maxUploadBytes ?? 0}
             portal={portal}
             dropTarget={dropTarget}
