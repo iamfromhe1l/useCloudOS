@@ -52,7 +52,7 @@ does not read the file contents, resolve symbolic links or require write access.
 
 Preview text supports small UTF-8 .txt, .md, .log, .csv, .json, .yaml and .yml
 files up to 64 KiB. It uses the existing gateway and displays only plain text,
-including for Markdown. Ordinary downloads are unchanged.
+including for Markdown. Ordinary downloads are unchanged. Small comma-separated CSV files with 2–20 columns and up to 100 rows open as a table with a plain-text toggle. Unsupported CSV stays plain text. Cells are never interpreted as markup or formulas.
 
 ### Browser regression
 
