@@ -1,15 +1,15 @@
 # Files application
 
 Core window → path/toolbar → efficient list → capacity/count footer.
-Breadcrumbs scroll for deep paths. Filter explicitly scopes to loaded files,
-not a pretend full-server search. The View menu owns layout, sort and hidden files.
+Breadcrumbs scroll for deep paths. Search matches names across all pages in the current folder, without scanning subfolders.
+Submit with Enter or Search; Clear returns to the first unfiltered page. The View menu owns layout, sort and hidden files.
 List is the default; Grid uses type icons and keeps the same actions, selection
 and pagination. Layout stays selected while browsing and resets when Files is reopened.
 New folder and Upload are real capability-gated actions. Select items starts a
 page-local selection mode in either layout. Select all visible applies only to
 the rendered entries, not the entire directory. Copy paths copies selected
 paths relative to shared storage, without modifying files. Navigating, paging,
-filtering, changing sort or hidden files, or choosing Done clears the selection.
+submitting a search, changing sort or hidden files, or choosing Done clears the selection.
 
 Aligned desktop name/size/modified columns become touch-friendly compact rows.
 Single file selection colors the row; folders open on one click. Long names
@@ -24,7 +24,7 @@ AlertDialog; rename, move and copy use Dialog.
 Initial Skeleton, retained background data, local real upload progress/cancel,
 empty/error/read-only/permission states are mandatory. No literal Actions label
 on every row, oversized sort selector, hover-only action or CSS leak into Core.
-List is server-paged; filter only affects the currently loaded page. Preview
+The server applies the search before pagination, with matching counts and a distinct empty state. Preview
 text opens supported UTF-8 files up to 64 KiB as plain text in a dialog. It
 cancels reading on close and never interprets markup. Small comma-separated CSV files with 2–20 columns and up to 100 rows open as a table with a plain-text toggle. Unsupported CSV stays plain text. Cells are never interpreted as markup or formulas. Preview image opens a
 size-limited static PNG or JPEG without changing the existing download behavior.

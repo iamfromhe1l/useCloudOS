@@ -1,5 +1,5 @@
 import { usePermission } from '@usecloud/app-sdk/react'
-import { EmptyState, ErrorState, Icon, PillButton, Skeleton } from '@usecloud/ui'
+import { EmptyState, ErrorState, PillButton, Skeleton } from '@usecloud/ui'
 import { useRef, useState } from 'react'
 
 import { formatBytes, useEntries, useStorageRoot } from '@/entities/file-entry'
@@ -8,6 +8,7 @@ import { UploadFile } from '@/features/upload-file'
 
 import { Breadcrumbs } from './Breadcrumbs'
 import { FileList } from './FileList'
+import { FileSearch } from './FileSearch'
 import { FileSelectionBar } from './FileSelectionBar'
 import { FileViewMenu } from './FileViewMenu'
 
@@ -17,18 +18,28 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
   const [layout, setLayout] = useState<'list' | 'grid'>('list')
   const [hidden, setHidden] = useState(false)
   const [offset, setOffset] = useState(0)
+  const [draft, setDraft] = useState('')
   const [search, setSearch] = useState('')
   const [selection, setSelection] = useState<Set<string> | null>(null)
   const selectionToggle = useRef<HTMLButtonElement>(null)
   const root = useStorageRoot()
-  const entries = useEntries(path, sort, hidden, offset)
+  const entries = useEntries(path, sort, hidden, offset, search)
   const canRead = usePermission('storage.shared.read')
   const canWrite = usePermission('storage.shared.write')
   const writable = canWrite && !!root.data?.writable
   function navigate(value: string) {
     setPath(value)
     setOffset(0)
+    setDraft('')
     setSearch('')
+    setSelection(null)
+  }
+  function submitSearch(query: string) {
+    if (query === search && offset === 0) {
+      void entries.refetch()
+    }
+    setSearch(query)
+    setOffset(0)
     setSelection(null)
   }
   if (!canRead)
@@ -36,10 +47,7 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
       <ErrorState message="Shared storage permission is required. Ask an administrator to review Files permissions." />
     )
   const total = entries.data?.total ?? 0
-  const visible =
-    entries.data?.entries.filter((entry) =>
-      entry.name.toLocaleLowerCase().includes(search.toLocaleLowerCase()),
-    ) ?? []
+  const visible = entries.data?.entries ?? []
   const selectionDisabled = entries.isPlaceholderData || entries.isError
   const selectedPaths = selection
     ? visible.filter((entry) => selection.has(entry.path)).map((entry) => entry.path)
@@ -61,19 +69,12 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
           <Breadcrumbs path={path} navigate={navigate} />
         </div>
         <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
-          <label className="flex min-h-11 min-w-36 basis-full items-center gap-2 rounded-shape-medium bg-surface-container-high px-3 sm:flex-1 sm:basis-auto lg:w-56 lg:flex-none">
-            <Icon name="search" className="size-5 shrink-0 text-on-surface-variant" />
-            <input
-              aria-label="Filter loaded files"
-              placeholder="Filter loaded files"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value)
-                setSelection(null)
-              }}
-              className="w-full min-w-0 bg-transparent text-body-medium outline-none"
-            />
-          </label>
+          <FileSearch
+            draft={draft}
+            activeQuery={search}
+            onDraftChange={setDraft}
+            onSearch={submitSearch}
+          />
           <CreateFolder path={path} disabled={!writable} portal={portal} />
           <UploadFile path={path} disabled={!writable} max={root.data?.maxUploadBytes ?? 0} />
           <PillButton
@@ -124,7 +125,11 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
         )}
         {root.isError && <ErrorState message={root.error.message} />}
         {entries.isPending && (
-          <div role="status" aria-label="Reading folder" className="space-y-3 py-5">
+          <div
+            role="status"
+            aria-label={search ? 'Searching folder' : 'Reading folder'}
+            className="space-y-3 py-5"
+          >
             {[1, 2, 3, 4, 5].map((n) => (
               <Skeleton key={n} className="h-14 w-full" />
             ))}
@@ -136,14 +141,22 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
             action={<PillButton onClick={() => entries.refetch()}>Retry</PillButton>}
           />
         )}
-        {entries.data && visible.length === 0 && (
+        {entries.data && !entries.isError && visible.length === 0 && (
           <div className="py-12">
             <EmptyState
-              title={search ? 'No matching files' : 'No files here'}
+              title={
+                offset > 0
+                  ? 'No items on this page'
+                  : search
+                    ? 'No matching items'
+                    : 'No files here'
+              }
               message={
-                search
-                  ? 'Try another name in this loaded page.'
-                  : 'Upload a file or create a folder to get started.'
+                offset > 0
+                  ? 'Use Previous to go back to an earlier page.'
+                  : search
+                    ? 'Try another name or clear the search. Subfolders are not searched.'
+                    : 'Upload a file or create a folder to get started.'
               }
             />
           </div>
@@ -165,10 +178,16 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
       </div>
       <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-outline-variant bg-surface-container-low px-4 py-2 text-body-small text-on-surface-variant">
         <p role="status">
-          {total} {total === 1 ? 'item' : 'items'}
+          {entries.isPending || entries.isError
+            ? search
+              ? 'Search this folder'
+              : 'Shared storage'
+            : search
+              ? `${total} ${total === 1 ? 'match' : 'matches'}`
+              : `${total} ${total === 1 ? 'item' : 'items'}`}
           {root.data ? ' · ' + formatBytes(root.data.availableBytes) + ' available' : ''}
         </p>
-        {total > 100 && (
+        {(offset > 0 || total > 100) && (
           <div className="flex gap-2">
             <PillButton
               tone="quiet"

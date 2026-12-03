@@ -77,7 +77,7 @@ it('handles storage errors and permission revocation without a blank screen', as
   expect(screen.getByText(/Shared storage permission is required/)).toBeVisible()
 })
 
-it('copies only selected entries on the visible page and clears selection when filtering', async () => {
+it('copies only selected entries on the visible page and clears selection when searching', async () => {
   const writeText = vi.fn().mockResolvedValue(undefined)
   vi.stubGlobal('navigator', Object.create(navigator, { clipboard: { value: { writeText } } }))
   const entries = Array.from(['Notes.txt', 'Photos', 'Budget.xlsx'], (name) => ({
@@ -120,10 +120,12 @@ it('copies only selected entries on the visible page and clears selection when f
   fireEvent.click(screen.getByRole('button', { name: 'Copy 3 selected paths to clipboard' }))
   expect(await screen.findByText(/Copied 3 paths/)).toBeVisible()
   expect(writeText).toHaveBeenLastCalledWith('Notes.txt\nPhotos\nBudget.xlsx')
-  fireEvent.change(screen.getByRole('textbox', { name: 'Filter loaded files' }), {
+  fireEvent.change(screen.getByRole('textbox', { name: 'Search this folder' }), {
     target: { value: 'Budget' },
   })
+  fireEvent.click(screen.getByRole('button', { name: 'Search', exact: true }))
   expect(screen.queryByRole('region', { name: 'File selection' })).not.toBeInTheDocument()
+  await screen.findByRole('button', { name: 'Budget.xlsx' })
   fireEvent.click(screen.getByRole('button', { name: 'Select items' }))
   expect(screen.getByRole('button', { name: 'Copy 0 selected paths to clipboard' })).toBeDisabled()
 })

@@ -5,6 +5,7 @@ package gateway
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -20,7 +21,7 @@ import (
 	"usecloudos/backend/internal/registrytest"
 )
 
-func TestFilesCopyThroughGateway(t *testing.T) {
+func TestFilesCopyAndSearchThroughGateway(t *testing.T) {
 	servicePath := os.Getenv("USECLOUD_TEST_FILES_SERVICE")
 	if servicePath == "" {
 		t.Skip("USECLOUD_TEST_FILES_SERVICE not set")
@@ -155,6 +156,24 @@ func TestFilesCopyThroughGateway(t *testing.T) {
 		if err := repository.Save(context.Background(), application); err != nil {
 			t.Fatal(err)
 		}
+		t.Run("search with "+grant, func(t *testing.T) {
+			recorder := do("GET", "/api/apps/files/entries?q=COPIED&limit=1", nil)
+			if grant == "storage.shared.write" {
+				if recorder.Code != http.StatusForbidden {
+					t.Fatalf("search without read grant: %d", recorder.Code)
+				}
+				return
+			}
+			var result struct {
+				Entries []struct{ Name string }
+				Total   int
+			}
+			if err := json.Unmarshal(recorder.Body.Bytes(), &result); err != nil ||
+				recorder.Code != http.StatusOK || result.Total != 1 ||
+				len(result.Entries) != 1 || result.Entries[0].Name != "copied.txt" {
+				t.Fatalf("search via gateway got %d: %s (decode: %v)", recorder.Code, recorder.Body, err)
+			}
+		})
 		denied := []byte(`{"source":"original.txt","name":"denied.txt"}`)
 		if recorder := do("POST", "/api/apps/files/copy", denied); recorder.Code != http.StatusForbidden {
 			t.Fatalf("copy with only %s: status %d, want 403: %s", grant, recorder.Code, recorder.Body.String())
