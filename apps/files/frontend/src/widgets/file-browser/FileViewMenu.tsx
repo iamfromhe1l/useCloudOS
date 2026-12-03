@@ -7,11 +7,15 @@ import {
 } from '@usecloud/ui/overlays'
 
 export function FileViewMenu({
+  layout,
+  setLayout,
   sort,
   setSort,
   hidden,
   setHidden,
 }: {
+  layout: 'list' | 'grid'
+  setLayout: (value: 'list' | 'grid') => void
   sort: string
   setSort: (value: string) => void
   hidden: boolean
@@ -25,6 +29,26 @@ export function FileViewMenu({
         </PillButton>
       </Menu.Trigger>
       <MenuContent align="end">
+        <Menu.Label className="px-3 py-2 text-label-medium text-on-surface-variant">
+          Layout
+        </Menu.Label>
+        <Menu.RadioGroup
+          aria-label="Layout"
+          value={layout}
+          onValueChange={(value) => {
+            if (value === 'list' || value === 'grid') setLayout(value)
+          }}
+        >
+          {(['list', 'grid'] as const).map((value) => (
+            <Menu.RadioItem key={value} value={value} className={menuItemClass}>
+              <span className="size-4">
+                {layout === value && <Icon name="checkCircle" className="size-4" />}
+              </span>
+              {value === 'list' ? 'List' : 'Grid'}
+            </Menu.RadioItem>
+          ))}
+        </Menu.RadioGroup>
+        <Menu.Separator className={menuSeparatorClass} />
         <Menu.Label className="px-3 py-2 text-label-medium text-on-surface-variant">
           Sort by
         </Menu.Label>

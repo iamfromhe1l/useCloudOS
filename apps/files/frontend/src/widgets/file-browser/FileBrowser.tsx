@@ -13,6 +13,7 @@ import { FileViewMenu } from './FileViewMenu'
 export function FileBrowser({ portal }: { portal: HTMLElement }) {
   const [path, setPath] = useState('')
   const [sort, setSort] = useState('name')
+  const [layout, setLayout] = useState<'list' | 'grid'>('list')
   const [hidden, setHidden] = useState(false)
   const [offset, setOffset] = useState(0)
   const [search, setSearch] = useState('')
@@ -55,6 +56,8 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
           <CreateFolder path={path} disabled={!writable} portal={portal} />
           <UploadFile path={path} disabled={!writable} max={root.data?.maxUploadBytes ?? 0} />
           <FileViewMenu
+            layout={layout}
+            setLayout={setLayout}
             sort={sort}
             setSort={(value) => {
               setSort(value)
@@ -102,6 +105,7 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
         )}
         {visible.length > 0 && (
           <FileList
+            layout={layout}
             entries={visible}
             navigate={navigate}
             writable={writable && !entries.isPlaceholderData}
