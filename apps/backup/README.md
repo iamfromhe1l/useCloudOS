@@ -375,3 +375,41 @@ The scenario installs through Store, creates two restore points, saves **Keep
 latest** with a limit of one, reloads the app and downloads the older point.
 Set `USECLOUD_BACKUP_SCREENSHOTS` to capture the desktop dark and compact light
 views. Start with a fresh app-data directory and registry on every run.
+
+## Scheduled failure reporting
+
+Backup records scheduled failures in the selected plan's **Activity**. The
+saved schedule advances when the job starts. Restarting the service preserves
+the failure record and does not repeat that interval.
+
+Control Center delivery requires a platform integration for native background
+services. HostContext v1 exposes `notifications.push` to an open application
+web component through [AppHost](../../core/frontend/src/widgets/app-host/AppHost.tsx).
+The [Core notification handler](../../core/backend/internal/platform/http.go)
+requires an authenticated user with notification permission and the app's
+`notifications.send` grant. Backup requests shared storage read and background
+execution. The [native runtime contract](../../docs/apps/backend.md) provides
+an app socket for inbound Core requests and app data, with no authenticated
+service-to-Core notification endpoint.
+
+The current notification endpoint inserts a row for each accepted POST. Its
+message-only request has no field for an idempotency key. Future background
+delivery needs a supported app identity, explicit capability approval and
+durable deduplication by job. Notification text should contain a generic
+failure summary with directions to open Backup Activity.
+
+To exercise the current boundary, use the schedule integration setup above
+with a package built from the current checkout. After setup, move the
+disposable guest's `scheduled.txt` fixture outside shared storage, advance
+only the guest clock by six hours, and run:
+
+```sh
+USECLOUD_BACKUP_SCHEDULE_CASE=failed \\
+  npm run visual:test -w @usecloud/core-frontend -- --project=desktop backup-schedule.spec.ts
+```
+
+The browser checks for one scheduled failure in Activity and an empty
+Control Center notification list on the fresh VM. A test POST using the
+disposable owner's authenticated session checks that Core rejects the request
+for Backup's current grant. Restart `usecloud-app-backup` and repeat the failed
+phase to check that one failure record remains.

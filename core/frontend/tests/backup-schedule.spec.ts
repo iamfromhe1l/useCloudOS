@@ -99,3 +99,29 @@ test('downloads an automatically created snapshot exactly once', async ({ page }
   await expect(page.getByRole('listitem').getByText('succeeded', { exact: true })).toBeVisible()
   await expect(page.getByRole('listitem').filter({ hasText: 'Scheduled backup' })).toHaveCount(0)
 })
+
+test('shows a scheduled failure in Activity without a platform notification', async ({
+  page,
+  request,
+}) => {
+  test.skip(phase !== 'failed', 'Requires a due schedule with an unavailable source in the VM')
+  test.setTimeout(90_000)
+  await page.goto('/apps/backup')
+  await page.getByLabel('Backup plan').selectOption({ label: 'Scheduled plan' })
+  await page.getByRole('button', { name: 'Activity', exact: true }).click()
+  const failed = page.getByRole('listitem').filter({ hasText: 'Scheduled backup' })
+  await expect(failed.getByText('failed', { exact: true })).toBeVisible({ timeout: 45_000 })
+  await expect(failed).toHaveCount(1)
+  await expect(failed).toContainText('Check the source and destination')
+  await expect(failed).not.toContainText('scheduled.txt')
+
+  // Probe the permission boundary using the disposable owner's session.
+  const denied = await request.post('/api/v1/apps/backup/notifications', {
+    data: { message: 'Backup notification permission probe' },
+  })
+  expect(denied.status()).toBe(403)
+  expect(await denied.json()).toMatchObject({ error: { code: 'PERMISSION_DENIED' } })
+
+  await page.getByRole('button', { name: 'Open control center' }).click()
+  await expect(page.getByText('No recent system events')).toBeVisible()
+})
