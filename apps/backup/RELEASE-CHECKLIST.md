@@ -44,9 +44,9 @@ printf '%s' 'Upgrade folder fixture' > /data/shared/upgrade-folder/nested/sample
 Point the frontend proxy at the disposable guest and supply both packages:
 
 ```sh
-VITE_API_PROXY_TARGET=http://127.0.0.1:18080 \\
-  USECLOUD_BACKUP_LEGACY_PACKAGE="$PWD/artifacts/backup-0.14.0.usecloud" \\
-  USECLOUD_BACKUP_PACKAGE="$PWD/artifacts/backup-0.15.0.usecloud" \\
+VITE_API_PROXY_TARGET=http://127.0.0.1:18080 \
+  USECLOUD_BACKUP_LEGACY_PACKAGE="$PWD/artifacts/backup-0.14.0.usecloud" \
+  USECLOUD_BACKUP_PACKAGE="$PWD/artifacts/backup-0.15.0.usecloud" \
   npm run visual:test -w @usecloud/core-frontend -- --project=desktop --reporter=list backup-store-upgrade.spec.ts
 ```
 

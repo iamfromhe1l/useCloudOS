@@ -23,7 +23,7 @@ export function BackupRecoveryKit({
           {snapshot ? (
             <a
               className="w-fit text-primary underline"
-              href={'/api/apps/backup/' + planRoute('recovery', planId, { kit: '1', snapshot })}
+              href={'/api/apps/backup/' + planRoute('recovery-kit', planId, { snapshot })}
             >
               Download recovery instructions
             </a>

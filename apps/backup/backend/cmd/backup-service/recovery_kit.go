@@ -8,12 +8,15 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"net/url"
 	"time"
 )
 
 func (s *service) recoveryKit(w http.ResponseWriter, r *http.Request) {
-	snapshot := r.URL.Query().Get("snapshot")
-	if len(snapshot) != 64 {
+	query, err := url.ParseQuery(r.URL.RawQuery)
+	snapshot := query.Get("snapshot")
+	if err != nil || len(query["snapshot"]) != 1 || len(query["plan"]) > 1 ||
+		len(query) > 1 && (len(query) != 2 || !query.Has("plan")) || len(snapshot) != 64 {
 		http.Error(w, "Choose a saved restore point.", http.StatusBadRequest)
 		return
 	}
@@ -45,7 +48,7 @@ func (s *service) recoveryKit(w http.ResponseWriter, r *http.Request) {
 	writeRecoveryKit(w, snapshot, saved, folder)
 }
 
-func writeRecoveryKit(w http.ResponseWriter, snapshot string, saved time.Time, folder bool) {
+func writeRecoveryKit(w io.Writer, snapshot string, saved time.Time, folder bool) {
 	kind, stored, output := "Single file", "/protected-file", "restored-file"
 	if folder {
 		kind, stored, output = "Folder archive (TAR)", "/protected-directory.tar", "restored-folder.tar"
@@ -68,7 +71,7 @@ or replace those two example paths below. Keep them private. The commands
 read the repository copy and place recovered data in a new private directory.
 Run the block in a fresh shell so an error stops the remaining commands.
 
-## Verify and recover the selected version
+## Recover the selected version
 
 `, snapshot, saved.UTC().Format(time.RFC3339), kind)
 	fmt.Fprintln(w, "```sh")
@@ -83,7 +86,6 @@ restic_read() {
 }
 
 restic_read snapshots "$snapshot"
-restic_read check --read-data
 restic_read ls "$snapshot" '%s'
 out=$(mktemp -d './usecloud-recovery.XXXXXXXX')
 restic_read dump "$snapshot" '%s' > "$out/%s"
@@ -98,4 +100,11 @@ tar --extract --file "$out/restored-folder.tar" --directory "$out/folder" \
 	_, _ = io.WriteString(w, "printf 'Recovered to %s\\n' \"$out\"\n")
 	fmt.Fprintln(w, "```")
 	fmt.Fprintln(w, "\nInspect recovered data before using it. If a command fails, treat any output as incomplete and use a fresh output directory on retry.")
+	fmt.Fprint(w, "\n## Optional: check the whole repository\n\n"+
+		"This diagnostic reads all stored data, including other snapshots. Run it\n"+
+		"separately, using the same repository and password paths. Damage elsewhere\n"+
+		"does not necessarily prevent recovery of the selected snapshot.\n\n"+
+		"```sh\n"+
+		"restic --no-cache --no-lock -r ./repository --password-file ./recovery-password.txt check --read-data\n"+
+		"```\n")
 }

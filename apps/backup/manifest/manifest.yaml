@@ -26,5 +26,6 @@ backend:
     - { method: GET, path: /restore, permission: background.run }
     - { method: POST, path: /restore, permission: background.run }
     - { method: GET, path: /recovery, permission: background.run }
+    - { method: GET, path: /recovery-kit, permission: background.run }
 navigation: { desktop: true, dock: true, icon: backup, colorRole: tertiary }
 permissions: [storage.shared.read, background.run]

@@ -67,12 +67,24 @@ The guide lists the snapshot ID, backup start time and stored format. Keep
 a complete copy of the plan’s repository and export its recovery password
 separately from **Settings**. Keep those materials private.
 
-Run the guide on a trusted machine with Restic in a clean working
-directory. It checks the repository and writes the chosen version to a new
-directory. Folder guides also list and extract the TAR inside that
-directory. The guide can be exported from saved history even if the
-repository is offline. The offline commands check whether the snapshot is
-actually present and readable.
+Before copying, wait for the selected plan's current backup to finish and
+pause its schedule. Do not start a manual backup or maintenance operation
+against that repository until the copy is complete. Copy the complete
+repository directory rather than just its snapshot files.
+
+For an administrator with access to app data, use the plan ID from the
+exported password filename to locate `plans/<plan-id>/state.json` for a new
+plan. The original default plan uses the root `state.json`. App storage
+uses the `repository/` directory beside that state file. On a configured
+backup drive, the state's `mediaId` names the corresponding `usecloud-*`
+directory on that drive. Keep the matching copy and password private.
+
+Run the guide on a trusted machine with Restic in a clean working directory.
+It reads the selected snapshot and writes recovered data to a new directory.
+Folder guides also list and extract the TAR inside that directory. The guide
+can be exported from saved history even if the repository is offline. The
+full repository check is a separate diagnostic: damage in a different
+snapshot does not have to block recovery of the selected version.
 
 ## Run a trial restore
 
