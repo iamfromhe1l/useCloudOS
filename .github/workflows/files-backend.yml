@@ -1,0 +1,49 @@
+name: Files backend
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/files-backend.yml'
+      - 'apps/files/backend/**'
+      - 'apps/files/manifest/**'
+      - 'core/backend/internal/auth/**'
+      - 'core/backend/internal/gateway/**'
+      - 'core/backend/internal/manifest/**'
+      - 'core/backend/internal/registry/**'
+      - 'core/backend/internal/registrytest/**'
+      - 'core/backend/go.mod'
+      - 'core/backend/go.sum'
+      - 'go.work'
+      - 'go.work.sum'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: files-backend-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  native:
+    if: github.event.repository.private == false && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - name: Test and vet Files
+        run: |
+          go test -race ./apps/files/backend/...
+          go vet ./apps/files/backend/...
+      - name: Test the gateway with the native Files service
+        run: |
+          go build -o "$RUNNER_TEMP/files-service" ./apps/files/backend/cmd/files-service
+          USECLOUD_TEST_FILES_SERVICE="$RUNNER_TEMP/files-service" go test -race -v ./core/backend/internal/gateway ./core/backend/internal/manifest
