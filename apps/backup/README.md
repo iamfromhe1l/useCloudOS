@@ -73,3 +73,41 @@ Run the engine integration test using a verified restic binary:
 ```sh
 USECLOUD_TEST_RESTIC=/absolute/path/to/restic go test -race -v ./apps/backup/backend/...
 ```
+
+## Store lifecycle integration test
+
+Use a disposable Debian 13 VM with systemd as PID 1, PostgreSQL, Core, and
+the pinned Restic binary. Use the repository's `infra/systemd/cloud-core.service`
+so systemd provisions the default state parent. Give Core fresh registry and
+app-data directories.
+For an unsigned test package, enable `CLOUD_CORE_DEV_AUTH=1` and
+`CLOUD_CORE_ALLOW_UNSIGNED_EMBEDDED=1` only in that VM and expose Core through
+a loopback listener or tunnel. For a forwarded VM connection, configure a
+disposable owner password with `CLOUD_CORE_BOOTSTRAP_PASSWORD`, allow HTTP
+cookies with `CLOUD_CORE_SECURE_COOKIE=0` on the isolated tunnel, and pass the
+password to Playwright in `USECLOUD_BACKUP_PASSWORD`. The test refuses to
+proceed if Backup is already installed.
+
+Create the source in the VM's shared storage root before running the test:
+
+```sh
+printf '%s' 'Backup lifecycle fixture' > /data/shared/backup-lifecycle-fixture.txt
+chmod 0644 /data/shared/backup-lifecycle-fixture.txt
+```
+
+Build the package as above, then point the development frontend at the VM's Core.
+For example, with Core forwarded to local port 18080:
+
+```sh
+VITE_API_PROXY_TARGET=http://127.0.0.1:18080 \
+  USECLOUD_BACKUP_PACKAGE="$PWD/artifacts/backup-0.1.0.usecloud" \
+  npm run visual:test -w @usecloud/core-frontend -- --project=desktop backup-lifecycle.spec.ts
+```
+
+Use the installed Playwright browser, or set `USECLOUD_CHROMIUM` to the
+absolute path of a compatible Chromium. The scenario sideloads in Store,
+creates a snapshot in Backup, and uninstalls through Settings with the
+data deletion checkbox clear. It verifies the registry, gateway and Core
+health, then reinstalls and compares the downloaded historical file's bytes.
+It removes the app again and leaves the test repository in the disposable
+VM. Start with a fresh app-data directory on every run.

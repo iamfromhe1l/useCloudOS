@@ -46,6 +46,7 @@ type service struct {
 	mu                 sync.Mutex
 	state              state
 	cancel             context.CancelFunc
+	restoring          bool
 	lifetime           context.Context
 }
 
@@ -219,7 +220,7 @@ func (b *boundedInput) Read(p []byte) (int, error) {
 }
 
 func (s *service) start(kind string) error {
-	if s.cancel != nil {
+	if s.cancel != nil || s.restoring {
 		return errors.New("another operation is running")
 	}
 	if s.state.Source == "" {
@@ -267,14 +268,12 @@ func (s *service) start(kind string) error {
 	return nil
 }
 
-func (s *service) restore(w http.ResponseWriter, r *http.Request) {
+func (s *service) prepareRestore(ctx context.Context, snapshot string) (*os.File, string, int, error) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.cancel != nil {
-		http.Error(w, "Wait for the current operation to finish.", 409)
-		return
+	if s.cancel != nil || s.restoring {
+		s.mu.Unlock()
+		return nil, "", http.StatusConflict, errors.New("wait for the current operation to finish")
 	}
-	snapshot := r.URL.Query().Get("snapshot")
 	found := false
 	for _, j := range s.state.Jobs {
 		if j.Snapshot != "" && j.Snapshot == snapshot {
@@ -283,35 +282,52 @@ func (s *service) restore(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if !found {
-		http.NotFound(w, r)
-		return
+		s.mu.Unlock()
+		return nil, "", http.StatusNotFound, errors.New("restore point not found")
 	}
+	filename := path.Base(s.state.Source)
+	s.restoring = true
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		s.restoring = false
+		s.mu.Unlock()
+	}()
+
 	f, err := os.CreateTemp(s.data, ".restore-")
 	if err != nil {
-		http.Error(w, "Could not allocate restore space.", 500)
-		return
+		return nil, "", http.StatusInternalServerError, errors.New("could not allocate restore space")
 	}
-	defer f.Close()
 	if err := os.Remove(f.Name()); err != nil {
-		http.Error(w, "Could not secure restore space.", 500)
-		return
+		f.Close()
+		return nil, "", http.StatusInternalServerError, errors.New("could not secure restore space")
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 35*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 35*time.Second)
 	defer cancel()
 	cmd := s.command(ctx, "dump", snapshot, "/protected-file")
 	cmd.Stdout = f
 	if err := cmd.Run(); err != nil {
-		http.Error(w, "Could not read this restore point. Check the repository and try again.", 500)
-		return
+		f.Close()
+		return nil, "", http.StatusInternalServerError, errors.New("could not read this restore point; check the repository and try again")
 	}
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
-		http.Error(w, "Could not reopen restored file.", 500)
+		f.Close()
+		return nil, "", http.StatusInternalServerError, errors.New("could not reopen restored file")
+	}
+	return f, filename, http.StatusOK, nil
+}
+
+func (s *service) restore(w http.ResponseWriter, r *http.Request) {
+	f, filename, status, err := s.prepareRestore(r.Context(), r.URL.Query().Get("snapshot"))
+	if err != nil {
+		http.Error(w, err.Error(), status)
 		return
 	}
+	defer f.Close()
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": path.Base(s.state.Source)}))
+	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": filename}))
 	http.ServeContent(w, r, "", time.Time{}, f)
 }
 

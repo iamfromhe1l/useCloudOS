@@ -14,6 +14,9 @@ RestartSec=3s
 TimeoutStopSec=15s
 KillSignal=SIGTERM
 UMask=0027
+# Native services need to traverse the default state parent. App directories stay private.
+StateDirectory=usecloud
+StateDirectoryMode=0751
 
 # cloud-core currently runs as root because it is a system-management daemon;
 # Core needs systemd/install orchestration privileges, not a Docker feature.
