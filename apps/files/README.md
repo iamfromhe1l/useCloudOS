@@ -44,6 +44,8 @@ Build/pack/sign/install are the ordinary platform contracts. The local signing
 key is private and not committed. Core initial JS never includes Files. Directory
 lists page incrementally; uploads report throttled progress and support cancel;
 entry menus and dialogs use Radix, with keyboard/focus and touch-friendly controls.
+List and grid layouts support selecting visible entries and copying selected paths
+relative to shared storage, without write permission or changes to files.
 
-Deferred: recursive copy, previews, Trash, grid view, multi-selection, complex ACL
+Deferred: recursive copy, previews, Trash, bulk file operations, complex ACL
 editing and remote/S3 roots. Delete is permanent and requires confirmation.

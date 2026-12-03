@@ -1,6 +1,6 @@
 import { usePermission } from '@usecloud/app-sdk/react'
 import { EmptyState, ErrorState, Icon, PillButton, Skeleton } from '@usecloud/ui'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { formatBytes, useEntries, useStorageRoot } from '@/entities/file-entry'
 import { CreateFolder } from '@/features/create-folder'
@@ -8,6 +8,7 @@ import { UploadFile } from '@/features/upload-file'
 
 import { Breadcrumbs } from './Breadcrumbs'
 import { FileList } from './FileList'
+import { FileSelectionBar } from './FileSelectionBar'
 import { FileViewMenu } from './FileViewMenu'
 
 export function FileBrowser({ portal }: { portal: HTMLElement }) {
@@ -17,6 +18,8 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
   const [hidden, setHidden] = useState(false)
   const [offset, setOffset] = useState(0)
   const [search, setSearch] = useState('')
+  const [selection, setSelection] = useState<Set<string> | null>(null)
+  const selectionToggle = useRef<HTMLButtonElement>(null)
   const root = useStorageRoot()
   const entries = useEntries(path, sort, hidden, offset)
   const canRead = usePermission('storage.shared.read')
@@ -26,6 +29,7 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
     setPath(value)
     setOffset(0)
     setSearch('')
+    setSelection(null)
   }
   if (!canRead)
     return (
@@ -36,6 +40,20 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
     entries.data?.entries.filter((entry) =>
       entry.name.toLocaleLowerCase().includes(search.toLocaleLowerCase()),
     ) ?? []
+  const selectionDisabled = entries.isPlaceholderData || entries.isError
+  const selectedPaths = selection
+    ? visible.filter((entry) => selection.has(entry.path)).map((entry) => entry.path)
+    : []
+  function toggleEntry(path: string) {
+    if (selectionDisabled) return
+    setSelection((current) => {
+      if (!current) return current
+      const next = new Set(current)
+      if (next.has(path)) next.delete(path)
+      else next.add(path)
+      return next
+    })
+  }
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col bg-surface-container-low">
       <header className="shrink-0 space-y-2 border-b border-outline-variant bg-surface-container-low px-3 py-2 sm:px-5 lg:flex lg:items-center lg:gap-4 lg:space-y-0">
@@ -49,12 +67,24 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
               aria-label="Filter loaded files"
               placeholder="Filter loaded files"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value)
+                setSelection(null)
+              }}
               className="w-full min-w-0 bg-transparent text-body-medium outline-none"
             />
           </label>
           <CreateFolder path={path} disabled={!writable} portal={portal} />
           <UploadFile path={path} disabled={!writable} max={root.data?.maxUploadBytes ?? 0} />
+          <PillButton
+            ref={selectionToggle}
+            tone="quiet"
+            aria-pressed={selection !== null}
+            disabled={selection === null && (visible.length === 0 || selectionDisabled)}
+            onClick={() => setSelection((current) => (current ? null : new Set()))}
+          >
+            Select items
+          </PillButton>
           <FileViewMenu
             layout={layout}
             setLayout={setLayout}
@@ -62,15 +92,30 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
             setSort={(value) => {
               setSort(value)
               setOffset(0)
+              setSelection(null)
             }}
             hidden={hidden}
             setHidden={(value) => {
               setHidden(value)
               setOffset(0)
+              setSelection(null)
             }}
           />
         </div>
       </header>
+      {selection && (
+        <FileSelectionBar
+          selectedPaths={selectedPaths}
+          visibleCount={visible.length}
+          disabled={selectionDisabled}
+          onSelectAll={() => setSelection(new Set(visible.map((entry) => entry.path)))}
+          onClear={() => setSelection(new Set())}
+          onExit={() => {
+            setSelection(null)
+            selectionToggle.current?.focus()
+          }}
+        />
+      )}
       <div className="min-h-0 flex-1 overflow-auto px-3 sm:px-5" aria-busy={entries.isFetching}>
         {!writable && root.data && (
           <p role="status" className="py-3 text-body-small text-on-surface-variant">
@@ -106,6 +151,11 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
         {visible.length > 0 && (
           <FileList
             layout={layout}
+            selection={
+              selection
+                ? { paths: selection, onToggle: toggleEntry, disabled: selectionDisabled }
+                : undefined
+            }
             entries={visible}
             navigate={navigate}
             writable={writable && !entries.isPlaceholderData}
@@ -123,14 +173,20 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
             <PillButton
               tone="quiet"
               disabled={offset === 0 || entries.isFetching}
-              onClick={() => setOffset(Math.max(0, offset - 100))}
+              onClick={() => {
+                setOffset(Math.max(0, offset - 100))
+                setSelection(null)
+              }}
             >
               Previous
             </PillButton>
             <PillButton
               tone="quiet"
               disabled={offset + 100 >= total || entries.isFetching}
-              onClick={() => setOffset(offset + 100)}
+              onClick={() => {
+                setOffset(offset + 100)
+                setSelection(null)
+              }}
             >
               Next
             </PillButton>

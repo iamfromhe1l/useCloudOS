@@ -9,15 +9,25 @@ export function FileList({
   writable,
   portal,
   layout = 'list',
+  selection,
 }: {
   entries: FileEntry[]
   navigate: (path: string) => void
   writable: boolean
   portal: HTMLElement
   layout?: 'list' | 'grid'
+  selection?:
+    { paths: ReadonlySet<string>; onToggle: (path: string) => void; disabled: boolean } | undefined
 }) {
   const [selected, setSelected] = useState<string | null>(null)
+  function entrySelected(path: string) {
+    return selection ? selection.paths.has(path) : selected === path
+  }
   const openEntry = (entry: FileEntry) => {
+    if (selection) {
+      selection.onToggle(entry.path)
+      return
+    }
     setSelected(entry.path)
     if (entry.kind === 'directory') navigate(entry.path)
   }
@@ -54,11 +64,12 @@ export function FileList({
               layout === 'grid' ? (
                 <li
                   className="group relative min-w-0 rounded-shape-medium border border-transparent hover:bg-surface-container data-[selected=true]:border-secondary/30 data-[selected=true]:bg-secondary-container data-[selected=true]:text-on-secondary-container"
-                  data-selected={selected === entry.path}
+                  data-selected={entrySelected(entry.path)}
                 >
                   <button
                     aria-label={entry.name}
-                    aria-pressed={selected === entry.path}
+                    aria-pressed={entrySelected(entry.path)}
+                    disabled={selection?.disabled}
                     onClick={() => openEntry(entry)}
                     className="flex min-h-11 w-full min-w-0 flex-col items-center gap-2 rounded-shape-medium px-3 pt-4 pb-3 text-center"
                   >
@@ -81,11 +92,12 @@ export function FileList({
               ) : (
                 <li
                   className="group flex min-w-0 items-center gap-2 rounded-shape-small border border-transparent px-2 hover:bg-surface-container data-[selected=true]:border-secondary/30 data-[selected=true]:bg-secondary-container data-[selected=true]:text-on-secondary-container"
-                  data-selected={selected === entry.path}
+                  data-selected={entrySelected(entry.path)}
                 >
                   <button
                     aria-label={entry.name}
-                    aria-pressed={selected === entry.path}
+                    aria-pressed={entrySelected(entry.path)}
+                    disabled={selection?.disabled}
                     onClick={() => openEntry(entry)}
                     className="grid min-h-16 min-w-0 flex-1 grid-cols-[minmax(0,1fr)] items-center gap-x-4 text-left sm:min-h-14 sm:grid-cols-[minmax(0,1fr)_7rem_12rem]"
                   >

@@ -5,7 +5,11 @@ Breadcrumbs scroll for deep paths. Filter explicitly scopes to loaded files,
 not a pretend full-server search. The View menu owns layout, sort and hidden files.
 List is the default; Grid uses type icons and keeps the same actions, selection
 and pagination. Layout stays selected while browsing and resets when Files is reopened.
-New folder and Upload are real capability-gated actions.
+New folder and Upload are real capability-gated actions. Select items starts a
+page-local selection mode in either layout. Select all visible applies only to
+the rendered entries, not the entire directory. Copy paths copies selected
+paths relative to shared storage, without modifying files. Navigating, paging,
+filtering, changing sort or hidden files, or choosing Done clears the selection.
 
 Aligned desktop name/size/modified columns become touch-friendly compact rows.
 Single file selection colors the row; folders open on one click. Long names

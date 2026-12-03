@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { HostContext } from '@usecloud/app-sdk'
 import { AppContextProvider } from '@usecloud/app-sdk/react'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -75,4 +75,55 @@ it('handles storage errors and permission revocation without a blank screen', as
   )
   view([])
   expect(screen.getByText(/Shared storage permission is required/)).toBeVisible()
+})
+
+it('copies only selected entries on the visible page and clears selection when filtering', async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined)
+  vi.stubGlobal('navigator', Object.create(navigator, { clipboard: { value: { writeText } } }))
+  const entries = Array.from(['Notes.txt', 'Photos', 'Budget.xlsx'], (name) => ({
+    name,
+    path: name,
+    kind: name === 'Photos' ? 'directory' : 'file',
+    size: 1024,
+    modifiedAt: '2026-12-03T08:30:00Z',
+  }))
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async (url: string) =>
+        new Response(
+          JSON.stringify(
+            url.includes('/root')
+              ? {
+                  name: 'Shared storage',
+                  writable: false,
+                  availableBytes: 1024,
+                  totalBytes: 2048,
+                  maxUploadBytes: 4096,
+                }
+              : { entries, total: 130, offset: 0, limit: 100 },
+          ),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+    ),
+  )
+  view(['storage.shared.read'])
+  await screen.findByRole('button', { name: 'Notes.txt' })
+  fireEvent.click(screen.getByRole('button', { name: 'Select items' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Photos' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Notes.txt' }))
+  expect(screen.getByRole('button', { name: 'Photos' })).toHaveAttribute('aria-pressed', 'true')
+  fireEvent.click(screen.getByRole('button', { name: 'Copy 2 selected paths to clipboard' }))
+  expect(await screen.findByText(/Copied 2 paths/)).toBeVisible()
+  expect(writeText).toHaveBeenLastCalledWith('Notes.txt\nPhotos')
+  fireEvent.click(screen.getByRole('button', { name: 'Select all 3 visible items' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Copy 3 selected paths to clipboard' }))
+  expect(await screen.findByText(/Copied 3 paths/)).toBeVisible()
+  expect(writeText).toHaveBeenLastCalledWith('Notes.txt\nPhotos\nBudget.xlsx')
+  fireEvent.change(screen.getByRole('textbox', { name: 'Filter loaded files' }), {
+    target: { value: 'Budget' },
+  })
+  expect(screen.queryByRole('region', { name: 'File selection' })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Select items' }))
+  expect(screen.getByRole('button', { name: 'Copy 0 selected paths to clipboard' })).toBeDisabled()
 })

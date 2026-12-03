@@ -1,0 +1,96 @@
+import { PillButton } from '@usecloud/ui'
+import { useRef, useState } from 'react'
+
+export function FileSelectionBar({
+  selectedPaths,
+  visibleCount,
+  onSelectAll,
+  onClear,
+  onExit,
+  disabled,
+}: {
+  selectedPaths: readonly string[]
+  visibleCount: number
+  onSelectAll: () => void
+  onClear: () => void
+  onExit: () => void
+  disabled: boolean
+}) {
+  const [feedback, setFeedback] = useState<{ key: string; message: string }>()
+  const writeId = useRef(0)
+  const selectionKey = JSON.stringify(selectedPaths)
+  const status = feedback?.key === selectionKey ? feedback.message : ''
+
+  const count = selectedPaths.length
+  const clipboardAvailable =
+    typeof navigator !== 'undefined' &&
+    typeof navigator.clipboard !== 'undefined' &&
+    typeof navigator.clipboard.writeText === 'function'
+  const canCopy = !disabled && clipboardAvailable && count > 0
+
+  async function copyPaths() {
+    if (!canCopy) return
+    const id = ++writeId.current
+    const report = (message: string) => setFeedback({ key: selectionKey, message })
+    report('Copying paths…')
+    try {
+      await navigator.clipboard.writeText(selectedPaths.join('\n'))
+      if (writeId.current !== id) return
+      report(`Copied ${count} ${count === 1 ? 'path' : 'paths'} to the clipboard.`)
+    } catch {
+      if (writeId.current !== id) return
+      report('Copy failed. Your browser blocked clipboard access.')
+    }
+  }
+
+  return (
+    <section
+      aria-label="File selection"
+      className="flex min-w-0 shrink-0 flex-wrap items-center gap-2 border-b border-outline-variant bg-surface-container px-3 py-2"
+    >
+      <p
+        role="status"
+        className="min-w-0 basis-full text-body-small text-on-surface-variant sm:basis-auto"
+      >
+        {count} {count === 1 ? 'item' : 'items'} selected
+        {status ? ` · ${status}` : !clipboardAvailable ? ' · Clipboard unavailable' : ''}
+      </p>
+      <div className="flex min-w-0 basis-full flex-wrap items-center gap-2 sm:flex-1 sm:basis-auto sm:justify-end">
+        <PillButton
+          className="whitespace-nowrap"
+          tone="quiet"
+          disabled={disabled || count === visibleCount || visibleCount === 0}
+          onClick={onSelectAll}
+          aria-label={`Select all ${visibleCount} visible items`}
+        >
+          Select all visible
+        </PillButton>
+        <PillButton
+          className="whitespace-nowrap"
+          tone="quiet"
+          disabled={disabled || count === 0}
+          onClick={onClear}
+          aria-label="Clear selection"
+        >
+          Clear
+        </PillButton>
+        <PillButton
+          className="whitespace-nowrap"
+          disabled={!canCopy}
+          onClick={() => void copyPaths()}
+          aria-label={`Copy ${count} selected ${count === 1 ? 'path' : 'paths'} to clipboard`}
+        >
+          Copy paths
+        </PillButton>
+        <PillButton
+          className="whitespace-nowrap"
+          tone="quiet"
+          onClick={onExit}
+          aria-label="Done and clear selection"
+        >
+          Done
+        </PillButton>
+      </div>
+    </section>
+  )
+}
