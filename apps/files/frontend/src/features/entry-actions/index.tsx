@@ -11,7 +11,7 @@ import {
 import { type ReactElement, type ReactNode, useRef, useState } from 'react'
 
 import { type FileEntry, fileKeys } from '@/entities/file-entry'
-import { api, canPreviewText, contentURL } from '@/shared/api'
+import { api, canPreviewPNG, canPreviewText, contentURL } from '@/shared/api'
 
 import { FileDetailsDialog } from './FileDetailsDialog'
 import { FileOperationDialog, type Operation } from './FileOperationDialog'
@@ -29,7 +29,7 @@ export function EntryActions({
   portal: HTMLElement
   children: (menu: ReactNode) => ReactElement
 }) {
-  const [previewOpen, setPreviewOpen] = useState(false)
+  const [previewKind, setPreviewKind] = useState<'text' | 'png' | null>(null)
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [operation, setOperation] = useState<Operation | null>(null)
   const [target, setTarget] = useState('')
@@ -108,10 +108,21 @@ export function EntryActions({
             className={menuItemClass}
             onSelect={() => {
               dialogRequested.current = true
-              setPreviewOpen(true)
+              setPreviewKind('text')
             }}
           >
             Preview text
+          </Primitive.Item>
+        )}
+        {canPreviewPNG(entry) && (
+          <Primitive.Item
+            className={menuItemClass}
+            onSelect={() => {
+              dialogRequested.current = true
+              setPreviewKind('png')
+            }}
+          >
+            Preview image
           </Primitive.Item>
         )}
         <Primitive.Item
@@ -170,8 +181,9 @@ export function EntryActions({
         <ContextMenuContent onCloseAutoFocus={keepDialogFocus}>{items(true)}</ContextMenuContent>
       </ContextMenu.Root>
       <FilePreviewDialog
-        open={previewOpen}
-        onClose={() => setPreviewOpen(false)}
+        open={previewKind !== null}
+        kind={previewKind ?? 'text'}
+        onClose={() => setPreviewKind(null)}
         portal={portal}
         path={entry.path}
         name={entry.name}

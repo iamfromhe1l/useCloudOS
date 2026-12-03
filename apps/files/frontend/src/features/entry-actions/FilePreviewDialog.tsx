@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react'
 
 import { readTextPreview, TextPreviewError } from '@/shared/api'
 
+import { PNGPreviewContents } from './PNGPreviewContents'
+
 type PreviewState =
   { type: 'loading' } | { type: 'error'; message: string } | { type: 'text'; text: string }
 
@@ -72,6 +74,7 @@ export function FilePreviewDialog({
   portal,
   path,
   name,
+  kind,
   returnFocus,
 }: {
   open: boolean
@@ -79,6 +82,7 @@ export function FilePreviewDialog({
   portal: HTMLElement
   path: string
   name: string
+  kind: 'text' | 'png'
   returnFocus: () => void
 }) {
   const closeButton = useRef<HTMLButtonElement>(null)
@@ -103,7 +107,9 @@ export function FilePreviewDialog({
           }}
         >
           <div className="min-w-0">
-            <Dialog.Title className="text-title-large font-semibold">Text preview</Dialog.Title>
+            <Dialog.Title className="text-title-large font-semibold">
+              {kind === 'png' ? 'Image preview' : 'Text preview'}
+            </Dialog.Title>
             <Dialog.Description
               title={name}
               className="truncate text-body-small text-on-surface-variant"
@@ -111,7 +117,12 @@ export function FilePreviewDialog({
               {name}
             </Dialog.Description>
           </div>
-          {open && <PreviewContents key={path} path={path} />}
+          {open &&
+            (kind === 'png' ? (
+              <PNGPreviewContents key={path} path={path} name={name} />
+            ) : (
+              <PreviewContents key={path} path={path} />
+            ))}
           <div className="flex shrink-0 justify-end">
             <Dialog.Close asChild>
               <PillButton ref={closeButton} tone="quiet">
