@@ -1,9 +1,10 @@
 import { createUseCloudClient } from '@usecloud/app-sdk'
 
 import { contentURL } from './content-url'
+import { UploadRequestError } from './upload-request-error'
 
 export { contentURL } from './content-url'
-export { type PreviewImageFormat,previewImageFormat, readImagePreview } from './image-preview'
+export { type PreviewImageFormat, previewImageFormat, readImagePreview } from './image-preview'
 export { canPreviewText, readTextPreview, TextPreviewError } from './text-preview'
 export const api = createUseCloudClient('files')
 export function uploadFile(path: string, file: File, progress: (value: number) => void) {
@@ -24,11 +25,12 @@ export function uploadFile(path: string, file: File, progress: (value: number) =
       else {
         let message = 'Upload failed'
         try {
-          message = JSON.parse(xhr.responseText).error.message
+          const detail: unknown = JSON.parse(xhr.responseText).error.message
+          if (typeof detail === 'string') message = detail.slice(0, 200)
         } catch {
           /* safe fallback */
         }
-        reject(new Error(message))
+        reject(new UploadRequestError(message, xhr.status))
       }
     }
     xhr.onerror = () => reject(new Error('Upload connection failed'))
