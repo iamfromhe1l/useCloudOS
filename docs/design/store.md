@@ -30,3 +30,11 @@ Signed, verified, unsigned and revoked semantics remain server authoritative.
 Chromium visual evidence with a fixture catalog and registry:
 [desktop dark](evidence/store-discovery/desktop-dark.png) and
 [compact light](evidence/store-discovery/compact-light.png).
+
+When the installed registry refresh fails, Store keeps the last known
+Installed results and offers Retry. Returning from a catalog detail restores
+keyboard focus to its card or to search if the card is no longer present.
+
+Registry refresh error with fixture API in Chromium:
+[desktop dark](evidence/store-discovery/refresh-error-desktop-dark.png) and
+[compact light](evidence/store-discovery/refresh-error-compact-light.png).

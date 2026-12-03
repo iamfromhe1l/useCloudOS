@@ -6,6 +6,8 @@ import { parse } from 'yaml'
 
 import { assertShellGeometry, preparePage } from './helpers'
 
+const mode = process.env.USECLOUD_STORE_THEME === 'light' ? 'light' : 'dark'
+
 async function mockCatalog(page: Page) {
   const candidates = await Promise.all(
     ['containers', 'files'].map(async (id) => ({
@@ -25,7 +27,6 @@ async function mockCatalog(page: Page) {
 }
 
 test('Store filters catalog entries without losing the search on Back', async ({ page }) => {
-  const mode = process.env.USECLOUD_STORE_THEME === 'light' ? 'light' : 'dark'
   await preparePage(page, mode)
   await mockCatalog(page)
   await page.goto('/store')
@@ -40,9 +41,14 @@ test('Store filters catalog entries without losing the search on Back', async ({
   await expect(installed).toHaveAttribute('aria-pressed', 'true')
   await expect(files).toHaveCount(0)
   await search.fill('  CONTAINERS  ')
-  await containers.getByRole('button', { name: /Containers/i }).click()
+  const details = containers.getByRole('button', { name: /Containers/i })
+  await details.focus()
+  await details.press('Enter')
   await expect(page.getByText('Requested access', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'All applications' }).click()
+  const back = page.getByRole('button', { name: 'All applications' })
+  await back.focus()
+  await back.press('Enter')
+  await expect(details).toBeFocused()
   await expect(search).toHaveValue('  CONTAINERS  ')
   await expect(installed).toHaveAttribute('aria-pressed', 'true')
   await expect(containers.getByRole('link', { name: 'Open' })).toBeVisible()
@@ -65,7 +71,7 @@ test('Store filters catalog entries without losing the search on Back', async ({
 })
 
 test('Store keeps All usable while the installed registry fails and recovers', async ({ page }) => {
-  await preparePage(page, 'dark')
+  await preparePage(page, mode)
   await mockCatalog(page)
   let recover = false
   let releaseInitial: () => void = () => {}
@@ -105,4 +111,46 @@ test('Store keeps All usable while the installed registry fails and recovers', a
   ).toBeVisible()
   await expect(page.locator('[data-catalog-app="files"]')).toHaveCount(0)
   await expect(retry).toHaveCount(0)
+})
+
+test('Store keeps cached Installed cards and reports a background refresh error', async ({
+  page,
+}) => {
+  await preparePage(page, mode)
+  await mockCatalog(page)
+  let unavailable = false
+  await page.route('**/api/v1/apps', (route) =>
+    unavailable
+      ? route.fulfill({
+          status: 503,
+          json: { error: { code: 'UNAVAILABLE', message: 'Registry unavailable' } },
+        })
+      : route.fallback(),
+  )
+
+  await page.goto('/store')
+  await page.getByRole('button', { name: 'Installed', exact: true }).click()
+  const card = page.locator('[data-catalog-app="containers"]')
+  await expect(card.getByRole('link', { name: 'Open' })).toBeVisible()
+
+  unavailable = true
+  await page.clock.setFixedTime(new Date('2026-10-14T20:43:10Z'))
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
+  const retry = page.getByRole('button', { name: 'Retry installed apps' })
+  await expect(retry).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByRole('alert')).toContainText(/last known/i)
+  await expect(card).toBeVisible()
+  if (process.env.USECLOUD_STORE_EVIDENCE === '1') {
+    await page.evaluate(() => document.fonts.ready)
+    await page.screenshot({
+      path: test.info().outputPath(`store-refresh-error-${mode}.png`),
+      animations: 'disabled',
+    })
+  }
+  await expect(page.getByText('No installed applications in the catalog')).toHaveCount(0)
+
+  unavailable = false
+  await retry.click()
+  await expect(retry).toHaveCount(0)
+  await expect(card.getByRole('link', { name: 'Open' })).toBeVisible()
 })

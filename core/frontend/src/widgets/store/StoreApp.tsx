@@ -1,5 +1,5 @@
 import { DropdownMenu, MenuContent, menuItemClass } from '@usecloud/ui/overlays'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { AppWindow, useApplicationRegistry, useCatalog } from '@/entities/application'
 import { InstallApp } from '@/features/install-app'
@@ -16,6 +16,9 @@ export function StoreApp() {
   const [installedOnly, setInstalledOnly] = useState(false)
   const [selected, setSelected] = useState<string | null>(null)
   const [sideload, setSideload] = useState(false)
+  const rootRef = useRef<HTMLDivElement | null>(null)
+  const searchRef = useRef<HTMLInputElement | null>(null)
+  const restoreFocus = useRef<string | null>(null)
   const apps = catalog.data?.applications ?? []
   const installedIds = installedOnly
     ? new Set(registry.data?.applications.map((app) => app.manifest.metadata.id))
@@ -25,12 +28,29 @@ export function StoreApp() {
   const awaitingRegistry = installedOnly && !registry.data
   const showResults = !awaitingRegistry && !!catalog.data
   const detail = apps.find((a) => a.manifest.metadata.id === selected)
+  useEffect(() => {
+    if (restoreFocus.current === null) return
+    const id = restoreFocus.current
+    restoreFocus.current = null
+    const root = rootRef.current
+    if (!root) return
+    const card = Array.from(root.querySelectorAll<HTMLElement>('[data-catalog-app]')).find(
+      (el) => el.dataset.catalogApp === id,
+    )
+    const target =
+      card?.querySelector<HTMLButtonElement>('[data-catalog-details]') ?? searchRef.current
+    target?.focus()
+  }, [selected])
+  const backToCatalog = () => {
+    restoreFocus.current = selected
+    setSelected(null)
+  }
   return (
     <AppWindow appId="store">
       {detail ? (
-        <CatalogDetail candidate={detail} back={() => setSelected(null)} />
+        <CatalogDetail candidate={detail} back={backToCatalog} />
       ) : (
-        <div className="mx-auto max-w-6xl space-y-6 p-4 sm:p-8">
+        <div ref={rootRef} className="mx-auto max-w-6xl space-y-6 p-4 sm:p-8">
           <header className="flex flex-wrap items-center gap-3">
             <div className="mr-auto">
               <h2 className="text-title-large font-semibold">Discover your cloud</h2>
@@ -41,6 +61,7 @@ export function StoreApp() {
             <label className="flex min-h-11 min-w-0 items-center gap-2 rounded-full bg-surface-container-high px-4 focus-within:ring-2 focus-within:ring-primary">
               <Icon name="search" className="size-5" />
               <input
+                ref={searchRef}
                 aria-label="Search applications"
                 placeholder="Search applications"
                 value={search}
@@ -108,11 +129,18 @@ export function StoreApp() {
               <Skeleton className="h-40" />
             </div>
           )}
-          {awaitingRegistry && registry.isError && (
+          {installedOnly && registry.isError && (
             <ErrorState
-              message="Installed applications unavailable. You can still browse all apps."
+              title={
+                registry.data ? 'Could not refresh installed apps' : 'Installed apps unavailable'
+              }
+              message={
+                registry.data ? 'Showing last known results.' : 'You can still browse all apps.'
+              }
               action={
-                <PillButton onClick={() => registry.refetch()}>Retry installed apps</PillButton>
+                <PillButton disabled={registry.isFetching} onClick={() => registry.refetch()}>
+                  {registry.isFetching ? 'Retrying…' : 'Retry installed apps'}
+                </PillButton>
               }
             />
           )}

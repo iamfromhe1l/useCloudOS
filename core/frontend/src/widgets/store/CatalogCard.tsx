@@ -34,6 +34,7 @@ export function CatalogCard({
         )}
         <Identity
           onClick={showDetails}
+          data-catalog-details={showDetails ? '' : undefined}
           className="group flex w-full min-w-0 items-center gap-4 rounded-shape-medium text-left"
         >
           <AppIcon
