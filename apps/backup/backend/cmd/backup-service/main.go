@@ -576,7 +576,13 @@ func (s *service) handler() http.Handler {
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) })
 	mux.HandleFunc("GET /restore", s.restore)
 	mux.HandleFunc("POST /restore", s.restore)
+	mux.HandleFunc("GET /recovery-kit", s.recoveryKit)
 	mux.HandleFunc("GET /recovery", func(w http.ResponseWriter, r *http.Request) {
+		query, err := url.ParseQuery(r.URL.RawQuery)
+		if err != nil || len(query) > 0 && (len(query) != 1 || len(query["plan"]) != 1) {
+			http.Error(w, "Invalid recovery password request.", http.StatusBadRequest)
+			return
+		}
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		key, err := os.ReadFile(filepath.Join(s.data, "recovery"))

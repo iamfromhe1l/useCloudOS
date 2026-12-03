@@ -6,10 +6,9 @@ import { type BackupState, planRoute, request } from '@/shared/api'
 import { BackupActivity } from './BackupActivity'
 import { BackupCopyStatus } from './BackupCopyStatus'
 import { BackupRepositorySettings, repositoryCheckOutcome } from './BackupRepositorySettings'
+import { BackupRestore } from './BackupRestore'
 import { BackupRetentionSettings } from './BackupRetentionSettings'
 import { BackupScheduleSettings } from './BackupScheduleSettings'
-import { BackupTrialRestore } from './BackupTrialRestore'
-import { SnapshotBrowser } from './SnapshotBrowser'
 
 const surface = 'rounded-2xl bg-[var(--uc-surface-container)] p-4 sm:p-6'
 
@@ -165,61 +164,15 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
             </section>
           )}
           {tab === 'Restore' && (
-            <section className={surface + ' grid gap-4'}>
-              <h2 className="text-xl font-medium">Restore points</h2>
-              {!snapshots.length && <p>Run a backup to create your first restore point.</p>}
-              {snapshots.length > 0 && (
-                <label className="grid gap-2">
-                  Backup date
-                  <select
-                    className="min-w-0 rounded-xl border border-[var(--uc-outline)] bg-[var(--uc-surface)] p-3"
-                    value={selected}
-                    onChange={(event) => setSelected(event.target.value)}
-                  >
-                    <option value="">Choose a restore point</option>
-                    {snapshots.map((point) => (
-                      <option key={point.snapshot} value={point.snapshot}>
-                        {new Date(point.time).toLocaleString()}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              {selected && (
-                <div className="grid gap-3">
-                  <p>
-                    Download a copy of <strong className="break-all">{state.source}</strong> from
-                    the selected date. The source stays in place.
-                  </p>
-                  {state.sourceKind === 'directory' && !running && (
-                    <SnapshotBrowser key={selected} planId={planId} snapshot={selected} />
-                  )}
-                  {!running && (
-                    <BackupTrialRestore
-                      key={selected}
-                      planId={planId}
-                      snapshot={selected}
-                      folder={state.sourceKind === 'directory'}
-                      attempt={state.trials?.find((trial) => trial.snapshot === selected)}
-                    />
-                  )}
-                  {running ? (
-                    <p>Wait for the current operation to finish.</p>
-                  ) : (
-                    <a
-                      className="w-fit rounded-xl bg-[var(--uc-primary)] px-4 py-2 text-[var(--uc-on-primary)]"
-                      href={
-                        '/api/apps/backup/' + planRoute('restore', planId, { snapshot: selected })
-                      }
-                    >
-                      {state.sourceKind === 'directory'
-                        ? 'Download folder archive'
-                        : 'Download restored file'}
-                    </a>
-                  )}
-                </div>
-              )}
-            </section>
+            <BackupRestore
+              planId={planId}
+              state={state}
+              snapshots={snapshots}
+              running={running}
+              selected={selected}
+              setSelected={setSelected}
+              surface={surface}
+            />
           )}
           {tab === 'Activity' && <BackupActivity jobs={jobs} className={surface} />}
           {tab === 'Settings' && (
