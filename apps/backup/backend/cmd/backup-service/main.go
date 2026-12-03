@@ -48,6 +48,7 @@ type state struct {
 	Destination string          `json:"destination,omitempty"`
 	MediaID     string          `json:"mediaId,omitempty"`
 	Jobs        []job           `json:"jobs"`
+	KeepLast    int             `json:"keepLast,omitempty"`
 	Schedule    *backupSchedule `json:"schedule,omitempty"`
 }
 
@@ -535,11 +536,16 @@ func (s *service) handler() http.Handler {
 		public.MediaID = ""
 		json.NewEncoder(w).Encode(struct {
 			state
-			MediaConfigured bool   `json:"mediaConfigured"`
-			ScheduleError   string `json:"scheduleError,omitempty"`
-		}{public, s.mediaPath != "", s.scheduleError})
+			MediaConfigured  bool             `json:"mediaConfigured"`
+			ScheduleError    string           `json:"scheduleError,omitempty"`
+			RetentionPreview []retentionPoint `json:"retentionPreview"`
+		}{public, s.mediaPath != "", s.scheduleError, previewRetention(public.Jobs, public.KeepLast)})
 	})
 	mux.HandleFunc("POST /plan", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("retention") == "1" {
+			s.configureRetention(w, r)
+			return
+		}
 		if r.URL.Query().Get("schedule") == "1" {
 			s.configureSchedule(w, r, time.Now())
 			return
@@ -639,6 +645,9 @@ func (s *service) load() error {
 		f.Close()
 		if err != nil {
 			return err
+		}
+		if s.state.KeepLast < 0 || s.state.KeepLast > maxKeepLast {
+			return errors.New("invalid stored retention policy")
 		}
 		if schedule := s.state.Schedule; schedule != nil && (cadenceDuration(schedule.Cadence) == 0 || schedule.Next.IsZero() || s.state.Source == "") {
 			return errors.New("invalid stored backup schedule")
