@@ -3,6 +3,7 @@ import { createUseCloudClient } from '@usecloud/app-sdk'
 import { contentURL } from './content-url'
 
 export { contentURL } from './content-url'
+export { canPreviewPNG, readPNGPreview } from './png-preview'
 export { canPreviewText, readTextPreview, TextPreviewError } from './text-preview'
 export const api = createUseCloudClient('files')
 export function uploadFile(path: string, file: File, progress: (value: number) => void) {

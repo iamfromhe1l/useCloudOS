@@ -236,6 +236,11 @@ test('copies a regular file after a name conflict, without navigating or replaci
   ).toBeVisible()
   await nameInput.fill('Notes copy.md')
   await expect(dialog.getByRole('alert')).toHaveCount(0)
+  await expect(submit).toBeEnabled()
+  // Measure the settled control colors, not the disabled-to-enabled transition.
+  await submit.evaluate(async (button) => {
+    await Promise.allSettled(button.getAnimations().map((animation) => animation.finished))
+  })
   const axe = await new AxeBuilder({ page })
     .include('usecloud-files-v0-3-0')
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])

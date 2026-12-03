@@ -94,5 +94,11 @@ Copy file creates a new file in the same folder and never replaces an existing
 entry. The original is unchanged. Read and write access are required. The
 configured upload size limit and transfer concurrency also apply to copies.
 
-Deferred: recursive copy, media previews, Trash, bulk file operations, complex ACL
+Preview image opens supported static PNG files up to 2 MiB and 4096 pixels per
+side (at most 12 million pixels) through the same download route. Animated
+PNG, SVG, other formats and PNGs with unsupported metadata are not previewed.
+Closing the preview releases
+its browser-local image URL.
+
+Deferred: recursive copy, other media previews, Trash, bulk file operations, complex ACL
 editing and remote/S3 roots. Delete is permanent and requires confirmation.
