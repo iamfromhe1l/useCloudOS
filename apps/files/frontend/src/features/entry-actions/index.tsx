@@ -11,10 +11,11 @@ import {
 import { type ReactElement, type ReactNode, useRef, useState } from 'react'
 
 import { type FileEntry, fileKeys } from '@/entities/file-entry'
-import { api, contentURL } from '@/shared/api'
+import { api, canPreviewText, contentURL } from '@/shared/api'
 
 import { FileDetailsDialog } from './FileDetailsDialog'
 import { FileOperationDialog, type Operation } from './FileOperationDialog'
+import { FilePreviewDialog } from './FilePreviewDialog'
 export function EntryActions({
   entry,
   open,
@@ -28,6 +29,7 @@ export function EntryActions({
   portal: HTMLElement
   children: (menu: ReactNode) => ReactElement
 }) {
+  const [previewOpen, setPreviewOpen] = useState(false)
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [operation, setOperation] = useState<Operation | null>(null)
   const [target, setTarget] = useState('')
@@ -94,6 +96,17 @@ export function EntryActions({
             </a>
           </Primitive.Item>
         )}
+        {canPreviewText(entry) && (
+          <Primitive.Item
+            className={menuItemClass}
+            onSelect={() => {
+              dialogRequested.current = true
+              setPreviewOpen(true)
+            }}
+          >
+            Preview text
+          </Primitive.Item>
+        )}
         <Primitive.Item
           className={menuItemClass}
           onSelect={() => {
@@ -140,6 +153,14 @@ export function EntryActions({
         <ContextMenu.Trigger asChild>{children(dropdown)}</ContextMenu.Trigger>
         <ContextMenuContent onCloseAutoFocus={keepDialogFocus}>{items(true)}</ContextMenuContent>
       </ContextMenu.Root>
+      <FilePreviewDialog
+        open={previewOpen}
+        onClose={() => setPreviewOpen(false)}
+        portal={portal}
+        path={entry.path}
+        name={entry.name}
+        returnFocus={restoreActionFocus}
+      />
       <FileDetailsDialog
         open={detailsOpen}
         onClose={() => setDetailsOpen(false)}

@@ -1,8 +1,10 @@
 import { createUseCloudClient } from '@usecloud/app-sdk'
+
+import { contentURL } from './content-url'
+
+export { contentURL } from './content-url'
+export { canPreviewText, readTextPreview, TextPreviewError } from './text-preview'
 export const api = createUseCloudClient('files')
-export function contentURL(path: string) {
-  return '/api/apps/files/content?' + new URLSearchParams({ path })
-}
 export function uploadFile(path: string, file: File, progress: (value: number) => void) {
   const xhr = new XMLHttpRequest()
   const promise = new Promise<void>((resolve, reject) => {
