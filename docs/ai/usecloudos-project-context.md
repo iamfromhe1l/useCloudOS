@@ -485,34 +485,28 @@ after the platform boundary was exercised. See the current milestone below.
 
 ## Current milestone: Files and Backup
 
-**Files** is the independently installable shared-storage application. In
-`main`, Type sorting groups regular files by extension without changing the
-other sort modes, and malformed pagination parameters return HTTP 400 without
-changing valid or default requests. See [Files README](../../apps/files/README.md)
-and [PR #12](https://github.com/iamfromhe1l/useCloudOS/pull/12) /
-[PR #13](https://github.com/iamfromhe1l/useCloudOS/pull/13). Upload cancellation
-does not report a failure ([PR #17](https://github.com/iamfromhe1l/useCloudOS/pull/17)).
-Files also has an optional grid ([PR #18](https://github.com/iamfromhe1l/useCloudOS/pull/18))
-and page-scoped multi-selection for copying relative paths
-([PR #19](https://github.com/iamfromhe1l/useCloudOS/pull/19)).
+**Files 0.3.0** is the independently installable shared-storage application.
+Verified at `main` commit `1471eec833b009c2d694740fcacbedbf031d5a24`, it now
+queues multiple uploads ([PR #39](https://github.com/iamfromhe1l/useCloudOS/pull/39)),
+duplicates selected regular files without overwriting existing ones
+([PR #37](https://github.com/iamfromhe1l/useCloudOS/pull/37)), and downloads selected
+files as a ZIP ([PR #40](https://github.com/iamfromhe1l/useCloudOS/pull/40)). Previously
+accepted behavior remains: Type sorting groups regular files by extension,
+malformed pagination returns HTTP 400, upload cancellation is not reported as
+failure, an optional grid exists, and page-scoped multi-selection can copy
+relative paths. See [Files README](../../apps/files/README.md). Files 0.4
+drag-and-drop and Store catalogue discovery exist only as branch work awaiting
+reviews; do not treat them as ready.
 
-**Backup 0.7.0** is an independently installable native application. The current
-release can back up files and folders with Restic, use a configured local disk,
-show multiple separate plans, and recover a complete archive or an individual
-file. It checks free space, supports opt-in schedules per plan, and previews
-which recovery points a retention policy would keep. The last successful point
-is protected in the preview. Saving a retention policy does not run cleanup.
-See [Backup README](../../apps/backup/README.md) and
-[PR #14](https://github.com/iamfromhe1l/useCloudOS/pull/14).
-
-Store installation and retention preview were exercised on isolated Debian 13
-with systemd; an existing recovery point remained downloadable after the
-policy changed. That check did not qualify physical USB devices.
-
-Proceed with small, separately reviewed Backup V1 slices: scheduled failure
-notifications, clearer progress, and explicit, guarded retention enforcement.
-Treat destructive cleanup as separate from the current preview. Do not mix
-these changes with Files improvements; test each against the current main.
+**Backup 0.15.0** was accepted via
+[PR #41](https://github.com/iamfromhe1l/useCloudOS/pull/41). It adds a
+selected-snapshot offline recovery kit with a separate password export;
+existing plans and snapshots remain, with no cleanup or data format migration.
+Retention preview does not delete recovery points.
+The 0.14 to 0.15 update was verified through the Store on Debian 13.8 with
+systemd and developer trust: offline Restic file/folder recovery worked and a
+repeated run did not overwrite. Physical external disk and production
+signature were not tested. See [Backup README](../../apps/backup/README.md).
 
 ## GitHub repository
 
