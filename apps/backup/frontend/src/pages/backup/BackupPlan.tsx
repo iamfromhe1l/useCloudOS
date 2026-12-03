@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react'
 
 import { type BackupState, planRoute, request } from '@/shared/api'
 
+import { BackupActivity } from './BackupActivity'
+import { BackupScheduleSettings } from './BackupScheduleSettings'
 import { SnapshotBrowser } from './SnapshotBrowser'
 
 const surface = 'rounded-2xl bg-[var(--uc-surface-container)] p-4 sm:p-6'
@@ -37,14 +39,16 @@ export function BackupPlan({ planId }: { planId: string }) {
     }
   }, [planId])
 
-  async function act(route: string, body: Record<string, string> = {}) {
+  async function act(route: string, body: Record<string, string> = {}, parameters = {}) {
     setPending(route)
     setError('')
     try {
-      await request(planRoute(route, planId), body)
+      await request(planRoute(route, planId, parameters), body)
       setState(await request<BackupState>(planRoute('state', planId)))
+      return true
     } catch (failure) {
       setError((failure as Error).message)
+      return false
     } finally {
       setPending('')
     }
@@ -69,9 +73,16 @@ export function BackupPlan({ planId }: { planId: string }) {
           {error}
         </p>
       )}
-      {jobs[0]?.status === 'failed' && jobs[0].error && (
-        <p role="alert" className="text-error first-letter:uppercase">
-          {jobs[0].error}
+      {(jobs[0]?.status === 'failed' || jobs[0]?.status === 'skipped') &&
+        jobs[0].error &&
+        tab !== 'Activity' && (
+          <p role="alert" className="text-error first-letter:uppercase">
+            {jobs[0].error}
+          </p>
+        )}
+      {state?.scheduleError && (
+        <p role="alert" className="text-error">
+          {state.scheduleError}
         </p>
       )}
       {state?.source && (
@@ -188,28 +199,13 @@ export function BackupPlan({ planId }: { planId: string }) {
               )}
             </section>
           )}
-          {tab === 'Activity' && (
-            <section className={surface + ' grid gap-4'}>
-              <h2 className="text-xl font-medium">Activity</h2>
-              {jobs.length === 0 && <p>Operations will appear here after you run them.</p>}
-              <ul className="divide-y divide-[var(--uc-outline-variant)]">
-                {jobs.map((job) => (
-                  <li className="flex flex-wrap justify-between gap-2 py-3" key={job.time}>
-                    <span>
-                      {job.kind === 'backup' ? 'Backup' : 'Integrity check'} ·{' '}
-                      {new Date(job.time).toLocaleString()}
-                    </span>
-                    <span className="capitalize">{job.status}</span>
-                  </li>
-                ))}
-              </ul>
-              {jobs[0]?.status === 'failed' && !jobs[0].error && (
-                <p role="status" className="text-[var(--uc-error)]">
-                  Check that the source is available and the repository has free space before
-                  retrying.
-                </p>
-              )}
-            </section>
+          {tab === 'Activity' && <BackupActivity jobs={jobs} className={surface} />}
+          {tab === 'Settings' && (
+            <BackupScheduleSettings
+              schedule={state.schedule}
+              pending={Boolean(pending)}
+              save={(cadence) => act('plan', { cadence }, { schedule: '1' })}
+            />
           )}
           {tab === 'Settings' && (
             <section className={surface + ' grid gap-4'}>

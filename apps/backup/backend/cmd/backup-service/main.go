@@ -33,20 +33,22 @@ const maxSource = 1 << 30
 const directorySource = "directory"
 
 type job struct {
-	Kind     string    `json:"kind"`
-	Status   string    `json:"status"`
-	Time     time.Time `json:"time"`
-	Snapshot string    `json:"snapshot,omitempty"`
-	Error    string    `json:"error,omitempty"`
+	Kind      string    `json:"kind"`
+	Status    string    `json:"status"`
+	Time      time.Time `json:"time"`
+	Snapshot  string    `json:"snapshot,omitempty"`
+	Error     string    `json:"error,omitempty"`
+	Scheduled bool      `json:"scheduled,omitempty"`
 }
 
 type state struct {
-	Name        string `json:"name,omitempty"`
-	Source      string `json:"source"`
-	SourceKind  string `json:"sourceKind,omitempty"`
-	Destination string `json:"destination,omitempty"`
-	MediaID     string `json:"mediaId,omitempty"`
-	Jobs        []job  `json:"jobs"`
+	Name        string          `json:"name,omitempty"`
+	Source      string          `json:"source"`
+	SourceKind  string          `json:"sourceKind,omitempty"`
+	Destination string          `json:"destination,omitempty"`
+	MediaID     string          `json:"mediaId,omitempty"`
+	Jobs        []job           `json:"jobs"`
+	Schedule    *backupSchedule `json:"schedule,omitempty"`
 }
 
 type service struct {
@@ -57,6 +59,7 @@ type service struct {
 	cancel                        context.CancelFunc
 	limits                        *operationLimits
 	lifetime                      context.Context
+	scheduleError                 string
 }
 
 func (s *service) openSource(name, kind string) (*os.File, error) {
@@ -284,14 +287,21 @@ func (b *boundedInput) Read(p []byte) (int, error) {
 }
 
 func (s *service) start(kind string) error {
+	return s.startJob(kind, time.Now().UTC(), nil)
+}
+
+func (s *service) startJob(kind string, now time.Time, schedule *backupSchedule) error {
 	if s.state.Source == "" {
 		return errors.New("save a backup plan first")
 	}
 	if !s.limits.repository.acquire() {
-		return errors.New("a backup operation is already running")
+		return errRepositoryBusy
 	}
 	next := s.state
-	next.Jobs = append([]job{{Kind: kind, Status: "running", Time: time.Now().UTC()}}, next.Jobs...)
+	if schedule != nil {
+		next.Schedule = schedule
+	}
+	next.Jobs = append([]job{{Kind: kind, Status: "running", Time: now, Scheduled: schedule != nil}}, next.Jobs...)
 	if err := s.save(next); err != nil {
 		s.limits.repository.release()
 		if isCapacityError(err) {
@@ -343,6 +353,8 @@ func (s *service) start(kind string) error {
 			j.Status = "failed"
 			if errors.Is(err, errMediaUnavailable) || errors.Is(err, errStagingSpace) || errors.Is(err, errRepositorySpace) {
 				j.Error = err.Error()
+			} else if j.Scheduled {
+				j.Error = "Scheduled backup failed. Check the source and destination, then retry manually."
 			}
 		}
 		if err := s.save(next); err != nil {
@@ -523,10 +535,15 @@ func (s *service) handler() http.Handler {
 		public.MediaID = ""
 		json.NewEncoder(w).Encode(struct {
 			state
-			MediaConfigured bool `json:"mediaConfigured"`
-		}{public, s.mediaPath != ""})
+			MediaConfigured bool   `json:"mediaConfigured"`
+			ScheduleError   string `json:"scheduleError,omitempty"`
+		}{public, s.mediaPath != "", s.scheduleError})
 	})
 	mux.HandleFunc("POST /plan", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("schedule") == "1" {
+			s.configureSchedule(w, r, time.Now())
+			return
+		}
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		if s.configure(w, r) {
@@ -623,6 +640,9 @@ func (s *service) load() error {
 		if err != nil {
 			return err
 		}
+		if schedule := s.state.Schedule; schedule != nil && (cadenceDuration(schedule.Cadence) == 0 || schedule.Next.IsZero() || s.state.Source == "") {
+			return errors.New("invalid stored backup schedule")
+		}
 		if s.state.Destination == "media" && s.state.MediaID == "" {
 			return errors.New("configured backup drive repository is missing from plan state")
 		}
@@ -673,6 +693,9 @@ func run(ctx context.Context) error {
 	}
 	server := &http.Server{Handler: plans.handler(), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second, BaseContext: func(net.Listener) context.Context { return ctx }}
 	done := make(chan error, 1)
+	scheduleCtx, stopSchedules := context.WithCancel(ctx)
+	defer stopSchedules()
+	go plans.runSchedules(scheduleCtx)
 	go func() { done <- server.Serve(listener) }()
 	select {
 	case err := <-done:

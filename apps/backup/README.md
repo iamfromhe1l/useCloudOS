@@ -1,6 +1,6 @@
 # Backup
 
-Backup is an independently packaged native app. Each manual plan protects a file or folder
+Backup is an independently packaged native app. Each plan protects a file or folder
 from shared storage and keeps encrypted versions in a local restic repository.
 Recovery downloads a historical file or a TAR archive of the selected folder.
 
@@ -24,7 +24,7 @@ mkdir -p "$staging/frontend" "$staging/backend" artifacts
 cp apps/backup/manifest/manifest.yaml "$staging/manifest.yaml"
 cp -R apps/backup/frontend/dist/. "$staging/frontend/"
 GOOS=linux go build -o "$staging/backend/backup-service" ./apps/backup/backend/cmd/backup-service
-go run ./core/backend/cmd/usecloud app pack "$staging" artifacts/backup-0.5.0.usecloud
+go run ./core/backend/cmd/usecloud app pack "$staging" artifacts/backup-0.6.0.usecloud
 ```
 
 Install through Store → Install from file under the platform trust policy.
@@ -64,6 +64,24 @@ restic -r /path/to/repository --password-file /path/to/backup-recovery.txt snaps
 restic -r /path/to/repository --password-file /path/to/backup-recovery.txt dump SNAPSHOT /protected-file > recovered-file
 restic -r /path/to/repository --password-file /path/to/backup-recovery.txt dump SNAPSHOT /protected-directory.tar > recovered-folder.tar
 ```
+
+## Schedule a plan
+
+In **Settings**, choose **Every 6 hours**, **Every 12 hours**, **Daily** or
+**Weekly** for the selected plan and save. New and upgraded plans start in
+**Manual only**. The interval begins when you save a new cadence, and runs in
+elapsed hours (24 hours for Daily, 168 for Weekly). The app shows the next time
+in your browser's local time. Manual backups leave the schedule in place.
+Switching to **Manual only** clears future runs and lets active work finish.
+
+Backup checks due plans while its service is running. A due plan waits while
+another operation uses the shared repository operation slot. Once a due time
+is a full interval old, Backup records a skipped run in **Activity** and resumes
+at the next future boundary. Several expired intervals produce a single skip
+record. Backup saves the next due time with the running job before copying,
+so a service restart marks the job interrupted and does not retry that
+same scheduled run. Use **Back up now** to retry sooner. Scheduled backups use
+the same source, destination and capacity checks as manual backups.
 
 ## Configure a dedicated backup drive
 
@@ -121,10 +139,10 @@ restore point, and a failed restore preparation does not send a partial file.
 Backup and integrity operations run independently of browser requests and
 serialize with restore preparation across all plans. One prepared restore
 may download concurrently with a backup. The app supports up to 32 fixed
-manual plans. Interrupted background jobs are reconciled
+plans. Interrupted background jobs are reconciled
 on restart.
 
-Plan editing or deletion, multi-file selection, scheduling, retention,
+Plan editing or deletion, multi-file selection, retention,
 notifications and quantitative progress are deferred. The app does not manage mounts, partition disks, or discover devices.
 
 Run the engine integration test using a verified restic binary:
@@ -287,3 +305,37 @@ to leave 128 KiB available, then run the same spec with
 `USECLOUD_BACKUP_SPACE_CASE=restore`. To check recovery, remove only the
 test filler and run the spec with `USECLOUD_BACKUP_SPACE_CASE=recovered` and
 `USECLOUD_BACKUP_FIXTURE_SHA256` set to the source fixture's SHA-256.
+
+## Schedule integration test
+
+Use a fresh disposable Debian/systemd VM with Core and Restic as described
+above. In its shared storage, create both fixtures:
+
+```sh
+printf '%s' 'Scheduled backup fixture' > /data/shared/scheduled.txt
+printf '%s' 'Manual backup fixture' > /data/shared/manual.txt
+chmod 0644 /data/shared/scheduled.txt /data/shared/manual.txt
+```
+
+Set the disposable owner password as above, then run the setup phase:
+
+```sh
+export VITE_API_PROXY_TARGET=http://127.0.0.1:18080
+export USECLOUD_BACKUP_PACKAGE="$PWD/artifacts/backup-0.6.0.usecloud"
+USECLOUD_BACKUP_SCHEDULE_CASE=setup \
+  npm run visual:test -w @usecloud/core-frontend -- --project=desktop backup-schedule.spec.ts
+```
+
+The setup phase installs Backup through Store, saves a six-hour schedule and
+runs a second plan manually. Advance **only the isolated guest's clock** by
+six hours shortly after setup, then run the verification phase:
+
+```sh
+USECLOUD_BACKUP_SCHEDULE_CASE=due \
+  npm run visual:test -w @usecloud/core-frontend -- --project=desktop backup-schedule.spec.ts
+```
+
+It checks for exactly one scheduled success, compares the restored bytes, and
+checks that the second plan still has only its manual backup. Restart
+`usecloud-app-backup` in the VM and repeat the verification phase to check
+that the completed interval is not repeated.
