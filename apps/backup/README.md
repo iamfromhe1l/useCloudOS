@@ -24,7 +24,7 @@ mkdir -p "$staging/frontend" "$staging/backend" artifacts
 cp apps/backup/manifest/manifest.yaml "$staging/manifest.yaml"
 cp -R apps/backup/frontend/dist/. "$staging/frontend/"
 GOOS=linux go build -o "$staging/backend/backup-service" ./apps/backup/backend/cmd/backup-service
-go run ./core/backend/cmd/usecloud app pack "$staging" artifacts/backup-0.10.0.usecloud
+go run ./core/backend/cmd/usecloud app pack "$staging" artifacts/backup-0.11.0.usecloud
 ```
 
 Install through Store → Install from file under the platform trust policy.
@@ -67,6 +67,16 @@ restic -r /path/to/repository --password-file /path/to/backup-recovery.txt snaps
 restic -r /path/to/repository --password-file /path/to/backup-recovery.txt dump SNAPSHOT /protected-file > recovered-file
 restic -r /path/to/repository --password-file /path/to/backup-recovery.txt dump SNAPSHOT /protected-directory.tar > recovered-folder.tar
 ```
+
+## Run a trial restore
+
+In **Restore**, choose a single-file restore point and select **Run trial
+restore**. Backup checks that the snapshot contains the expected regular file,
+stages it within the existing restore limits, matches the stored size, and
+reads the staged file to the end. The result reports the bytes read. The
+temporary file is discarded and the source and repository are unchanged.
+The check applies to this server. Folder archives use the existing browse
+and download actions.
 
 ## Schedule a plan
 
@@ -462,3 +472,23 @@ The first phase installs through Store, checks a repository and creates a
 second plan. The second confirms the original result is still visible and
 the second plan remains unchecked. Set `USECLOUD_BACKUP_SCREENSHOTS` to save
 both views.
+
+## Trial restore integration test
+
+In a fresh disposable Debian/systemd VM with Core and Restic, create the
+following fixture in shared storage:
+
+```sh
+printf '%s' 'Trial fixture' > /data/shared/trial.txt
+chmod 0644 /data/shared/trial.txt
+```
+
+Build the current package and run the Store and Restore scenario:
+
+```sh
+VITE_API_PROXY_TARGET=http://127.0.0.1:18080 \
+  USECLOUD_BACKUP_PACKAGE="$PWD/artifacts/backup-0.11.0.usecloud" \
+  npm run visual:test -w @usecloud/core-frontend -- --project=desktop --reporter=list backup-trial-restore.spec.ts
+```
+
+Set `USECLOUD_BACKUP_SCREENSHOTS` to capture the results in both layouts.
