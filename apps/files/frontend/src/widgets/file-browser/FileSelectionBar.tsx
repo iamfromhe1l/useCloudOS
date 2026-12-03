@@ -1,8 +1,9 @@
 import { PillButton } from '@usecloud/ui'
-import { useRef, useState } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 
 export function FileSelectionBar({
   selectedPaths,
+  duplicateFiles,
   visibleCount,
   onSelectAll,
   onClear,
@@ -10,6 +11,7 @@ export function FileSelectionBar({
   disabled,
 }: {
   selectedPaths: readonly string[]
+  duplicateFiles: ReactNode
   visibleCount: number
   onSelectAll: () => void
   onClear: () => void
@@ -82,6 +84,7 @@ export function FileSelectionBar({
         >
           Copy paths
         </PillButton>
+        {duplicateFiles}
         <PillButton
           className="whitespace-nowrap"
           tone="quiet"
