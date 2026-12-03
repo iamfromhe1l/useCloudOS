@@ -67,8 +67,8 @@ The guide lists the snapshot ID, backup start time and stored format. Keep
 a complete copy of the plan’s repository and export its recovery password
 separately from **Settings**. Keep those materials private.
 
-Before copying, wait for the selected plan's current backup to finish and
-pause its schedule. Do not start a manual backup or maintenance operation
+Before copying, pause the selected plan's schedule, then wait for its active
+backup or maintenance operation to finish. Do not start a manual backup or maintenance operation
 against that repository until the copy is complete. Copy the complete
 repository directory rather than just its snapshot files.
 

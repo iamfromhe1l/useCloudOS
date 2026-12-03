@@ -32,7 +32,9 @@ and packages.
 ## Repeat the 0.14.0 to 0.15.0 Store check
 
 Build Backup 0.14.0 from `662bd8b27f3c0aae2951b8459a0a5c6ce8079bff`
-and Backup 0.15.0 from `6405958ef73d1529dbabfceb656d65423974952b`.
+and Backup 0.15.0 from the candidate under test. The candidate must include the
+separate recovery-kit route introduced in
+`a1d988c8251bb457dfe98c5e3a695c1e368042cb`. Record the exact tested commit.
 In the clean test guest, prepare the shared storage fixtures:
 
 ```sh
