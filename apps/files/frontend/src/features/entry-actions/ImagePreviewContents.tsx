@@ -1,11 +1,19 @@
 import { ErrorState, Spinner } from '@usecloud/ui'
 import { useEffect, useState } from 'react'
 
-import { readPNGPreview } from '@/shared/api'
+import { type PreviewImageFormat,readImagePreview } from '@/shared/api'
 
 type ImageState = { type: 'loading' } | { type: 'error' } | { type: 'ready'; url: string }
 
-export function PNGPreviewContents({ name, path }: { name: string; path: string }) {
+export function ImagePreviewContents({
+  name,
+  path,
+  format,
+}: {
+  name: string
+  path: string
+  format: PreviewImageFormat
+}) {
   const [state, setState] = useState<ImageState>({ type: 'loading' })
   useEffect(() => {
     const controller = new AbortController()
@@ -14,7 +22,7 @@ export function PNGPreviewContents({ name, path }: { name: string; path: string 
       controller.abort()
       setState({ type: 'error' })
     }, 10_000)
-    void readPNGPreview(path, controller.signal)
+    void readImagePreview(path, format, controller.signal)
       .then((image) => {
         if (controller.signal.aborted) return
         url = URL.createObjectURL(image)
@@ -29,7 +37,7 @@ export function PNGPreviewContents({ name, path }: { name: string; path: string 
       controller.abort()
       if (url) URL.revokeObjectURL(url)
     }
-  }, [path])
+  }, [path, format])
   if (state.type === 'loading')
     return (
       <p role="status" className="flex items-center gap-2 text-body-small">
@@ -41,7 +49,7 @@ export function PNGPreviewContents({ name, path }: { name: string; path: string 
     return (
       <ErrorState
         title="Unable to preview image"
-        message="This file could not be displayed as a supported static PNG."
+        message="This file could not be displayed as a supported PNG or JPEG."
       />
     )
   return (

@@ -2,9 +2,9 @@ import { ErrorState, PillButton, Spinner } from '@usecloud/ui'
 import { Dialog } from '@usecloud/ui/overlays'
 import { useEffect, useRef, useState } from 'react'
 
-import { readTextPreview, TextPreviewError } from '@/shared/api'
+import { type PreviewImageFormat,readTextPreview, TextPreviewError } from '@/shared/api'
 
-import { PNGPreviewContents } from './PNGPreviewContents'
+import { ImagePreviewContents } from './ImagePreviewContents'
 
 type PreviewState =
   { type: 'loading' } | { type: 'error'; message: string } | { type: 'text'; text: string }
@@ -82,7 +82,7 @@ export function FilePreviewDialog({
   portal: HTMLElement
   path: string
   name: string
-  kind: 'text' | 'png'
+  kind: 'text' | PreviewImageFormat
   returnFocus: () => void
 }) {
   const closeButton = useRef<HTMLButtonElement>(null)
@@ -108,7 +108,7 @@ export function FilePreviewDialog({
         >
           <div className="min-w-0">
             <Dialog.Title className="text-title-large font-semibold">
-              {kind === 'png' ? 'Image preview' : 'Text preview'}
+              {kind !== 'text' ? 'Image preview' : 'Text preview'}
             </Dialog.Title>
             <Dialog.Description
               title={name}
@@ -118,8 +118,8 @@ export function FilePreviewDialog({
             </Dialog.Description>
           </div>
           {open &&
-            (kind === 'png' ? (
-              <PNGPreviewContents key={path} path={path} name={name} />
+            (kind !== 'text' ? (
+              <ImagePreviewContents key={path} path={path} name={name} format={kind} />
             ) : (
               <PreviewContents key={path} path={path} />
             ))}
