@@ -63,8 +63,23 @@ func (s *Service) Handler() http.Handler {
 	})
 	mux.HandleFunc("GET /entries", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
-		offset, _ := strconv.Atoi(q.Get("offset"))
-		limit, _ := strconv.Atoi(q.Get("limit"))
+		var offset, limit int
+		if raw := q.Get("offset"); raw != "" {
+			v, err := strconv.Atoi(raw)
+			if err != nil {
+				failure(w, ErrPath)
+				return
+			}
+			offset = v
+		}
+		if raw := q.Get("limit"); raw != "" {
+			v, err := strconv.Atoi(raw)
+			if err != nil {
+				failure(w, ErrPath)
+				return
+			}
+			limit = v
+		}
 		if offset < 0 || offset > 1000000 || limit < 0 {
 			failure(w, ErrPath)
 			return
