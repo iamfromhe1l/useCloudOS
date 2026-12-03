@@ -47,7 +47,7 @@ lists page incrementally. Search matches names in the current folder across ever
 without scanning subfolders. It is case-insensitive, uses plain text, and honours
 Show hidden files and the current sort. Uploads accept up to 20 selected files,
 one at a time, with per-file progress, results and cancellation. Existing files
-are never replaced. Entry menus and dialogs use Radix with keyboard focus and
+are never replaced. On supported browsers, drop regular files into the open\nfolder to use the same upload queue. Folder drops and drops without write access\nare not accepted. The Upload files button remains available as a fallback. Entry menus and dialogs use Radix with keyboard focus and
 touch-friendly controls.
 List and grid layouts support selecting visible entries and copying selected paths
 relative to shared storage, without write permission or changes to files.

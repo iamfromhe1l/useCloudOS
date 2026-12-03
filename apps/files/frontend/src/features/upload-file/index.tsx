@@ -2,13 +2,15 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useAppContext } from '@usecloud/app-sdk/react'
 import { ErrorState, Icon, PillButton, Progress } from '@usecloud/ui'
 import { Dialog } from '@usecloud/ui/overlays'
-import { useEffect, useRef, useState } from 'react'
+import { type RefObject, useEffect, useRef, useState } from 'react'
 
 import { fileKeys } from '@/entities/file-entry'
 import { uploadFile } from '@/shared/api'
 import { UploadRequestError } from '@/shared/api/upload-request-error'
 
+import { FileDropOverlay } from './FileDropOverlay'
 import { MAX_UPLOAD_SELECTION, planUploads } from './upload-plan'
+import { useFileDrop } from './use-file-drop'
 
 type Report = {
   name: string
@@ -26,11 +28,13 @@ export function UploadFile({
   disabled,
   max,
   portal,
+  dropTarget,
 }: {
   path: string
   disabled: boolean
   max: number
   portal: HTMLElement
+  dropTarget?: RefObject<HTMLDivElement | null>
 }) {
   const input = useRef<HTMLInputElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -42,6 +46,14 @@ export function UploadFile({
   const [error, setError] = useState('')
   const client = useQueryClient()
   const host = useAppContext()
+  const hovering = useFileDrop(
+    dropTarget,
+    disabled || reports.length > 0,
+    (files) => {
+      void select(files)
+    },
+    setError,
+  )
 
   useEffect(
     () => () => {
@@ -138,6 +150,7 @@ export function UploadFile({
 
   return (
     <div className="min-w-0 space-y-2">
+      {hovering && <FileDropOverlay />}
       <input
         ref={input}
         type="file"
