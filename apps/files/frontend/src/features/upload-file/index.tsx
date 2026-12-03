@@ -1,85 +1,236 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useAppContext } from '@usecloud/app-sdk/react'
 import { ErrorState, Icon, PillButton, Progress } from '@usecloud/ui'
+import { Dialog } from '@usecloud/ui/overlays'
 import { useEffect, useRef, useState } from 'react'
 
 import { fileKeys } from '@/entities/file-entry'
 import { uploadFile } from '@/shared/api'
+import { UploadRequestError } from '@/shared/api/upload-request-error'
+
+import { MAX_UPLOAD_SELECTION, planUploads } from './upload-plan'
+
+type Report = {
+  name: string
+  state: 'ready' | 'active' | 'uploaded' | 'stopped' | 'error'
+  detail: string
+}
+type Batch = {
+  stop: boolean
+  unmounted: boolean
+  cancel?: () => void
+}
+
 export function UploadFile({
   path,
   disabled,
   max,
+  portal,
 }: {
   path: string
   disabled: boolean
   max: number
+  portal: HTMLElement
 }) {
   const input = useRef<HTMLInputElement>(null)
-  const active = useRef<ReturnType<typeof uploadFile> | null>(null)
-  const [state, setState] = useState<{ name: string; percent: number } | null>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const close = useRef<HTMLButtonElement>(null)
+  const batch = useRef<Batch | null>(null)
+  const [reports, setReports] = useState<Report[]>([])
+  const [running, setRunning] = useState(false)
+  const [progress, setProgress] = useState<{ index: number; percent: number }>()
   const [error, setError] = useState('')
   const client = useQueryClient()
   const host = useAppContext()
-  useEffect(() => () => active.current?.cancel(), [])
-  async function select(file: File) {
+
+  useEffect(
+    () => () => {
+      if (!batch.current) return
+      batch.current.unmounted = true
+      batch.current.stop = true
+      batch.current.cancel?.()
+    },
+    [],
+  )
+  useEffect(() => {
+    if (!disabled || !batch.current) return
+    batch.current.stop = true
+    batch.current.cancel?.()
+  }, [disabled])
+  useEffect(() => {
+    if (!running && reports.length) close.current?.focus()
+  }, [running, reports.length])
+
+  async function select(files: File[]) {
+    if (disabled || batch.current || !files.length) return
     setError('')
-    if (file.size > max) {
-      setError('This file exceeds the server upload limit.')
+    if (files.length > MAX_UPLOAD_SELECTION) {
+      setError('Select up to 20 files at a time.')
       return
     }
-    setState({ name: file.name, percent: 0 })
-    const task = uploadFile([path, file.name].filter(Boolean).join('/'), file, (percent) =>
-      setState({ name: file.name, percent }),
+    const items = planUploads(files, path, max)
+    const run: Batch = { stop: false, unmounted: false }
+    batch.current = run
+    setRunning(true)
+    setReports(
+      items.map(({ file, error: detail }) => ({
+        name: file.name,
+        state: detail ? 'error' : 'ready',
+        detail: detail ?? 'Not started',
+      })),
     )
-    active.current = task
+    let transferFailed = false
+    const update = (index: number, state: Report['state'], detail: string) => {
+      if (!run.unmounted)
+        setReports((current) =>
+          current.map((item, i) => (i === index ? { ...item, state, detail } : item)),
+        )
+    }
+
     try {
-      await task.promise
-      await client.invalidateQueries({ queryKey: fileKeys.all })
-    } catch (e) {
-      if (e instanceof DOMException && e.name === 'AbortError') return
-      setError(e instanceof Error ? e.message : 'Upload failed')
-      if (host.permissions.includes('notifications.send'))
-        void host.notifications
-          .push('A Files upload did not complete. Check Files for details.')
-          .catch(() => {})
+      for (const [index, item] of items.entries()) {
+        if (run.stop) break
+        if (item.error) continue
+        update(index, 'active', 'Uploading')
+        setProgress({ index, percent: 0 })
+        try {
+          const task = uploadFile(item.path, item.file, (percent) => {
+            if (!run.stop && !run.unmounted) setProgress({ index, percent })
+          })
+          run.cancel = task.cancel
+          await task.promise
+          update(index, 'uploaded', 'Uploaded')
+        } catch (reason) {
+          if (reason instanceof DOMException && reason.name === 'AbortError') {
+            update(index, 'stopped', 'Cancelled in browser. Check the folder before trying again.')
+            break
+          }
+          transferFailed = true
+          if (reason instanceof UploadRequestError && reason.status > 0 && reason.status < 500) {
+            update(index, 'error', reason.message)
+            if (reason.status === 409 || reason.status === 413) continue
+          } else {
+            update(
+              index,
+              'error',
+              'Upload outcome could not be confirmed. Check the folder before trying again.',
+            )
+          }
+          break
+        } finally {
+          run.cancel = undefined
+          if (!run.unmounted) setProgress(undefined)
+        }
+      }
     } finally {
-      active.current = null
-      setState(null)
+      batch.current = null
+      if (!run.unmounted) {
+        setRunning(false)
+        if (transferFailed && host.permissions.includes('notifications.send')) {
+          void host.notifications
+            .push('A Files upload did not complete. Check Files for details.')
+            .catch(() => {})
+        }
+      }
+      void client.invalidateQueries({ queryKey: fileKeys.all })
     }
   }
+
   return (
     <div className="min-w-0 space-y-2">
       <input
         ref={input}
         type="file"
-        aria-label="Choose file to upload"
+        multiple
+        aria-label="Choose files to upload"
+        tabIndex={-1}
         className="sr-only"
-        onChange={(e) => {
-          const file = e.target.files?.[0]
-          if (file) void select(file)
-          e.target.value = ''
+        disabled={disabled || running}
+        onChange={(event) => {
+          const files = Array.from(event.target.files ?? [])
+          event.target.value = ''
+          void select(files)
         }}
       />
       <PillButton
+        ref={trigger}
         tone="primary"
         icon={<Icon name="upload" className="size-5" />}
-        disabled={disabled || !!state}
-        onClick={() => input.current?.click()}
+        disabled={disabled}
+        aria-disabled={running || undefined}
+        onClick={() => {
+          if (!running) input.current?.click()
+        }}
       >
-        Upload file
+        Upload files
       </PillButton>
-      {state && (
-        <div role="status" className="space-y-2">
-          <p className="truncate text-body-small" title={state.name}>
-            {state.name} · {state.percent}%
-          </p>
-          <Progress label={'Uploading ' + state.name} value={state.percent} />
-          <PillButton tone="quiet" onClick={() => active.current?.cancel()}>
-            Cancel upload
-          </PillButton>
-        </div>
-      )}
       {error && <ErrorState message={error} />}
+      <Dialog.Root
+        open={reports.length > 0}
+        onOpenChange={(open) => {
+          if (!open && !batch.current) setReports([])
+        }}
+      >
+        <Dialog.Portal container={portal}>
+          <Dialog.Overlay className="fixed inset-0 z-90 bg-scrim/60" />
+          <Dialog.Content
+            className="fixed top-1/2 left-1/2 z-100 flex max-h-[85dvh] w-[min(90vw,540px)] -translate-x-1/2 -translate-y-1/2 flex-col gap-3 rounded-shape-extra-large border border-outline-variant bg-surface-container-high p-5 text-on-surface"
+            onOpenAutoFocus={(event) => {
+              event.preventDefault()
+              close.current?.focus()
+            }}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault()
+              trigger.current?.focus()
+            }}
+          >
+            <Dialog.Title className="text-title-large">Upload files</Dialog.Title>
+            <Dialog.Description className="text-body-medium text-on-surface-variant">
+              Files upload one at a time. Existing files are not replaced.
+            </Dialog.Description>
+            <p role="status" className="text-body-small">
+              {reports.filter(({ state }) => state === 'uploaded').length} of {reports.length}{' '}
+              uploaded
+            </p>
+            <ul
+              aria-label="Upload results"
+              className="min-h-0 divide-y divide-outline-variant overflow-auto"
+            >
+              {reports.map(({ name, detail }, index) => (
+                <li key={index} className="space-y-1 py-2 text-body-small wrap-anywhere">
+                  <p>{name}</p>
+                  <p className="text-on-surface-variant">{detail}</p>
+                  {progress?.index === index && (
+                    <Progress label={'Uploading ' + name} value={progress.percent} />
+                  )}
+                </li>
+              ))}
+            </ul>
+            <div className="flex justify-end">
+              {running ? (
+                <PillButton
+                  ref={close}
+                  tone="quiet"
+                  onClick={() => {
+                    const active = batch.current
+                    if (!active || active.stop) return
+                    active.stop = true
+                    active.cancel?.()
+                  }}
+                >
+                  Cancel upload
+                </PillButton>
+              ) : (
+                <Dialog.Close asChild>
+                  <PillButton ref={close} tone="quiet">
+                    Close
+                  </PillButton>
+                </Dialog.Close>
+              )}
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
     </div>
   )
 }

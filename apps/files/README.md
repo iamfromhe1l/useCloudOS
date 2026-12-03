@@ -45,8 +45,10 @@ Build/pack/sign/install are the ordinary platform contracts. The local signing
 key is private and not committed. Core initial JS never includes Files. Directory
 lists page incrementally. Search matches names in the current folder across every page,
 without scanning subfolders. It is case-insensitive, uses plain text, and honours
-Show hidden files and the current sort. Uploads report throttled progress and support cancel;
-entry menus and dialogs use Radix, with keyboard/focus and touch-friendly controls.
+Show hidden files and the current sort. Uploads accept up to 20 selected files,
+one at a time, with per-file progress, results and cancellation. Existing files
+are never replaced. Entry menus and dialogs use Radix with keyboard focus and
+touch-friendly controls.
 List and grid layouts support selecting visible entries and copying selected paths
 relative to shared storage, without write permission or changes to files.
 The Details action displays metadata already available from the listing; it

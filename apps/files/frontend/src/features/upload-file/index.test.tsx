@@ -3,7 +3,10 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { UploadRequestError } from '@/shared/api/upload-request-error'
+
 import { UploadFile } from './index'
+import { planUploads } from './upload-plan'
 
 const push = vi.fn().mockResolvedValue(undefined)
 vi.mock('@usecloud/app-sdk/react', () => ({
@@ -24,14 +27,17 @@ function renderUpload() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
-      <UploadFile path="docs" disabled={false} max={10_000_000} />
+      <UploadFile path="docs" disabled={false} max={10_000_000} portal={document.body} />
     </QueryClientProvider>,
   )
 }
 
-async function chooseFile() {
-  const input = screen.getByLabelText('Choose file to upload')
-  await userEvent.upload(input, new File(['data'], 'note.txt'))
+async function chooseFiles(...names: string[]) {
+  const input = screen.getByLabelText('Choose files to upload')
+  await userEvent.upload(
+    input,
+    names.map((name) => new File(['data'], name)),
+  )
 }
 
 describe('UploadFile', () => {
@@ -50,14 +56,17 @@ describe('UploadFile', () => {
     const cancel = vi.fn(() => reject(new DOMException('Upload cancelled', 'AbortError')))
     uploadFile.mockReturnValue({ promise, cancel })
     renderUpload()
-    await chooseFile()
+    await chooseFiles('note.txt', 'next.txt')
     const cancelButton = await screen.findByRole('button', { name: 'Cancel upload' })
     await userEvent.click(cancelButton)
     expect(cancel).toHaveBeenCalledOnce()
-    await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument())
-    expect(screen.queryByText('Upload cancelled')).not.toBeInTheDocument()
+    expect(await screen.findByText(/Cancelled in browser/)).toBeInTheDocument()
+    expect(screen.getByText('Not started')).toBeInTheDocument()
+    expect(uploadFile).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(push).not.toHaveBeenCalled()
-    expect(screen.getByRole('button', { name: 'Upload file' })).toBeEnabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.getByRole('button', { name: 'Upload files' })).toBeEnabled()
   })
 
   it('real error keeps banner and sends host notification', async () => {
@@ -66,12 +75,57 @@ describe('UploadFile', () => {
       cancel: vi.fn(),
     }))
     renderUpload()
-    await chooseFile()
-    expect(await screen.findByText('Upload connection failed')).toBeInTheDocument()
+    await chooseFiles('note.txt', 'next.txt')
+    expect(await screen.findByText(/could not be confirmed/)).toBeInTheDocument()
+    expect(uploadFile).toHaveBeenCalledTimes(1)
     await waitFor(() =>
       expect(push).toHaveBeenCalledWith(
         'A Files upload did not complete. Check Files for details.',
       ),
     )
   })
+})
+
+it('uploads sequentially and continues after a confirmed conflict', async () => {
+  let complete!: () => void
+  uploadFile
+    .mockReturnValueOnce({
+      promise: new Promise<void>((resolve) => {
+        complete = resolve
+      }),
+      cancel: vi.fn(),
+    })
+    .mockImplementationOnce(() => ({
+      promise: Promise.reject(new UploadRequestError('Name already exists', 409)),
+      cancel: vi.fn(),
+    }))
+    .mockImplementationOnce(() => ({
+      promise: Promise.resolve(),
+      cancel: vi.fn(),
+    }))
+  renderUpload()
+  await chooseFiles('first.txt', 'second.txt', 'last.txt')
+  expect(uploadFile).toHaveBeenCalledTimes(1)
+  complete()
+  expect(await screen.findByText('2 of 3 uploaded')).toBeInTheDocument()
+  expect(screen.getByText('Name already exists')).toBeInTheDocument()
+  expect(uploadFile.mock.calls.map(([path]) => path)).toEqual([
+    'docs/first.txt',
+    'docs/second.txt',
+    'docs/last.txt',
+  ])
+})
+
+it('rejects duplicate, invalid and oversized selections before uploading them', () => {
+  const sources = ['valid.txt', 'valid.txt', 'long.txt', '..', '🌿'.repeat(64), '.upload-hidden']
+  const files = sources.map((name, i) => new File([i === 2 ? 'large' : 'x'], name))
+  expect(planUploads(files, 'docs', 2).map(({ error }) => Boolean(error))).toEqual([
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+  ])
+  expect(() => planUploads(Array(21).fill(files[0]), 'docs', 2)).toThrow(/up to 20/)
 })

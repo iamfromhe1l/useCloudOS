@@ -96,7 +96,12 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
             onSearch={submitSearch}
           />
           <CreateFolder path={path} disabled={!writable} portal={portal} />
-          <UploadFile path={path} disabled={!writable} max={root.data?.maxUploadBytes ?? 0} />
+          <UploadFile
+            path={path}
+            disabled={!writable}
+            max={root.data?.maxUploadBytes ?? 0}
+            portal={portal}
+          />
           <PillButton
             ref={selectionToggle}
             tone="quiet"

@@ -26,7 +26,7 @@ follow symbolic links. Copy file creates a new file in the same folder and
 requires write access. It never replaces an existing entry. Delete uses
 AlertDialog; rename, move and copy use Dialog.
 
-Initial Skeleton, retained background data, local real upload progress/cancel,
+Initial Skeleton, retained background data, real progress and cancellation for the bounded sequential upload queue,
 empty/error/read-only/permission states are mandatory. No literal Actions label
 on every row, oversized sort selector, hover-only action or CSS leak into Core.
 The server applies the search before pagination, with matching counts and a distinct empty state. Preview
