@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { type BackupState, planRoute, request } from '@/shared/api'
 
 import { BackupActivity } from './BackupActivity'
+import { BackupRetentionSettings } from './BackupRetentionSettings'
 import { BackupScheduleSettings } from './BackupScheduleSettings'
 import { SnapshotBrowser } from './SnapshotBrowser'
 
@@ -39,7 +40,7 @@ export function BackupPlan({ planId }: { planId: string }) {
     }
   }, [planId])
 
-  async function act(route: string, body: Record<string, string> = {}, parameters = {}) {
+  async function act(route: string, body: Record<string, string | number> = {}, parameters = {}) {
     setPending(route)
     setError('')
     try {
@@ -205,6 +206,14 @@ export function BackupPlan({ planId }: { planId: string }) {
               schedule={state.schedule}
               pending={Boolean(pending)}
               save={(cadence) => act('plan', { cadence }, { schedule: '1' })}
+            />
+          )}
+          {tab === 'Settings' && (
+            <BackupRetentionSettings
+              keepLast={state.keepLast ?? 0}
+              points={state.retentionPreview ?? []}
+              pending={Boolean(pending)}
+              save={(keepLast) => act('plan', { keepLast }, { retention: '1' })}
             />
           )}
           {tab === 'Settings' && (

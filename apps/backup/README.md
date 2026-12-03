@@ -24,7 +24,7 @@ mkdir -p "$staging/frontend" "$staging/backend" artifacts
 cp apps/backup/manifest/manifest.yaml "$staging/manifest.yaml"
 cp -R apps/backup/frontend/dist/. "$staging/frontend/"
 GOOS=linux go build -o "$staging/backend/backup-service" ./apps/backup/backend/cmd/backup-service
-go run ./core/backend/cmd/usecloud app pack "$staging" artifacts/backup-0.6.0.usecloud
+go run ./core/backend/cmd/usecloud app pack "$staging" artifacts/backup-0.7.0.usecloud
 ```
 
 Install through Store → Install from file under the platform trust policy.
@@ -82,6 +82,19 @@ record. Backup saves the next due time with the running job before copying,
 so a service restart marks the job interrupted and does not retry that
 same scheduled run. Use **Back up now** to retry sooner. Scheduled backups use
 the same source, destination and capacity checks as manual backups.
+
+## Preview retention for a plan
+
+In **Settings → Retention preview**, select **Keep all** or **Keep latest**
+with a count from 1 to 1000, then save the policy. Existing and new plans
+start with **Keep all**. The preview includes each distinct successful
+restore point recorded by the selected plan. It follows the order in which
+Backup records successful backups, and always keeps the most recent point
+when one exists. The preview uses plan history and can be viewed without
+connecting the backup drive. It does not verify that any point is readable.
+
+Saving a policy updates the preview. All restore points remain available
+through **Restore**, including points shown as eligible for removal.
 
 ## Configure a dedicated backup drive
 
@@ -142,7 +155,7 @@ may download concurrently with a backup. The app supports up to 32 fixed
 plans. Interrupted background jobs are reconciled
 on restart.
 
-Plan editing or deletion, multi-file selection, retention,
+Plan editing or deletion, multi-file selection, automatic cleanup,
 notifications and quantitative progress are deferred. The app does not manage mounts, partition disks, or discover devices.
 
 Run the engine integration test using a verified restic binary:
@@ -339,3 +352,26 @@ It checks for exactly one scheduled success, compares the restored bytes, and
 checks that the second plan still has only its manual backup. Restart
 `usecloud-app-backup` in the VM and repeat the verification phase to check
 that the completed interval is not repeated.
+
+## Retention preview integration test
+
+Use a fresh disposable Debian/systemd VM with Core and Restic as described
+above. Create a fixture in the guest's shared storage:
+
+```sh
+printf '%s' 'Retention preview fixture' > /data/shared/retention.txt
+chmod 0644 /data/shared/retention.txt
+```
+
+Set the disposable owner password as above and point the frontend at Core:
+
+```sh
+VITE_API_PROXY_TARGET=http://127.0.0.1:18080 \
+  USECLOUD_BACKUP_PACKAGE="$PWD/artifacts/backup-0.7.0.usecloud" \
+  npm run visual:test -w @usecloud/core-frontend -- --project=desktop backup-retention.spec.ts
+```
+
+The scenario installs through Store, creates two restore points, saves **Keep
+latest** with a limit of one, reloads the app and downloads the older point.
+Set `USECLOUD_BACKUP_SCREENSHOTS` to capture the desktop dark and compact light
+views. Start with a fresh app-data directory and registry on every run.

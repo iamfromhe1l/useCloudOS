@@ -8,12 +8,16 @@ export type Job = {
 }
 export type Schedule = { cadence: string; next: string }
 
+export type RetentionPoint = { snapshot: string; time: string; keep: boolean }
+
 export type BackupState = {
   source: string
   sourceKind?: 'file' | 'directory'
   destination?: 'local' | 'media'
   mediaConfigured?: boolean
   jobs: Job[] | null
+  keepLast?: number
+  retentionPreview?: RetentionPoint[]
   schedule?: Schedule
   scheduleError?: string
 }
@@ -27,7 +31,7 @@ export function planRoute(route: string, plan: string, parameters: Record<string
 
 export async function request<T>(
   route: string,
-  body?: Record<string, string>,
+  body?: Record<string, string | number>,
   signal?: AbortSignal,
 ): Promise<T> {
   const response = await fetch('/api/apps/backup/' + route, {
