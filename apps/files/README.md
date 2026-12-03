@@ -46,6 +46,8 @@ lists page incrementally; uploads report throttled progress and support cancel;
 entry menus and dialogs use Radix, with keyboard/focus and touch-friendly controls.
 List and grid layouts support selecting visible entries and copying selected paths
 relative to shared storage, without write permission or changes to files.
+The Details action displays metadata already available from the listing; it
+does not read the file contents, resolve symbolic links or require write access.
 
 Deferred: recursive copy, previews, Trash, bulk file operations, complex ACL
 editing and remote/S3 roots. Delete is permanent and requires confirmation.

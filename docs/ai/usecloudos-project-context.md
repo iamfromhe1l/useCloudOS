@@ -490,7 +490,11 @@ after the platform boundary was exercised. See the current milestone below.
 other sort modes, and malformed pagination parameters return HTTP 400 without
 changing valid or default requests. See [Files README](../../apps/files/README.md)
 and [PR #12](https://github.com/iamfromhe1l/useCloudOS/pull/12) /
-[PR #13](https://github.com/iamfromhe1l/useCloudOS/pull/13).
+[PR #13](https://github.com/iamfromhe1l/useCloudOS/pull/13). Upload cancellation
+does not report a failure ([PR #17](https://github.com/iamfromhe1l/useCloudOS/pull/17)).
+Files also has an optional grid ([PR #18](https://github.com/iamfromhe1l/useCloudOS/pull/18))
+and page-scoped multi-selection for copying relative paths
+([PR #19](https://github.com/iamfromhe1l/useCloudOS/pull/19)).
 
 **Backup 0.7.0** is an independently installable native application. The current
 release can back up files and folders with Restic, use a configured local disk,

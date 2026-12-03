@@ -13,6 +13,7 @@ import { type ReactElement, type ReactNode, useRef, useState } from 'react'
 import { type FileEntry, fileKeys } from '@/entities/file-entry'
 import { api, contentURL } from '@/shared/api'
 
+import { FileDetailsDialog } from './FileDetailsDialog'
 import { FileOperationDialog, type Operation } from './FileOperationDialog'
 export function EntryActions({
   entry,
@@ -27,6 +28,7 @@ export function EntryActions({
   portal: HTMLElement
   children: (menu: ReactNode) => ReactElement
 }) {
+  const [detailsOpen, setDetailsOpen] = useState(false)
   const [operation, setOperation] = useState<Operation | null>(null)
   const [target, setTarget] = useState('')
   const actionButton = useRef<HTMLButtonElement>(null)
@@ -66,6 +68,13 @@ export function EntryActions({
     setTarget(value === 'rename' ? entry.name : entry.path)
     setOperation(value)
   }
+  function restoreActionFocus() {
+    dialogRequested.current = false
+    actionButton.current?.focus()
+  }
+  function keepDialogFocus(event: Event) {
+    if (dialogRequested.current) event.preventDefault()
+  }
   const items = (context: boolean) => {
     const Primitive = context ? ContextMenu : DropdownMenu
     return (
@@ -85,6 +94,15 @@ export function EntryActions({
             </a>
           </Primitive.Item>
         )}
+        <Primitive.Item
+          className={menuItemClass}
+          onSelect={() => {
+            dialogRequested.current = true
+            setDetailsOpen(true)
+          }}
+        >
+          Details
+        </Primitive.Item>
         <Primitive.Separator className={menuSeparatorClass} />
         {(['rename', 'move', 'delete'] as const).map((value) => (
           <Primitive.Item
@@ -111,12 +129,7 @@ export function EntryActions({
           <Icon name="moreHoriz" className="size-5" />
         </PillButton>
       </DropdownMenu.Trigger>
-      <MenuContent
-        align="end"
-        onCloseAutoFocus={(event) => {
-          if (dialogRequested.current) event.preventDefault()
-        }}
-      >
+      <MenuContent align="end" onCloseAutoFocus={keepDialogFocus}>
         {items(false)}
       </MenuContent>
     </DropdownMenu.Root>
@@ -125,8 +138,15 @@ export function EntryActions({
     <>
       <ContextMenu.Root>
         <ContextMenu.Trigger asChild>{children(dropdown)}</ContextMenu.Trigger>
-        <ContextMenuContent>{items(true)}</ContextMenuContent>
+        <ContextMenuContent onCloseAutoFocus={keepDialogFocus}>{items(true)}</ContextMenuContent>
       </ContextMenu.Root>
+      <FileDetailsDialog
+        open={detailsOpen}
+        onClose={() => setDetailsOpen(false)}
+        entry={entry}
+        portal={portal}
+        returnFocus={restoreActionFocus}
+      />
       <FileOperationDialog
         operation={operation}
         close={() => setOperation(null)}
@@ -137,10 +157,7 @@ export function EntryActions({
         pending={mutation.isPending}
         error={mutation.error?.message}
         confirm={() => mutation.mutate()}
-        returnFocus={() => {
-          dialogRequested.current = false
-          actionButton.current?.focus()
-        }}
+        returnFocus={restoreActionFocus}
       />
     </>
   )
