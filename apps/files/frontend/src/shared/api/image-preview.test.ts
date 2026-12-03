@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 
-import { canPreviewPNG, PNG_PREVIEW_LIMIT, readPNGPreview } from './png-preview'
+import { IMAGE_PREVIEW_LIMIT, previewImageFormat, readImagePreview } from './image-preview'
 import { validateStaticPNG } from './png-structure'
 
 const sample = Uint8Array.from(
@@ -13,12 +13,13 @@ const sample = Uint8Array.from(
 afterEach(() => vi.unstubAllGlobals())
 
 it('only enables preview for listed small regular PNG files', () => {
-  const valid = { name: 'image.PNG', kind: 'file', size: PNG_PREVIEW_LIMIT }
-  expect(canPreviewPNG(valid)).toBe(true)
-  expect(canPreviewPNG({ ...valid, kind: 'directory' })).toBe(false)
-  expect(canPreviewPNG({ ...valid, kind: 'symlink' })).toBe(false)
-  expect(canPreviewPNG({ ...valid, name: 'image.svg' })).toBe(false)
-  expect(canPreviewPNG({ ...valid, size: PNG_PREVIEW_LIMIT + 1 })).toBe(false)
+  const valid = { name: 'image.PNG', kind: 'file', size: IMAGE_PREVIEW_LIMIT }
+  expect(previewImageFormat(valid)).toBe('png')
+  expect(previewImageFormat({ ...valid, name: 'photo.JPEG' })).toBe('jpeg')
+  expect(previewImageFormat({ ...valid, kind: 'directory' })).toBeNull()
+  expect(previewImageFormat({ ...valid, kind: 'symlink' })).toBeNull()
+  expect(previewImageFormat({ ...valid, name: 'image.svg' })).toBeNull()
+  expect(previewImageFormat({ ...valid, size: IMAGE_PREVIEW_LIMIT + 1 })).toBeNull()
 })
 
 it('validates static PNG dimensions and complete chunks before handing bytes to the browser', () => {
@@ -48,7 +49,7 @@ it('uses the existing same-origin gateway and fixes the image MIME type', async 
     async () => new Response(sample, { headers: { 'Content-Type': 'application/octet-stream' } }),
   )
   vi.stubGlobal('fetch', get)
-  const image = await readPNGPreview('test & art.png', abort)
+  const image = await readImagePreview('test & art.png', 'png', abort)
   expect(image.type).toBe('image/png')
   expect(image.size).toBe(sample.length)
   expect(get).toHaveBeenCalledExactlyOnceWith('/api/apps/files/content?path=test+%26+art.png', {
@@ -63,7 +64,7 @@ it('cancels reading when actual bytes exceed the limit even without a length hea
   const cancel = vi.fn()
   const body = new ReadableStream<Uint8Array>({
     start(controller) {
-      controller.enqueue(new Uint8Array(PNG_PREVIEW_LIMIT + 1))
+      controller.enqueue(new Uint8Array(IMAGE_PREVIEW_LIMIT + 1))
     },
     cancel,
   })
@@ -71,8 +72,8 @@ it('cancels reading when actual bytes exceed the limit even without a length hea
     'fetch',
     vi.fn(async () => new Response(body)),
   )
-  await expect(readPNGPreview('growing.png', new AbortController().signal)).rejects.toThrow(
-    'too large',
-  )
+  await expect(
+    readImagePreview('growing.png', 'png', new AbortController().signal),
+  ).rejects.toThrow('too large')
   expect(cancel).toHaveBeenCalledOnce()
 })

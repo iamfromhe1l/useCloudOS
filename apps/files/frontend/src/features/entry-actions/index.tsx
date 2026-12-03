@@ -11,7 +11,13 @@ import {
 import { type ReactElement, type ReactNode, useRef, useState } from 'react'
 
 import { type FileEntry, fileKeys } from '@/entities/file-entry'
-import { api, canPreviewPNG, canPreviewText, contentURL } from '@/shared/api'
+import {
+  api,
+  canPreviewText,
+  contentURL,
+  type PreviewImageFormat,
+  previewImageFormat,
+} from '@/shared/api'
 
 import { FileDetailsDialog } from './FileDetailsDialog'
 import { FileOperationDialog, type Operation } from './FileOperationDialog'
@@ -29,7 +35,7 @@ export function EntryActions({
   portal: HTMLElement
   children: (menu: ReactNode) => ReactElement
 }) {
-  const [previewKind, setPreviewKind] = useState<'text' | 'png' | null>(null)
+  const [previewKind, setPreviewKind] = useState<'text' | PreviewImageFormat | null>(null)
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [operation, setOperation] = useState<Operation | null>(null)
   const [target, setTarget] = useState('')
@@ -84,6 +90,7 @@ export function EntryActions({
   function keepDialogFocus(event: Event) {
     if (dialogRequested.current) event.preventDefault()
   }
+  const imageFormat = previewImageFormat(entry)
   const items = (context: boolean) => {
     const Primitive = context ? ContextMenu : DropdownMenu
     return (
@@ -114,12 +121,12 @@ export function EntryActions({
             Preview text
           </Primitive.Item>
         )}
-        {canPreviewPNG(entry) && (
+        {imageFormat && (
           <Primitive.Item
             className={menuItemClass}
             onSelect={() => {
               dialogRequested.current = true
-              setPreviewKind('png')
+              setPreviewKind(imageFormat)
             }}
           >
             Preview image
