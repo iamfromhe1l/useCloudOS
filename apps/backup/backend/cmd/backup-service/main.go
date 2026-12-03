@@ -577,6 +577,14 @@ func (s *service) handler() http.Handler {
 	mux.HandleFunc("GET /restore", s.restore)
 	mux.HandleFunc("POST /restore", s.restore)
 	mux.HandleFunc("GET /recovery", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Has("kit") {
+			if r.URL.Query().Get("kit") != "1" {
+				http.Error(w, "Invalid recovery kit request.", http.StatusBadRequest)
+				return
+			}
+			s.recoveryKit(w, r)
+			return
+		}
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		key, err := os.ReadFile(filepath.Join(s.data, "recovery"))
