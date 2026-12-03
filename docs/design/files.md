@@ -22,5 +22,7 @@ follow symbolic links. Delete uses AlertDialog, rename/move use Dialog.
 Initial Skeleton, retained background data, local real upload progress/cancel,
 empty/error/read-only/permission states are mandatory. No literal Actions label
 on every row, oversized sort selector, hover-only action or CSS leak into Core.
-List is server-paged; filter only affects the currently loaded page. No recursive
-copy, previews or trash are implied by this redesign.
+List is server-paged; filter only affects the currently loaded page. Preview
+text opens supported UTF-8 files up to 64 KiB as plain text in a dialog. It
+cancels reading on close and never interprets markup. No recursive copy, media
+previews or trash are implied.
