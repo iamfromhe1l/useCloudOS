@@ -1,23 +1,29 @@
 import { DropdownMenu, MenuContent, menuItemClass } from '@usecloud/ui/overlays'
 import { useState } from 'react'
 
-import { AppWindow, useCatalog } from '@/entities/application'
+import { AppWindow, useApplicationRegistry, useCatalog } from '@/entities/application'
 import { InstallApp } from '@/features/install-app'
 import { EmptyState, ErrorState, Icon, PillButton, Skeleton } from '@/shared/ui'
 
+import { selectCatalog } from './catalog-discovery'
 import { CatalogCard } from './CatalogCard'
 import { CatalogDetail } from './CatalogDetail'
+
 export function StoreApp() {
   const catalog = useCatalog()
+  const registry = useApplicationRegistry()
   const [search, setSearch] = useState('')
+  const [installedOnly, setInstalledOnly] = useState(false)
   const [selected, setSelected] = useState<string | null>(null)
   const [sideload, setSideload] = useState(false)
   const apps = catalog.data?.applications ?? []
-  const visible = apps.filter((a) =>
-    (a.manifest.metadata.name + ' ' + a.manifest.metadata.description)
-      .toLocaleLowerCase()
-      .includes(search.toLocaleLowerCase()),
-  )
+  const installedIds = installedOnly
+    ? new Set(registry.data?.applications.map((app) => app.manifest.metadata.id))
+    : undefined
+  const { featured, results } = selectCatalog(apps, search, installedIds)
+  const filtered = search.trim().length > 0
+  const awaitingRegistry = installedOnly && !registry.data
+  const showResults = !awaitingRegistry && !!catalog.data
   const detail = apps.find((a) => a.manifest.metadata.id === selected)
   return (
     <AppWindow appId="store">
@@ -32,7 +38,7 @@ export function StoreApp() {
                 Useful applications. Running on your terms.
               </p>
             </div>
-            <label className="flex min-h-11 min-w-0 items-center gap-2 rounded-full bg-surface-container-high px-4">
+            <label className="flex min-h-11 min-w-0 items-center gap-2 rounded-full bg-surface-container-high px-4 focus-within:ring-2 focus-within:ring-primary">
               <Icon name="search" className="size-5" />
               <input
                 aria-label="Search applications"
@@ -58,6 +64,22 @@ export function StoreApp() {
               </MenuContent>
             </DropdownMenu.Root>
           </header>
+          <div role="group" aria-label="Filter catalog" className="flex flex-wrap gap-2">
+            <PillButton
+              tone={installedOnly ? 'quiet' : 'primary'}
+              aria-pressed={!installedOnly}
+              onClick={() => setInstalledOnly(false)}
+            >
+              All apps
+            </PillButton>
+            <PillButton
+              tone={installedOnly ? 'primary' : 'quiet'}
+              aria-pressed={installedOnly}
+              onClick={() => setInstalledOnly(true)}
+            >
+              Installed
+            </PillButton>
+          </div>
           {sideload && (
             <section className="rounded-shape-medium border border-outline-variant p-4">
               <p className="mb-3 text-body-small text-on-surface-variant">
@@ -81,30 +103,55 @@ export function StoreApp() {
               action={<PillButton onClick={() => catalog.refetch()}>Retry</PillButton>}
             />
           )}
-          {!search && visible[0] && (
-            <CatalogCard
-              candidate={visible[0]}
-              showDetails={() => setSelected(visible[0]!.manifest.metadata.id)}
-              featured
-            />
+          {awaitingRegistry && registry.isPending && (
+            <div role="status" aria-label="Loading installed applications">
+              <Skeleton className="h-40" />
+            </div>
           )}
-          {catalog.data && visible.length === 0 && (
-            <EmptyState
-              title={search ? 'No matching applications' : 'Local catalog is empty'}
-              message={
-                search
-                  ? 'Try another name.'
-                  : 'Your installed applications are still available from Home.'
+          {awaitingRegistry && registry.isError && (
+            <ErrorState
+              message="Installed applications unavailable. You can still browse all apps."
+              action={
+                <PillButton onClick={() => registry.refetch()}>Retry installed apps</PillButton>
               }
             />
           )}
-          {visible.length > 0 && (
+          {showResults && featured && (
+            <CatalogCard
+              candidate={featured}
+              showDetails={() => setSelected(featured.manifest.metadata.id)}
+              featured
+            />
+          )}
+          {showResults && !featured && results.length === 0 && (
+            <EmptyState
+              title={
+                filtered
+                  ? 'No matching applications'
+                  : installedOnly
+                    ? 'No installed applications in the catalog'
+                    : 'Local catalog is empty'
+              }
+              message={
+                filtered
+                  ? 'Try another name, description, or author.'
+                  : installedOnly
+                    ? 'See Settings for installed apps that are not in the catalog.'
+                    : 'Your installed applications are still available from Home.'
+              }
+            />
+          )}
+          {showResults && results.length > 0 && (
             <section>
               <h3 className="mb-4 text-title-medium font-semibold">
-                {search ? 'Search results' : 'For your personal cloud'}
+                {filtered
+                  ? 'Search results'
+                  : installedOnly
+                    ? 'Installed apps in the catalog'
+                    : 'For your personal cloud'}
               </h3>
               <div className="grid gap-4 sm:grid-cols-2">
-                {visible.map((candidate) => (
+                {results.map((candidate) => (
                   <CatalogCard
                     key={candidate.manifest.metadata.id}
                     candidate={candidate}
