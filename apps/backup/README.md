@@ -24,7 +24,7 @@ mkdir -p "$staging/frontend" "$staging/backend" artifacts
 cp apps/backup/manifest/manifest.yaml "$staging/manifest.yaml"
 cp -R apps/backup/frontend/dist/. "$staging/frontend/"
 GOOS=linux go build -o "$staging/backend/backup-service" ./apps/backup/backend/cmd/backup-service
-go run ./core/backend/cmd/usecloud app pack "$staging" artifacts/backup-0.3.0.usecloud
+go run ./core/backend/cmd/usecloud app pack "$staging" artifacts/backup-0.4.0.usecloud
 ```
 
 Install through Store → Install from file under the platform trust policy.
@@ -37,8 +37,9 @@ it using a trusted publisher key for production.
    its path relative to shared storage. A plan name is optional.
 2. Select **App storage** or **Configured backup drive** when available.
 3. Select the intended plan, then choose **Back up now**. In **Restore**,
-   select a date and download the file or folder archive. Extract folder
-   archives into a fresh directory.
+   select a date and download the file or folder archive. For a folder snapshot,
+   open a subfolder in **Snapshot contents** and download an individual file
+   if needed. Extract full folder archives into a fresh directory.
 4. In **Settings**, check the selected repository or export its recovery
    password. Keep each export with the matching repository.
 
@@ -96,7 +97,7 @@ An already configured app-storage plan continues to use its existing repository.
 Sources use Linux `openat2` with symlink and mount-crossing restrictions.
 Folder backups preserve regular-file bytes and empty directories. The app
 rejects links, nested mounts, special files and unsupported archive names.
-Folder restore produces a TAR attachment and leaves extraction to the user.
+Full-folder restore produces a TAR attachment and leaves extraction to the user.
 A staged folder archive is limited to 1 GiB including headers, 10,000 entries
 and bounded nesting. This is a file-by-file read of a live directory, so
 pause concurrent edits when a consistent application snapshot is needed.
@@ -112,8 +113,7 @@ may download concurrently with a backup. The app supports up to 32 fixed
 manual plans. Interrupted background jobs are reconciled
 on restart.
 
-Capacity preflight, plan editing or deletion, folder browsing, selective
-restore, scheduling, retention, notifications and quantitative progress are
+Capacity preflight, plan editing or deletion, multi-file selection, scheduling, retention, notifications and quantitative progress are
 deferred. The app does not manage mounts, partition disks, or discover devices.
 
 Run the engine integration test using a verified restic binary:
@@ -137,6 +137,13 @@ docker run --rm --network none --tmpfs /media:rw,mode=0700,size=64m \
   -e USECLOUD_TEST_MEDIA=/media -e USECLOUD_TEST_RESTIC=/restic \
   debian:13-slim /backup-test -test.v -test.run TestBackupToMountedMedia
 ```
+
+Folder browsing and selective downloads stage the existing TAR under the same
+restore size, concurrency, cancellation and preparation-time limits. The
+browser lists at most 100 entries per page. Each page or file request reads
+the requested historical snapshot again and releases staging when it completes.
+Selective download exposes regular files as attachments. It never writes
+into the shared source or expands archive members on the server.
 
 ## Store lifecycle integration test
 
@@ -164,7 +171,7 @@ For example, with Core forwarded to local port 18080:
 
 ```sh
 VITE_API_PROXY_TARGET=http://127.0.0.1:18080 \
-  USECLOUD_BACKUP_PACKAGE="$PWD/artifacts/backup-0.3.0.usecloud" \
+  USECLOUD_BACKUP_PACKAGE="$PWD/artifacts/backup-0.4.0.usecloud" \
   npm run visual:test -w @usecloud/core-frontend -- --project=desktop backup-lifecycle.spec.ts
 ```
 
@@ -202,3 +209,26 @@ VITE_API_PROXY_TARGET=http://127.0.0.1:18080 \
 This scenario installs and backs up with 0.2.0, upgrades in Store, restores
 its original bytes, and creates and restores two distinct additional plans.
 It leaves the disposable installation and its three plans available for inspection.
+
+## Snapshot browsing integration test
+
+Use a fresh disposable Debian/systemd and Core setup as above. Create the
+fixtures in the VM's shared storage root:
+
+```sh
+mkdir -p /data/shared/alpha/nested /data/shared/beta/empty
+printf '%s' 'Alpha snapshot fixture' > /data/shared/alpha/nested/sample.txt
+printf '%s' 'Beta snapshot fixture' > /data/shared/beta/sample.txt
+```
+
+Set `USECLOUD_BACKUP_PASSWORD` for the disposable owner and run:
+
+```sh
+VITE_API_PROXY_TARGET=http://127.0.0.1:18080 \
+  USECLOUD_BACKUP_PACKAGE="$PWD/artifacts/backup-0.4.0.usecloud" \
+  npm run visual:test -w @usecloud/core-frontend -- --project=desktop backup-snapshot-browse.spec.ts
+```
+
+The browser installs Backup from Store, creates two folder plans, opens a
+nested folder and an empty folder, downloads same-named files with different
+bytes from their respective snapshots, and confirms full TAR download.

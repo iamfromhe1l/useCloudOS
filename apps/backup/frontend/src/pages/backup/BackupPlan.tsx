@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react'
 
 import { type BackupState, planRoute, request } from '@/shared/api'
 
+import { SnapshotBrowser } from './SnapshotBrowser'
+
 const surface = 'rounded-2xl bg-[var(--uc-surface-container)] p-4 sm:p-6'
 
 export function BackupPlan({ planId }: { planId: string }) {
@@ -160,8 +162,8 @@ export function BackupPlan({ planId }: { planId: string }) {
                     Download a copy of <strong className="break-all">{state.source}</strong> from
                     the selected date. The source stays in place.
                   </p>
-                  {state.sourceKind === 'directory' && (
-                    <p>Extract the TAR archive into a new folder to recover its contents.</p>
+                  {state.sourceKind === 'directory' && !running && (
+                    <SnapshotBrowser key={selected} planId={planId} snapshot={selected} />
                   )}
                   {running ? (
                     <p>Wait for the current operation to finish.</p>

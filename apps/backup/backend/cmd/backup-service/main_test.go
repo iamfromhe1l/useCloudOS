@@ -374,8 +374,10 @@ func TestBackupToMountedMedia(t *testing.T) {
 	if got := wait("failed"); got.Error != errMediaUnavailable.Error() || got.Snapshot != "" {
 		t.Fatalf("unavailable drive unexpectedly produced a restore point: %+v", got)
 	}
-	if got := call("GET", "/restore?snapshot="+first.Snapshot, ""); got.Code != 503 {
-		t.Fatalf("restore from missing media returned %d", got.Code)
+	for _, suffix := range []string{"", "&browse=1", "&file=picture.bin"} {
+		if got := call("GET", "/restore?snapshot="+first.Snapshot+suffix, ""); got.Code != 503 {
+			t.Fatalf("restore from missing media returned %d", got.Code)
+		}
 	}
 	if _, err := os.Stat(filepath.Join(s.data, "repository")); !os.IsNotExist(err) {
 		t.Fatal("unavailable drive created a fallback repository")
@@ -411,4 +413,9 @@ func TestBackupToMountedMedia(t *testing.T) {
 	if err != nil || !bytes.Equal(contents, []byte{66, 0, 255}) {
 		t.Fatalf("restored external bytes differ: %v", err)
 	}
+	selected := serveBackup(registry.handler(), "GET", "/restore?plan=default&snapshot="+first.Snapshot+"&file=picture.bin", "")
+	if selected.Code != 200 || !bytes.Equal(selected.Body.Bytes(), []byte{66, 0, 255}) {
+		t.Fatalf("selective download from reconnected media returned %d", selected.Code)
+	}
+
 }
