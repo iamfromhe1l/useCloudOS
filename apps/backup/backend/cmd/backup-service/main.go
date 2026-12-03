@@ -386,7 +386,7 @@ func (s *service) startJob(kind string, now time.Time, schedule *backupSchedule)
 	return nil
 }
 
-func (s *service) prepareRestore(ctx context.Context, snapshot string, archiveOnly bool) (*os.File, string, int, error) {
+func (s *service) prepareRestore(ctx context.Context, snapshot string, archiveOnly, trial bool) (*os.File, string, int, error) {
 	s.mu.Lock()
 	found := false
 	for _, j := range s.state.Jobs {
@@ -398,6 +398,10 @@ func (s *service) prepareRestore(ctx context.Context, snapshot string, archiveOn
 	if !found {
 		s.mu.Unlock()
 		return nil, "", http.StatusNotFound, errors.New("restore point not found")
+	}
+	if trial && s.state.SourceKind == directorySource {
+		s.mu.Unlock()
+		return nil, "", http.StatusBadRequest, errors.New("trial restore is available for single-file restore points")
 	}
 	if archiveOnly && s.state.SourceKind != directorySource {
 		s.mu.Unlock()
@@ -423,7 +427,7 @@ func (s *service) prepareRestore(ctx context.Context, snapshot string, archiveOn
 	if media != nil {
 		defer media.Close()
 	}
-	size, err := s.snapshotSize(ctx, media, snapshot, storedPath)
+	size, err := s.snapshotSize(ctx, media, snapshot, storedPath, trial)
 	if err != nil {
 		status, cause := restoreFailure(err, "could not read this restore point. Check the repository and try again")
 		return nil, "", status, cause
@@ -441,7 +445,11 @@ func (s *service) prepareRestore(ctx context.Context, snapshot string, archiveOn
 		f.Close()
 		return nil, "", http.StatusInternalServerError, errors.New("could not secure restore space")
 	}
-	cmd := s.command(ctx, media, "dump", snapshot, storedPath)
+	args := []string{"dump", snapshot, storedPath}
+	if trial {
+		args = append(args, "--no-lock")
+	}
+	cmd := s.command(ctx, media, args...)
 	output := &limitedStage{Writer: f, remaining: maxSource}
 	var diagnostics resticDiagnostic
 	cmd.Stdout = output
@@ -455,6 +463,10 @@ func (s *service) prepareRestore(ctx context.Context, snapshot string, archiveOn
 		status, publicErr := restoreFailure(cause, "could not read this restore point. Check the repository and try again")
 		return nil, "", status, publicErr
 	}
+	if trial && maxSource-output.remaining != size {
+		f.Close()
+		return nil, "", http.StatusUnprocessableEntity, errors.New("restored data does not match the snapshot size")
+	}
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		f.Close()
 		return nil, "", http.StatusInternalServerError, errors.New("could not reopen restored file")
@@ -466,7 +478,8 @@ func (s *service) restore(w http.ResponseWriter, r *http.Request) {
 	query, parseErr := url.ParseQuery(r.URL.RawQuery)
 	browse, selected := query.Has("browse"), query.Get("file")
 	folder, after := query.Get("folder"), query.Get("after")
-	if parseErr != nil || browse && (query.Get("browse") != "1" || query.Has("file") ||
+	trial := query.Has("trial")
+	if parseErr != nil || trial && (query.Get("trial") != "1" || browse || query.Has("file") || query.Has("folder") || query.Has("after")) || browse && (query.Get("browse") != "1" || query.Has("file") ||
 		folder != "" && !validSnapshotPath(folder) ||
 		after != "" && (!validSnapshotPath(after) || path.Base(after) != after)) ||
 		query.Has("file") && !validSnapshotPath(selected) {
@@ -480,12 +493,23 @@ func (s *service) restore(w http.ResponseWriter, r *http.Request) {
 	defer s.limits.download.release()
 	ctx, cancel := context.WithTimeout(r.Context(), 35*time.Second)
 	defer cancel()
-	f, filename, status, err := s.prepareRestore(ctx, query.Get("snapshot"), browse || selected != "")
+	f, filename, status, err := s.prepareRestore(ctx, query.Get("snapshot"), browse || selected != "", trial)
 	if err != nil {
 		http.Error(w, err.Error(), status)
 		return
 	}
 	defer f.Close()
+	if trial {
+		count, err := io.Copy(io.Discard, &boundedInput{ctx: ctx, reader: f, remaining: maxSource})
+		if err != nil || ctx.Err() != nil {
+			http.Error(w, "Could not finish reading the staged file.", http.StatusServiceUnavailable)
+			return
+		}
+		writeJSON(w, http.StatusOK, struct {
+			Bytes int64 `json:"bytes"`
+		}{count})
+		return
+	}
 	if browse {
 		page, err := listSnapshot(ctx, f, folder, after)
 		if err != nil {

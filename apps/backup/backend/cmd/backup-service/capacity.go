@@ -145,8 +145,12 @@ func (d *resticDiagnostic) classify(err error) error {
 	return err
 }
 
-func (s *service) snapshotSize(ctx context.Context, media *os.File, snapshot, storedPath string) (int64, error) {
-	cmd := s.command(ctx, media, "ls", "--json", snapshot, storedPath)
+func (s *service) snapshotSize(ctx context.Context, media *os.File, snapshot, storedPath string, trial bool) (int64, error) {
+	args := []string{"ls", "--json", snapshot, storedPath}
+	if trial {
+		args = append(args, "--no-lock")
+	}
+	cmd := s.command(ctx, media, args...)
 	var diagnostics resticDiagnostic
 	cmd.Stderr = &diagnostics
 	output, err := cmd.StdoutPipe()

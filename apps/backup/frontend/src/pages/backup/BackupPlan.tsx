@@ -8,6 +8,7 @@ import { BackupCopyStatus } from './BackupCopyStatus'
 import { BackupRepositorySettings, repositoryCheckOutcome } from './BackupRepositorySettings'
 import { BackupRetentionSettings } from './BackupRetentionSettings'
 import { BackupScheduleSettings } from './BackupScheduleSettings'
+import { BackupTrialRestore } from './BackupTrialRestore'
 import { SnapshotBrowser } from './SnapshotBrowser'
 
 const surface = 'rounded-2xl bg-[var(--uc-surface-container)] p-4 sm:p-6'
@@ -185,6 +186,9 @@ export function BackupPlan({ planId }: { planId: string }) {
                   </p>
                   {state.sourceKind === 'directory' && !running && (
                     <SnapshotBrowser key={selected} planId={planId} snapshot={selected} />
+                  )}
+                  {state.sourceKind !== 'directory' && !running && (
+                    <BackupTrialRestore key={selected} planId={planId} snapshot={selected} />
                   )}
                   {running ? (
                     <p>Wait for the current operation to finish.</p>
