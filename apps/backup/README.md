@@ -24,7 +24,7 @@ mkdir -p "$staging/frontend" "$staging/backend" artifacts
 cp apps/backup/manifest/manifest.yaml "$staging/manifest.yaml"
 cp -R apps/backup/frontend/dist/. "$staging/frontend/"
 GOOS=linux go build -o "$staging/backend/backup-service" ./apps/backup/backend/cmd/backup-service
-go run ./core/backend/cmd/usecloud app pack "$staging" artifacts/backup-0.4.0.usecloud
+go run ./core/backend/cmd/usecloud app pack "$staging" artifacts/backup-0.5.0.usecloud
 ```
 
 Install through Store → Install from file under the platform trust policy.
@@ -106,15 +106,26 @@ Backup and restore each stage at most 1 GiB in app data. The service allows
 one in-flight restore transfer, so overlapping backup and download use at
 most 2 GiB of staging space. A download has a two-minute body write deadline,
 and its restore preparation has 35 seconds to fit the Core gateway time limit.
-A full staging filesystem fails the operation before a partial restore is sent.
+Before staging, Backup checks available blocks on the app-data filesystem.
+It measures directory TAR size without copying the source payload, and reads
+the saved file or TAR size from Restic metadata for restores. For a backup,
+it also checks the selected repository filesystem. If staging and repository
+share a filesystem, the budget covers both writes.
+
+The repository check budgets the uncompressed staged size plus 64 KiB of
+headroom. Compression and deduplication can reduce actual usage. The estimate
+does not reserve blocks or account for every filesystem's quota policy.
+If another writer or a quota consumes space after the check, Backup reports
+the location of the write failure. A failed backup does not advertise a new
+restore point, and a failed restore preparation does not send a partial file.
 Backup and integrity operations run independently of browser requests and
 serialize with restore preparation across all plans. One prepared restore
 may download concurrently with a backup. The app supports up to 32 fixed
 manual plans. Interrupted background jobs are reconciled
 on restart.
 
-Capacity preflight, plan editing or deletion, multi-file selection, scheduling, retention, notifications and quantitative progress are
-deferred. The app does not manage mounts, partition disks, or discover devices.
+Plan editing or deletion, multi-file selection, scheduling, retention,
+notifications and quantitative progress are deferred. The app does not manage mounts, partition disks, or discover devices.
 
 Run the engine integration test using a verified restic binary:
 
@@ -171,7 +182,7 @@ For example, with Core forwarded to local port 18080:
 
 ```sh
 VITE_API_PROXY_TARGET=http://127.0.0.1:18080 \
-  USECLOUD_BACKUP_PACKAGE="$PWD/artifacts/backup-0.4.0.usecloud" \
+  USECLOUD_BACKUP_PACKAGE="$PWD/artifacts/backup-0.5.0.usecloud" \
   npm run visual:test -w @usecloud/core-frontend -- --project=desktop backup-lifecycle.spec.ts
 ```
 
@@ -232,3 +243,47 @@ VITE_API_PROXY_TARGET=http://127.0.0.1:18080 \
 The browser installs Backup from Store, creates two folder plans, opens a
 nested folder and an empty folder, downloads same-named files with different
 bytes from their respective snapshots, and confirms full TAR download.
+
+## Constrained-filesystem integration tests
+
+With a verified Restic binary, Linux and Docker, exercise separate staging and
+destination filesystems plus an actual ENOSPC during restore staging:
+
+```sh
+test_dir="$(mktemp -d)"
+CGO_ENABLED=0 go test -c -o "$test_dir/backup.test" ./apps/backup/backend/cmd/backup-service
+docker run --rm --network none \
+  --tmpfs /stage:rw,mode=0700,size=8m --tmpfs /media:rw,mode=0700,size=4m \
+  -v "$test_dir/backup.test:/backup-test:ro" \
+  -v "/absolute/path/to/restic:/restic:ro" \
+  -e USECLOUD_TEST_STAGE=/stage -e USECLOUD_TEST_MEDIA=/media -e USECLOUD_TEST_RESTIC=/restic \
+  debian:13-slim /backup-test -test.v -test.run TestBackupAndRestoreOnSmallFilesystems
+```
+
+For the browser smoke test, use only a fresh disposable Debian/systemd VM.
+Mount an 8 MiB tmpfs at the VM's app-data root before starting Core. With
+the default app-data path, prepare these fixtures inside the guest:
+
+```sh
+mkdir -p /var/lib/usecloud/data /data/shared/folder
+mount -t tmpfs -o size=8m,mode=0751 tmpfs /var/lib/usecloud/data
+truncate -s 12M /data/shared/oversize.bin
+dd if=/dev/urandom of=/data/shared/folder/sample.bin bs=1024 count=512 status=none
+```
+
+With the guest running and its disposable owner password in
+`USECLOUD_BACKUP_PASSWORD`, run:
+
+```sh
+VITE_API_PROXY_TARGET=http://127.0.0.1:18080 \
+  USECLOUD_BACKUP_PACKAGE="$PWD/artifacts/backup-0.5.0.usecloud" \
+  USECLOUD_BACKUP_SPACE_CASE=backup \
+  npm run visual:test -w @usecloud/core-frontend -- --project=desktop backup-capacity.spec.ts
+```
+
+The scenario installs Backup from Store, rejects the large source and creates
+a smaller folder backup. For the `restore` phase, fill the disposable tmpfs
+to leave 128 KiB available, then run the same spec with
+`USECLOUD_BACKUP_SPACE_CASE=restore`. To check recovery, remove only the
+test filler and run the spec with `USECLOUD_BACKUP_SPACE_CASE=recovered` and
+`USECLOUD_BACKUP_FIXTURE_SHA256` set to the source fixture's SHA-256.
