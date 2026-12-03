@@ -20,7 +20,11 @@ export function planRoute(route: string, plan: string, parameters: Record<string
   return route + '?' + new URLSearchParams({ ...parameters, plan })
 }
 
-export async function request<T>(route: string, body?: Record<string, string>): Promise<T> {
+export async function request<T>(
+  route: string,
+  body?: Record<string, string>,
+  signal?: AbortSignal,
+): Promise<T> {
   const response = await fetch('/api/apps/backup/' + route, {
     ...(body && {
       method: 'POST',
@@ -28,6 +32,7 @@ export async function request<T>(route: string, body?: Record<string, string>): 
       headers: { 'Content-Type': 'application/json' },
     }),
     cache: 'no-store',
+    signal,
   })
   if (!response.ok) {
     if (response.headers.get('Content-Type')?.startsWith('text/plain')) {

@@ -14,6 +14,7 @@ import (
 	"mime"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -312,7 +313,7 @@ func (s *service) start(kind string) error {
 	return nil
 }
 
-func (s *service) prepareRestore(ctx context.Context, snapshot string) (*os.File, string, int, error) {
+func (s *service) prepareRestore(ctx context.Context, snapshot string, archiveOnly bool) (*os.File, string, int, error) {
 	s.mu.Lock()
 	found := false
 	for _, j := range s.state.Jobs {
@@ -324,6 +325,10 @@ func (s *service) prepareRestore(ctx context.Context, snapshot string) (*os.File
 	if !found {
 		s.mu.Unlock()
 		return nil, "", http.StatusNotFound, errors.New("restore point not found")
+	}
+	if archiveOnly && s.state.SourceKind != directorySource {
+		s.mu.Unlock()
+		return nil, "", http.StatusBadRequest, errors.New("this restore point is a single file")
 	}
 	mediaID := s.state.MediaID
 	filename := path.Base(s.state.Source)
@@ -353,8 +358,6 @@ func (s *service) prepareRestore(ctx context.Context, snapshot string) (*os.File
 		f.Close()
 		return nil, "", http.StatusInternalServerError, errors.New("could not secure restore space")
 	}
-	ctx, cancel := context.WithTimeout(ctx, 35*time.Second)
-	defer cancel()
 	cmd := s.command(ctx, media, "dump", snapshot, storedPath)
 	cmd.Stdout = &limitedStage{Writer: f, remaining: maxSource}
 	if err := cmd.Run(); err != nil {
@@ -369,23 +372,62 @@ func (s *service) prepareRestore(ctx context.Context, snapshot string) (*os.File
 }
 
 func (s *service) restore(w http.ResponseWriter, r *http.Request) {
+	query, parseErr := url.ParseQuery(r.URL.RawQuery)
+	browse, selected := query.Has("browse"), query.Get("file")
+	folder, after := query.Get("folder"), query.Get("after")
+	if parseErr != nil || browse && (query.Get("browse") != "1" || query.Has("file") ||
+		folder != "" && !validSnapshotPath(folder) ||
+		after != "" && (!validSnapshotPath(after) || path.Base(after) != after)) ||
+		query.Has("file") && !validSnapshotPath(selected) {
+		http.Error(w, "Invalid snapshot entry.", http.StatusBadRequest)
+		return
+	}
 	if !s.limits.download.acquire() {
 		http.Error(w, "A download is already in progress.", http.StatusConflict)
 		return
 	}
 	defer s.limits.download.release()
-	f, filename, status, err := s.prepareRestore(r.Context(), r.URL.Query().Get("snapshot"))
+	ctx, cancel := context.WithTimeout(r.Context(), 35*time.Second)
+	defer cancel()
+	f, filename, status, err := s.prepareRestore(ctx, query.Get("snapshot"), browse || selected != "")
 	if err != nil {
 		http.Error(w, err.Error(), status)
 		return
 	}
 	defer f.Close()
+	if browse {
+		page, err := listSnapshot(ctx, f, folder, after)
+		if err != nil {
+			writeSnapshotError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, page)
+		return
+	}
+	var body io.ReadSeeker = f
+	if selected != "" {
+		file, err := snapshotFile(ctx, f, selected)
+		if err != nil {
+			writeSnapshotError(w, err)
+			return
+		}
+		body = file
+		filename = path.Base(selected)
+	}
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": filename}))
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(2 * time.Minute))
-	http.ServeContent(w, r, "", time.Time{}, f)
+	http.ServeContent(w, r, "", time.Time{}, body)
+}
+
+func writeSnapshotError(w http.ResponseWriter, err error) {
+	if errors.Is(err, errArchiveMissing) {
+		http.Error(w, err.Error(), http.StatusNotFound)
+		return
+	}
+	http.Error(w, "Snapshot contents are unavailable. Retry or download the complete archive.", http.StatusInternalServerError)
 }
 
 func (s *service) handler() http.Handler {
