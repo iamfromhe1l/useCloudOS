@@ -15,6 +15,7 @@ import (
 type backupSchedule struct {
 	Cadence string    `json:"cadence"`
 	Next    time.Time `json:"next"`
+	Paused  bool      `json:"paused,omitempty"`
 }
 
 var errRepositoryBusy = errors.New("a backup operation is already running")
@@ -67,7 +68,7 @@ func (s *service) configureSchedule(w http.ResponseWriter, r *http.Request, now 
 	next := s.state
 	next.Schedule = nil
 	if duration != 0 {
-		next.Schedule = &backupSchedule{Cadence: input.Cadence, Next: now.UTC().Add(duration)}
+		next.Schedule = &backupSchedule{Cadence: input.Cadence, Next: now.UTC().Add(duration), Paused: current != nil && current.Paused}
 	}
 	if err := s.save(next); err != nil {
 		if isCapacityError(err) {
@@ -85,7 +86,7 @@ func (s *service) tickSchedule(now time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	current := s.state.Schedule
-	if current == nil || now.Before(current.Next) || s.cancel != nil || s.lifetime.Err() != nil {
+	if current == nil || current.Paused || now.Before(current.Next) || s.cancel != nil || s.lifetime.Err() != nil {
 		return
 	}
 
@@ -135,7 +136,7 @@ func (p *planRegistry) tickSchedules(now time.Time) {
 	add := func(plan *service) {
 		plan.mu.Lock()
 		defer plan.mu.Unlock()
-		if schedule := plan.state.Schedule; schedule != nil && !now.Before(schedule.Next) {
+		if schedule := plan.state.Schedule; schedule != nil && !schedule.Paused && !now.Before(schedule.Next) {
 			candidates = append(candidates, duePlan{plan, schedule.Next})
 		}
 	}

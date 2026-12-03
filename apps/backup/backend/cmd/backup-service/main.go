@@ -611,6 +611,10 @@ func (s *service) handler() http.Handler {
 		}{public, s.mediaPath != "", s.scheduleError, points, s.retentionRevision(points), s.copyProgress})
 	})
 	mux.HandleFunc("POST /plan", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("manage") == "1" {
+			s.managePlan(w, r, time.Now())
+			return
+		}
 		if r.URL.Query().Get("retention") == "1" {
 			s.configureRetention(w, r)
 			return

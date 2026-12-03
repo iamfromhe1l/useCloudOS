@@ -6,7 +6,7 @@ export type Job = {
   snapshot?: string
   error?: string
 }
-export type Schedule = { cadence: string; next: string }
+export type Schedule = { cadence: string; next: string; paused?: boolean }
 
 export type RetentionValidation = { revision: string; missing: string[] }
 
@@ -27,6 +27,7 @@ export type TrialAttempt = {
 }
 
 export type BackupState = {
+  name?: string
   source: string
   sourceKind?: 'file' | 'directory'
   destination?: 'local' | 'media'
@@ -57,7 +58,7 @@ export function planRoute(route: string, plan: string, parameters: Record<string
 
 export async function request<T>(
   route: string,
-  body?: Record<string, string | number>,
+  body?: Record<string, string | number | boolean>,
   signal?: AbortSignal,
 ): Promise<T> {
   const response = await fetch('/api/apps/backup/' + route, {

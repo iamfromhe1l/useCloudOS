@@ -5,19 +5,51 @@ import type { Schedule } from '@/shared/api'
 
 export function BackupScheduleSettings({
   schedule,
+  name,
+  source,
+  manage,
   pending,
   save,
 }: {
   schedule?: Schedule
+  name: string
+  source: string
+  manage: (patch: { name?: string; paused?: boolean }) => Promise<boolean>
   pending: boolean
   save: (cadence: string) => Promise<boolean>
 }) {
+  const [draftName, setDraftName] = useState<string>()
+  const planName = draftName ?? name
   const [draft, setDraft] = useState<string>()
   const saved = schedule?.cadence ?? 'manual'
   const cadence = draft ?? saved
   return (
     <section className="grid gap-3 rounded-2xl bg-surface-container p-4 sm:p-6">
-      <h2 className="text-xl font-medium">Backup schedule</h2>
+      <h2 className="text-xl font-medium">Plan settings</h2>
+      <form
+        className="flex flex-wrap items-end gap-3"
+        onSubmit={async (event) => {
+          event.preventDefault()
+          if (planName.trim() !== name && (await manage({ name: planName.trim() })))
+            setDraftName(undefined)
+        }}
+      >
+        <label className="grid min-w-0 flex-1 gap-2">
+          Plan name
+          <input
+            className="min-w-0 rounded-xl border border-outline bg-surface p-3"
+            value={planName}
+            placeholder={source}
+            maxLength={120}
+            onChange={(event) => setDraftName(event.target.value)}
+            disabled={pending}
+          />
+        </label>
+        <Button type="submit" disabled={pending || planName.trim() === name}>
+          Save plan name
+        </Button>
+      </form>
+      <h3 className="font-medium">Backup schedule</h3>
       <form
         className="flex flex-wrap items-end gap-3"
         onSubmit={async (event) => {
@@ -44,11 +76,26 @@ export function BackupScheduleSettings({
           Save schedule
         </Button>
       </form>
-      {schedule && (
+      {schedule && !schedule.paused && (
         <p>
           Next scheduled backup:{' '}
           <time dateTime={schedule.next}>{new Date(schedule.next).toLocaleString()}</time>
         </p>
+      )}
+      {schedule && (
+        <div className="grid gap-2">
+          {schedule.paused && (
+            <p role="status">Schedule paused. Manual backups and restores are available.</p>
+          )}
+          <Button
+            className="w-fit"
+            tone="neutral"
+            disabled={pending}
+            onClick={() => void manage({ paused: !schedule.paused })}
+          >
+            {schedule.paused ? 'Resume schedule' : 'Pause schedule'}
+          </Button>
+        </div>
       )}
     </section>
   )

@@ -85,7 +85,15 @@ export function RestoreReadiness({ openPlan }: { openPlan: (id: string) => void 
             </div>
             <div>
               <dt className="font-medium">Next scheduled backup</dt>
-              <dd>{plan.schedule ? <LocalTime value={plan.schedule.next} /> : 'Manual only'}</dd>
+              <dd>
+                {plan.schedule?.paused ? (
+                  'Paused'
+                ) : plan.schedule ? (
+                  <LocalTime value={plan.schedule.next} />
+                ) : (
+                  'Manual only'
+                )}
+              </dd>
             </div>
           </dl>
         </section>

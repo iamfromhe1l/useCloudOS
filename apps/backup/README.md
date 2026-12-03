@@ -24,7 +24,7 @@ mkdir -p "$staging/frontend" "$staging/backend" artifacts
 cp apps/backup/manifest/manifest.yaml "$staging/manifest.yaml"
 cp -R apps/backup/frontend/dist/. "$staging/frontend/"
 GOOS=linux go build -o "$staging/backend/backup-service" ./apps/backup/backend/cmd/backup-service
-go run ./core/backend/cmd/usecloud app pack "$staging" artifacts/backup-0.13.0.usecloud
+go run ./core/backend/cmd/usecloud app pack "$staging" artifacts/backup-0.14.0.usecloud
 ```
 
 Install through Store → Install from file under the platform trust policy.
@@ -101,7 +101,16 @@ In **Settings**, choose **Every 6 hours**, **Every 12 hours**, **Daily** or
 **Manual only**. The interval begins when you save a new cadence, and runs in
 elapsed hours (24 hours for Daily, 168 for Weekly). The app shows the next time
 in your browser's local time. Manual backups leave the schedule in place.
-Switching to **Manual only** clears future runs and lets active work finish.
+Switching to **Manual only** clears the saved frequency and lets active work
+finish. Use **Pause schedule** to keep the chosen frequency while stopping
+new scheduled runs. Manual backups and restores are still available, and
+active operations finish normally. **Resume schedule** sets the next run one
+full interval from when you resume. Intervals missed during the pause are
+not replayed. **Restore readiness** shows which schedules are paused.
+
+Change **Plan name** in Settings to rename the selected plan. A blank name
+uses the source path as its display name. The source, repository, recovery
+password and history stay linked to the same plan.
 
 Backup checks due plans while its service is running. A due plan waits while
 another operation uses the shared repository operation slot. Once a due time
@@ -193,7 +202,7 @@ During a copy, Backup shows how many bytes the Restic input pump has read
 from the staged file. Preparation and snapshot confirmation show activity
 without an estimated percentage.
 
-Plan editing or deletion, multi-file selection, automatic cleanup,
+Plan deletion, changing an existing plan’s source or destination, multi-file selection, automatic cleanup,
 notifications are deferred. The app does not manage mounts, partition disks, or discover devices.
 
 Run the engine integration test using a verified restic binary:
@@ -537,4 +546,20 @@ USECLOUD_BACKUP_READINESS_CASE=setup \
 # Inside the guest: systemctl restart usecloud-app-backup
 USECLOUD_BACKUP_READINESS_CASE=restart \
   npm run visual:test -w @usecloud/core-frontend -- --project=desktop --reporter=list backup-readiness.spec.ts
+```
+
+## Plan management integration test
+
+In a fresh disposable Debian/systemd VM with Core and Restic, create
+`/data/shared/management.txt` containing exactly `Plan management fixture`
+with no trailing newline. Build the current package and run:
+
+```sh
+export VITE_API_PROXY_TARGET=http://127.0.0.1:18080
+export USECLOUD_BACKUP_PACKAGE="$PWD/artifacts/backup-0.14.0.usecloud"
+USECLOUD_BACKUP_MANAGEMENT_CASE=setup \
+  npm run visual:test -w @usecloud/core-frontend -- --project=desktop --reporter=list backup-plan-management.spec.ts
+# Advance only the disposable guest clock by eight hours, then restart usecloud-app-backup there.
+USECLOUD_BACKUP_MANAGEMENT_CASE=restart \
+  npm run visual:test -w @usecloud/core-frontend -- --project=desktop --reporter=list backup-plan-management.spec.ts
 ```
