@@ -187,8 +187,13 @@ export function BackupPlan({ planId }: { planId: string }) {
                   {state.sourceKind === 'directory' && !running && (
                     <SnapshotBrowser key={selected} planId={planId} snapshot={selected} />
                   )}
-                  {state.sourceKind !== 'directory' && !running && (
-                    <BackupTrialRestore key={selected} planId={planId} snapshot={selected} />
+                  {!running && (
+                    <BackupTrialRestore
+                      key={selected}
+                      planId={planId}
+                      snapshot={selected}
+                      folder={state.sourceKind === 'directory'}
+                    />
                   )}
                   {running ? (
                     <p>Wait for the current operation to finish.</p>

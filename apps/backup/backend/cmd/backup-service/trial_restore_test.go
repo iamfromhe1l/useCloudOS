@@ -67,16 +67,3 @@ func TestTrialRestoreUsesBoundedStaging(t *testing.T) {
 		t.Fatalf("normal restore after trial: %d %s", restored.Code, restored.Body)
 	}
 }
-
-func TestTrialRestoreRejectsFolderSnapshots(t *testing.T) {
-	s := newFixture(t)
-	if err := s.save(state{Source: "folder", SourceKind: directorySource, Jobs: []job{
-		{Kind: "backup", Status: "succeeded", Snapshot: "folder-snapshot"},
-	}}); err != nil {
-		t.Fatal(err)
-	}
-	got := serveBackup(s.handler(), "GET", "/restore?trial=1&snapshot=folder-snapshot", "")
-	if got.Code != http.StatusBadRequest {
-		t.Fatalf("trial accepted a folder: %d %s", got.Code, got.Body)
-	}
-}

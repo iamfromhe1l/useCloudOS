@@ -24,7 +24,7 @@ mkdir -p "$staging/frontend" "$staging/backend" artifacts
 cp apps/backup/manifest/manifest.yaml "$staging/manifest.yaml"
 cp -R apps/backup/frontend/dist/. "$staging/frontend/"
 GOOS=linux go build -o "$staging/backend/backup-service" ./apps/backup/backend/cmd/backup-service
-go run ./core/backend/cmd/usecloud app pack "$staging" artifacts/backup-0.11.0.usecloud
+go run ./core/backend/cmd/usecloud app pack "$staging" artifacts/backup-0.12.0.usecloud
 ```
 
 Install through Store → Install from file under the platform trust policy.
@@ -70,13 +70,17 @@ restic -r /path/to/repository --password-file /path/to/backup-recovery.txt dump 
 
 ## Run a trial restore
 
-In **Restore**, choose a single-file restore point and select **Run trial
-restore**. Backup checks that the snapshot contains the expected regular file,
-stages it within the existing restore limits, matches the stored size, and
-reads the staged file to the end. The result reports the bytes read. The
-temporary file is discarded and the source and repository are unchanged.
-The check applies to this server. Folder archives use the existing browse
-and download actions.
+In **Restore**, choose a restore point and select **Run trial restore**.
+Backup stages the stored file or folder TAR within the existing restore
+limits and checks the recorded size. For folders, it reads the entire
+archive, including file contents and TAR framing, and checks the entry
+types, paths, directory tree, and archive terminator. It reports bytes
+read and the number of files and directories inside the archive.
+
+The check uses temporary storage on this server. Backup discards the
+staged file without extracting the archive or changing the source or
+repository. The result applies to the current server. The usual browse
+and download actions remain available.
 
 ## Schedule a plan
 
@@ -492,3 +496,17 @@ VITE_API_PROXY_TARGET=http://127.0.0.1:18080 \
 ```
 
 Set `USECLOUD_BACKUP_SCREENSHOTS` to capture the results in both layouts.
+
+For the folder browser scenario, create these fixtures inside the guest and
+use the current package on a fresh VM:
+
+```sh
+mkdir -p /data/shared/trial-folder/nested /data/shared/trial-folder/empty
+printf '%s' 'Trial fixture' > /data/shared/trial-folder/nested/trial.txt
+```
+
+```sh
+VITE_API_PROXY_TARGET=http://127.0.0.1:18080 \
+  USECLOUD_BACKUP_PACKAGE="$PWD/artifacts/backup-0.12.0.usecloud" \
+  npm run visual:test -w @usecloud/core-frontend -- --project=desktop --reporter=list backup-folder-trial.spec.ts
+```
