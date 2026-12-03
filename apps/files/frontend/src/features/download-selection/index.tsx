@@ -1,0 +1,187 @@
+import { ErrorState, PillButton } from '@usecloud/ui'
+import { Dialog } from '@usecloud/ui/overlays'
+import { useEffect, useRef, useState } from 'react'
+
+import { type FileEntry, formatBytes } from '@/entities/file-entry'
+
+import { prepareSelectionZip, selectionZipPlan } from './prepare-selection'
+
+export function DownloadSelection({
+  portal,
+  selected,
+  disabled,
+  showSelectionHint,
+}: {
+  portal: HTMLElement
+  selected: readonly FileEntry[]
+  disabled: boolean
+  showSelectionHint: boolean
+}) {
+  const plan = selectionZipPlan(selected)
+  const [files, setFiles] = useState<readonly FileEntry[]>([])
+  const [prepared, setPrepared] = useState<Blob>()
+  const [completed, setCompleted] = useState(0)
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
+  const [cancelled, setCancelled] = useState(false)
+  const active = useRef<AbortController | null>(null)
+  const objectURL = useRef<string | null>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const close = useRef<HTMLButtonElement>(null)
+  const cancel = useRef<HTMLButtonElement>(null)
+  const save = useRef<HTMLButtonElement>(null)
+
+  function clear() {
+    active.current?.abort()
+    active.current = null
+    if (objectURL.current) URL.revokeObjectURL(objectURL.current)
+    objectURL.current = null
+  }
+  useEffect(() => clear, [])
+  useEffect(() => {
+    if (pending) cancel.current?.focus()
+    else if (prepared) save.current?.focus()
+    else if (cancelled || error) close.current?.focus()
+  }, [pending, prepared, cancelled, error])
+
+  function changeOpen(open: boolean) {
+    if (open && (disabled || plan.error || !selected.length)) return
+    clear()
+    setFiles(open ? selected : [])
+    setPrepared(undefined)
+    setCompleted(0)
+    setPending(false)
+    setCancelled(false)
+    setError('')
+  }
+
+  async function prepare() {
+    if (disabled || active.current) return
+    const request = new AbortController()
+    active.current = request
+    setCompleted(0)
+    setError('')
+    setCancelled(false)
+    setPending(true)
+    const timeout = window.setTimeout(() => {
+      request.abort()
+      if (active.current === request) setError('Preparing the ZIP timed out.')
+    }, 60_000)
+    try {
+      const zip = await prepareSelectionZip(files, request.signal, (count) => {
+        if (active.current === request) setCompleted(count)
+      })
+      if (active.current === request && !request.signal.aborted) setPrepared(zip)
+    } catch (reason) {
+      if (active.current === request && !request.signal.aborted) {
+        setError(reason instanceof Error ? reason.message : 'Could not prepare the ZIP.')
+      }
+    } finally {
+      window.clearTimeout(timeout)
+      if (active.current === request) {
+        active.current = null
+        setPending(false)
+      }
+    }
+  }
+
+  function download() {
+    if (!prepared) return
+    const url = objectURL.current ?? URL.createObjectURL(prepared)
+    objectURL.current = url
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'files-selection.zip'
+    link.click()
+  }
+
+  return (
+    <Dialog.Root open={files.length > 0} onOpenChange={changeOpen}>
+      <Dialog.Trigger asChild>
+        <PillButton
+          tone="quiet"
+          ref={trigger}
+          disabled={disabled || !selected.length || !!plan.error}
+          title={plan.error || undefined}
+        >
+          Download ZIP
+        </PillButton>
+      </Dialog.Trigger>
+      {plan.error && !disabled && (!plan.selectionError || showSelectionHint) && (
+        <p className="text-body-small text-on-surface-variant sm:basis-full">{plan.error}</p>
+      )}
+      <Dialog.Portal container={portal}>
+        <Dialog.Overlay className="fixed inset-0 z-90 bg-scrim/60" />
+        <Dialog.Content
+          className="fixed top-1/2 left-1/2 z-100 flex max-h-[85dvh] w-[min(90vw,540px)] -translate-x-1/2 -translate-y-1/2 flex-col gap-3 rounded-shape-extra-large border border-outline-variant bg-surface-container-high p-5 text-on-surface"
+          onOpenAutoFocus={(event) => {
+            event.preventDefault()
+            close.current?.focus()
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            trigger.current?.focus()
+          }}
+        >
+          <Dialog.Title className="text-title-large">Download selection as ZIP</Dialog.Title>
+          <Dialog.Description className="text-body-medium text-on-surface-variant">
+            {files.length} {files.length === 1 ? 'file' : 'files'} ·{' '}
+            {formatBytes(selectionZipPlan(files).total)}. The archive is prepared in this browser
+            without modifying your files.
+          </Dialog.Description>
+          <ul
+            aria-label="Files in archive"
+            className="min-h-0 divide-y divide-outline-variant overflow-auto"
+          >
+            {files.map(({ path, name }) => (
+              <li key={path} className="py-2 text-body-small wrap-anywhere">
+                {name}
+              </li>
+            ))}
+          </ul>
+          {error && <ErrorState title="No archive created" message={error} />}
+          {(pending || prepared || cancelled) && (
+            <p role="status" className="text-body-small">
+              {prepared
+                ? 'ZIP ready to save.'
+                : cancelled
+                  ? 'Preparation cancelled.'
+                  : completed + ' of ' + files.length + ' files read'}
+            </p>
+          )}
+          <div className="flex flex-wrap justify-end gap-2">
+            {pending ? (
+              <PillButton
+                ref={cancel}
+                tone="quiet"
+                onClick={() => {
+                  active.current?.abort()
+                  setCancelled(true)
+                }}
+              >
+                Cancel preparation
+              </PillButton>
+            ) : (
+              <>
+                <Dialog.Close asChild>
+                  <PillButton ref={close} tone="quiet">
+                    Close
+                  </PillButton>
+                </Dialog.Close>
+                {prepared ? (
+                  <PillButton ref={save} onClick={download}>
+                    Save ZIP
+                  </PillButton>
+                ) : (
+                  <PillButton disabled={disabled} onClick={() => void prepare()}>
+                    Prepare ZIP
+                  </PillButton>
+                )}
+              </>
+            )}
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  )
+}

@@ -11,7 +11,7 @@ and pagination. Layout stays selected while browsing and resets when Files is re
 New folder and Upload are real capability-gated actions. Select items starts a
 page-local selection mode in either layout. Select all visible applies only to
 the rendered entries, not the entire directory. Copy paths copies selected
-paths relative to shared storage, without modifying files. Duplicate files previews
+paths relative to shared storage, without modifying files. Download ZIP prepares a bounded local archive of selected regular files without write access. Duplicate files previews
 destination names and creates same-folder copies without replacing files. Selection
 must contain only regular files; each transfer has a separate reported result. Navigating, paging,
 submitting a search, changing sort or hidden files, or choosing Done clears the selection.

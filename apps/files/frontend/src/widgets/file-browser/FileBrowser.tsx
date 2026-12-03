@@ -3,7 +3,6 @@ import { EmptyState, ErrorState, PillButton, Skeleton } from '@usecloud/ui'
 import { useReducer, useRef, useState } from 'react'
 
 import { formatBytes, useEntries, useStorageRoot } from '@/entities/file-entry'
-import { CopySelection } from '@/features/copy-selection'
 import { CreateFolder } from '@/features/create-folder'
 import { UploadFile } from '@/features/upload-file'
 
@@ -131,18 +130,11 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
       </header>
       {selection && (
         <FileSelectionBar
-          selectedPaths={selected.map(({ path }) => path)}
-          duplicateFiles={
-            writable ? (
-              <CopySelection
-                portal={portal}
-                selected={selected}
-                visible={visible}
-                disabled={selectionDisabled}
-                maxFileBytes={root.data?.maxUploadBytes ?? 0}
-              />
-            ) : null
-          }
+          portal={portal}
+          selected={selected}
+          visible={visible}
+          writable={writable}
+          maxFileBytes={root.data?.maxUploadBytes ?? 0}
           visibleCount={visible.length}
           disabled={selectionDisabled}
           onSelectAll={() => setSelection(new Set(visible.map((entry) => entry.path)))}
