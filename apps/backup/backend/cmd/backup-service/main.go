@@ -61,6 +61,7 @@ type service struct {
 	limits                        *operationLimits
 	lifetime                      context.Context
 	scheduleError                 string
+	copyProgress                  *copyProgress
 }
 
 func (s *service) openSource(name, kind string) (*os.File, error) {
@@ -211,7 +212,8 @@ func (s *service) backup(ctx context.Context, name, kind string, media *os.File,
 	if err != nil {
 		return "", asCapacityError(err, errStagingSpace)
 	}
-	if actual, err := staged.Stat(); err != nil {
+	actual, err := staged.Stat()
+	if err != nil {
 		return "", err
 	} else if space, err := s.repositorySpace(media); err != nil {
 		return "", err
@@ -221,7 +223,15 @@ func (s *service) backup(ctx context.Context, name, kind string, media *os.File,
 	if _, err := staged.Seek(0, io.SeekStart); err != nil {
 		return "", err
 	}
-	cmd.Stdin = staged
+	if total := actual.Size(); total > 0 {
+		s.publishCopyProgress(copyProgress{Phase: "sending", Total: total})
+		cmd.Stdin = &copyInput{
+			reader: staged, total: total, last: time.Now(), now: time.Now, publish: s.publishCopyProgress,
+		}
+	} else {
+		s.publishCopyProgress(copyProgress{Phase: "finalizing"})
+		cmd.Stdin = staged
+	}
 	var diagnostics resticDiagnostic
 	cmd.Stderr = &diagnostics
 	output, err := cmd.StdoutPipe()
@@ -320,6 +330,9 @@ func (s *service) startJob(kind string, now time.Time, schedule *backupSchedule)
 	}
 	ctx, cancel := context.WithCancel(s.lifetime)
 	s.cancel = cancel
+	if kind == "backup" {
+		s.copyProgress = &copyProgress{Phase: "preparing"}
+	}
 	go func() {
 		defer cancel()
 		var snapshot string
@@ -366,6 +379,7 @@ func (s *service) startJob(kind string, now time.Time, schedule *backupSchedule)
 			}
 			s.state = next
 		}
+		s.copyProgress = nil
 		s.cancel = nil
 	}()
 	return nil
@@ -539,7 +553,8 @@ func (s *service) handler() http.Handler {
 			MediaConfigured  bool             `json:"mediaConfigured"`
 			ScheduleError    string           `json:"scheduleError,omitempty"`
 			RetentionPreview []retentionPoint `json:"retentionPreview"`
-		}{public, s.mediaPath != "", s.scheduleError, previewRetention(public.Jobs, public.KeepLast)})
+			CopyProgress     *copyProgress    `json:"copyProgress,omitempty"`
+		}{public, s.mediaPath != "", s.scheduleError, previewRetention(public.Jobs, public.KeepLast), s.copyProgress})
 	})
 	mux.HandleFunc("POST /plan", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("retention") == "1" {
