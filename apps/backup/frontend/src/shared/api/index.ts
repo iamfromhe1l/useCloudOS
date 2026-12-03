@@ -10,6 +10,12 @@ export type Schedule = { cadence: string; next: string }
 
 export type RetentionPoint = { snapshot: string; time: string; keep: boolean }
 
+export type CopyProgress = {
+  phase: 'preparing' | 'sending' | 'finalizing'
+  bytes?: number
+  total?: number
+}
+
 export type BackupState = {
   source: string
   sourceKind?: 'file' | 'directory'
@@ -20,6 +26,7 @@ export type BackupState = {
   retentionPreview?: RetentionPoint[]
   schedule?: Schedule
   scheduleError?: string
+  copyProgress?: CopyProgress
 }
 
 export type PlanSummary = { id: string; name: string; source: string }

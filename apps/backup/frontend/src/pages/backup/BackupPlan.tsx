@@ -1,9 +1,10 @@
-import { Button, Skeleton, Spinner } from '@usecloud/ui'
+import { Button, Skeleton } from '@usecloud/ui'
 import { useEffect, useState } from 'react'
 
 import { type BackupState, planRoute, request } from '@/shared/api'
 
 import { BackupActivity } from './BackupActivity'
+import { BackupCopyStatus } from './BackupCopyStatus'
 import { BackupRetentionSettings } from './BackupRetentionSettings'
 import { BackupScheduleSettings } from './BackupScheduleSettings'
 import { SnapshotBrowser } from './SnapshotBrowser'
@@ -102,9 +103,11 @@ export function BackupPlan({ planId }: { planId: string }) {
             ))}
           </nav>
           {running && (
-            <div className={surface + ' flex flex-wrap items-center gap-3'} role="status">
-              <Spinner />{' '}
-              {jobs[0]?.kind === 'check' ? 'Reading repository data…' : 'Writing encrypted backup…'}
+            <div className={surface + ' flex flex-wrap items-center gap-3'}>
+              <BackupCopyStatus
+                progress={state.copyProgress}
+                checking={jobs[0]?.kind === 'check'}
+              />
               <Button
                 className="rounded-xl"
                 tone="neutral"
