@@ -5,6 +5,7 @@ import { type BackupState, planRoute, request } from '@/shared/api'
 
 import { BackupActivity } from './BackupActivity'
 import { BackupCopyStatus } from './BackupCopyStatus'
+import { BackupRepositorySettings, repositoryCheckOutcome } from './BackupRepositorySettings'
 import { BackupRetentionSettings } from './BackupRetentionSettings'
 import { BackupScheduleSettings } from './BackupScheduleSettings'
 import { SnapshotBrowser } from './SnapshotBrowser'
@@ -140,7 +141,7 @@ export function BackupPlan({ planId }: { planId: string }) {
                 </div>
                 <div>
                   <dt className="font-medium">Repository integrity</dt>
-                  <dd>{check?.status ?? 'Unchecked'}</dd>
+                  <dd>{repositoryCheckOutcome(check)}</dd>
                 </div>
               </dl>
               <div>
@@ -222,34 +223,15 @@ export function BackupPlan({ planId }: { planId: string }) {
             />
           )}
           {tab === 'Settings' && (
-            <section className={surface + ' grid gap-4'}>
-              <h2 className="text-xl font-medium">Local repository</h2>
-              <p>
-                {state.destination === 'media'
-                  ? 'Backup stores encrypted snapshots on the configured drive.'
-                  : 'Backup stores encrypted snapshots in its application data directory.'}{' '}
-                Keep a separate copy of the repository. Store the recovery password somewhere
-                secure.
-              </p>
-              {last && (
-                <a
-                  className="w-fit underline"
-                  href={'/api/apps/backup/' + planRoute('recovery', planId)}
-                >
-                  Download recovery password
-                </a>
-              )}
-              <div>
-                <Button
-                  className="rounded-xl"
-                  tone="neutral"
-                  disabled={!last || running || Boolean(pending)}
-                  onClick={() => void act('check')}
-                >
-                  Check repository integrity
-                </Button>
-              </div>
-            </section>
+            <BackupRepositorySettings
+              className={surface}
+              planId={planId}
+              external={state.destination === 'media'}
+              hasSnapshot={Boolean(last)}
+              check={check}
+              disabled={!last || running || Boolean(pending) || Boolean(loadError)}
+              runCheck={() => void act('check')}
+            />
           )}
         </>
       )}
