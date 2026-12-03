@@ -69,6 +69,11 @@ export function BackupPlan({ planId }: { planId: string }) {
           {error}
         </p>
       )}
+      {jobs[0]?.status === 'failed' && jobs[0].error && (
+        <p role="alert" className="text-error first-letter:uppercase">
+          {jobs[0].error}
+        </p>
+      )}
       {state?.source && (
         <>
           <nav className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" aria-label="Backup sections">
@@ -198,10 +203,10 @@ export function BackupPlan({ planId }: { planId: string }) {
                   </li>
                 ))}
               </ul>
-              {jobs[0]?.status === 'failed' && (
-                <p role="status" className="text-[var(--uc-error)] first-letter:uppercase">
-                  {jobs[0].error ??
-                    'Check that the source is available and the repository has free space before retrying.'}
+              {jobs[0]?.status === 'failed' && !jobs[0].error && (
+                <p role="status" className="text-[var(--uc-error)]">
+                  Check that the source is available and the repository has free space before
+                  retrying.
                 </p>
               )}
             </section>

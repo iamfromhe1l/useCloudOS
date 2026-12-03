@@ -63,10 +63,16 @@ func (s *service) reserveMedia(next state) error {
 	defer root.Close()
 	next.MediaID = "usecloud-" + rand.Text()
 	if err := unix.Mkdirat(int(root.Fd()), next.MediaID, 0700); err != nil {
+		if isCapacityError(err) {
+			return errRepositorySpace
+		}
 		return errors.New("backup drive is not writable by Backup")
 	}
 	if err := s.save(next); err != nil {
 		_ = unix.Unlinkat(int(root.Fd()), next.MediaID, unix.AT_REMOVEDIR)
+		if isCapacityError(err) {
+			return errStagingSpace
+		}
 		return errors.New("could not save the backup plan")
 	}
 	return nil

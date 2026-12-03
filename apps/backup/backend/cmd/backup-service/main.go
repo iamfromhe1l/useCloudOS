@@ -158,7 +158,10 @@ func (s *service) initRepository(ctx context.Context, media *os.File, hasSnapsho
 	} else if err != nil {
 		return err
 	}
-	return s.command(ctx, media, "init").Run()
+	cmd := s.command(ctx, media, "init")
+	var diagnostics resticDiagnostic
+	cmd.Stderr = &diagnostics
+	return diagnostics.classify(cmd.Run())
 }
 
 func (s *service) backup(ctx context.Context, name, kind string, media *os.File, hasSnapshot bool) (string, error) {
@@ -167,18 +170,30 @@ func (s *service) backup(ctx context.Context, name, kind string, media *os.File,
 		return "", err
 	}
 	defer file.Close()
-	if err := s.initRepository(ctx, media, hasSnapshot); err != nil {
+	info, err := file.Stat()
+	if err != nil {
 		return "", err
 	}
+	size := info.Size()
 	storedName := "protected-file"
 	if kind == directorySource {
 		storedName = "protected-directory.tar"
+		size, err = archiveDirectorySize(ctx, file)
+		if err != nil {
+			return "", err
+		}
+	}
+	if err := s.checkBackupSpace(media, size); err != nil {
+		return "", err
+	}
+	if err := s.initRepository(ctx, media, hasSnapshot); err != nil {
+		return "", asCapacityError(err, errStagingSpace)
 	}
 	cmd := s.command(ctx, media, "backup", "--json", "--stdin", "--stdin-filename", storedName)
 	// Stage before invoking restic so a source read error cannot commit a truncated snapshot.
 	staged, err := os.CreateTemp(s.data, ".source-")
 	if err != nil {
-		return "", err
+		return "", asCapacityError(err, errStagingSpace)
 	}
 	defer staged.Close()
 	if err := os.Remove(staged.Name()); err != nil {
@@ -190,12 +205,21 @@ func (s *service) backup(ctx context.Context, name, kind string, media *os.File,
 		_, err = io.Copy(staged, &boundedInput{ctx: ctx, reader: file, remaining: maxSource})
 	}
 	if err != nil {
+		return "", asCapacityError(err, errStagingSpace)
+	}
+	if actual, err := staged.Stat(); err != nil {
 		return "", err
+	} else if space, err := s.repositorySpace(media); err != nil {
+		return "", err
+	} else if !space.fits(actual.Size() + repositoryWriteAllowance) {
+		return "", errRepositorySpace
 	}
 	if _, err := staged.Seek(0, io.SeekStart); err != nil {
 		return "", err
 	}
 	cmd.Stdin = staged
+	var diagnostics resticDiagnostic
+	cmd.Stderr = &diagnostics
 	output, err := cmd.StdoutPipe()
 	if err != nil {
 		return "", err
@@ -205,20 +229,32 @@ func (s *service) backup(ctx context.Context, name, kind string, media *os.File,
 	}
 	scanner := bufio.NewScanner(output)
 	var snapshot string
+	var jsonSpaceError bool
 	for scanner.Scan() {
 		var item struct {
-			Type string `json:"message_type"`
-			ID   string `json:"snapshot_id"`
+			Type  string `json:"message_type"`
+			ID    string `json:"snapshot_id"`
+			Error struct {
+				Message string `json:"message"`
+			} `json:"error"`
 		}
-		if json.Unmarshal(scanner.Bytes(), &item) == nil && item.Type == "summary" {
-			snapshot = item.ID
+		if json.Unmarshal(scanner.Bytes(), &item) == nil {
+			switch item.Type {
+			case "summary":
+				snapshot = item.ID
+			case "error":
+				jsonSpaceError = jsonSpaceError || isResticSpaceError(item.Error.Message)
+			}
 		}
 	}
 	if scanner.Err() != nil {
 		cmd.Process.Kill()
 	}
 	if err := cmd.Wait(); err != nil {
-		return "", err
+		if jsonSpaceError {
+			return "", errRepositorySpace
+		}
+		return "", diagnostics.classify(err)
 	}
 	if scanner.Err() != nil || snapshot == "" {
 		return "", errors.New("no confirmed snapshot")
@@ -258,6 +294,9 @@ func (s *service) start(kind string) error {
 	next.Jobs = append([]job{{Kind: kind, Status: "running", Time: time.Now().UTC()}}, next.Jobs...)
 	if err := s.save(next); err != nil {
 		s.limits.repository.release()
+		if isCapacityError(err) {
+			return errStagingSpace
+		}
 		return errors.New("could not save operation")
 	}
 	source, sourceKind, mediaID := next.Source, next.SourceKind, next.MediaID
@@ -278,7 +317,10 @@ func (s *service) start(kind string) error {
 			if kind == "backup" {
 				snapshot, err = s.backup(ctx, source, sourceKind, media, hasSnapshot)
 			} else {
-				err = s.command(ctx, media, "check", "--read-data").Run()
+				cmd := s.command(ctx, media, "check", "--read-data")
+				var diagnostics resticDiagnostic
+				cmd.Stderr = &diagnostics
+				err = diagnostics.classify(cmd.Run())
 			}
 		}
 		if media != nil {
@@ -299,13 +341,16 @@ func (s *service) start(kind string) error {
 			j.Status = "cancelled"
 		default:
 			j.Status = "failed"
-			if errors.Is(err, errMediaUnavailable) {
-				j.Error = errMediaUnavailable.Error()
+			if errors.Is(err, errMediaUnavailable) || errors.Is(err, errStagingSpace) || errors.Is(err, errRepositorySpace) {
+				j.Error = err.Error()
 			}
 		}
 		if err := s.save(next); err != nil {
 			log.Print("backup operation result could not be persisted")
 			j.Status, j.Snapshot = "failed", ""
+			if j.Error == "" && isCapacityError(err) {
+				j.Error = errStagingSpace.Error()
+			}
 			s.state = next
 		}
 		s.cancel = nil
@@ -350,19 +395,37 @@ func (s *service) prepareRestore(ctx context.Context, snapshot string, archiveOn
 	if media != nil {
 		defer media.Close()
 	}
+	size, err := s.snapshotSize(ctx, media, snapshot, storedPath)
+	if err != nil {
+		status, cause := restoreFailure(err, "could not read this restore point. Check the repository and try again")
+		return nil, "", status, cause
+	}
+	if err := s.checkRestoreSpace(size); err != nil {
+		status, cause := restoreFailure(err, "could not check restore space")
+		return nil, "", status, cause
+	}
 	f, err := os.CreateTemp(s.data, ".restore-")
 	if err != nil {
-		return nil, "", http.StatusInternalServerError, errors.New("could not allocate restore space")
+		status, cause := restoreFailure(asCapacityError(err, errStagingSpace), "could not allocate restore space")
+		return nil, "", status, cause
 	}
 	if err := os.Remove(f.Name()); err != nil {
 		f.Close()
 		return nil, "", http.StatusInternalServerError, errors.New("could not secure restore space")
 	}
 	cmd := s.command(ctx, media, "dump", snapshot, storedPath)
-	cmd.Stdout = &limitedStage{Writer: f, remaining: maxSource}
+	output := &limitedStage{Writer: f, remaining: maxSource}
+	var diagnostics resticDiagnostic
+	cmd.Stdout = output
+	cmd.Stderr = &diagnostics
 	if err := cmd.Run(); err != nil {
 		f.Close()
-		return nil, "", http.StatusInternalServerError, errors.New("could not read this restore point; check the repository and try again")
+		cause := diagnostics.classify(err)
+		if isCapacityError(output.writeErr) {
+			cause = errStagingSpace
+		}
+		status, publicErr := restoreFailure(cause, "could not read this restore point. Check the repository and try again")
+		return nil, "", status, publicErr
 	}
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		f.Close()
@@ -476,6 +539,10 @@ func (s *service) handler() http.Handler {
 			s.mu.Lock()
 			defer s.mu.Unlock()
 			if err := s.start(kind); err != nil {
+				if isCapacityError(err) {
+					http.Error(w, err.Error(), http.StatusInsufficientStorage)
+					return
+				}
 				http.Error(w, err.Error(), 409)
 				return
 			}
@@ -525,11 +592,19 @@ func (s *service) configure(w http.ResponseWriter, r *http.Request) bool {
 	switch input.Destination {
 	case "media":
 		if err := s.reserveMedia(next); err != nil {
+			if isCapacityError(err) {
+				http.Error(w, err.Error(), http.StatusInsufficientStorage)
+				return false
+			}
 			http.Error(w, err.Error(), http.StatusServiceUnavailable)
 			return false
 		}
 	case "", "local":
 		if err := s.save(next); err != nil {
+			if isCapacityError(err) {
+				http.Error(w, errStagingSpace.Error(), http.StatusInsufficientStorage)
+				return false
+			}
 			http.Error(w, "Could not save plan.", 500)
 			return false
 		}
