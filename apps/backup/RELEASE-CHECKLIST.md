@@ -28,3 +28,36 @@ and packages.
 - Record Go race, vet, real Restic, Store/systemd, browser and visual evidence.
   Distinguish interface fixtures from the native integration and list any
   unverified physical storage or cross-machine scenario.
+
+## Repeat the 0.14.0 to 0.15.0 Store check
+
+Build Backup 0.14.0 from `662bd8b27f3c0aae2951b8459a0a5c6ce8079bff`
+and Backup 0.15.0 from `6405958ef73d1529dbabfceb656d65423974952b`.
+In the clean test guest, prepare the shared storage fixtures:
+
+```sh
+mkdir -p /data/shared/upgrade-folder/nested /data/shared/upgrade-folder/empty
+printf '%s' 'Upgrade file fixture' > /data/shared/upgrade-file.txt
+printf '%s' 'Upgrade folder fixture' > /data/shared/upgrade-folder/nested/sample.txt
+```
+
+Point the frontend proxy at the disposable guest and supply both packages:
+
+```sh
+VITE_API_PROXY_TARGET=http://127.0.0.1:18080 \\
+  USECLOUD_BACKUP_LEGACY_PACKAGE="$PWD/artifacts/backup-0.14.0.usecloud" \\
+  USECLOUD_BACKUP_PACKAGE="$PWD/artifacts/backup-0.15.0.usecloud" \\
+  npm run visual:test -w @usecloud/core-frontend -- --project=desktop --reporter=list backup-store-upgrade.spec.ts
+```
+
+The guest needs its isolated loopback development session and unsigned-package
+development install enabled. The scenario creates two plans in Store-installed
+0.14.0, upgrades in place through Store, and compares the plan histories,
+password exports and restored bytes. Set `USECLOUD_BACKUP_SCREENSHOTS` to
+capture the final readiness view.
+
+For the resume check, advance only the disposable guest’s clock by eight
+hours after the Store scenario passes. Restart `usecloud-app-backup` inside
+the guest, then run the same Playwright spec with
+`USECLOUD_BACKUP_UPGRADE_CASE=resume`. This phase opens the paused folder
+plan and checks that resuming it leaves the job history unchanged.
