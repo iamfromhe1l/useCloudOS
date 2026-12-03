@@ -1,0 +1,37 @@
+# Files 0.4 acceptance
+
+This milestone is a local shared-storage browser. It includes listing and
+search, folder history, a direct folder path, upload and cancellation, file
+operations with no replacement, plain-text and static image previews, multi-file
+copy and ZIP download. Remote roots, recursive copy, Trash and folder uploads
+are outside this milestone.
+
+- Install the signed package through Store on a disposable Debian / systemd
+  host. Exercise object actions, browser refresh and native service readiness.
+- Upgrade from a package built from the accepted 0.3.0 baseline without changing
+  storage. Verify the upgraded Store registration and browser element, and
+  byte-for-byte access to a file uploaded before the upgrade.
+- Confirm a standard user can read and preview files but cannot write. Check
+  upload collision handling, dotfiles, pagination, cancellation and private
+  native socket routing. Use only synthetic fixtures.
+- Run Files Go tests with the race detector, Go vet, native gateway integration,
+  Files Vitest, TypeScript/Vite, lint and browser regression at compact/light
+  and desktop/dark widths. Keep screenshots from actual browser scenarios.
+- Record which tests used synthetic gateway replies and which exercised native
+  Core, Store and Files. Record any unverified environment or hardware separately.
+
+## Store upgrade scenario
+
+Use an isolated Debian/systemd Core with no Files installation, the baseline
+package from accepted main and the candidate package. Do not run this scenario
+on a server holding real files. Configure Core and its development proxy as
+described in the [developer documentation](../../docs/development/frontend.md).
+If login is required, the harness accepts the disposable owner password through
+the local process environment, never through an argument or test report.
+
+```sh
+USECLOUD_FILES_UPGRADE=1 \
+USECLOUD_FILES_BASE_PACKAGE=/path/to/files-0.3.0.usecloud \
+USECLOUD_FILES_PACKAGE=/path/to/files-0.4.0.usecloud \
+npm run visual:test -w @usecloud/core-frontend -- --project=desktop files-upgrade.spec.ts
+```

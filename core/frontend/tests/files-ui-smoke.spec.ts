@@ -24,11 +24,14 @@ test('real Files design workflow preserves shell and unrelated files', async ({
     await page.getByRole('button', { name: 'New folder', exact: true }).click()
     await page.getByLabel('Folder name').fill('archive')
     await page.getByRole('button', { name: 'Create', exact: true }).click()
-    await page.getByLabel('Choose file to upload').setInputFiles({
+    await page.getByLabel('Choose files to upload').setInputFiles({
       name: 'hello.txt',
       mimeType: 'text/plain',
       buffer: Buffer.from('Design System 2.0 real upload proof'),
     })
+    const uploads = page.getByRole('dialog', { name: 'Upload files', exact: true })
+    await expect(uploads.getByRole('status')).toHaveText('1 of 1 uploaded')
+    await uploads.getByRole('button', { name: 'Close', exact: true }).click()
     await expect(page.getByRole('button', { name: 'hello.txt', exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Actions for hello.txt' }).click()
     await page.getByRole('menuitem', { name: 'Rename', exact: true }).click()

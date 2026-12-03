@@ -1,6 +1,8 @@
 name: Files backend
 
 on:
+  push:
+    branches: [feat/files]
   pull_request:
     branches: [main]
     paths:
@@ -21,12 +23,15 @@ permissions:
   contents: read
 
 concurrency:
-  group: files-backend-${{ github.event.pull_request.number }}
+  group: files-backend-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   native:
-    if: github.event.repository.private == false && github.event.pull_request.head.repo.full_name == github.repository
+    if: >-
+      github.event.repository.private == false &&
+      ((github.event_name == 'push' && github.ref == 'refs/heads/feat/files') ||
+       (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:

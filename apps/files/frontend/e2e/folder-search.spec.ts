@@ -95,7 +95,7 @@ test('searches names across pages, keeps view settings and resets on navigation'
   await expect(entryButton('Projects')).toBeVisible()
   await expect(page.getByText('1 match', { exact: false })).toBeVisible()
   const axe = await new AxeBuilder({ page })
-    .include('usecloud-files-v0-3-0')
+    .include('usecloud-files-v0-4-0')
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze()
   expect(axe.violations).toEqual([])
