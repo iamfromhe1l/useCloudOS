@@ -2,7 +2,9 @@
 
 Core window → path/toolbar → efficient list → capacity/count footer.
 Breadcrumbs scroll for deep paths. Filter explicitly scopes to loaded files,
-not a pretend full-server search. View menu owns sort radios and hidden toggle.
+not a pretend full-server search. The View menu owns layout, sort and hidden files.
+List is the default; Grid uses type icons and keeps the same actions, selection
+and pagination. Layout stays selected while browsing and resets when Files is reopened.
 New folder and Upload are real capability-gated actions.
 
 Aligned desktop name/size/modified columns become touch-friendly compact rows.
