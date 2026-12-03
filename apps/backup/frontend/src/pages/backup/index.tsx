@@ -129,7 +129,9 @@ export function BackupPage() {
           }}
         />
       )}
-      {!readiness && !showSetup && planId && <BackupPlan key={planId} planId={planId} />}
+      {!readiness && !showSetup && planId && (
+        <BackupPlan key={planId} planId={planId} reloadPlans={loadPlans} />
+      )}
     </main>
   )
 }

@@ -13,7 +13,9 @@ import { SnapshotBrowser } from './SnapshotBrowser'
 
 const surface = 'rounded-2xl bg-[var(--uc-surface-container)] p-4 sm:p-6'
 
-export function BackupPlan({ planId }: { planId: string }) {
+type BackupPlanProps = { planId: string; reloadPlans: () => Promise<void> }
+
+export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
   const [state, setState] = useState<BackupState>()
   const [loadError, setLoadError] = useState('')
   const [error, setError] = useState('')
@@ -43,12 +45,17 @@ export function BackupPlan({ planId }: { planId: string }) {
     }
   }, [planId])
 
-  async function act(route: string, body: Record<string, string | number> = {}, parameters = {}) {
+  async function act(
+    route: string,
+    body: Record<string, string | number | boolean> = {},
+    parameters = {},
+  ) {
     setPending(route)
     setError('')
     try {
       await request(planRoute(route, planId, parameters), body)
       setState(await request<BackupState>(planRoute('state', planId)))
+      if (route === 'plan' && 'name' in body) await reloadPlans()
       return true
     } catch (failure) {
       setError((failure as Error).message)
@@ -216,32 +223,33 @@ export function BackupPlan({ planId }: { planId: string }) {
           )}
           {tab === 'Activity' && <BackupActivity jobs={jobs} className={surface} />}
           {tab === 'Settings' && (
-            <BackupScheduleSettings
-              schedule={state.schedule}
-              pending={Boolean(pending)}
-              save={(cadence) => act('plan', { cadence }, { schedule: '1' })}
-            />
-          )}
-          {tab === 'Settings' && (
-            <BackupRetentionSettings
-              keepLast={state.keepLast ?? 0}
-              points={state.retentionPreview ?? []}
-              revision={loadError ? undefined : state.retentionRevision}
-              planId={planId}
-              pending={Boolean(pending)}
-              save={(keepLast) => act('plan', { keepLast }, { retention: '1' })}
-            />
-          )}
-          {tab === 'Settings' && (
-            <BackupRepositorySettings
-              className={surface}
-              planId={planId}
-              external={state.destination === 'media'}
-              hasSnapshot={Boolean(last)}
-              check={check}
-              disabled={!last || running || Boolean(pending) || Boolean(loadError)}
-              runCheck={() => void act('check')}
-            />
+            <>
+              <BackupScheduleSettings
+                schedule={state.schedule}
+                name={state.name ?? ''}
+                source={state.source}
+                manage={(patch) => act('plan', patch, { manage: '1' })}
+                pending={Boolean(pending)}
+                save={(cadence) => act('plan', { cadence }, { schedule: '1' })}
+              />
+              <BackupRetentionSettings
+                keepLast={state.keepLast ?? 0}
+                points={state.retentionPreview ?? []}
+                revision={loadError ? undefined : state.retentionRevision}
+                planId={planId}
+                pending={Boolean(pending)}
+                save={(keepLast) => act('plan', { keepLast }, { retention: '1' })}
+              />
+              <BackupRepositorySettings
+                className={surface}
+                planId={planId}
+                external={state.destination === 'media'}
+                hasSnapshot={Boolean(last)}
+                check={check}
+                disabled={!last || running || Boolean(pending) || Boolean(loadError)}
+                runCheck={() => void act('check')}
+              />
+            </>
           )}
         </>
       )}
