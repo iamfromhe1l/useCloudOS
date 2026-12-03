@@ -24,7 +24,7 @@ mkdir -p "$staging/frontend" "$staging/backend" artifacts
 cp apps/backup/manifest/manifest.yaml "$staging/manifest.yaml"
 cp -R apps/backup/frontend/dist/. "$staging/frontend/"
 GOOS=linux go build -o "$staging/backend/backup-service" ./apps/backup/backend/cmd/backup-service
-go run ./core/backend/cmd/usecloud app pack "$staging" artifacts/backup-0.14.0.usecloud
+go run ./core/backend/cmd/usecloud app pack "$staging" artifacts/backup-0.15.0.usecloud
 ```
 
 Install through Store → Install from file under the platform trust policy.
@@ -60,13 +60,19 @@ Standard uninstall preserves plan data. Even explicit app-data purge leaves
 external repositories alone and removes their local passwords and plans. Export
 each password first and keep it somewhere secure.
 
-With a copied repository and exported password, recover without useCloudOS:
+## Recover without useCloudOS
 
-```sh
-restic -r /path/to/repository --password-file /path/to/backup-recovery.txt snapshots
-restic -r /path/to/repository --password-file /path/to/backup-recovery.txt dump SNAPSHOT /protected-file > recovered-file
-restic -r /path/to/repository --password-file /path/to/backup-recovery.txt dump SNAPSHOT /protected-directory.tar > recovered-folder.tar
-```
+Choose a saved version in **Restore** and download its **Recovery kit**.
+The guide lists the snapshot ID, backup start time and stored format. Keep
+a complete copy of the plan’s repository and export its recovery password
+separately from **Settings**. Keep those materials private.
+
+Run the guide on a trusted machine with Restic in a clean working
+directory. It checks the repository and writes the chosen version to a new
+directory. Folder guides also list and extract the TAR inside that
+directory. The guide can be exported from saved history even if the
+repository is offline. The offline commands check whether the snapshot is
+actually present and readable.
 
 ## Run a trial restore
 
@@ -563,3 +569,19 @@ USECLOUD_BACKUP_MANAGEMENT_CASE=setup \
 USECLOUD_BACKUP_MANAGEMENT_CASE=restart \
   npm run visual:test -w @usecloud/core-frontend -- --project=desktop --reporter=list backup-plan-management.spec.ts
 ```
+
+## Recovery kit integration test
+
+In a disposable Debian/systemd VM with Core and Restic, create
+`/data/shared/recovery.txt` with a small readable fixture. Build the current
+package and install it through the browser scenario:
+
+```sh
+VITE_API_PROXY_TARGET=http://127.0.0.1:18080 \
+  USECLOUD_BACKUP_PACKAGE="$PWD/artifacts/backup-0.15.0.usecloud" \
+  npm run visual:test -w @usecloud/core-frontend -- --project=desktop --reporter=list backup-recovery-kit.spec.ts
+```
+
+The Go tests execute the exact exported instructions for a file and a
+folder in a new working directory with a repository copy and separate
+password, without Core.
