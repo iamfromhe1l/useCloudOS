@@ -159,12 +159,14 @@ test('copies a regular file after a name conflict, without navigating or replaci
   })
   await page.goto('/e2e/fixture.html?theme=' + (colorScheme === 'light' ? 'light' : 'dark'))
   for (const name of ['Projects', 'Shortcut.txt']) {
-    await actions(page, name).click()
+    const opener = actions(page, name)
+    await opener.click()
     await expect(page.getByRole('menuitem', { name: 'Copy file', exact: true })).toHaveCount(0)
     await page.keyboard.press('Escape')
+    await expect(page.getByRole('menu', { name: 'Actions for ' + name })).toBeHidden()
+    await expect(opener).toBeFocused()
   }
-  await actions(page, 'Notes.md').focus()
-  await page.keyboard.press('Enter')
+  await actions(page, 'Notes.md').press('Enter')
   await page.getByRole('menuitem', { name: 'Copy file', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Copy file', exact: true })
   const nameInput = dialog.getByRole('textbox', { name: 'Copy name', exact: true })
