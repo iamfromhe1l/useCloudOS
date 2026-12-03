@@ -1,0 +1,27 @@
+export type Job = {
+  kind: 'backup' | 'check'
+  status: 'running' | 'succeeded' | 'failed' | 'interrupted' | 'cancelled'
+  time: string
+  snapshot?: string
+}
+export type BackupState = { source: string; jobs: Job[] | null }
+
+export async function request<T>(route: string, body?: Record<string, string>): Promise<T> {
+  const response = await fetch('/api/apps/backup/' + route, {
+    ...(body && {
+      method: 'POST',
+      body: JSON.stringify(body),
+      headers: { 'Content-Type': 'application/json' },
+    }),
+    cache: 'no-store',
+  })
+  if (!response.ok) {
+    if (response.headers.get('Content-Type')?.startsWith('text/plain')) {
+      throw new Error((await response.text()).trim())
+    }
+    throw new Error(
+      'Backup is unavailable. Verify the application is running and access is granted.',
+    )
+  }
+  return (response.status === 204 ? undefined : await response.json()) as T
+}

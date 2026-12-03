@@ -1,0 +1,29 @@
+apiVersion: usecloud.io/v1
+kind: App
+metadata:
+  id: backup
+  name: Backup
+  version: 0.1.0
+  description: Protect a shared file and recover previous versions
+  author: useCloudOS
+platform: { minVersion: 0.1.0, hostVersion: 1 }
+runtime: { type: native }
+frontend:
+  type: web-component
+  entry: frontend/index.js
+  element: usecloud-backup-v0-1-0
+  styles: [frontend/style.css]
+backend:
+  type: native
+  executable: backend/backup-service
+  socket: backup.sock
+  routes:
+    - { method: GET, path: /state, permission: storage.shared.read }
+    - { method: POST, path: /plan, permission: background.run }
+    - { method: POST, path: /backup, permission: background.run }
+    - { method: POST, path: /cancel, permission: background.run }
+    - { method: POST, path: /check, permission: background.run }
+    - { method: GET, path: /restore, permission: background.run }
+    - { method: GET, path: /recovery, permission: background.run }
+navigation: { desktop: true, dock: true, icon: backup, colorRole: tertiary }
+permissions: [storage.shared.read, background.run]
