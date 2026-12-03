@@ -103,6 +103,11 @@ Copy file creates a new file in the same folder and never replaces an existing
 entry. The original is unchanged. Read and write access are required. The
 configured upload size limit and transfer concurrency also apply to copies.
 
+Download ZIP combines up to ten selected regular files (32 MiB total) into
+one uncompressed archive, prepared locally in the browser. It works with
+read-only access. Unsafe or colliding archive names are rejected and a failed,
+changed-size or cancelled transfer never produces a partial archive.
+
 Duplicate files reviews and copies up to ten selected regular files in the current
 folder, with a 100 MiB combined selection limit and the existing per-file limit.
 It runs the standard no-replace copy one file at a time and reports each result.

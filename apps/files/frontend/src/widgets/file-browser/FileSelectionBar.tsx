@@ -1,17 +1,27 @@
 import { PillButton } from '@usecloud/ui'
-import { type ReactNode, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
+
+import type { FileEntry } from '@/entities/file-entry'
+import { CopySelection } from '@/features/copy-selection'
+import { DownloadSelection } from '@/features/download-selection'
 
 export function FileSelectionBar({
-  selectedPaths,
-  duplicateFiles,
+  portal,
+  selected,
+  visible,
+  writable,
+  maxFileBytes,
   visibleCount,
   onSelectAll,
   onClear,
   onExit,
   disabled,
 }: {
-  selectedPaths: readonly string[]
-  duplicateFiles: ReactNode
+  portal: HTMLElement
+  selected: readonly FileEntry[]
+  visible: readonly FileEntry[]
+  writable: boolean
+  maxFileBytes: number
   visibleCount: number
   onSelectAll: () => void
   onClear: () => void
@@ -20,6 +30,7 @@ export function FileSelectionBar({
 }) {
   const [feedback, setFeedback] = useState<{ key: string; message: string }>()
   const writeId = useRef(0)
+  const selectedPaths = selected.map(({ path }) => path)
   const selectionKey = JSON.stringify(selectedPaths)
   const status = feedback?.key === selectionKey ? feedback.message : ''
 
@@ -84,7 +95,21 @@ export function FileSelectionBar({
         >
           Copy paths
         </PillButton>
-        {duplicateFiles}
+        <DownloadSelection
+          portal={portal}
+          selected={selected}
+          disabled={disabled}
+          showSelectionHint={!writable}
+        />
+        {writable && (
+          <CopySelection
+            portal={portal}
+            selected={selected}
+            visible={visible}
+            disabled={disabled}
+            maxFileBytes={maxFileBytes}
+          />
+        )}
         <PillButton
           className="whitespace-nowrap"
           tone="quiet"
