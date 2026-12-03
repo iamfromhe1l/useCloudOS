@@ -215,6 +215,8 @@ export function BackupPlan({ planId }: { planId: string }) {
             <BackupRetentionSettings
               keepLast={state.keepLast ?? 0}
               points={state.retentionPreview ?? []}
+              revision={loadError ? undefined : state.retentionRevision}
+              planId={planId}
               pending={Boolean(pending)}
               save={(keepLast) => act('plan', { keepLast }, { retention: '1' })}
             />

@@ -24,7 +24,7 @@ mkdir -p "$staging/frontend" "$staging/backend" artifacts
 cp apps/backup/manifest/manifest.yaml "$staging/manifest.yaml"
 cp -R apps/backup/frontend/dist/. "$staging/frontend/"
 GOOS=linux go build -o "$staging/backend/backup-service" ./apps/backup/backend/cmd/backup-service
-go run ./core/backend/cmd/usecloud app pack "$staging" artifacts/backup-0.7.0.usecloud
+go run ./core/backend/cmd/usecloud app pack "$staging" artifacts/backup-0.9.0.usecloud
 ```
 
 Install through Store → Install from file under the platform trust policy.
@@ -91,7 +91,12 @@ start with **Keep all**. The preview includes each distinct successful
 restore point recorded by the selected plan. It follows the order in which
 Backup records successful backups, and always keeps the most recent point
 when one exists. The preview uses plan history and can be viewed without
-connecting the backup drive. It does not verify that any point is readable.
+connecting the backup drive. Select **Validate retention preview** to compare
+the saved preview with the snapshot IDs listed by the repository. Backup
+reports which points were present or missing at the time of validation. This
+check does not read or verify snapshot contents. Repeat validation after the
+plan policy or Activity changes. If the repository is unavailable, treat the
+preview as unverified.
 
 Saving a policy updates the preview. All restore points remain available
 through **Restore**, including points shown as eligible for removal.
@@ -155,8 +160,12 @@ may download concurrently with a backup. The app supports up to 32 fixed
 plans. Interrupted background jobs are reconciled
 on restart.
 
+During a copy, Backup shows how many bytes the Restic input pump has read
+from the staged file. Preparation and snapshot confirmation show activity
+without an estimated percentage.
+
 Plan editing or deletion, multi-file selection, automatic cleanup,
-notifications and quantitative progress are deferred. The app does not manage mounts, partition disks, or discover devices.
+notifications are deferred. The app does not manage mounts, partition disks, or discover devices.
 
 Run the engine integration test using a verified restic binary:
 
@@ -413,3 +422,19 @@ Control Center notification list on the fresh VM. A test POST using the
 disposable owner's authenticated session checks that Core rejects the request
 for Backup's current grant. Restart `usecloud-app-backup` and repeat the failed
 phase to check that one failure record remains.
+
+## Retention validation integration test
+
+Use a fresh disposable systemd/Core guest with Restic. Create the fixture
+`/data/shared/validation.txt` with any small readable text, then run the
+scenario against the guest with the current package:
+
+```sh
+VITE_API_PROXY_TARGET=http://127.0.0.1:18080 \\
+  USECLOUD_BACKUP_PACKAGE="$PWD/artifacts/backup-0.9.0.usecloud" \\
+  npm run visual:test -w @usecloud/core-frontend -- --project=desktop --reporter=list backup-retention-validation.spec.ts
+```
+
+It installs Backup through Store, checks the offline and validated preview,
+changes the policy, makes a second backup and validates again. Use
+`USECLOUD_BACKUP_SCREENSHOTS` to capture the desktop and compact previews.

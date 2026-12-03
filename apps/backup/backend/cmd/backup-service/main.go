@@ -62,6 +62,7 @@ type service struct {
 	lifetime                      context.Context
 	scheduleError                 string
 	copyProgress                  *copyProgress
+	retentionEpoch                string
 }
 
 func (s *service) openSource(name, kind string) (*os.File, error) {
@@ -548,13 +549,15 @@ func (s *service) handler() http.Handler {
 		w.Header().Set("Cache-Control", "no-store")
 		public := s.state
 		public.MediaID = ""
+		points := previewRetention(public.Jobs, public.KeepLast)
 		json.NewEncoder(w).Encode(struct {
 			state
-			MediaConfigured  bool             `json:"mediaConfigured"`
-			ScheduleError    string           `json:"scheduleError,omitempty"`
-			RetentionPreview []retentionPoint `json:"retentionPreview"`
-			CopyProgress     *copyProgress    `json:"copyProgress,omitempty"`
-		}{public, s.mediaPath != "", s.scheduleError, previewRetention(public.Jobs, public.KeepLast), s.copyProgress})
+			MediaConfigured   bool             `json:"mediaConfigured"`
+			ScheduleError     string           `json:"scheduleError,omitempty"`
+			RetentionPreview  []retentionPoint `json:"retentionPreview"`
+			RetentionRevision string           `json:"retentionRevision"`
+			CopyProgress      *copyProgress    `json:"copyProgress,omitempty"`
+		}{public, s.mediaPath != "", s.scheduleError, points, s.retentionRevision(points), s.copyProgress})
 	})
 	mux.HandleFunc("POST /plan", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("retention") == "1" {
@@ -574,6 +577,10 @@ func (s *service) handler() http.Handler {
 
 	for _, kind := range []string{"backup", "check"} {
 		mux.HandleFunc("POST /"+kind, func(w http.ResponseWriter, r *http.Request) {
+			if kind == "check" && r.URL.Query().Get("retention") == "1" {
+				s.validateRetention(w, r)
+				return
+			}
 			s.mu.Lock()
 			defer s.mu.Unlock()
 			if err := s.start(kind); err != nil {
