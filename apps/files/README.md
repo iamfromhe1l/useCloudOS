@@ -76,6 +76,20 @@ branches in this public repository. It uses a standard GitHub-hosted runner
 without repository secrets, persistent credentials, caches or artifact uploads.
 Fork pull requests can run the local commands above.
 
+The Files backend check also builds the native service and verifies copying
+through the Core gateway over a real Unix socket on Linux. It uses a temporary
+storage directory and an in-memory registry, without systemd, a signed app
+installation or real storage. On Linux this check can be reproduced from the
+repository root:
+
+```bash
+binary_dir="$(mktemp -d)"
+go build -o "$binary_dir/files-service" ./apps/files/backend/cmd/files-service
+USECLOUD_TEST_FILES_SERVICE="$binary_dir/files-service" go test -race -v ./core/backend/internal/gateway ./core/backend/internal/manifest
+rm -f "$binary_dir/files-service"
+rmdir "$binary_dir"
+```
+
 Copy file creates a new file in the same folder and never replaces an existing
 entry. The original is unchanged. Read and write access are required. The
 configured upload size limit and transfer concurrency also apply to copies.

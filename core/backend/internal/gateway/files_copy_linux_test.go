@@ -1,0 +1,166 @@
+//go:build linux
+
+package gateway
+
+import (
+	"bytes"
+	"context"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"usecloudos/backend/internal/auth"
+	"usecloudos/backend/internal/manifest"
+	"usecloudos/backend/internal/registry"
+	"usecloudos/backend/internal/registrytest"
+)
+
+func TestFilesCopyThroughGateway(t *testing.T) {
+	servicePath := os.Getenv("USECLOUD_TEST_FILES_SERVICE")
+	if servicePath == "" {
+		t.Skip("USECLOUD_TEST_FILES_SERVICE not set")
+	}
+	if !filepath.IsAbs(servicePath) {
+		t.Fatalf("USECLOUD_TEST_FILES_SERVICE must be absolute: %s", servicePath)
+	}
+
+	root, err := os.MkdirTemp("", "uc-files-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(root) })
+
+	storage := filepath.Join(root, "storage")
+	socketRoot := filepath.Join(root, "run")
+	if err := os.MkdirAll(storage, 0750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(socketRoot, "files"), 0750); err != nil {
+		t.Fatal(err)
+	}
+
+	original := []byte("files copy fixture content\n")
+	if err := os.WriteFile(filepath.Join(storage, "original.txt"), original, 0640); err != nil {
+		t.Fatal(err)
+	}
+
+	socketPath := filepath.Join(socketRoot, "files", "files.sock")
+	ctx, stop := context.WithTimeout(context.Background(), 30*time.Second)
+	t.Cleanup(stop)
+	cmd := exec.CommandContext(ctx, servicePath)
+	cmd.Env = []string{
+		"USECLOUD_STORAGE_ROOT=" + storage,
+		"USECLOUD_APP_SOCKET=" + socketPath,
+		"USECLOUD_STORAGE_WRITE=1",
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatalf("start files service: %v", err)
+	}
+	t.Cleanup(func() {
+		stop()
+		_ = cmd.Wait()
+	})
+
+	readyCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	for {
+		conn, err := net.DialTimeout("unix", socketPath, 200*time.Millisecond)
+		if err == nil {
+			_ = conn.Close()
+			break
+		}
+		select {
+		case <-readyCtx.Done():
+			t.Fatalf("files service socket not ready: %v", err)
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
+
+	manifestBytes, err := os.ReadFile("../../../../apps/files/manifest/manifest.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := manifest.Parse(manifestBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	repository := registrytest.New()
+	application := registry.Application{
+		Manifest: m,
+		Status:   "running",
+		Grants:   []string{"storage.shared.read", "storage.shared.write"},
+	}
+	if err := repository.Save(context.Background(), application); err != nil {
+		t.Fatal(err)
+	}
+
+	handler := auth.Auth{Development: true}.Protect(Gateway{
+		Repository:     repository,
+		SocketRoot:     socketRoot,
+		AllowUntrusted: true,
+	})
+
+	do := func(method, path string, body []byte) *httptest.ResponseRecorder {
+		t.Helper()
+		request := httptest.NewRequest(method, "http://localhost"+path, bytes.NewReader(body))
+		request.RemoteAddr = "127.0.0.1:1234"
+		if body != nil {
+			request.Header.Set("Content-Type", "application/json")
+		}
+		recorder := httptest.NewRecorder()
+		handler.ServeHTTP(recorder, request)
+		return recorder
+	}
+
+	copyBody := []byte(`{"source":"original.txt","name":"copied.txt"}`)
+	if recorder := do("POST", "/api/apps/files/copy", copyBody); recorder.Code != 204 {
+		t.Fatalf("copy status %d, want 204", recorder.Code)
+	}
+
+	recorder := do("GET", "/api/apps/files/content?path=copied.txt", nil)
+	if recorder.Code != 200 {
+		t.Fatalf("content status %d, want 200", recorder.Code)
+	}
+	if !bytes.Equal(recorder.Body.Bytes(), original) {
+		t.Fatalf("copied content mismatch: %q", recorder.Body.String())
+	}
+
+	actual, err := os.ReadFile(filepath.Join(storage, "original.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(actual, original) {
+		t.Fatalf("original modified: %q", actual)
+	}
+
+	if recorder := do("POST", "/api/apps/files/copy", copyBody); recorder.Code != 409 {
+		t.Fatalf("repeat copy status %d, want 409", recorder.Code)
+	}
+	actual, err = os.ReadFile(filepath.Join(storage, "copied.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(actual, original) {
+		t.Fatalf("copy overwritten: %q", actual)
+	}
+
+	for _, grant := range []string{"storage.shared.read", "storage.shared.write"} {
+		application.Grants = []string{grant}
+		if err := repository.Save(context.Background(), application); err != nil {
+			t.Fatal(err)
+		}
+		denied := []byte(`{"source":"original.txt","name":"denied.txt"}`)
+		if recorder := do("POST", "/api/apps/files/copy", denied); recorder.Code != http.StatusForbidden {
+			t.Fatalf("copy with only %s: status %d, want 403: %s", grant, recorder.Code, recorder.Body.String())
+		}
+		if _, err := os.Stat(filepath.Join(storage, "denied.txt")); !os.IsNotExist(err) {
+			t.Fatalf("destination created despite missing grant: %v", err)
+		}
+	}
+}
