@@ -70,5 +70,10 @@ VM, credentials or user files are required. The fixture is a test-only Vite
 page and is not included in the Files production bundle. The browser test
 complements rather than replaces the Debian `make files-check` integration.
 
+The Files frontend check runs these tests on relevant pull requests from
+branches in this public repository. It uses a standard GitHub-hosted runner
+without repository secrets, persistent credentials, caches or artifact uploads.
+Fork pull requests can run the local commands above.
+
 Deferred: recursive copy, media previews, Trash, bulk file operations, complex ACL
 editing and remote/S3 roots. Delete is permanent and requires confirmation.
