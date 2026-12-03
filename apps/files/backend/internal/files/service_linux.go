@@ -81,15 +81,27 @@ func fileTypeExtension(name string) string {
 }
 
 func (s *Service) List(name, order string, hidden bool, offset, limit int) ([]Entry, int, error) {
+	return s.list(context.Background(), name, order, "", hidden, offset, limit)
+}
+
+func (s *Service) list(ctx context.Context, name, order, match string, hidden bool, offset, limit int) ([]Entry, int, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
+	if err := ctx.Err(); err != nil {
+		return nil, 0, err
+	}
 	f, err := s.open(name, unix.O_RDONLY|unix.O_DIRECTORY, 0)
 	if err != nil {
 		return nil, 0, err
 	}
 	defer f.Close()
 	result := []Entry{}
+	seen := 0
+	match = strings.ToLower(match)
 	for {
+		if err := ctx.Err(); err != nil {
+			return nil, 0, err
+		}
 		items, err := f.Readdir(512)
 		for _, item := range items {
 			if strings.HasPrefix(item.Name(), ".upload-") {
@@ -106,10 +118,15 @@ func (s *Service) List(name, order string, hidden bool, offset, limit int) ([]En
 			} else if !item.Mode().IsRegular() {
 				continue
 			}
-			result = append(result, Entry{Name: item.Name(), Path: path.Join(name, item.Name()), Kind: kind, Size: item.Size(), Modified: item.ModTime().UTC()})
-			if len(result) > 50000 {
+			// A narrow query must not bypass the same directory scan cap as listing.
+			seen++
+			if seen > 50000 {
 				return nil, 0, unix.E2BIG
 			}
+			if match != "" && !strings.Contains(strings.ToLower(item.Name()), match) {
+				continue
+			}
+			result = append(result, Entry{Name: item.Name(), Path: path.Join(name, item.Name()), Kind: kind, Size: item.Size(), Modified: item.ModTime().UTC()})
 		}
 		if err == io.EOF {
 			break
@@ -117,6 +134,9 @@ func (s *Service) List(name, order string, hidden bool, offset, limit int) ([]En
 		if err != nil {
 			return nil, 0, err
 		}
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, 0, err
 	}
 	sort.Slice(result, func(i, j int) bool {
 		a, b := result[i], result[j]

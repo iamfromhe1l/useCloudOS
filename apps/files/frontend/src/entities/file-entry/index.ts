@@ -22,7 +22,19 @@ export function useStorageRoot() {
     queryFn: () => api.request<StorageRoot>('/root'),
   })
 }
-export function useEntries(path: string, sort: string, hidden: boolean, offset: number) {
+interface EntriesPage {
+  entries: FileEntry[]
+  total: number
+  offset: number
+  limit: number
+}
+export function useEntries(
+  path: string,
+  sort: string,
+  hidden: boolean,
+  offset: number,
+  search: string,
+) {
   const params = new URLSearchParams({
     path,
     sort,
@@ -30,14 +42,20 @@ export function useEntries(path: string, sort: string, hidden: boolean, offset: 
     offset: String(offset),
     limit: '100',
   })
-  return useQuery({
-    queryKey: [...fileKeys.all, 'entries', path, sort, hidden, offset],
+  // Encode literal dots in the search term so the SDK's API path guard sees only route syntax.
+  const query = search
+    ? '&' + new URLSearchParams({ q: search }).toString().replaceAll('.', '%2E')
+    : ''
+  return useQuery<EntriesPage>({
+    queryKey: [...fileKeys.all, 'entries', path, sort, hidden, search, offset],
     placeholderData: (previous, previousQuery) =>
-      previousQuery?.queryKey[2] === path ? previous : undefined,
-    queryFn: () =>
-      api.request<{ entries: FileEntry[]; total: number; offset: number; limit: number }>(
-        '/entries?' + params,
-      ),
+      previousQuery?.queryKey[2] === path &&
+      previousQuery.queryKey[3] === sort &&
+      previousQuery.queryKey[4] === hidden &&
+      previousQuery.queryKey[5] === search
+        ? previous
+        : undefined,
+    queryFn: ({ signal }) => api.request<EntriesPage>('/entries?' + params + query, { signal }),
   })
 }
 export function formatBytes(n: number) {

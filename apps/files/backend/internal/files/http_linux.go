@@ -10,11 +10,14 @@ import (
 	"log/slog"
 	"mime"
 	"net/http"
+	"net/url"
 	"os"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"golang.org/x/sys/unix"
 )
@@ -71,7 +74,15 @@ func (s *Service) Handler() http.Handler {
 		jsonResponse(w, 200, map[string]any{"name": "Shared storage", "writable": s.Writable && stat.Flags&unix.ST_RDONLY == 0, "availableBytes": stat.Bavail * uint64(stat.Bsize), "totalBytes": stat.Blocks * uint64(stat.Bsize), "maxUploadBytes": s.MaxUpload})
 	})
 	mux.HandleFunc("GET /entries", func(w http.ResponseWriter, r *http.Request) {
-		q := r.URL.Query()
+		q, err := url.ParseQuery(r.URL.RawQuery)
+		rawMatch := q.Get("q")
+		if err != nil || len(q["q"]) > 1 || len(rawMatch) > 400 ||
+			!utf8.ValidString(rawMatch) || strings.ContainsFunc(rawMatch, unicode.IsControl) {
+			jsonResponse(w, http.StatusBadRequest, map[string]any{
+				"error": map[string]string{"code": "INVALID_QUERY", "message": "Use a short, plain-text search term"},
+			})
+			return
+		}
 		var offset, limit int
 		if raw := q.Get("offset"); raw != "" {
 			v, err := strconv.Atoi(raw)
@@ -96,7 +107,7 @@ func (s *Service) Handler() http.Handler {
 		if limit == 0 || limit > 500 {
 			limit = 100
 		}
-		entries, total, err := s.List(q.Get("path"), q.Get("sort"), q.Get("hidden") == "1", offset, limit)
+		entries, total, err := s.list(r.Context(), q.Get("path"), q.Get("sort"), strings.TrimSpace(rawMatch), q.Get("hidden") == "1", offset, limit)
 		if err != nil {
 			failure(w, err)
 			return

@@ -9,17 +9,17 @@ Native Go files-service uses the same private Unix HTTP/systemd contract as
 Containers: /run/usecloud/apps/files/files.sock (the existing platform layout,
 not a second socket convention). No TCP port and no Files-specific Core routes.
 
-| Service path                                             | Operation                                          |
-| -------------------------------------------------------- | -------------------------------------------------- |
-| GET /health                                              | lightweight readiness                              |
-| GET /root                                                | friendly storage root, writable/size/limit context |
-| GET /entries?path=&sort=name&hidden=0&offset=0&limit=100 | paged listing                                      |
-| POST /directories {path}                                 | create folder                                      |
-| PUT /content?path=relative                               | raw streaming upload                               |
-| GET /content?path=relative                               | attachment download                                |
-| POST /move {source,target}                               | atomic no-overwrite rename/move                    |
-| POST /copy {source,name}                                 | copy one regular file in its current directory     |
-| DELETE /entries?path=&recursive=1                        | permanent explicit deletion                        |
+| Service path                                                | Operation                                          |
+| ----------------------------------------------------------- | -------------------------------------------------- |
+| GET /health                                                 | lightweight readiness                              |
+| GET /root                                                   | friendly storage root, writable/size/limit context |
+| GET /entries?path=&sort=name&hidden=0&offset=0&limit=100&q= | paged listing                                      |
+| POST /directories {path}                                    | create folder                                      |
+| PUT /content?path=relative                                  | raw streaming upload                               |
+| GET /content?path=relative                                  | attachment download                                |
+| POST /move {source,target}                                  | atomic no-overwrite rename/move                    |
+| POST /copy {source,name}                                    | copy one regular file in its current directory     |
+| DELETE /entries?path=&recursive=1                           | permanent explicit deletion                        |
 
 Browser prefixes all paths with /api/apps/files through Core. Shared read/write
 and notifications/background capabilities are declared in manifest. The service
@@ -43,7 +43,9 @@ AUTH=required APPS=containers,files make dev
 
 Build/pack/sign/install are the ordinary platform contracts. The local signing
 key is private and not committed. Core initial JS never includes Files. Directory
-lists page incrementally; uploads report throttled progress and support cancel;
+lists page incrementally. Search matches names in the current folder across every page,
+without scanning subfolders. It is case-insensitive, uses plain text, and honours
+Show hidden files and the current sort. Uploads report throttled progress and support cancel;
 entry menus and dialogs use Radix, with keyboard/focus and touch-friendly controls.
 List and grid layouts support selecting visible entries and copying selected paths
 relative to shared storage, without write permission or changes to files.
