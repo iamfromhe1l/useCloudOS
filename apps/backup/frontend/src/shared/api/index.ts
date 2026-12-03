@@ -1,16 +1,21 @@
 export type Job = {
   kind: 'backup' | 'check'
-  status: 'running' | 'succeeded' | 'failed' | 'interrupted' | 'cancelled'
+  status: 'running' | 'succeeded' | 'failed' | 'interrupted' | 'cancelled' | 'skipped'
   time: string
+  scheduled?: boolean
   snapshot?: string
   error?: string
 }
+export type Schedule = { cadence: string; next: string }
+
 export type BackupState = {
   source: string
   sourceKind?: 'file' | 'directory'
   destination?: 'local' | 'media'
   mediaConfigured?: boolean
   jobs: Job[] | null
+  schedule?: Schedule
+  scheduleError?: string
 }
 
 export type PlanSummary = { id: string; name: string; source: string }

@@ -165,7 +165,7 @@ func (p *planRegistry) handler() http.Handler {
 			p.summaries(w)
 			return
 		}
-		if r.Method == "POST" && r.URL.Path == "/plan" {
+		if r.Method == "POST" && r.URL.Path == "/plan" && query.Get("schedule") != "1" {
 			if query.Get("create") == "1" {
 				p.create(w, r)
 				return
