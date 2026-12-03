@@ -16,6 +16,8 @@
 
 # Build and test output
 bin/
+!/packages/tooling/bin/
+!/packages/tooling/bin/build.mjs
 backend/bin/
 dist/
 node_modules/
