@@ -1,19 +1,23 @@
 import { usePermission } from '@usecloud/app-sdk/react'
 import { EmptyState, ErrorState, PillButton, Skeleton } from '@usecloud/ui'
-import { useRef, useState } from 'react'
+import { useReducer, useRef, useState } from 'react'
 
 import { formatBytes, useEntries, useStorageRoot } from '@/entities/file-entry'
 import { CreateFolder } from '@/features/create-folder'
 import { UploadFile } from '@/features/upload-file'
 
-import { Breadcrumbs } from './Breadcrumbs'
 import { FileList } from './FileList'
 import { FileSearch } from './FileSearch'
 import { FileSelectionBar } from './FileSelectionBar'
 import { FileViewMenu } from './FileViewMenu'
+import { initialFolderHistory, reduceFolderHistory } from './folder-history'
+import { FolderNavigation } from './FolderNavigation'
 
 export function FileBrowser({ portal }: { portal: HTMLElement }) {
-  const [path, setPath] = useState('')
+  const [history, dispatch] = useReducer(reduceFolderHistory, initialFolderHistory)
+  const path = history.paths[history.index] ?? ''
+  const canGoBack = history.index > 0
+  const canGoForward = history.index < history.paths.length - 1
   const [sort, setSort] = useState('name')
   const [layout, setLayout] = useState<'list' | 'grid'>('list')
   const [hidden, setHidden] = useState(false)
@@ -27,12 +31,21 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
   const canRead = usePermission('storage.shared.read')
   const canWrite = usePermission('storage.shared.write')
   const writable = canWrite && !!root.data?.writable
-  function navigate(value: string) {
-    setPath(value)
+  function resetFolderView() {
     setOffset(0)
     setDraft('')
     setSearch('')
     setSelection(null)
+  }
+  function navigate(value: string) {
+    if (value === path) return
+    dispatch({ type: 'visit', path: value })
+    resetFolderView()
+  }
+  function stepHistory(type: 'back' | 'forward') {
+    if (type === 'back' ? !canGoBack : !canGoForward) return
+    dispatch({ type })
+    resetFolderView()
   }
   function submitSearch(query: string) {
     if (query === search && offset === 0) {
@@ -66,7 +79,15 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
     <div className="flex h-full min-h-0 min-w-0 flex-col bg-surface-container-low">
       <header className="shrink-0 space-y-2 border-b border-outline-variant bg-surface-container-low px-3 py-2 sm:px-5 lg:flex lg:items-center lg:gap-4 lg:space-y-0">
         <div className="min-w-0 lg:flex-1">
-          <Breadcrumbs path={path} navigate={navigate} />
+          <FolderNavigation
+            portal={portal}
+            path={path}
+            navigate={navigate}
+            canGoBack={canGoBack}
+            canGoForward={canGoForward}
+            back={() => stepHistory('back')}
+            forward={() => stepHistory('forward')}
+          />
         </div>
         <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
           <FileSearch

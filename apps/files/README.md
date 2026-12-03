@@ -56,6 +56,11 @@ Preview text supports small UTF-8 .txt, .md, .log, .csv, .json, .yaml and .yml
 files up to 64 KiB. It uses the existing gateway and displays only plain text,
 including for Markdown. Ordinary downloads are unchanged. Small comma-separated CSV files with 2–20 columns and up to 100 rows open as a table with a plain-text toggle. Unsupported CSV stays plain text. Cells are never interpreted as markup or formulas.
 
+Use Back and Forward to revisit folders in the current Files window or Up one
+folder to open its parent. Go to folder opens an explicit path relative to
+shared storage and keeps your current folder if the destination cannot be opened.
+The window keeps at most 50 visits and does not persist them after it closes.
+
 ### Browser regression
 
 From the repository root, install the locked dependencies and run:
