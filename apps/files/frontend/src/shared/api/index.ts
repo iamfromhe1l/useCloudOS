@@ -29,7 +29,7 @@ export function uploadFile(path: string, file: File, progress: (value: number) =
       }
     }
     xhr.onerror = () => reject(new Error('Upload connection failed'))
-    xhr.onabort = () => reject(new Error('Upload cancelled'))
+    xhr.onabort = () => reject(new DOMException('Upload cancelled', 'AbortError'))
     xhr.send(file)
   })
   return { promise, cancel: () => xhr.abort() }
