@@ -101,6 +101,12 @@ Copy file creates a new file in the same folder and never replaces an existing
 entry. The original is unchanged. Read and write access are required. The
 configured upload size limit and transfer concurrency also apply to copies.
 
+Duplicate files reviews and copies up to ten selected regular files in the current
+folder, with a 100 MiB combined selection limit and the existing per-file limit.
+It runs the standard no-replace copy one file at a time and reports each result.
+Known name conflicts are skipped; if a connection is lost, check the folder
+before trying again. Stop after current prevents the next copy from starting.
+
 Preview image opens supported static PNG and JPEG files up to 2 MiB and 4096 pixels per
 side (at most 12 million pixels) through the same download route. JPEG preview
 supports 8-bit baseline and progressive grayscale or three-component JPEGs. Animated
@@ -108,5 +114,5 @@ PNG, SVG, other formats and PNGs with unsupported metadata are not previewed.
 Closing the preview releases
 its browser-local image URL.
 
-Deferred: recursive copy, other media previews, Trash, bulk file operations, complex ACL
+Deferred: recursive copy, other media previews, Trash, bulk move/delete, complex ACL
 editing and remote/S3 roots. Delete is permanent and requires confirmation.
