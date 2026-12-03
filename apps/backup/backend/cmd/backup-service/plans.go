@@ -43,9 +43,12 @@ func newOperationLimits() *operationLimits {
 }
 
 type planSummary struct {
-	ID     string `json:"id"`
-	Name   string `json:"name"`
-	Source string `json:"source"`
+	ID           string          `json:"id"`
+	Name         string          `json:"name"`
+	Source       string          `json:"source"`
+	LatestBackup *job            `json:"latestBackup,omitempty"`
+	LatestTrial  *trialAttempt   `json:"latestTrial,omitempty"`
+	Schedule     *backupSchedule `json:"schedule,omitempty"`
 }
 
 type planRegistry struct {
@@ -109,7 +112,17 @@ func (p *planRegistry) summaries(w http.ResponseWriter) {
 		if name == "" {
 			name = plan.state.Source
 		}
-		items = append(items, planSummary{ID: id, Name: name, Source: plan.state.Source})
+		item := planSummary{ID: id, Name: name, Source: plan.state.Source, Schedule: plan.state.Schedule}
+		for _, candidate := range plan.state.Jobs {
+			if candidate.Kind == "backup" && candidate.Status == "succeeded" && candidate.Snapshot != "" {
+				item.LatestBackup = &candidate
+				break
+			}
+		}
+		if len(plan.state.Trials) > 0 {
+			item.LatestTrial = &plan.state.Trials[0]
+		}
+		items = append(items, item)
 	}
 	appendPlan(legacyPlanID, p.legacy)
 	for id, plan := range p.plans {

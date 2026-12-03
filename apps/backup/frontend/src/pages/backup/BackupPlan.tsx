@@ -193,6 +193,7 @@ export function BackupPlan({ planId }: { planId: string }) {
                       planId={planId}
                       snapshot={selected}
                       folder={state.sourceKind === 'directory'}
+                      attempt={state.trials?.find((trial) => trial.snapshot === selected)}
                     />
                   )}
                   {running ? (
