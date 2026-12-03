@@ -55,6 +55,28 @@ func (r archiveReader) Seek(offset int64, whence int) (int64, error) {
 	return r.File.Seek(offset, whence)
 }
 
+func snapshotArchiveEntry(header *tar.Header) (string, snapshotEntry, error) {
+	directory := header.Typeflag == tar.TypeDir
+	if !directory && header.Typeflag != tar.TypeReg {
+		return "", snapshotEntry{}, errInvalidArchive
+	}
+	// Sparse entries have a logical size that differs from the stored span.
+	// Our archives contain only ordinary contiguous file payloads.
+	for key := range header.PAXRecords {
+		if strings.HasPrefix(key, "GNU.sparse.") {
+			return "", snapshotEntry{}, errInvalidArchive
+		}
+	}
+	name := header.Name
+	if directory {
+		name = strings.TrimSuffix(name, "/")
+	}
+	if !validSnapshotPath(name) || header.Size < 0 {
+		return "", snapshotEntry{}, errInvalidArchive
+	}
+	return name, snapshotEntry{path.Base(name), directory, header.Size}, nil
+}
+
 func scanSnapshot(ctx context.Context, staged *os.File, visit func(string, snapshotEntry, int64) error) error {
 	info, err := staged.Stat()
 	if err != nil {
@@ -72,29 +94,18 @@ func scanSnapshot(ctx context.Context, staged *os.File, visit func(string, snaps
 		if err != nil || count >= maxArchiveEntries {
 			return errInvalidArchive
 		}
-		directory := header.Typeflag == tar.TypeDir
-		if !directory && header.Typeflag != tar.TypeReg {
-			return errInvalidArchive
-		}
-		// Sparse entries have a logical size that differs from the stored span.
-		// Our archives contain only ordinary contiguous file payloads.
-		for key := range header.PAXRecords {
-			if strings.HasPrefix(key, "GNU.sparse.") {
-				return errInvalidArchive
-			}
-		}
-		name := header.Name
-		if directory {
-			name = strings.TrimSuffix(name, "/")
+		name, entry, err := snapshotArchiveEntry(header)
+		if err != nil {
+			return err
 		}
 		offset, err := staged.Seek(0, io.SeekCurrent)
 		if err != nil {
 			return err
 		}
-		if !validSnapshotPath(name) || header.Size < 0 || header.Size > info.Size()-offset {
+		if entry.Size > info.Size()-offset {
 			return errInvalidArchive
 		}
-		if err := visit(name, snapshotEntry{path.Base(name), directory, header.Size}, offset); err != nil {
+		if err := visit(name, entry, offset); err != nil {
 			return err
 		}
 	}

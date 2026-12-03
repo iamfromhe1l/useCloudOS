@@ -386,7 +386,7 @@ func (s *service) startJob(kind string, now time.Time, schedule *backupSchedule)
 	return nil
 }
 
-func (s *service) prepareRestore(ctx context.Context, snapshot string, archiveOnly, trial bool) (*os.File, string, int, error) {
+func (s *service) prepareRestore(ctx context.Context, snapshot string, archiveOnly bool, trial *trialRestoreResult) (*os.File, string, int, error) {
 	s.mu.Lock()
 	found := false
 	for _, j := range s.state.Jobs {
@@ -399,10 +399,6 @@ func (s *service) prepareRestore(ctx context.Context, snapshot string, archiveOn
 		s.mu.Unlock()
 		return nil, "", http.StatusNotFound, errors.New("restore point not found")
 	}
-	if trial && s.state.SourceKind == directorySource {
-		s.mu.Unlock()
-		return nil, "", http.StatusBadRequest, errors.New("trial restore is available for single-file restore points")
-	}
 	if archiveOnly && s.state.SourceKind != directorySource {
 		s.mu.Unlock()
 		return nil, "", http.StatusBadRequest, errors.New("this restore point is a single file")
@@ -410,7 +406,8 @@ func (s *service) prepareRestore(ctx context.Context, snapshot string, archiveOn
 	mediaID := s.state.MediaID
 	filename := path.Base(s.state.Source)
 	storedPath := "/protected-file"
-	if s.state.SourceKind == directorySource {
+	folderSnapshot := s.state.SourceKind == directorySource
+	if folderSnapshot {
 		filename += ".tar"
 		storedPath = "/protected-directory.tar"
 	}
@@ -427,7 +424,7 @@ func (s *service) prepareRestore(ctx context.Context, snapshot string, archiveOn
 	if media != nil {
 		defer media.Close()
 	}
-	size, err := s.snapshotSize(ctx, media, snapshot, storedPath, trial)
+	size, err := s.snapshotSize(ctx, media, snapshot, storedPath, trial != nil)
 	if err != nil {
 		status, cause := restoreFailure(err, "could not read this restore point. Check the repository and try again")
 		return nil, "", status, cause
@@ -446,7 +443,7 @@ func (s *service) prepareRestore(ctx context.Context, snapshot string, archiveOn
 		return nil, "", http.StatusInternalServerError, errors.New("could not secure restore space")
 	}
 	args := []string{"dump", snapshot, storedPath}
-	if trial {
+	if trial != nil {
 		args = append(args, "--no-lock")
 	}
 	cmd := s.command(ctx, media, args...)
@@ -463,13 +460,27 @@ func (s *service) prepareRestore(ctx context.Context, snapshot string, archiveOn
 		status, publicErr := restoreFailure(cause, "could not read this restore point. Check the repository and try again")
 		return nil, "", status, publicErr
 	}
-	if trial && maxSource-output.remaining != size {
+	if trial != nil && maxSource-output.remaining != size {
 		f.Close()
 		return nil, "", http.StatusUnprocessableEntity, errors.New("restored data does not match the snapshot size")
 	}
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		f.Close()
 		return nil, "", http.StatusInternalServerError, errors.New("could not reopen restored file")
+	}
+	if trial != nil {
+		result, err := verifyTrialRestore(ctx, f, size, folderSnapshot)
+		if err != nil {
+			f.Close()
+			if errors.Is(err, errInvalidArchive) {
+				return nil, "", http.StatusUnprocessableEntity, errors.New("the stored folder archive is invalid or exceeds the trial restore limits")
+			}
+			if ctx.Err() != nil {
+				return nil, "", http.StatusServiceUnavailable, errors.New("trial restore did not finish within the restore time limit")
+			}
+			return nil, "", http.StatusInternalServerError, errors.New("could not finish reading the staged data")
+		}
+		*trial = result
 	}
 	return f, filename, http.StatusOK, nil
 }
@@ -493,21 +504,18 @@ func (s *service) restore(w http.ResponseWriter, r *http.Request) {
 	defer s.limits.download.release()
 	ctx, cancel := context.WithTimeout(r.Context(), 35*time.Second)
 	defer cancel()
-	f, filename, status, err := s.prepareRestore(ctx, query.Get("snapshot"), browse || selected != "", trial)
+	var result *trialRestoreResult
+	if trial {
+		result = &trialRestoreResult{}
+	}
+	f, filename, status, err := s.prepareRestore(ctx, query.Get("snapshot"), browse || selected != "", result)
 	if err != nil {
 		http.Error(w, err.Error(), status)
 		return
 	}
 	defer f.Close()
-	if trial {
-		count, err := io.Copy(io.Discard, &boundedInput{ctx: ctx, reader: f, remaining: maxSource})
-		if err != nil || ctx.Err() != nil {
-			http.Error(w, "Could not finish reading the staged file.", http.StatusServiceUnavailable)
-			return
-		}
-		writeJSON(w, http.StatusOK, struct {
-			Bytes int64 `json:"bytes"`
-		}{count})
+	if result != nil {
+		writeJSON(w, http.StatusOK, result)
 		return
 	}
 	if browse {
