@@ -5,10 +5,12 @@ import { type PlanList, type PlanSummary, request } from '@/shared/api'
 
 import { BackupPlan } from './BackupPlan'
 import { BackupSetup } from './BackupSetup'
+import { RestoreReadiness } from './RestoreReadiness'
 
 export function BackupPage() {
   const [catalog, setCatalog] = useState<PlanList>()
   const [planId, setPlanId] = useState('')
+  const [readiness, setReadiness] = useState(false)
   const [creating, setCreating] = useState(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
@@ -67,13 +69,14 @@ export function BackupPage() {
         ))}
       {catalog && catalog.plans.length > 0 && (
         <div className="flex flex-wrap items-end gap-3">
-          <label className="grid min-w-0 flex-1 gap-2">
+          <label className="grid min-w-0 flex-1 basis-full gap-2 sm:basis-0">
             Backup plan
             <select
               className="min-w-0 rounded-xl border border-outline bg-surface p-3"
               value={planId}
               onChange={(event) => {
                 setPlanId(event.target.value)
+                setReadiness(false)
                 setCreating(false)
                 setError('')
               }}
@@ -90,7 +93,18 @@ export function BackupPage() {
           </label>
           <Button
             disabled={pending}
+            aria-pressed={readiness}
             onClick={() => {
+              setCreating(false)
+              setReadiness(!readiness)
+            }}
+          >
+            Restore readiness
+          </Button>
+          <Button
+            disabled={pending}
+            onClick={() => {
+              setReadiness(false)
               setCreating(!creating)
               setError('')
             }}
@@ -107,7 +121,15 @@ export function BackupPage() {
           onSave={(plan) => void savePlan(plan)}
         />
       )}
-      {!showSetup && planId && <BackupPlan key={planId} planId={planId} />}
+      {readiness && (
+        <RestoreReadiness
+          openPlan={(id) => {
+            setPlanId(id)
+            setReadiness(false)
+          }}
+        />
+      )}
+      {!readiness && !showSetup && planId && <BackupPlan key={planId} planId={planId} />}
     </main>
   )
 }

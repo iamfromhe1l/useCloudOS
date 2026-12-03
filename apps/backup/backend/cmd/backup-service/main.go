@@ -47,6 +47,7 @@ type state struct {
 	SourceKind  string          `json:"sourceKind,omitempty"`
 	Destination string          `json:"destination,omitempty"`
 	MediaID     string          `json:"mediaId,omitempty"`
+	Trials      []trialAttempt  `json:"trials,omitempty"`
 	Jobs        []job           `json:"jobs"`
 	KeepLast    int             `json:"keepLast,omitempty"`
 	Schedule    *backupSchedule `json:"schedule,omitempty"`
@@ -386,7 +387,7 @@ func (s *service) startJob(kind string, now time.Time, schedule *backupSchedule)
 	return nil
 }
 
-func (s *service) prepareRestore(ctx context.Context, snapshot string, archiveOnly bool, trial *trialRestoreResult) (*os.File, string, int, error) {
+func (s *service) prepareRestore(ctx context.Context, snapshot string, archiveOnly bool, trial *trialRestoreResult, record bool) (staged *os.File, filename string, status int, err error) {
 	s.mu.Lock()
 	found := false
 	for _, j := range s.state.Jobs {
@@ -404,7 +405,7 @@ func (s *service) prepareRestore(ctx context.Context, snapshot string, archiveOn
 		return nil, "", http.StatusBadRequest, errors.New("this restore point is a single file")
 	}
 	mediaID := s.state.MediaID
-	filename := path.Base(s.state.Source)
+	filename = path.Base(s.state.Source)
 	storedPath := "/protected-file"
 	folderSnapshot := s.state.SourceKind == directorySource
 	if folderSnapshot {
@@ -416,6 +417,23 @@ func (s *service) prepareRestore(ctx context.Context, snapshot string, archiveOn
 		return nil, "", http.StatusConflict, errors.New("wait for the current operation to finish")
 	}
 	defer s.limits.repository.release()
+
+	if record {
+		attempt := trialAttempt{Snapshot: snapshot, Status: "running", Time: time.Now().UTC()}
+		if saveErr := s.saveTrial(attempt); saveErr != nil {
+			status, err := trialHistoryError(saveErr)
+			return nil, "", status, err
+		}
+		defer func() {
+			if saveErr := s.saveTrial(completedTrial(ctx, attempt, trial, err)); saveErr != nil {
+				if staged != nil {
+					staged.Close()
+					staged = nil
+				}
+				status, err = trialHistoryError(saveErr)
+			}
+		}()
+	}
 
 	media, err := s.openRepository(mediaID)
 	if err != nil {
@@ -490,7 +508,7 @@ func (s *service) restore(w http.ResponseWriter, r *http.Request) {
 	browse, selected := query.Has("browse"), query.Get("file")
 	folder, after := query.Get("folder"), query.Get("after")
 	trial := query.Has("trial")
-	if parseErr != nil || trial && (query.Get("trial") != "1" || browse || query.Has("file") || query.Has("folder") || query.Has("after")) || browse && (query.Get("browse") != "1" || query.Has("file") ||
+	if parseErr != nil || r.Method == http.MethodPost && !trial || trial && (query.Get("trial") != "1" || browse || query.Has("file") || query.Has("folder") || query.Has("after")) || browse && (query.Get("browse") != "1" || query.Has("file") ||
 		folder != "" && !validSnapshotPath(folder) ||
 		after != "" && (!validSnapshotPath(after) || path.Base(after) != after)) ||
 		query.Has("file") && !validSnapshotPath(selected) {
@@ -508,7 +526,7 @@ func (s *service) restore(w http.ResponseWriter, r *http.Request) {
 	if trial {
 		result = &trialRestoreResult{}
 	}
-	f, filename, status, err := s.prepareRestore(ctx, query.Get("snapshot"), browse || selected != "", result)
+	f, filename, status, err := s.prepareRestore(ctx, query.Get("snapshot"), browse || selected != "", result, r.Method == http.MethodPost)
 	if err != nil {
 		http.Error(w, err.Error(), status)
 		return
@@ -557,6 +575,7 @@ func (s *service) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) })
 	mux.HandleFunc("GET /restore", s.restore)
+	mux.HandleFunc("POST /restore", s.restore)
 	mux.HandleFunc("GET /recovery", func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		defer s.mu.Unlock()
@@ -709,8 +728,18 @@ func (s *service) load() error {
 		if s.state.Destination == "media" && s.state.MediaID == "" {
 			return errors.New("configured backup drive repository is missing from plan state")
 		}
+		interrupted := false
 		if len(s.state.Jobs) > 0 && s.state.Jobs[0].Status == "running" {
 			s.state.Jobs[0].Status = "interrupted"
+			interrupted = true
+		}
+		for i := range s.state.Trials {
+			if s.state.Trials[i].Status == "running" {
+				s.state.Trials[i].Status = "interrupted"
+				interrupted = true
+			}
+		}
+		if interrupted {
 			if err := s.save(s.state); err != nil {
 				return err
 			}

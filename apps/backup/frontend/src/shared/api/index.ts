@@ -18,12 +18,21 @@ export type CopyProgress = {
   total?: number
 }
 
+export type TrialResult = { bytes: number; folder: boolean; files: number; directories: number }
+export type TrialAttempt = {
+  snapshot: string
+  status: 'running' | 'succeeded' | 'failed' | 'interrupted'
+  time: string
+  result?: TrialResult
+}
+
 export type BackupState = {
   source: string
   sourceKind?: 'file' | 'directory'
   destination?: 'local' | 'media'
   mediaConfigured?: boolean
   jobs: Job[] | null
+  trials?: TrialAttempt[]
   keepLast?: number
   retentionRevision?: string
   retentionPreview?: RetentionPoint[]
@@ -32,7 +41,14 @@ export type BackupState = {
   copyProgress?: CopyProgress
 }
 
-export type PlanSummary = { id: string; name: string; source: string }
+export type PlanSummary = {
+  id: string
+  name: string
+  source: string
+  latestBackup?: Job
+  latestTrial?: TrialAttempt
+  schedule?: Schedule
+}
 export type PlanList = { plans: PlanSummary[]; mediaConfigured: boolean }
 
 export function planRoute(route: string, plan: string, parameters: Record<string, string> = {}) {

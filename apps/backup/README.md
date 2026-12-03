@@ -24,7 +24,7 @@ mkdir -p "$staging/frontend" "$staging/backend" artifacts
 cp apps/backup/manifest/manifest.yaml "$staging/manifest.yaml"
 cp -R apps/backup/frontend/dist/. "$staging/frontend/"
 GOOS=linux go build -o "$staging/backend/backup-service" ./apps/backup/backend/cmd/backup-service
-go run ./core/backend/cmd/usecloud app pack "$staging" artifacts/backup-0.12.0.usecloud
+go run ./core/backend/cmd/usecloud app pack "$staging" artifacts/backup-0.13.0.usecloud
 ```
 
 Install through Store → Install from file under the platform trust policy.
@@ -81,6 +81,18 @@ The check uses temporary storage on this server. Backup discards the
 staged file without extracting the archive or changing the source or
 repository. The result applies to the current server. The usual browse
 and download actions remain available.
+
+## Review restore readiness
+
+Backup saves the latest trial attempt for each tested snapshot. In **Restore**,
+the selected version shows its own status and when the attempt started.
+A trial left running when the service restarts is recorded as interrupted.
+Earlier trials that ran before this version have no saved result.
+
+Open **Restore readiness** for all plans. It shows the most recent successful
+backup, the latest trial attempt and the next scheduled backup or manual mode.
+The overview marks a trial for a different version explicitly. A passed trial
+records what could be read on this server at the time of the test.
 
 ## Schedule a plan
 
@@ -509,4 +521,20 @@ printf '%s' 'Trial fixture' > /data/shared/trial-folder/nested/trial.txt
 VITE_API_PROXY_TARGET=http://127.0.0.1:18080 \
   USECLOUD_BACKUP_PACKAGE="$PWD/artifacts/backup-0.12.0.usecloud" \
   npm run visual:test -w @usecloud/core-frontend -- --project=desktop --reporter=list backup-folder-trial.spec.ts
+```
+
+## Restore readiness integration test
+
+In a fresh disposable Debian/systemd VM with Core and Restic, create
+`/data/shared/readiness.txt` with a small readable fixture. Build the
+current package and run these phases:
+
+```sh
+export VITE_API_PROXY_TARGET=http://127.0.0.1:18080
+export USECLOUD_BACKUP_PACKAGE="$PWD/artifacts/backup-0.13.0.usecloud"
+USECLOUD_BACKUP_READINESS_CASE=setup \
+  npm run visual:test -w @usecloud/core-frontend -- --project=desktop --reporter=list backup-readiness.spec.ts
+# Inside the guest: systemctl restart usecloud-app-backup
+USECLOUD_BACKUP_READINESS_CASE=restart \
+  npm run visual:test -w @usecloud/core-frontend -- --project=desktop --reporter=list backup-readiness.spec.ts
 ```

@@ -1,9 +1,14 @@
 import { Button } from '@usecloud/ui'
 import { useEffect, useRef, useState } from 'react'
 
-import { planRoute, request } from '@/shared/api'
+import { planRoute, request, type TrialAttempt } from '@/shared/api'
 
-type TrialResult = { bytes: number; folder: boolean; files: number; directories: number }
+export const trialOutcome: Record<TrialAttempt['status'], string> = {
+  running: 'In progress',
+  succeeded: 'Passed',
+  failed: 'Failed',
+  interrupted: 'Interrupted',
+}
 
 function entryCount(count: number, noun: string) {
   return `${count.toLocaleString()} ${noun}${count === 1 ? '' : 's'}`
@@ -13,14 +18,15 @@ export function BackupTrialRestore({
   planId,
   snapshot,
   folder,
+  attempt,
 }: {
   planId: string
   snapshot: string
   folder: boolean
+  attempt?: TrialAttempt
 }) {
   const controller = useRef<AbortController>(null)
   const [running, setRunning] = useState(false)
-  const [result, setResult] = useState<TrialResult>()
   const [error, setError] = useState('')
 
   useEffect(() => () => controller.current?.abort(), [])
@@ -29,12 +35,10 @@ export function BackupTrialRestore({
     const task = new AbortController()
     controller.current = task
     setRunning(true)
-    setResult(undefined)
     setError('')
     try {
       const route = planRoute('restore', planId, { snapshot, trial: '1' })
-      const result = await request<TrialResult>(route, undefined, task.signal)
-      if (!task.signal.aborted) setResult(result)
+      await request(route, {}, task.signal)
     } catch (failure) {
       if (!task.signal.aborted) setError((failure as Error).message)
     } finally {
@@ -42,6 +46,7 @@ export function BackupTrialRestore({
     }
   }
 
+  const verified = attempt?.result
   return (
     <div className="grid gap-2">
       <Button
@@ -57,11 +62,23 @@ export function BackupTrialRestore({
         storage on this server. The source and repository stay unchanged.
       </p>
       {running && <p role="status">Checking the stored {folder ? 'folder archive' : 'file'}…</p>}
-      {result && (
+      {!running && (
         <p role="status">
-          Trial restore passed. Read {result.bytes.toLocaleString()} bytes
-          {result.folder
-            ? ` and checked the archive structure: ${entryCount(result.files, 'file')}, ${entryCount(result.directories, 'folder')}.`
+          {attempt ? (
+            <>
+              Latest trial for this version: {trialOutcome[attempt.status]} ·{' '}
+              <time dateTime={attempt.time}>{new Date(attempt.time).toLocaleString()}</time>
+            </>
+          ) : (
+            'This version has not been tested.'
+          )}
+        </p>
+      )}
+      {!running && verified && (
+        <p role="status">
+          Trial restore passed. Read {verified.bytes.toLocaleString()} bytes
+          {verified.folder
+            ? ` and checked the archive structure: ${entryCount(verified.files, 'file')}, ${entryCount(verified.directories, 'folder')}.`
             : ' and matched the stored file size.'}{' '}
           Results apply to this server.
         </p>
