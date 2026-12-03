@@ -66,6 +66,8 @@ apps/
     backend/            containers-service
     frontend/           independent Custom Element
     manifest/
+  files/                installable shared-storage application
+  backup/               installable backup and restore application
 
 packages/
   ui/
@@ -467,7 +469,7 @@ repository's current documented budgets as authoritative.
 
 ## Historical milestone roadmap
 
-After the successful Containers extraction, the next major direction is:
+After Containers extraction, the platform-hardening milestone was defined as:
 
 1. harden auth/session/permission enforcement;
 2. implement real package signing/trust;
@@ -478,8 +480,35 @@ Files is intended to prove that the app platform works for a very different
 domain: filesystem access, uploads/downloads, streaming, persistent user data
 and filesystem security.
 
-Do not jump directly to Photos/Backup/AI/remote marketplace before proving the
-platform with the current milestone.
+The historical ordering explains why installable applications were added only
+after the platform boundary was exercised. See the current milestone below.
+
+## Current milestone: Files and Backup
+
+**Files** is the independently installable shared-storage application. In
+`main`, Type sorting groups regular files by extension without changing the
+other sort modes, and malformed pagination parameters return HTTP 400 without
+changing valid or default requests. See [Files README](../../apps/files/README.md)
+and [PR #12](https://github.com/iamfromhe1l/useCloudOS/pull/12) /
+[PR #13](https://github.com/iamfromhe1l/useCloudOS/pull/13).
+
+**Backup 0.7.0** is an independently installable native application. The current
+release can back up files and folders with Restic, use a configured local disk,
+show multiple separate plans, and recover a complete archive or an individual
+file. It checks free space, supports opt-in schedules per plan, and previews
+which recovery points a retention policy would keep. The last successful point
+is protected in the preview. Saving a retention policy does not run cleanup.
+See [Backup README](../../apps/backup/README.md) and
+[PR #14](https://github.com/iamfromhe1l/useCloudOS/pull/14).
+
+Store installation and retention preview were exercised on isolated Debian 13
+with systemd; an existing recovery point remained downloadable after the
+policy changed. That check did not qualify physical USB devices.
+
+Proceed with small, separately reviewed Backup V1 slices: scheduled failure
+notifications, clearer progress, and explicit, guarded retention enforcement.
+Treat destructive cleanup as separate from the current preview. Do not mix
+these changes with Files improvements; test each against the current main.
 
 ## GitHub repository
 
