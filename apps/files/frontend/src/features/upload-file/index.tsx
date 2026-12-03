@@ -36,6 +36,7 @@ export function UploadFile({
       await task.promise
       await client.invalidateQueries({ queryKey: fileKeys.all })
     } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return
       setError(e instanceof Error ? e.message : 'Upload failed')
       if (host.permissions.includes('notifications.send'))
         void host.notifications
