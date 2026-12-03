@@ -26,6 +26,6 @@ empty/error/read-only/permission states are mandatory. No literal Actions label
 on every row, oversized sort selector, hover-only action or CSS leak into Core.
 List is server-paged; filter only affects the currently loaded page. Preview
 text opens supported UTF-8 files up to 64 KiB as plain text in a dialog. It
-cancels reading on close and never interprets markup. Preview image opens a
+cancels reading on close and never interprets markup. Small comma-separated CSV files with 2–20 columns and up to 100 rows open as a table with a plain-text toggle. Unsupported CSV stays plain text. Cells are never interpreted as markup or formulas. Preview image opens a
 size-limited static PNG or JPEG without changing the existing download behavior.
 No recursive copy, other media previews or trash are implied.
