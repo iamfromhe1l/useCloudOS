@@ -2,7 +2,7 @@
 
 Second independently installable useCloudOS application. Core owns the outer
 AppWindow; Files owns listing, paths and file operations. React/Tailwind frontend
-registers usecloud-files-v0-2-0, uses only public UI/theme/SDK/manifest packages,
+registers usecloud-files-v0-3-0, uses only public UI/theme/SDK/manifest packages,
 and follows inherited shell theme inside Shadow DOM. No Core source imports.
 
 Native Go files-service uses the same private Unix HTTP/systemd contract as
@@ -18,6 +18,7 @@ not a second socket convention). No TCP port and no Files-specific Core routes.
 | PUT /content?path=relative                               | raw streaming upload                               |
 | GET /content?path=relative                               | attachment download                                |
 | POST /move {source,target}                               | atomic no-overwrite rename/move                    |
+| POST /copy {source,name}                                 | copy one regular file in its current directory     |
 | DELETE /entries?path=&recursive=1                        | permanent explicit deletion                        |
 
 Browser prefixes all paths with /api/apps/files through Core. Shared read/write
@@ -74,6 +75,10 @@ The Files frontend check runs these tests on relevant pull requests from
 branches in this public repository. It uses a standard GitHub-hosted runner
 without repository secrets, persistent credentials, caches or artifact uploads.
 Fork pull requests can run the local commands above.
+
+Copy file creates a new file in the same folder and never replaces an existing
+entry. The original is unchanged. Read and write access are required. The
+configured upload size limit and transfer concurrency also apply to copies.
 
 Deferred: recursive copy, media previews, Trash, bulk file operations, complex ACL
 editing and remote/S3 roots. Delete is permanent and requires confirmation.

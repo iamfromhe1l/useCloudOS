@@ -1,0 +1,143 @@
+//go:build linux
+
+package files
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"golang.org/x/sys/unix"
+)
+
+func TestCopyRegularFileNoOverwrite(t *testing.T) {
+	s, root := service(t)
+	if err := s.Mkdir("examples"); err != nil {
+		t.Fatal(err)
+	}
+	const source = "examples/notes.txt"
+	const content = "sample UTF-8 data 🌿"
+	if err := s.Upload(source, strings.NewReader(content)); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if err := s.Copy(ctx, source, "notes copy.txt"); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{source, "examples/notes copy.txt"} {
+		data, err := os.ReadFile(filepath.Join(root, name))
+		if err != nil || string(data) != content {
+			t.Fatalf("%s: wrong data or read failure: %v", name, err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(root, "examples", "other.txt"), []byte("existing"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Copy(ctx, source, "other.txt"); !errors.Is(err, os.ErrExist) {
+		t.Fatalf("want conflict, got %v", err)
+	}
+	if data, err := os.ReadFile(filepath.Join(root, "examples", "other.txt")); err != nil || string(data) != "existing" {
+		t.Fatalf("destination changed: %q, %v", data, err)
+	}
+	if err := s.Copy(ctx, source, "notes.txt"); !errors.Is(err, os.ErrExist) {
+		t.Fatalf("copy onto source: %v", err)
+	}
+}
+
+func TestCopyRejectsUnsupportedEntriesAndDoesNotPublishFailures(t *testing.T) {
+	s, root := service(t)
+	if err := s.Upload("source.txt", strings.NewReader("four")); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Mkdir("folder"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("source.txt", filepath.Join(root, "link.txt")); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if err := s.Copy(ctx, "source.txt", "folder/invalid.txt"); !errors.Is(err, ErrPath) {
+		t.Fatalf("nested target accepted: %v", err)
+	}
+	if err := s.Copy(ctx, "folder", "rejected"); !errors.Is(err, unix.EINVAL) {
+		t.Fatalf("copied folder: %v", err)
+	}
+	if err := s.Copy(ctx, "link.txt", "rejected"); err == nil {
+		t.Fatal("copied a symbolic link")
+	}
+	cancelled, cancel := context.WithCancel(ctx)
+	cancel()
+	if err := s.Copy(cancelled, "source.txt", "rejected"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled copy: %v", err)
+	}
+	s.MaxUpload = 2
+	if err := s.Copy(ctx, "source.txt", "rejected"); !errors.Is(err, unix.EFBIG) {
+		t.Fatalf("oversized copy: %v", err)
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 3 {
+		t.Fatalf("failed copy left entries: %v", entries)
+	}
+	s.Writable = false
+	if err := s.Copy(ctx, "source.txt", "rejected"); !errors.Is(err, os.ErrPermission) {
+		t.Fatalf("read-only storage accepted copy: %v", err)
+	}
+}
+
+type cancelOnRead struct{ cancel context.CancelFunc }
+
+func (r cancelOnRead) Read(p []byte) (int, error) {
+	r.cancel()
+	return copy(p, "partial"), nil
+}
+
+func TestCancelledWriteRemovesTemporaryFile(t *testing.T) {
+	s, root := service(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	if err := s.upload(ctx, "not-published.txt", cancelOnRead{cancel}); !errors.Is(err, context.Canceled) {
+		t.Fatalf("want cancellation, got %v", err)
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil || len(entries) != 0 {
+		t.Fatalf("cancelled copy writer left data: %v %v", entries, err)
+	}
+}
+
+func TestCopyHTTPRequiresReadAndWrite(t *testing.T) {
+	s, _ := service(t)
+	if err := s.Upload("source.txt", strings.NewReader("source")); err != nil {
+		t.Fatal(err)
+	}
+	h := s.Handler()
+	for _, tc := range []struct {
+		name, grants, body string
+		status             int
+	}{
+		{"missing read", "storage.shared.write", `{"source":"source.txt","name":"copy.txt"}`, 403},
+		{"missing write", "storage.shared.read", `{"source":"source.txt","name":"copy.txt"}`, 403},
+		{"missing input", "storage.shared.read,storage.shared.write", `{"source":"source.txt"}`, 400},
+		{"trailing document", "storage.shared.read,storage.shared.write", `{"source":"source.txt","name":"copy.txt"}{}`, 400},
+		{"copy", "storage.shared.read,storage.shared.write", `{"source":"source.txt","name":"copy.txt"}`, 204},
+		{"conflict", "storage.shared.read,storage.shared.write", `{"source":"source.txt","name":"copy.txt"}`, 409},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "/copy", strings.NewReader(tc.body))
+			req.Header.Set("X-Usecloud-User", "test-owner")
+			req.Header.Set("X-Usecloud-Permissions", tc.grants)
+			out := httptest.NewRecorder()
+			h.ServeHTTP(out, req)
+			if out.Code != tc.status {
+				t.Fatalf("got %d, want %d: %s", out.Code, tc.status, out.Body)
+			}
+		})
+	}
+}

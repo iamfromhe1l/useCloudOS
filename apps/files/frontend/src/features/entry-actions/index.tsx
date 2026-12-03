@@ -47,6 +47,13 @@ export function EntryActions({
             }),
           { method: 'DELETE' },
         )
+      if (operation === 'copy') {
+        return api.request<void>('/copy', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ source: entry.path, name: target }),
+        })
+      }
       const directory = entry.path.includes('/')
         ? entry.path.slice(0, entry.path.lastIndexOf('/') + 1)
         : ''
@@ -67,7 +74,7 @@ export function EntryActions({
   function choose(value: Operation) {
     dialogRequested.current = true
     mutation.reset()
-    setTarget(value === 'rename' ? entry.name : entry.path)
+    setTarget(value === 'copy' ? '' : value === 'rename' ? entry.name : entry.path)
     setOperation(value)
   }
   function restoreActionFocus() {
@@ -117,6 +124,15 @@ export function EntryActions({
           Details
         </Primitive.Item>
         <Primitive.Separator className={menuSeparatorClass} />
+        {entry.kind === 'file' && (
+          <Primitive.Item
+            className={menuItemClass}
+            disabled={!writable}
+            onSelect={() => choose('copy')}
+          >
+            Copy file
+          </Primitive.Item>
+        )}
         {(['rename', 'move', 'delete'] as const).map((value) => (
           <Primitive.Item
             key={value}
@@ -174,7 +190,10 @@ export function EntryActions({
         entry={entry}
         portal={portal}
         target={target}
-        setTarget={setTarget}
+        setTarget={(value) => {
+          setTarget(value)
+          if (operation === 'copy' && mutation.isError) mutation.reset()
+        }}
         pending={mutation.isPending}
         error={mutation.error?.message}
         confirm={() => mutation.mutate()}

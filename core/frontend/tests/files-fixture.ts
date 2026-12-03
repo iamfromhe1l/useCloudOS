@@ -70,7 +70,7 @@ export async function filesFixture(page: Page, title: string) {
       },
     }),
   )
-  await page.route('**/app-assets/files/0.2.0/**', async (route) => {
+  await page.route(`**/app-assets/files/${manifest.metadata.version}/**`, async (route) => {
     const name = new URL(route.request().url()).pathname.split('/frontend/')[1]
     if (!name || name.includes('..')) return route.abort()
     return route.fulfill({

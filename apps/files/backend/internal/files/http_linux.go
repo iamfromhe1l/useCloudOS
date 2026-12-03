@@ -3,15 +3,20 @@
 package files
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
-	"golang.org/x/sys/unix"
+	"io"
 	"log/slog"
 	"mime"
 	"net/http"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
+
+	"golang.org/x/sys/unix"
 )
 
 func jsonResponse(w http.ResponseWriter, status int, value any) {
@@ -37,11 +42,15 @@ func failure(w http.ResponseWriter, err error) {
 	case errors.Is(err, unix.ENOTEMPTY):
 		status, code, message = 409, "NOT_EMPTY", "Directory is not empty; confirm recursive deletion"
 	case errors.Is(err, unix.EFBIG):
-		status, code, message = 413, "TOO_LARGE", "Upload exceeds the configured size limit"
+		status, code, message = 413, "TOO_LARGE", "File exceeds the configured size limit"
 	case errors.Is(err, unix.ENOSPC):
 		status, code, message = 507, "STORAGE_FULL", "Storage has no free space"
 	case errors.Is(err, unix.EBUSY):
-		status, code, message = 429, "UPLOAD_BUSY", "Another upload is in progress; try again later"
+		status, code, message = 429, "UPLOAD_BUSY", "Too many file transfers; try again later"
+	case errors.Is(err, context.DeadlineExceeded):
+		status, code, message = 504, "OPERATION_TIMEOUT", "File copy timed out"
+	case errors.Is(err, context.Canceled):
+		status, code, message = 408, "OPERATION_CANCELLED", "File operation was cancelled"
 	case errors.Is(err, unix.EINVAL):
 		status, code, message = 400, "UNSUPPORTED_OPERATION", "This operation is not supported for this entry"
 	}
@@ -125,6 +134,27 @@ func (s *Service) Handler() http.Handler {
 		}
 		w.WriteHeader(204)
 	})
+	mux.HandleFunc("POST /copy", func(w http.ResponseWriter, r *http.Request) {
+		var input struct {
+			Source string `json:"source"`
+			Name   string `json:"name"`
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, 16384)
+		decoder := json.NewDecoder(r.Body)
+		decoder.DisallowUnknownFields()
+		if decoder.Decode(&input) != nil || decoder.Decode(new(any)) != io.EOF {
+			failure(w, ErrPath)
+			return
+		}
+		// Leave room for the Core gateway's response-header timeout.
+		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+		defer cancel()
+		if err := s.Copy(ctx, input.Source, input.Name); err != nil {
+			failure(w, err)
+			return
+		}
+		w.WriteHeader(204)
+	})
 	mux.HandleFunc("DELETE /entries", func(w http.ResponseWriter, r *http.Request) {
 		if err := s.Delete(r.URL.Query().Get("path"), r.URL.Query().Get("recursive") == "1"); err != nil {
 			failure(w, err)
@@ -134,7 +164,7 @@ func (s *Service) Handler() http.Handler {
 	})
 	mux.HandleFunc("PUT /content", func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, s.MaxUpload+1)
-		if err := s.Upload(r.URL.Query().Get("path"), r.Body); err != nil {
+		if err := s.upload(r.Context(), r.URL.Query().Get("path"), r.Body); err != nil {
 			failure(w, err)
 			return
 		}
@@ -169,13 +199,9 @@ func (s *Service) Handler() http.Handler {
 			if r.Method != "GET" {
 				permission = "storage.shared.write"
 			}
-			granted := false
-			for _, p := range strings.Split(r.Header.Get("X-Usecloud-Permissions"), ",") {
-				if p == permission {
-					granted = true
-				}
-			}
-			if !granted {
+			grants := strings.Split(r.Header.Get("X-Usecloud-Permissions"), ",")
+			if !slices.Contains(grants, permission) ||
+				(r.Method == "POST" && r.URL.Path == "/copy" && !slices.Contains(grants, "storage.shared.read")) {
 				failure(w, os.ErrPermission)
 				return
 			}

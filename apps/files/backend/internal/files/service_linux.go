@@ -3,6 +3,7 @@
 package files
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
@@ -226,15 +227,37 @@ func (s *Service) Delete(name string, recursive bool) error {
 	defer f.Close()
 	return removeAt(int(f.Fd()), base, recursive)
 }
+
+type contextReader struct {
+	ctx    context.Context
+	reader io.Reader
+}
+
+func (r contextReader) Read(p []byte) (int, error) {
+	if err := r.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return r.reader.Read(p)
+}
+
 func (s *Service) Upload(name string, reader io.Reader) error {
+	return s.upload(context.Background(), name, reader)
+}
+
+func (s *Service) upload(ctx context.Context, name string, reader io.Reader) error {
 	if !s.Writable {
 		return os.ErrPermission
 	}
 	select {
 	case s.uploads <- struct{}{}:
 		defer func() { <-s.uploads }()
+	case <-ctx.Done():
+		return ctx.Err()
 	default:
 		return unix.EBUSY
+	}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	f, base, err := s.parent(name)
 	if err != nil {
@@ -252,8 +275,11 @@ func (s *Service) Upload(name string, reader io.Reader) error {
 	}
 	output := os.NewFile(uintptr(fd), temporary)
 	defer unix.Unlinkat(int(f.Fd()), temporary, 0)
-	n, copyErr := io.Copy(output, io.LimitReader(reader, s.MaxUpload+1))
+	n, copyErr := io.Copy(output, io.LimitReader(contextReader{ctx, reader}, s.MaxUpload+1))
 	if copyErr == nil {
+		copyErr = ctx.Err()
+	}
+	if copyErr == nil && n <= s.MaxUpload {
 		copyErr = output.Sync()
 	}
 	closeErr := output.Close()
@@ -265,6 +291,9 @@ func (s *Service) Upload(name string, reader io.Reader) error {
 	}
 	if closeErr != nil {
 		return closeErr
+	}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	return unix.Renameat2(int(f.Fd()), temporary, int(f.Fd()), base, unix.RENAME_NOREPLACE)
 }

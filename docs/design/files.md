@@ -17,7 +17,9 @@ truncate with full text/title. Every object has ⋯ and Radix ContextMenu from o
 private domain action model. Details is available in both menus, including
 read-only mode. It displays metadata already in the listing: name, relative
 path, kind, regular-file size and modified time. It does not open content or
-follow symbolic links. Delete uses AlertDialog, rename/move use Dialog.
+follow symbolic links. Copy file creates a new file in the same folder and
+requires write access. It never replaces an existing entry. Delete uses
+AlertDialog; rename, move and copy use Dialog.
 
 Initial Skeleton, retained background data, local real upload progress/cancel,
 empty/error/read-only/permission states are mandatory. No literal Actions label

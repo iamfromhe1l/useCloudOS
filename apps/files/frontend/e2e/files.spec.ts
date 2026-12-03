@@ -147,12 +147,13 @@ test('shows Markdown as literal text and excludes images and symbolic links', as
   await openFiles(page, colorScheme ?? undefined)
   const menuItem = page.getByRole('menuitem', { name: 'Preview text', exact: true })
   await actions(page, 'Notes.md').click()
+  await expect(page.getByRole('menuitem', { name: 'Copy file', exact: true })).toBeDisabled()
   await menuItem.click()
   const preview = page.getByRole('dialog', { name: 'Text preview', exact: true })
   await expect(preview.locator('pre')).toHaveJSProperty('textContent', MARKDOWN)
   await expect(preview.locator('b')).toHaveCount(0)
   const axe = await new AxeBuilder({ page })
-    .include('usecloud-files-v0-2-0')
+    .include('usecloud-files-v0-3-0')
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze()
   expect(axe.violations).toEqual([])
@@ -168,4 +169,85 @@ test('shows Markdown as literal text and excludes images and symbolic links', as
     'Notes.md',
   ])
   expect(requests.every((r) => r.method === 'GET')).toBe(true)
+})
+
+test('copies a regular file after a name conflict, without navigating or replacing it', async ({
+  page,
+  colorScheme,
+}) => {
+  const copies: Array<{ source: string; name: string }> = []
+  const entries = [...ENTRIES]
+  await page.route('**/api/apps/files/**', async (route) => {
+    const url = new URL(route.request().url())
+    const method = route.request().method()
+    if (method === 'GET' && url.pathname.endsWith('/root')) {
+      await route.fulfill({
+        json: {
+          name: 'Shared storage',
+          writable: true,
+          availableBytes: 2 ** 20,
+          totalBytes: 2 ** 21,
+          maxUploadBytes: 2 ** 20,
+        },
+      })
+    } else if (method === 'GET' && url.pathname.endsWith('/entries')) {
+      await route.fulfill({ json: { entries, total: entries.length, offset: 0, limit: 100 } })
+    } else if (method === 'POST' && url.pathname.endsWith('/copy')) {
+      const copy = route.request().postDataJSON() as { source: string; name: string }
+      copies.push(copy)
+      if (entries.some((entry) => entry.name === copy.name)) {
+        await route.fulfill({
+          status: 409,
+          json: {
+            error: { code: 'ALREADY_EXISTS', message: 'An entry with this name already exists' },
+          },
+        })
+      } else {
+        entries.push({
+          name: copy.name,
+          path: copy.name,
+          kind: 'file',
+          size: 64,
+          modifiedAt: MODIFIED,
+        })
+        await route.fulfill({ status: 204 })
+      }
+    } else {
+      await route.fulfill({ status: 405 })
+    }
+  })
+  await page.goto('/e2e/fixture.html?theme=' + (colorScheme === 'light' ? 'light' : 'dark'))
+  for (const name of ['Projects', 'Shortcut.txt']) {
+    await actions(page, name).click()
+    await expect(page.getByRole('menuitem', { name: 'Copy file', exact: true })).toHaveCount(0)
+    await page.keyboard.press('Escape')
+  }
+  await actions(page, 'Notes.md').focus()
+  await page.keyboard.press('Enter')
+  await page.getByRole('menuitem', { name: 'Copy file', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Copy file', exact: true })
+  const nameInput = dialog.getByRole('textbox', { name: 'Copy name', exact: true })
+  const submit = dialog.getByRole('button', { name: 'Create copy', exact: true })
+  await expect(submit).toBeDisabled()
+  await nameInput.fill('Notes.md')
+  await submit.click()
+  await expect(
+    dialog.getByText('An entry with this name already exists', { exact: true }),
+  ).toBeVisible()
+  await nameInput.fill('Notes copy.md')
+  await expect(dialog.getByRole('alert')).toHaveCount(0)
+  const axe = await new AxeBuilder({ page })
+    .include('usecloud-files-v0-3-0')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze()
+  expect(axe.violations).toEqual([])
+  await submit.click()
+  await expect(dialog).toBeHidden()
+  await expect(item(page, 'Notes.md')).toBeVisible()
+  await expect(item(page, 'Notes copy.md')).toBeVisible()
+  await expect(actions(page, 'Notes.md')).toBeFocused()
+  expect(copies).toEqual([
+    { source: 'Notes.md', name: 'Notes.md' },
+    { source: 'Notes.md', name: 'Notes copy.md' },
+  ])
 })
