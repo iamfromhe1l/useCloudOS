@@ -1,8 +1,8 @@
 # Backup
 
-Backup is an independently packaged native app. It protects one regular file
-from shared storage, keeps encrypted versions in a local restic repository, and
-downloads a selected historical version without writing to shared storage.
+Backup is an independently packaged native app. It protects one file or folder
+from shared storage and keeps encrypted versions in a local restic repository.
+Recovery downloads a historical file or a TAR archive of the selected folder.
 
 ## Install and package
 
@@ -24,7 +24,7 @@ mkdir -p "$staging/frontend" "$staging/backend" artifacts
 cp apps/backup/manifest/manifest.yaml "$staging/manifest.yaml"
 cp -R apps/backup/frontend/dist/. "$staging/frontend/"
 GOOS=linux go build -o "$staging/backend/backup-service" ./apps/backup/backend/cmd/backup-service
-go run ./core/backend/cmd/usecloud app pack "$staging" artifacts/backup-0.1.0.usecloud
+go run ./core/backend/cmd/usecloud app pack "$staging" artifacts/backup-0.2.0.usecloud
 ```
 
 Install through Store → Install from file under the platform trust policy.
@@ -33,45 +33,105 @@ it using a trusted publisher key for production.
 
 ## Use and recover
 
-1. Place a test file in Files and open Backup. Enter its relative path and save.
-2. Choose **Back up now**. Edit the file and run a second backup.
-3. In **Restore**, select the earlier date and download the restored file.
+1. Put a file or folder in Files. In Backup, select its type and enter the
+   path relative to shared storage.
+2. Select **App storage** or the **Configured backup drive** when available.
+3. Choose **Back up now**. In **Restore**, select a date and download the
+   file or folder archive. Extract folder archives into a fresh directory.
 4. In **Settings**, run an integrity check or export the recovery password.
 
-The repository is `repository/` under the app's persistent data directory.
-Copy it to independent storage while no operations are running. Keep the export
-separately and protect it as a credential. The generic uninstall retains the app
-data by default.
+Existing 0.1.0 plans and snapshots continue to use app storage and restore as
+individual files. A plan's source and destination are fixed for this release.
+Do not downgrade a new folder or drive plan to 0.1.0. That version
+interprets plans as app-storage file backups. Keep copies of the repository
+and recovery password before any downgrade.
 
-With the copied repository and exported password, recover without useCloudOS:
+The built-in repository is `repository/` under the app's persistent data
+directory. A configured drive gets one private `usecloud-*` directory when
+the plan is saved. The service stores the recovery password in app data
+for either destination. Export it before removing the app or moving disks.
+Standard uninstall preserves the repository and app data. Even an explicit
+app-data purge leaves the external directory alone and removes the app's
+local password and plan, so retain the export and protect it.
+
+With a copied repository and exported password, recover without useCloudOS:
 
 ```sh
 restic -r /path/to/repository --password-file /path/to/backup-recovery.txt snapshots
 restic -r /path/to/repository --password-file /path/to/backup-recovery.txt dump SNAPSHOT /protected-file > recovered-file
+restic -r /path/to/repository --password-file /path/to/backup-recovery.txt dump SNAPSHOT /protected-directory.tar > recovered-folder.tar
 ```
+
+## Configure a dedicated backup drive
+
+Install Backup first so the platform creates its service account. Before saving
+a plan, mount a dedicated writable filesystem at a fixed, absolute path, for example
+`/mnt/usecloud-backup`. Use a mount outside shared storage and app data. The
+directory at that mount must be writable by the dedicated
+`usecloud-app-backup` service account. Prepare permissions on the dedicated
+filesystem only. Backup rejects a path on the same filesystem as the app
+data, shared storage, or the mount's parent.
+
+Create an administrator-managed systemd drop-in at
+`/etc/systemd/system/usecloud-app-backup.service.d/drive.conf`:
+
+```ini
+[Service]
+Environment=USECLOUD_BACKUP_MEDIA=/mnt/usecloud-backup
+ReadWritePaths=-/mnt/usecloud-backup
+```
+
+Run `systemctl daemon-reload` and restart the Backup service after mounting
+the drive or changing the drop-in. The app exposes only this configured
+choice. It pins an open descriptor to the dedicated repository for each
+Restic operation and refuses a missing drive or a replacement without the
+plan's repository. No fallback repository is created. After remounting,
+restart the service before retrying so systemd reapplies the writable path.
+An already configured app-storage plan continues to use its existing repository.
 
 ## Implementation boundaries
 
-The backend uses the configured shared root in read-only mode and opens regular
-files with Linux `openat2`, blocking symlinks and mount crossings. Backup stages
-at most 1 GiB before sending file contents to restic. Restore stages a verified
-dump before serving it as an attachment. The browser downloads into its own
-download location. The service runs backup and check outside the request
-lifetime, serializes them with restore, supports cancellation, and reconciles
-an operation left running after a restart as interrupted.
+Sources use Linux `openat2` with symlink and mount-crossing restrictions.
+Folder backups preserve regular-file bytes and empty directories. The app
+rejects links, nested mounts, special files and unsupported archive names.
+Folder restore produces a TAR attachment and leaves extraction to the user.
+A staged folder archive is limited to 1 GiB including headers, 10,000 entries
+and bounded nesting. This is a file-by-file read of a live directory, so
+pause concurrent edits when a consistent application snapshot is needed.
 
-This slice has one fixed manual plan and a local app-data repository. Directory
-plans, plan editing and multiple plans, destination selection/capacity
-preflight, scheduling, folder browsing, selective folder restore, retention,
-notifications and detailed progress are deferred. The repository can share
-the source's physical disk. A separate copy is needed for disk-loss recovery.
-Restore staging has a 35-second time limit to fit the Core gateway response
-timeout. File permissions and timestamps are outside this byte-recovery slice.
+Backup and restore each stage at most 1 GiB in app data. The service allows
+one in-flight restore transfer, so overlapping backup and download use at
+most 2 GiB of staging space. A download has a two-minute body write deadline,
+and its restore preparation has 35 seconds to fit the Core gateway time limit.
+A full staging filesystem fails the operation before a partial restore is sent.
+Backup and integrity operations run independently of browser requests and
+serialize with restore preparation. Interrupted background jobs are reconciled
+on restart.
+
+Capacity preflight, plan editing, multiple plans, folder browsing, selective
+restore, scheduling, retention, notifications and quantitative progress are
+deferred. The app does not manage mounts, partition disks, or discover devices.
 
 Run the engine integration test using a verified restic binary:
 
 ```sh
 USECLOUD_TEST_RESTIC=/absolute/path/to/restic go test -race -v ./apps/backup/backend/...
+```
+
+For the isolated drive integration test, use a disposable mount at
+`USECLOUD_TEST_MEDIA` and the verified Restic binary. The test creates and
+removes its own uniquely named repository. The mount must be on a different
+filesystem from the test data, source, and parent. For example, from a
+Linux build environment with Docker:
+
+```sh
+test_dir="$(mktemp -d)"
+CGO_ENABLED=0 go test -c -o "$test_dir/backup.test" ./apps/backup/backend/cmd/backup-service
+docker run --rm --network none --tmpfs /media:rw,mode=0700,size=64m \
+  -v "$test_dir/backup.test:/backup-test:ro" \
+  -v "/absolute/path/to/restic:/restic:ro" \
+  -e USECLOUD_TEST_MEDIA=/media -e USECLOUD_TEST_RESTIC=/restic \
+  debian:13-slim /backup-test -test.v -test.run TestBackupToMountedMedia
 ```
 
 ## Store lifecycle integration test
@@ -100,7 +160,7 @@ For example, with Core forwarded to local port 18080:
 
 ```sh
 VITE_API_PROXY_TARGET=http://127.0.0.1:18080 \
-  USECLOUD_BACKUP_PACKAGE="$PWD/artifacts/backup-0.1.0.usecloud" \
+  USECLOUD_BACKUP_PACKAGE="$PWD/artifacts/backup-0.2.0.usecloud" \
   npm run visual:test -w @usecloud/core-frontend -- --project=desktop backup-lifecycle.spec.ts
 ```
 

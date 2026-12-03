@@ -1,7 +1,9 @@
 import { Button, Skeleton, Spinner } from '@usecloud/ui'
-import { type FormEvent, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { type BackupState, request } from '@/shared/api'
+
+import { BackupSetup } from './BackupSetup'
 
 const surface = 'rounded-2xl bg-[var(--uc-surface-container)] p-4 sm:p-6'
 
@@ -10,7 +12,6 @@ export function BackupPage() {
   const [loadError, setLoadError] = useState('')
   const [error, setError] = useState('')
   const [pending, setPending] = useState('')
-  const [source, setSource] = useState('')
   const [selected, setSelected] = useState('')
   const [tab, setTab] = useState('Overview')
 
@@ -49,11 +50,6 @@ export function BackupPage() {
     }
   }
 
-  function createPlan(event: FormEvent) {
-    event.preventDefault()
-    void act('plan', { source })
-  }
-
   const jobs = state?.jobs ?? []
   const running = jobs[0]?.status === 'running'
   const snapshots = jobs.filter((job) => job.snapshot && job.status === 'succeeded')
@@ -74,29 +70,12 @@ export function BackupPage() {
         </p>
       )}
       {state && !state.source && (
-        <form className={surface + ' grid gap-4'} onSubmit={createPlan}>
-          <div>
-            <h2 className="text-xl font-medium">Set up Backup</h2>
-            <p className="mt-2">
-              Protect one file from shared storage in an encrypted local repository.
-            </p>
-          </div>
-          <label className="grid gap-2">
-            File path within shared storage
-            <input
-              className="min-w-0 rounded-xl border border-[var(--uc-outline)] bg-[var(--uc-surface)] p-3"
-              value={source}
-              onChange={(event) => setSource(event.target.value)}
-              placeholder="Documents/report.pdf"
-              required
-            />
-          </label>
-          <div>
-            <Button tone="primary" className="rounded-xl" disabled={Boolean(pending)}>
-              Save backup plan
-            </Button>
-          </div>
-        </form>
+        <BackupSetup
+          className={surface}
+          pending={Boolean(pending)}
+          mediaConfigured={Boolean(state.mediaConfigured)}
+          onSave={(plan) => void act('plan', plan)}
+        />
       )}
       {state?.source && (
         <>
@@ -136,6 +115,12 @@ export function BackupPage() {
                 <div>
                   <dt className="font-medium">Source</dt>
                   <dd className="break-all">{state.source}</dd>
+                </div>
+                <div>
+                  <dt className="font-medium">Destination</dt>
+                  <dd>
+                    {state.destination === 'media' ? 'Configured backup drive' : 'App storage'}
+                  </dd>
                 </div>
                 <div>
                   <dt className="font-medium">Last successful backup</dt>
@@ -183,8 +168,11 @@ export function BackupPage() {
                 <div className="grid gap-3">
                   <p>
                     Download a copy of <strong className="break-all">{state.source}</strong> from
-                    the selected date. The source file stays in place.
+                    the selected date. The source stays in place.
                   </p>
+                  {state.sourceKind === 'directory' && (
+                    <p>Extract the TAR archive into a new folder to recover its contents.</p>
+                  )}
                   {running ? (
                     <p>Wait for the current operation to finish.</p>
                   ) : (
@@ -194,7 +182,9 @@ export function BackupPage() {
                         '/api/apps/backup/restore?' + new URLSearchParams({ snapshot: selected })
                       }
                     >
-                      Download restored file
+                      {state.sourceKind === 'directory'
+                        ? 'Download folder archive'
+                        : 'Download restored file'}
                     </a>
                   )}
                 </div>
@@ -217,9 +207,9 @@ export function BackupPage() {
                 ))}
               </ul>
               {jobs[0]?.status === 'failed' && (
-                <p role="status">
-                  Check that the source is available and the repository has free space before
-                  retrying.
+                <p role="status" className="text-[var(--uc-error)] first-letter:uppercase">
+                  {jobs[0].error ??
+                    'Check that the source is available and the repository has free space before retrying.'}
                 </p>
               )}
             </section>
@@ -228,8 +218,11 @@ export function BackupPage() {
             <section className={surface + ' grid gap-4'}>
               <h2 className="text-xl font-medium">Local repository</h2>
               <p>
-                Backup stores encrypted snapshots in its application data directory. Keep a separate
-                copy of the repository. Store the recovery password somewhere secure.
+                {state.destination === 'media'
+                  ? 'Backup stores encrypted snapshots on the configured drive.'
+                  : 'Backup stores encrypted snapshots in its application data directory.'}{' '}
+                Keep a separate copy of the repository. Store the recovery password somewhere
+                secure.
               </p>
               {last && (
                 <a className="w-fit underline" href="/api/apps/backup/recovery">

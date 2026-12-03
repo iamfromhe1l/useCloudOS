@@ -29,48 +29,55 @@ import (
 
 const maxSource = 1 << 30
 
+const directorySource = "directory"
+
 type job struct {
 	Kind     string    `json:"kind"`
 	Status   string    `json:"status"`
 	Time     time.Time `json:"time"`
 	Snapshot string    `json:"snapshot,omitempty"`
+	Error    string    `json:"error,omitempty"`
 }
 
 type state struct {
-	Source string `json:"source"`
-	Jobs   []job  `json:"jobs"`
+	Source      string `json:"source"`
+	SourceKind  string `json:"sourceKind,omitempty"`
+	Destination string `json:"destination,omitempty"`
+	MediaID     string `json:"mediaId,omitempty"`
+	Jobs        []job  `json:"jobs"`
 }
 
 type service struct {
-	root, data, engine string
-	mu                 sync.Mutex
-	state              state
-	cancel             context.CancelFunc
-	restoring          bool
-	lifetime           context.Context
+	root, data, engine, mediaPath string
+	mu                            sync.Mutex
+	state                         state
+	cancel                        context.CancelFunc
+	restoring                     bool
+	downloading                   bool
+	lifetime                      context.Context
 }
 
-func (s *service) openSource(name string) (*os.File, error) {
+func (s *service) openSource(name, kind string) (*os.File, error) {
 	if name == "" || name == "." || !filepath.IsLocal(name) || filepath.Clean(name) != name {
-		return nil, errors.New("select a shared-storage file using its relative path")
+		return nil, errors.New("select a shared-storage source using its relative path")
 	}
 	root, err := unix.Open(s.root, unix.O_PATH|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
 	if err != nil {
 		return nil, err
 	}
 	defer unix.Close(root)
-	fd, err := unix.Openat2(root, name, &unix.OpenHow{
-		Flags:   unix.O_RDONLY | unix.O_NONBLOCK | unix.O_CLOEXEC,
-		Resolve: unix.RESOLVE_BENEATH | unix.RESOLVE_NO_SYMLINKS | unix.RESOLVE_NO_XDEV,
-	})
+	file, err := openBackupEntry(root, name)
 	if err != nil {
-		return nil, errors.New("the file is unavailable or outside shared storage")
+		return nil, errors.New("the source is unavailable or outside shared storage")
 	}
-	file := os.NewFile(uintptr(fd), name)
 	info, err := file.Stat()
-	if err != nil || !info.Mode().IsRegular() || info.Size() > maxSource {
+	if err != nil {
 		file.Close()
-		return nil, errors.New("choose a regular file up to 1 GiB")
+		return nil, err
+	}
+	if kind == directorySource && !info.IsDir() || kind != directorySource && (!info.Mode().IsRegular() || info.Size() > maxSource) {
+		file.Close()
+		return nil, errors.New("choose a directory or regular file up to 1 GiB matching the source type")
 	}
 	return file, nil
 }
@@ -98,24 +105,34 @@ func (s *service) save(next state) error {
 	return nil
 }
 
-func (s *service) command(ctx context.Context, args ...string) *exec.Cmd {
+func (s *service) command(ctx context.Context, media *os.File, args ...string) *exec.Cmd {
+	repo := filepath.Join(s.data, "repository")
+	if media != nil {
+		repo = "/proc/self/fd/3"
+	}
 	cmd := exec.CommandContext(ctx, s.engine, append([]string{
-		"--no-cache", "--repo", filepath.Join(s.data, "repository"),
+		"--no-cache", "--repo", repo,
 		"--password-file", filepath.Join(s.data, "recovery"),
 	}, args...)...)
+	if media != nil {
+		cmd.ExtraFiles = []*os.File{media}
+	}
 	cmd.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + s.data}
 	return cmd
 }
 
-func (s *service) initRepository(ctx context.Context) error {
+func (s *service) initRepository(ctx context.Context, media *os.File, hasSnapshot bool) error {
 	keyPath := filepath.Join(s.data, "recovery")
-	_, err := os.Stat(filepath.Join(s.data, "repository", "config"))
+	_, err := os.Stat(s.repositoryConfig(media))
 	if err == nil {
 		_, err = os.Stat(keyPath)
 		return err
 	}
 	if !os.IsNotExist(err) {
 		return err
+	}
+	if media != nil && hasSnapshot {
+		return errMediaUnavailable
 	}
 	if _, err := os.Stat(keyPath); os.IsNotExist(err) {
 		secret, err := os.CreateTemp(s.data, ".key-")
@@ -139,19 +156,23 @@ func (s *service) initRepository(ctx context.Context) error {
 	} else if err != nil {
 		return err
 	}
-	return s.command(ctx, "init").Run()
+	return s.command(ctx, media, "init").Run()
 }
 
-func (s *service) backup(ctx context.Context, name string) (string, error) {
-	file, err := s.openSource(name)
+func (s *service) backup(ctx context.Context, name, kind string, media *os.File, hasSnapshot bool) (string, error) {
+	file, err := s.openSource(name, kind)
 	if err != nil {
 		return "", err
 	}
 	defer file.Close()
-	if err := s.initRepository(ctx); err != nil {
+	if err := s.initRepository(ctx, media, hasSnapshot); err != nil {
 		return "", err
 	}
-	cmd := s.command(ctx, "backup", "--json", "--stdin", "--stdin-filename", "protected-file")
+	storedName := "protected-file"
+	if kind == directorySource {
+		storedName = "protected-directory.tar"
+	}
+	cmd := s.command(ctx, media, "backup", "--json", "--stdin", "--stdin-filename", storedName)
 	// Stage before invoking restic so a source read error cannot commit a truncated snapshot.
 	staged, err := os.CreateTemp(s.data, ".source-")
 	if err != nil {
@@ -161,7 +182,12 @@ func (s *service) backup(ctx context.Context, name string) (string, error) {
 	if err := os.Remove(staged.Name()); err != nil {
 		return "", err
 	}
-	if _, err := io.Copy(staged, &boundedInput{ctx: ctx, reader: file, remaining: maxSource}); err != nil {
+	if kind == directorySource {
+		err = archiveDirectory(ctx, &limitedStage{Writer: staged, remaining: maxSource}, file)
+	} else {
+		_, err = io.Copy(staged, &boundedInput{ctx: ctx, reader: file, remaining: maxSource})
+	}
+	if err != nil {
 		return "", err
 	}
 	if _, err := staged.Seek(0, io.SeekStart); err != nil {
@@ -231,17 +257,29 @@ func (s *service) start(kind string) error {
 	if err := s.save(next); err != nil {
 		return errors.New("could not save operation")
 	}
-	source := next.Source
+	source, sourceKind, mediaID := next.Source, next.SourceKind, next.MediaID
+	hasSnapshot := false
+	for _, j := range next.Jobs {
+		if j.Snapshot != "" {
+			hasSnapshot = true
+			break
+		}
+	}
 	ctx, cancel := context.WithCancel(s.lifetime)
 	s.cancel = cancel
 	go func() {
 		defer cancel()
 		var snapshot string
-		var err error
-		if kind == "backup" {
-			snapshot, err = s.backup(ctx, source)
-		} else {
-			err = s.command(ctx, "check", "--read-data").Run()
+		media, err := s.openRepository(mediaID)
+		if media != nil {
+			defer media.Close()
+		}
+		if err == nil {
+			if kind == "backup" {
+				snapshot, err = s.backup(ctx, source, sourceKind, media, hasSnapshot)
+			} else {
+				err = s.command(ctx, media, "check", "--read-data").Run()
+			}
 		}
 		s.mu.Lock()
 		defer s.mu.Unlock()
@@ -257,6 +295,9 @@ func (s *service) start(kind string) error {
 			j.Status = "cancelled"
 		default:
 			j.Status = "failed"
+			if errors.Is(err, errMediaUnavailable) {
+				j.Error = errMediaUnavailable.Error()
+			}
 		}
 		if err := s.save(next); err != nil {
 			log.Print("backup operation result could not be persisted")
@@ -285,7 +326,13 @@ func (s *service) prepareRestore(ctx context.Context, snapshot string) (*os.File
 		s.mu.Unlock()
 		return nil, "", http.StatusNotFound, errors.New("restore point not found")
 	}
+	mediaID := s.state.MediaID
 	filename := path.Base(s.state.Source)
+	storedPath := "/protected-file"
+	if s.state.SourceKind == directorySource {
+		filename += ".tar"
+		storedPath = "/protected-directory.tar"
+	}
 	s.restoring = true
 	s.mu.Unlock()
 	defer func() {
@@ -294,6 +341,13 @@ func (s *service) prepareRestore(ctx context.Context, snapshot string) (*os.File
 		s.mu.Unlock()
 	}()
 
+	media, err := s.openRepository(mediaID)
+	if err != nil {
+		return nil, "", http.StatusServiceUnavailable, err
+	}
+	if media != nil {
+		defer media.Close()
+	}
 	f, err := os.CreateTemp(s.data, ".restore-")
 	if err != nil {
 		return nil, "", http.StatusInternalServerError, errors.New("could not allocate restore space")
@@ -304,8 +358,8 @@ func (s *service) prepareRestore(ctx context.Context, snapshot string) (*os.File
 	}
 	ctx, cancel := context.WithTimeout(ctx, 35*time.Second)
 	defer cancel()
-	cmd := s.command(ctx, "dump", snapshot, "/protected-file")
-	cmd.Stdout = f
+	cmd := s.command(ctx, media, "dump", snapshot, storedPath)
+	cmd.Stdout = &limitedStage{Writer: f, remaining: maxSource}
 	if err := cmd.Run(); err != nil {
 		f.Close()
 		return nil, "", http.StatusInternalServerError, errors.New("could not read this restore point; check the repository and try again")
@@ -318,6 +372,19 @@ func (s *service) prepareRestore(ctx context.Context, snapshot string) (*os.File
 }
 
 func (s *service) restore(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	if s.downloading {
+		s.mu.Unlock()
+		http.Error(w, "A download is already in progress.", http.StatusConflict)
+		return
+	}
+	s.downloading = true
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		s.downloading = false
+		s.mu.Unlock()
+	}()
 	f, filename, status, err := s.prepareRestore(r.Context(), r.URL.Query().Get("snapshot"))
 	if err != nil {
 		http.Error(w, err.Error(), status)
@@ -328,6 +395,7 @@ func (s *service) restore(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": filename}))
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(2 * time.Minute))
 	http.ServeContent(w, r, "", time.Time{}, f)
 }
 
@@ -353,17 +421,24 @@ func (s *service) handler() http.Handler {
 		defer s.mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
-		json.NewEncoder(w).Encode(s.state)
+		public := s.state
+		public.MediaID = ""
+		json.NewEncoder(w).Encode(struct {
+			state
+			MediaConfigured bool `json:"mediaConfigured"`
+		}{public, s.mediaPath != ""})
 	})
 	mux.HandleFunc("POST /plan", func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		var input struct {
-			Source string `json:"source"`
+			Source      string `json:"source"`
+			SourceKind  string `json:"sourceKind"`
+			Destination string `json:"destination"`
 		}
 		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192))
 		decoder.DisallowUnknownFields()
-		if decoder.Decode(&input) != nil {
+		if decoder.Decode(&input) != nil || input.SourceKind != "" && input.SourceKind != "file" && input.SourceKind != directorySource {
 			http.Error(w, "Invalid plan.", 400)
 			return
 		}
@@ -371,14 +446,26 @@ func (s *service) handler() http.Handler {
 			http.Error(w, "A plan is already configured.", 409)
 			return
 		}
-		f, err := s.openSource(input.Source)
+		f, err := s.openSource(input.Source, input.SourceKind)
 		if err != nil {
 			http.Error(w, err.Error(), 400)
 			return
 		}
 		f.Close()
-		if err := s.save(state{Source: input.Source}); err != nil {
-			http.Error(w, "Could not save plan.", 500)
+		next := state{Source: input.Source, SourceKind: input.SourceKind, Destination: input.Destination}
+		switch input.Destination {
+		case "media":
+			if err := s.reserveMedia(next); err != nil {
+				http.Error(w, err.Error(), http.StatusServiceUnavailable)
+				return
+			}
+		case "", "local":
+			if err := s.save(next); err != nil {
+				http.Error(w, "Could not save plan.", 500)
+				return
+			}
+		default:
+			http.Error(w, "Invalid backup destination.", http.StatusBadRequest)
 			return
 		}
 		w.WriteHeader(204)
@@ -413,6 +500,9 @@ func (s *service) load() error {
 		if err != nil {
 			return err
 		}
+		if s.state.Destination == "media" && s.state.MediaID == "" {
+			return errors.New("configured backup drive repository is missing from plan state")
+		}
 		if len(s.state.Jobs) > 0 && s.state.Jobs[0].Status == "running" {
 			s.state.Jobs[0].Status = "interrupted"
 			if err := s.save(s.state); err != nil {
@@ -426,7 +516,7 @@ func (s *service) load() error {
 }
 
 func run(ctx context.Context) error {
-	s := service{root: os.Getenv("USECLOUD_STORAGE_ROOT"), data: os.Getenv("USECLOUD_APP_DATA"), engine: "/usr/local/bin/restic", lifetime: ctx}
+	s := service{root: os.Getenv("USECLOUD_STORAGE_ROOT"), data: os.Getenv("USECLOUD_APP_DATA"), engine: "/usr/local/bin/restic", mediaPath: os.Getenv("USECLOUD_BACKUP_MEDIA"), lifetime: ctx}
 	socket := os.Getenv("USECLOUD_APP_SOCKET")
 	if !filepath.IsAbs(s.root) || !filepath.IsAbs(s.data) || !filepath.IsAbs(socket) {
 		return errors.New("platform storage, data and socket paths are required")
