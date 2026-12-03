@@ -21,7 +21,7 @@ import (
 
 func newFixture(t *testing.T) *service {
 	t.Helper()
-	return &service{data: t.TempDir(), root: t.TempDir(), lifetime: context.Background(), engine: os.Getenv("USECLOUD_TEST_RESTIC")}
+	return &service{data: t.TempDir(), root: t.TempDir(), lifetime: context.Background(), engine: os.Getenv("USECLOUD_TEST_RESTIC"), limits: newOperationLimits()}
 }
 
 func TestSourceBoundary(t *testing.T) {
@@ -394,9 +394,13 @@ func TestBackupToMountedMedia(t *testing.T) {
 	if err := os.Rename(moved, repo); err != nil {
 		t.Fatal(err)
 	}
-	response := call("GET", "/restore?snapshot="+first.Snapshot, "")
+	registry, err := loadPlans(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response := serveBackup(registry.handler(), "GET", "/restore?plan=default&snapshot="+first.Snapshot, "")
 	if response.Code != 200 {
-		t.Fatalf("restore after reconnect: %d %s", response.Code, response.Body)
+		t.Fatalf("restore legacy drive plan after reconnect: %d %s", response.Code, response.Body)
 	}
 	archive := tar.NewReader(response.Body)
 	header, err := archive.Next()

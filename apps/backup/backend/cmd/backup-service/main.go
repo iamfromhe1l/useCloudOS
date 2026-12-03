@@ -40,6 +40,7 @@ type job struct {
 }
 
 type state struct {
+	Name        string `json:"name,omitempty"`
 	Source      string `json:"source"`
 	SourceKind  string `json:"sourceKind,omitempty"`
 	Destination string `json:"destination,omitempty"`
@@ -48,12 +49,12 @@ type state struct {
 }
 
 type service struct {
+	id                            string
 	root, data, engine, mediaPath string
 	mu                            sync.Mutex
 	state                         state
 	cancel                        context.CancelFunc
-	restoring                     bool
-	downloading                   bool
+	limits                        *operationLimits
 	lifetime                      context.Context
 }
 
@@ -246,15 +247,16 @@ func (b *boundedInput) Read(p []byte) (int, error) {
 }
 
 func (s *service) start(kind string) error {
-	if s.cancel != nil || s.restoring {
-		return errors.New("another operation is running")
-	}
 	if s.state.Source == "" {
 		return errors.New("save a backup plan first")
+	}
+	if !s.limits.repository.acquire() {
+		return errors.New("a backup operation is already running")
 	}
 	next := s.state
 	next.Jobs = append([]job{{Kind: kind, Status: "running", Time: time.Now().UTC()}}, next.Jobs...)
 	if err := s.save(next); err != nil {
+		s.limits.repository.release()
 		return errors.New("could not save operation")
 	}
 	source, sourceKind, mediaID := next.Source, next.SourceKind, next.MediaID
@@ -271,9 +273,6 @@ func (s *service) start(kind string) error {
 		defer cancel()
 		var snapshot string
 		media, err := s.openRepository(mediaID)
-		if media != nil {
-			defer media.Close()
-		}
 		if err == nil {
 			if kind == "backup" {
 				snapshot, err = s.backup(ctx, source, sourceKind, media, hasSnapshot)
@@ -281,8 +280,12 @@ func (s *service) start(kind string) error {
 				err = s.command(ctx, media, "check", "--read-data").Run()
 			}
 		}
+		if media != nil {
+			media.Close()
+		}
 		s.mu.Lock()
 		defer s.mu.Unlock()
+		defer s.limits.repository.release()
 		next := s.state
 		next.Jobs = append([]job(nil), next.Jobs...)
 		j := &next.Jobs[0]
@@ -311,10 +314,6 @@ func (s *service) start(kind string) error {
 
 func (s *service) prepareRestore(ctx context.Context, snapshot string) (*os.File, string, int, error) {
 	s.mu.Lock()
-	if s.cancel != nil || s.restoring {
-		s.mu.Unlock()
-		return nil, "", http.StatusConflict, errors.New("wait for the current operation to finish")
-	}
 	found := false
 	for _, j := range s.state.Jobs {
 		if j.Snapshot != "" && j.Snapshot == snapshot {
@@ -333,13 +332,11 @@ func (s *service) prepareRestore(ctx context.Context, snapshot string) (*os.File
 		filename += ".tar"
 		storedPath = "/protected-directory.tar"
 	}
-	s.restoring = true
 	s.mu.Unlock()
-	defer func() {
-		s.mu.Lock()
-		s.restoring = false
-		s.mu.Unlock()
-	}()
+	if !s.limits.repository.acquire() {
+		return nil, "", http.StatusConflict, errors.New("wait for the current operation to finish")
+	}
+	defer s.limits.repository.release()
 
 	media, err := s.openRepository(mediaID)
 	if err != nil {
@@ -372,19 +369,11 @@ func (s *service) prepareRestore(ctx context.Context, snapshot string) (*os.File
 }
 
 func (s *service) restore(w http.ResponseWriter, r *http.Request) {
-	s.mu.Lock()
-	if s.downloading {
-		s.mu.Unlock()
+	if !s.limits.download.acquire() {
 		http.Error(w, "A download is already in progress.", http.StatusConflict)
 		return
 	}
-	s.downloading = true
-	s.mu.Unlock()
-	defer func() {
-		s.mu.Lock()
-		s.downloading = false
-		s.mu.Unlock()
-	}()
+	defer s.limits.download.release()
 	f, filename, status, err := s.prepareRestore(r.Context(), r.URL.Query().Get("snapshot"))
 	if err != nil {
 		http.Error(w, err.Error(), status)
@@ -413,7 +402,11 @@ func (s *service) handler() http.Handler {
 		}
 		w.Header().Set("Content-Type", "application/octet-stream")
 		w.Header().Set("Cache-Control", "no-store")
-		w.Header().Set("Content-Disposition", `attachment; filename="backup-recovery.txt"`)
+		filename := "backup-recovery.txt"
+		if s.id != "" {
+			filename = "backup-recovery-" + s.id + ".txt"
+		}
+		w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": filename}))
 		w.Write(key)
 	})
 	mux.HandleFunc("GET /state", func(w http.ResponseWriter, r *http.Request) {
@@ -431,45 +424,11 @@ func (s *service) handler() http.Handler {
 	mux.HandleFunc("POST /plan", func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		var input struct {
-			Source      string `json:"source"`
-			SourceKind  string `json:"sourceKind"`
-			Destination string `json:"destination"`
+		if s.configure(w, r) {
+			w.WriteHeader(http.StatusNoContent)
 		}
-		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192))
-		decoder.DisallowUnknownFields()
-		if decoder.Decode(&input) != nil || input.SourceKind != "" && input.SourceKind != "file" && input.SourceKind != directorySource {
-			http.Error(w, "Invalid plan.", 400)
-			return
-		}
-		if s.state.Source != "" {
-			http.Error(w, "A plan is already configured.", 409)
-			return
-		}
-		f, err := s.openSource(input.Source, input.SourceKind)
-		if err != nil {
-			http.Error(w, err.Error(), 400)
-			return
-		}
-		f.Close()
-		next := state{Source: input.Source, SourceKind: input.SourceKind, Destination: input.Destination}
-		switch input.Destination {
-		case "media":
-			if err := s.reserveMedia(next); err != nil {
-				http.Error(w, err.Error(), http.StatusServiceUnavailable)
-				return
-			}
-		case "", "local":
-			if err := s.save(next); err != nil {
-				http.Error(w, "Could not save plan.", 500)
-				return
-			}
-		default:
-			http.Error(w, "Invalid backup destination.", http.StatusBadRequest)
-			return
-		}
-		w.WriteHeader(204)
 	})
+
 	for _, kind := range []string{"backup", "check"} {
 		mux.HandleFunc("POST /"+kind, func(w http.ResponseWriter, r *http.Request) {
 			s.mu.Lock()
@@ -490,6 +449,53 @@ func (s *service) handler() http.Handler {
 		w.WriteHeader(204)
 	})
 	return mux
+}
+
+func (s *service) configure(w http.ResponseWriter, r *http.Request) bool {
+	var input struct {
+		Name        string `json:"name"`
+		Source      string `json:"source"`
+		SourceKind  string `json:"sourceKind"`
+		Destination string `json:"destination"`
+	}
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192))
+	decoder.DisallowUnknownFields()
+	if decoder.Decode(&input) != nil || input.SourceKind != "" && input.SourceKind != "file" && input.SourceKind != directorySource {
+		http.Error(w, "Invalid plan.", 400)
+		return false
+	}
+	if s.state.Source != "" {
+		http.Error(w, "A plan is already configured.", 409)
+		return false
+	}
+	f, err := s.openSource(input.Source, input.SourceKind)
+	if err != nil {
+		http.Error(w, err.Error(), 400)
+		return false
+	}
+	f.Close()
+	name := strings.TrimSpace(input.Name)
+	if len(name) > 120 {
+		http.Error(w, "Plan name is too long.", http.StatusBadRequest)
+		return false
+	}
+	next := state{Name: name, Source: input.Source, SourceKind: input.SourceKind, Destination: input.Destination}
+	switch input.Destination {
+	case "media":
+		if err := s.reserveMedia(next); err != nil {
+			http.Error(w, err.Error(), http.StatusServiceUnavailable)
+			return false
+		}
+	case "", "local":
+		if err := s.save(next); err != nil {
+			http.Error(w, "Could not save plan.", 500)
+			return false
+		}
+	default:
+		http.Error(w, "Invalid backup destination.", http.StatusBadRequest)
+		return false
+	}
+	return true
 }
 
 func (s *service) load() error {
@@ -516,7 +522,7 @@ func (s *service) load() error {
 }
 
 func run(ctx context.Context) error {
-	s := service{root: os.Getenv("USECLOUD_STORAGE_ROOT"), data: os.Getenv("USECLOUD_APP_DATA"), engine: "/usr/local/bin/restic", mediaPath: os.Getenv("USECLOUD_BACKUP_MEDIA"), lifetime: ctx}
+	s := service{root: os.Getenv("USECLOUD_STORAGE_ROOT"), data: os.Getenv("USECLOUD_APP_DATA"), engine: "/usr/local/bin/restic", mediaPath: os.Getenv("USECLOUD_BACKUP_MEDIA"), lifetime: ctx, limits: newOperationLimits()}
 	socket := os.Getenv("USECLOUD_APP_SOCKET")
 	if !filepath.IsAbs(s.root) || !filepath.IsAbs(s.data) || !filepath.IsAbs(socket) {
 		return errors.New("platform storage, data and socket paths are required")
@@ -528,7 +534,8 @@ func run(ctx context.Context) error {
 	if err != nil || !strings.HasPrefix(string(version), "restic 0.20.0 ") {
 		return errors.New("install restic 0.20.0 at /usr/local/bin/restic")
 	}
-	if err := s.load(); err != nil {
+	plans, err := loadPlans(&s)
+	if err != nil {
 		return err
 	}
 	if active, err := net.DialTimeout("unix", socket, time.Second); err == nil {
@@ -547,7 +554,7 @@ func run(ctx context.Context) error {
 	if err := os.Chmod(socket, 0660); err != nil {
 		return err
 	}
-	server := &http.Server{Handler: s.handler(), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second, BaseContext: func(net.Listener) context.Context { return ctx }}
+	server := &http.Server{Handler: plans.handler(), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second, BaseContext: func(net.Listener) context.Context { return ctx }}
 	done := make(chan error, 1)
 	go func() { done <- server.Serve(listener) }()
 	select {

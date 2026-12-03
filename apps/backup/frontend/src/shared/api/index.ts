@@ -13,6 +13,13 @@ export type BackupState = {
   jobs: Job[] | null
 }
 
+export type PlanSummary = { id: string; name: string; source: string }
+export type PlanList = { plans: PlanSummary[]; mediaConfigured: boolean }
+
+export function planRoute(route: string, plan: string, parameters: Record<string, string> = {}) {
+  return route + '?' + new URLSearchParams({ ...parameters, plan })
+}
+
 export async function request<T>(route: string, body?: Record<string, string>): Promise<T> {
   const response = await fetch('/api/apps/backup/' + route, {
     ...(body && {
