@@ -3,15 +3,15 @@ kind: App
 metadata:
   id: backup
   name: Backup
-  version: 0.1.0
-  description: Protect a shared file and recover previous versions
+  version: 0.2.0
+  description: Protect shared files and folders and recover previous versions
   author: useCloudOS
 platform: { minVersion: 0.1.0, hostVersion: 1 }
 runtime: { type: native }
 frontend:
   type: web-component
   entry: frontend/index.js
-  element: usecloud-backup-v0-1-0
+  element: usecloud-backup-v0-2-0
   styles: [frontend/style.css]
 backend:
   type: native

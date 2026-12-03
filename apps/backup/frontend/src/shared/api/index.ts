@@ -3,8 +3,15 @@ export type Job = {
   status: 'running' | 'succeeded' | 'failed' | 'interrupted' | 'cancelled'
   time: string
   snapshot?: string
+  error?: string
 }
-export type BackupState = { source: string; jobs: Job[] | null }
+export type BackupState = {
+  source: string
+  sourceKind?: 'file' | 'directory'
+  destination?: 'local' | 'media'
+  mediaConfigured?: boolean
+  jobs: Job[] | null
+}
 
 export async function request<T>(route: string, body?: Record<string, string>): Promise<T> {
   const response = await fetch('/api/apps/backup/' + route, {
