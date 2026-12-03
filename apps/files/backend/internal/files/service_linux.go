@@ -71,6 +71,14 @@ func (s *Service) parent(name string) (*os.File, string, error) {
 	f, err := s.open(parent, unix.O_RDONLY|unix.O_DIRECTORY, 0)
 	return f, path.Base(name), err
 }
+func fileTypeExtension(name string) string {
+	ext := path.Ext(strings.TrimPrefix(name, "."))
+	if ext == "." {
+		return ""
+	}
+	return strings.ToLower(ext)
+}
+
 func (s *Service) List(name, order string, hidden bool, offset, limit int) ([]Entry, int, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -126,6 +134,12 @@ func (s *Service) List(name, order string, hidden bool, offset, limit int) ([]En
 		case "type":
 			if a.Kind != b.Kind {
 				return a.Kind < b.Kind
+			}
+			if a.Kind == "file" {
+				aExt, bExt := fileTypeExtension(a.Name), fileTypeExtension(b.Name)
+				if aExt != bExt {
+					return aExt != "" && (bExt == "" || aExt < bExt)
+				}
 			}
 		}
 		return a.Name < b.Name
