@@ -5,7 +5,7 @@ import { useRef } from 'react'
 
 import type { FileEntry } from '@/entities/file-entry'
 
-export type Operation = 'rename' | 'move' | 'delete'
+export type Operation = 'rename' | 'move' | 'delete' | 'copy'
 interface Props {
   operation: Operation | null
   close: () => void
@@ -33,6 +33,10 @@ export function FileOperationDialog({
   returnFocus,
 }: Props) {
   const cancel = useRef<HTMLButtonElement>(null)
+  function onCloseAutoFocus(event: Event) {
+    event.preventDefault()
+    returnFocus()
+  }
   const onOpenChange = (open: boolean) => {
     if (!open && !pending) close()
   }
@@ -48,7 +52,7 @@ export function FileOperationDialog({
               event.preventDefault()
               cancel.current?.focus()
             }}
-            onCloseAutoFocus={returnFocus}
+            onCloseAutoFocus={onCloseAutoFocus}
           >
             <AlertDialog.Title className="text-title-large font-semibold">
               Delete entry
@@ -79,23 +83,49 @@ export function FileOperationDialog({
     <Dialog.Root open={operation !== null} onOpenChange={onOpenChange}>
       <Dialog.Portal container={portal}>
         <Dialog.Overlay className="fixed inset-0 z-90 bg-scrim/60" />
-        <Dialog.Content aria-modal="true" className={contentClass} onCloseAutoFocus={returnFocus}>
+        <Dialog.Content
+          aria-modal="true"
+          className={contentClass}
+          onCloseAutoFocus={onCloseAutoFocus}
+        >
           <Dialog.Title className="text-title-large font-semibold">
-            {operation === 'rename' ? 'Rename entry' : 'Move entry'}
+            {operation === 'copy'
+              ? 'Copy file'
+              : operation === 'rename'
+                ? 'Rename entry'
+                : 'Move entry'}
           </Dialog.Title>
           <Dialog.Description className="text-body-small break-words">
-            {operation === 'rename'
-              ? 'Choose a new name for'
-              : 'Enter a destination relative to Shared storage for'}{' '}
-            {entry.name}.
+            {operation === 'copy' ? (
+              <>Create a copy of {entry.name} in this folder. Existing files are never replaced.</>
+            ) : (
+              <>
+                {operation === 'rename'
+                  ? 'Choose a new name for'
+                  : 'Enter a destination relative to Shared storage for'}{' '}
+                {entry.name}.
+              </>
+            )}
           </Dialog.Description>
           <TextField
-            label={operation === 'rename' ? 'New name' : 'Destination path'}
+            label={
+              operation === 'copy'
+                ? 'Copy name'
+                : operation === 'rename'
+                  ? 'New name'
+                  : 'Destination path'
+            }
             value={target}
             onChange={(e) => setTarget(e.target.value)}
-            maxLength={4096}
+            maxLength={operation === 'copy' ? 255 : 4096}
+            disabled={pending}
           />
-          {error && <ErrorState message={error} />}
+          {error && (
+            <ErrorState
+              title={operation === 'copy' ? 'Could not create copy' : 'Operation failed'}
+              message={error}
+            />
+          )}
           <div className="flex justify-end gap-2">
             <Dialog.Close asChild>
               <PillButton ref={cancel} tone="quiet" disabled={pending}>
@@ -103,7 +133,8 @@ export function FileOperationDialog({
               </PillButton>
             </Dialog.Close>
             <PillButton tone="primary" onClick={confirm} disabled={pending || !target.trim()}>
-              {pending && <Spinner />}Confirm
+              {pending && <Spinner />}
+              {operation === 'copy' ? 'Create copy' : 'Confirm'}
             </PillButton>
           </div>
         </Dialog.Content>

@@ -26,7 +26,11 @@ never silently implemented as copy/delete.
 
 Uploads stream into same-directory exclusive temporary files, sync and publish
 atomically without overwrite. Default limit2GiB (USECLOUD_MAX_UPLOAD_BYTES), at
-most two uploads. Cancellation/error removes unpublished temp files. Downloads
+most two uploads or copies combined. Cancellation/error removes unpublished
+temp files. Copies accept one regular file and a new filename in the same folder.
+The operation uses the same restricted source open and atomic publication. It
+requires read and write capabilities and does not preserve source modes or timestamps.
+Downloads
 stream as application/octet-stream attachment with escaped filename, nosniff and
 sandbox CSP. Uploaded HTML/SVG never becomes executable app-assets content.
 
