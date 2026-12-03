@@ -24,7 +24,7 @@ mkdir -p "$staging/frontend" "$staging/backend" artifacts
 cp apps/backup/manifest/manifest.yaml "$staging/manifest.yaml"
 cp -R apps/backup/frontend/dist/. "$staging/frontend/"
 GOOS=linux go build -o "$staging/backend/backup-service" ./apps/backup/backend/cmd/backup-service
-go run ./core/backend/cmd/usecloud app pack "$staging" artifacts/backup-0.9.0.usecloud
+go run ./core/backend/cmd/usecloud app pack "$staging" artifacts/backup-0.10.0.usecloud
 ```
 
 Install through Store → Install from file under the platform trust policy.
@@ -40,8 +40,11 @@ it using a trusted publisher key for production.
    select a date and download the file or folder archive. For a folder snapshot,
    open a subfolder in **Snapshot contents** and download an individual file
    if needed. Extract full folder archives into a fresh directory.
-4. In **Settings**, check the selected repository or export its recovery
-   password. Keep each export with the matching repository.
+4. In **Settings → Backup repository**, run the selected plan's integrity
+   check or export its recovery password. The check reads all stored data
+   packs with Restic and does not run a trial restore. The latest outcome
+   and its start time come from the plan's Activity history and survive
+   service restarts. Keep each password export with the matching repository.
 
 Backup 0.3.0 lists the existing 0.1/0.2 plan automatically. It leaves that
 plan's state, history, recovery password and repository at their original
@@ -438,3 +441,24 @@ VITE_API_PROXY_TARGET=http://127.0.0.1:18080 \\
 It installs Backup through Store, checks the offline and validated preview,
 changes the policy, makes a second backup and validates again. Use
 `USECLOUD_BACKUP_SCREENSHOTS` to capture the desktop and compact previews.
+
+## Integrity result integration test
+
+In a fresh disposable Debian/systemd guest with Core and Restic, create
+`/data/shared/integrity.txt` with small readable fixture content. Build the
+current package and run the two phases through the browser:
+
+```sh
+export VITE_API_PROXY_TARGET=http://127.0.0.1:18080
+export USECLOUD_BACKUP_PACKAGE="$PWD/artifacts/backup-0.10.0.usecloud"
+USECLOUD_BACKUP_INTEGRITY_CASE=setup \\
+  npm run visual:test -w @usecloud/core-frontend -- --project=desktop --reporter=list backup-integrity.spec.ts
+# Inside the guest: systemctl restart usecloud-app-backup
+USECLOUD_BACKUP_INTEGRITY_CASE=restart \\
+  npm run visual:test -w @usecloud/core-frontend -- --project=desktop --reporter=list backup-integrity.spec.ts
+```
+
+The first phase installs through Store, checks a repository and creates a
+second plan. The second confirms the original result is still visible and
+the second plan remains unchecked. Set `USECLOUD_BACKUP_SCREENSHOTS` to save
+both views.
