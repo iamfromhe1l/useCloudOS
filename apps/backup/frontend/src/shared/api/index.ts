@@ -8,6 +8,8 @@ export type Job = {
 }
 export type Schedule = { cadence: string; next: string }
 
+export type RetentionValidation = { revision: string; missing: string[] }
+
 export type RetentionPoint = { snapshot: string; time: string; keep: boolean }
 
 export type CopyProgress = {
@@ -23,6 +25,7 @@ export type BackupState = {
   mediaConfigured?: boolean
   jobs: Job[] | null
   keepLast?: number
+  retentionRevision?: string
   retentionPreview?: RetentionPoint[]
   schedule?: Schedule
   scheduleError?: string

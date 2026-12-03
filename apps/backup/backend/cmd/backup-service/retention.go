@@ -63,6 +63,7 @@ func (s *service) configureRetention(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Could not save retention settings.", http.StatusInternalServerError)
 			return
 		}
+		s.retentionEpoch = ""
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
