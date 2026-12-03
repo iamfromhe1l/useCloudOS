@@ -105,7 +105,49 @@ func TestBackupRecovery(t *testing.T) {
 	if got, err := command.Output(); err != nil || string(got) != "changed content" {
 		t.Fatalf("independent recovery failed: %v", err)
 	}
-	call("POST", "/check", "", http.StatusNoContent)
+	download := &pausedDownload{
+		ResponseRecorder: httptest.NewRecorder(),
+		writing:          make(chan struct{}),
+		resume:           make(chan struct{}),
+	}
+	finished := make(chan struct{})
+	go func() {
+		defer close(finished)
+		handler.ServeHTTP(download, httptest.NewRequest("GET", "/restore?snapshot="+first.Snapshot, nil))
+	}()
+	t.Run("slow restore download leaves repository available", func(t *testing.T) {
+		defer func() {
+			close(download.resume)
+			<-finished
+		}()
+		select {
+		case <-download.writing:
+		case <-time.After(10 * time.Second):
+			t.Fatal("download did not reach response body")
+		}
+		responses := make(chan [2]int, 1)
+		go func() {
+			state := httptest.NewRecorder()
+			handler.ServeHTTP(state, httptest.NewRequest("GET", "/state", nil))
+			check := httptest.NewRecorder()
+			handler.ServeHTTP(check, httptest.NewRequest("POST", "/check", nil))
+			responses <- [2]int{state.Code, check.Code}
+		}()
+		select {
+		case got := <-responses:
+			if got != [2]int{http.StatusOK, http.StatusNoContent} {
+				t.Fatalf("state and check during download returned %v", got)
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatal("state or integrity check blocked on the download")
+		}
+	})
+	if t.Failed() {
+		return
+	}
+	if download.Code != http.StatusOK || download.Body.String() != "original content" {
+		t.Fatalf("paused download returned %d: %q", download.Code, download.Body)
+	}
 	wait("succeeded")
 	write("after cancellation")
 	call("POST", "/backup", "", http.StatusNoContent)
@@ -113,6 +155,18 @@ func TestBackupRecovery(t *testing.T) {
 	wait("cancelled")
 	call("POST", "/backup", "", http.StatusNoContent)
 	wait("succeeded")
+}
+
+type pausedDownload struct {
+	*httptest.ResponseRecorder
+	writing chan struct{}
+	resume  chan struct{}
+}
+
+func (w *pausedDownload) Write(p []byte) (int, error) {
+	close(w.writing)
+	<-w.resume
+	return w.ResponseRecorder.Write(p)
 }
 
 func TestInterruptedJobIsReconciled(t *testing.T) {
