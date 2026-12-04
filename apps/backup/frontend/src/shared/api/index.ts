@@ -26,6 +26,12 @@ export type TrialAttempt = {
   result?: TrialResult
 }
 
+export type OperationSummary = {
+  kind: string
+  status: string
+  startedAt?: string
+}
+
 export type BackupState = {
   name?: string
   source: string
@@ -33,6 +39,7 @@ export type BackupState = {
   destination?: 'local' | 'media'
   mediaConfigured?: boolean
   jobs: Job[] | null
+  latestOperation?: OperationSummary
   trials?: TrialAttempt[]
   keepLast?: number
   retentionRevision?: string
