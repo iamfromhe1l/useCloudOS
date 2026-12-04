@@ -1,3 +1,5 @@
+import { OperationHistoryRow } from '@usecloud/ui'
+
 import type { Job, OperationSummary } from '@/shared/api'
 
 import { LatestOperation } from './LatestOperation'
@@ -20,22 +22,29 @@ export function BackupActivity({
       {jobs.length === 0 && <p>Operations will appear here after you run them.</p>}
       <ul className="divide-y divide-outline-variant">
         {jobs.map((job) => (
-          <li className="flex flex-wrap justify-between gap-2 py-3" key={job.time}>
-            <span>
-              {job.kind === 'check'
-                ? 'Integrity check'
-                : job.scheduled
-                  ? 'Scheduled backup'
-                  : 'Backup'}{' '}
-              · {new Date(job.time).toLocaleString()}
-            </span>
-            <span className="capitalize">
-              {stateUnavailable && job.status === 'running' ? 'Last reported: running' : job.status}
-            </span>
-            {job.error && (
-              <p className="basis-full text-error first-letter:uppercase">{job.error}</p>
-            )}
-          </li>
+          <OperationHistoryRow
+            key={job.time}
+            trailing={
+              <span className="capitalize">
+                {stateUnavailable && job.status === 'running'
+                  ? 'Last reported: running'
+                  : job.status}
+              </span>
+            }
+            detail={
+              job.error ? (
+                <p className="text-error first-letter:uppercase">{job.error}</p>
+              ) : undefined
+            }
+          >
+            {job.kind === 'check'
+              ? 'Integrity check'
+              : job.scheduled
+                ? 'Scheduled backup'
+                : 'Backup'}
+            {' · '}
+            <time dateTime={job.time}>{new Date(job.time).toLocaleString()}</time>
+          </OperationHistoryRow>
         ))}
       </ul>
       {jobs[0]?.status === 'failed' && !jobs[0].error && (
