@@ -15,6 +15,23 @@ describe('OperationProgress', () => {
     expect(screen.getByText('0 of 100 bytes')).toBeVisible()
   })
 
+  it.each([undefined, 25])('keeps a long label readable and accessible (%s)', (value) => {
+    const label = 'LongOperationLabel'.repeat(12)
+    render(<OperationProgress label={label} value={value} />)
+
+    const status = screen.getByRole('status')
+    expect(status).toHaveTextContent(label)
+    expect(screen.getByText(label)).toHaveClass('[overflow-wrap:anywhere]')
+    if (value !== undefined) {
+      expect(screen.getByRole('progressbar', { name: label })).toHaveAttribute(
+        'aria-valuenow',
+        '25',
+      )
+    } else {
+      expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+    }
+  })
+
   it.each([undefined, NaN, Infinity])('reports unknown progress once (%s)', (value) => {
     const { container } = render(<OperationProgress label="Updating application…" value={value} />)
 

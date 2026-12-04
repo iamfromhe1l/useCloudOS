@@ -18,6 +18,15 @@ already authorized per-plan view, not an all-app feed.
 - System Updates remain separate. Do not present an unauthenticated release or
   test package as an available update.
 
+## Scheduled Backup failures
+
+This scope replaces the earlier scheduled failure notification goal. Backup's
+backend persists scheduled failures in its existing per-plan job history.
+Authorized users see those failures in Backup Activity, including after
+reopening the app. Activity is the only delivery surface for these failures:
+there is no separate notification, Control Center entry, or native delivery
+channel.
+
 ## Acceptance for the Backup slice
 
 - A saved running operation is current only while that same plan still has its

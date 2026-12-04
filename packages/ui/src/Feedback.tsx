@@ -53,7 +53,9 @@ export function OperationProgress({
   if (typeof value === 'number' && Number.isFinite(value)) {
     return (
       <div className={cn('grid gap-2', className)}>
-        <p role="status">{label}</p>
+        <p className="min-w-0 [overflow-wrap:anywhere]" role="status">
+          {label}
+        </p>
         <Progress label={label} value={value} />
         {detail && <p className="text-sm text-on-surface-variant">{detail}</p>}
       </div>
@@ -65,7 +67,7 @@ export function OperationProgress({
       <span aria-hidden="true" className="inline-flex shrink-0">
         <Spinner />
       </span>
-      {label}
+      <span className="min-w-0 [overflow-wrap:anywhere]">{label}</span>
     </div>
   )
 }
