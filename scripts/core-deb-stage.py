@@ -8,6 +8,7 @@ Not an installer and not a production release tool.
 """
 
 import argparse
+import json
 import os
 import re
 import shutil
@@ -20,6 +21,7 @@ import tempfile
 PACKAGE_NAME = "usecloudos-core-stage"
 FIXTURE_PACKAGE = "usecloudos-core-systemd-fixture"
 FIXTURE_BINARY = "usr/lib/usecloudos-core-fixture/cloud-core"
+FIXTURE_METADATA = "usr/lib/usecloudos-core-fixture/package-build.json"
 FIXTURE_UNIT = "usr/lib/systemd/system/usecloudos-core-fixture.service"
 FIXTURE_UNIT_CONTENT = """\
 [Unit]
@@ -44,6 +46,7 @@ EnvironmentFile=/etc/usecloudos-core-fixture.env
 ExecStart=/usr/lib/usecloudos-core-fixture/cloud-core
 """
 VERSION_RE = re.compile(r"^[0-9][0-9A-Za-z.+~\-]{0,63}$")
+COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
 
 CONTROL_TEMPLATE = """\
 Package: {package}
@@ -85,6 +88,11 @@ def validate_version(version):
         )
 
 
+def validate_commit(commit):
+    if not COMMIT_RE.fullmatch(commit):
+        fail("invalid fixture build commit: expected 40 lower-case hexadecimal characters")
+
+
 def validate_output(output):
     if os.path.lexists(output):
         fail("output path already exists, refusing to overwrite: %s" % output)
@@ -102,9 +110,20 @@ def main(argv):
     parser.add_argument("--output", required=True, help="new output directory for the .deb")
     parser.add_argument("--fixture-service", action="store_true",
                         help="include a non-enabled unit for a disposable Debian guest")
+    parser.add_argument("--fixture-build-commit",
+                        help="opt-in: record the build commit in an informational "
+                             "package-build.json next to the fixture binary; only "
+                             "valid with --fixture-service. The calling build must "
+                             "have embedded the same version and commit into the "
+                             "binary. This file is metadata only, not verification, "
+                             "trust, deployment or validity proof.")
     args = parser.parse_args(argv)
 
     validate_version(args.version)
+    if args.fixture_build_commit is not None:
+        if not args.fixture_service:
+            fail("--fixture-build-commit requires --fixture-service")
+        validate_commit(args.fixture_build_commit)
     output = os.path.abspath(args.output)
     validate_output(output)
     dpkg_deb = shutil.which("dpkg-deb")
@@ -115,14 +134,15 @@ def main(argv):
         # component symlink or block opening a FIFO.
         fd = os.open(args.binary, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
         with os.fdopen(fd, "rb") as source:
-            build(source, validated_header(source), args.version, output, dpkg_deb, args.fixture_service)
+            build(source, validated_header(source), args.version, output, dpkg_deb,
+                  args.fixture_service, args.fixture_build_commit)
     except (OSError, subprocess.SubprocessError):
         fail("cannot stage package; check input and output permissions")
 
     return 0
 
 
-def build(source, header, version, output, dpkg_deb, fixture_service):
+def build(source, header, version, output, dpkg_deb, fixture_service, build_commit):
     package = FIXTURE_PACKAGE if fixture_service else PACKAGE_NAME
     description = ("disposable cloud-core systemd fixture" if fixture_service
                    else "disposable cloud-core staging artifact for local inspection only")
@@ -150,6 +170,15 @@ def build(source, header, version, output, dpkg_deb, fixture_service):
             with open(unit, "x", encoding="utf-8") as file:
                 file.write(FIXTURE_UNIT_CONTENT)
             os.chmod(unit, 0o644)
+            if build_commit is not None:
+                # Informational metadata only; not verification, trust,
+                # deployment or validity proof.
+                metadata = os.path.join(tree, FIXTURE_METADATA)
+                payload = json.dumps({"commit": build_commit, "version": version},
+                                     sort_keys=True, separators=(",", ":")) + "\n"
+                with open(metadata, "x", encoding="utf-8") as file:
+                    file.write(payload)
+                os.chmod(metadata, 0o644)
         for directory, _, _ in os.walk(tree):
             os.chmod(directory, 0o755)
         archive = os.path.join(tmp, "inspection.deb")

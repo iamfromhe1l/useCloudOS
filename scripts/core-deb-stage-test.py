@@ -67,12 +67,13 @@ class CoreDebStageTest(unittest.TestCase):
         os.chmod(path, mode)
         return path
 
-    def run_cli(self, binary, version, output):
+    def run_cli(self, binary, version, output, *extra):
         argv = [
             sys.executable, SCRIPT,
             "--binary", binary,
             "--version", version,
             "--output", output,
+            *extra,
         ]
         return subprocess.run(
             argv, capture_output=True, text=True, timeout=TIMEOUT,
@@ -250,6 +251,56 @@ class CoreDebStageTest(unittest.TestCase):
             self.assertIn("CLOUD_CORE_ADDR=127.0.0.1:8080\n", data)
             self.assertIn("EnvironmentFile=/etc/usecloudos-core-fixture.env\n", data)
             self.assertNotIn("[Install]", data)
+
+
+    def test_metadata_requires_service_fixture(self):
+        binary = self.write_binary()
+        output = self.path("out")
+        proc = self.run_cli(binary, VERSION, output, "--fixture-build-commit", "a" * 40)
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("requires --fixture-service", proc.stderr)
+        self.assert_no_output_created(output)
+
+    def test_invalid_metadata_commit_does_not_stage(self):
+        binary = self.write_binary()
+        for commit in ("a" * 39, "A" * 40, "z" * 40, "a" * 40 + "\n"):
+            with self.subTest(commit=commit):
+                output = self.path("out")
+                proc = self.run_cli(
+                    binary, VERSION, output, "--fixture-service", "--fixture-build-commit", commit,
+                )
+                self.assertNotEqual(proc.returncode, 0)
+                self.assertIn("invalid fixture build commit", proc.stderr)
+                self.assert_no_output_created(output)
+
+    @unittest.skipUnless(DPKG_DEB, "dpkg-deb not available")
+    def test_metadata_adds_only_package_owned_record(self):
+        binary = self.write_binary()
+        package = f"usecloudos-core-systemd-fixture_{VERSION}_amd64.deb"
+        commit = "a" * 40
+        manifest = "./usr/lib/usecloudos-core-fixture/package-build.json"
+        archives = []
+        for name, options in (("plain", ()), ("metadata", ("--fixture-build-commit", commit))):
+            output = self.path(name)
+            proc = self.run_cli(binary, VERSION, output, "--fixture-service", *options)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            archives.append(os.path.join(output, package))
+
+        def contents(archive, option):
+            with self.package_tar(option, archive) as tf:
+                return {
+                    m.name: ((m.uid, m.gid, m.mode), tf.extractfile(m).read())
+                    for m in tf if m.isfile()
+                }
+
+        plain, opted_in = archives
+        self.assertEqual(contents(plain, "--ctrl-tarfile"), contents(opted_in, "--ctrl-tarfile"))
+        baseline = contents(plain, "--fsys-tarfile")
+        actual = contents(opted_in, "--fsys-tarfile")
+        self.assertNotIn(manifest, baseline)
+        expected = f'{{"commit":"{commit}","version":"{VERSION}"}}\n'.encode()
+        self.assertEqual(actual.pop(manifest), ((0, 0, 0o644), expected))
+        self.assertEqual(actual, baseline)
 
 
 if __name__ == "__main__":
