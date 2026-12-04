@@ -9,16 +9,80 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  inspect-runner:
+  debian-engine:
     runs-on: ubuntu-24.04
-    timeout-minutes: 3
+    timeout-minutes: 14
     steps:
-      - name: Record disposable runner capabilities
+      - name: Boot Debian and check its own Engine
         shell: bash
         run: |
-          test "$(uname -m)" = x86_64
-          . /etc/os-release
-          printf 'Runner: %s %s\n' "$ID" "$VERSION_ID"
-          if command -v qemu-system-x86_64 >/dev/null; then qemu-system-x86_64 --version | head -n 1; else echo 'QEMU: not preinstalled'; fi
-          if [[ -c /dev/kvm && -r /dev/kvm && -w /dev/kvm ]]; then echo 'KVM device: available to runner user'; else echo 'KVM device: not available to runner user'; fi
-          docker version --format 'Docker client {{.Client.Version}} / server {{.Server.Version}}'
+          set -Eeuo pipefail
+          umask 077
+          work="$(mktemp -d)"
+          cd "$work"
+          trap 'cd /; rm -rf -- "$work"' EXIT
+          sudo apt-get -o Acquire::Retries=2 update
+          sudo apt-get -o Acquire::Retries=2 install -y --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils
+          dpkg-query -W qemu-system-x86 cloud-image-utils
+
+          # Debian Cloud Image Finder build and digest for this exact QCOW2.
+          image=debian-13-genericcloud-amd64-20261001-2618.qcow2
+          sha512_b64=9G8GcablvexSkauJcrri8Q5UCML2SnQHjxHvwvBqQ2qdAxPtUOBHJULuq/eA6ffHkqwKMUxsIFB/zZ/YG0aMPQ
+          expected="$(printf '%s==' "$sha512_b64" | base64 -d | od -An -v -tx1 | tr -d ' \n')"
+          test "${#expected}" -eq 128
+          if ! curl --proto '=https' --proto-redir '=https' -fLsS --retry 1 --connect-timeout 12 --max-time 95 \
+            -o "$image" "https://cloud.debian.org/images/cloud/trixie/20261001-2618/$image"; then
+            curl --proto '=https' --proto-redir '=https' -fLsS --retry 1 --connect-timeout 12 --max-time 95 \
+              -o "$image" "https://cloudfront.debian.net/cdimage/cloud/trixie/20261001-2618/$image"
+          fi
+          printf '%s  %s\n' "$expected" "$image" | sha512sum -c
+          qemu-img resize -f qcow2 "$image" 8G
+
+          cat > user-data <<'CLOUD'
+          #cloud-config
+          ssh_pwauth: false
+          disable_root: true
+          write_files:
+            - path: /run/oci-engine-probe.sh
+              permissions: '0700'
+              content: |
+                #!/bin/bash
+                set -Eeuo pipefail
+                report() { printf '%s\n' "$*" > /dev/ttyS0; }
+                fail() { report "USECLOUD_PROBE_ERROR line=$1"; tail -n 12 /run/oci-probe-apt.log > /dev/ttyS0 || :; }
+                trap 'fail "$LINENO"' ERR
+                . /etc/os-release
+                test "$ID" = debian
+                test "$VERSION_ID" = 13
+                report "USECLOUD_PROBE_START Debian $VERSION_ID $(uname -r)"
+                export DEBIAN_FRONTEND=noninteractive
+                apt-get -o Acquire::Retries=2 update > /run/oci-probe-apt.log 2>&1
+                apt-get -o Acquire::Retries=2 install -y --no-install-recommends docker.io busybox-static >> /run/oci-probe-apt.log 2>&1
+                systemctl start docker
+                systemctl is-active --quiet docker
+                fixture="$(mktemp -d)"
+                mkdir "$fixture/bin"
+                install -m 0755 "$(command -v busybox)" "$fixture/bin/busybox"
+                tar -C "$fixture" -cf - bin | docker import - usecloud-test/probe:local >/dev/null
+                docker run --rm --network=none --cap-drop=ALL --security-opt=no-new-privileges:true \
+                  usecloud-test/probe:local /bin/busybox true
+                engine="$(docker version --format '{{.Server.Version}}')"
+                registry="$(apt-cache policy docker-registry | awk '/Candidate:/ {print $2}')"
+                report "USECLOUD_PROBE_OK Debian $VERSION_ID Engine $engine local-container=ok registry-package=${registry:-unavailable}"
+                sync
+                systemctl --no-block poweroff
+          runcmd:
+            - [bash, /run/oci-engine-probe.sh]
+          CLOUD
+          printf 'instance-id: usecloud-oci-tcg-probe\nlocal-hostname: usecloud-probe\n' > meta-data
+          cloud-localds seed.img user-data meta-data
+          result=0
+          timeout 8m qemu-system-x86_64 -machine q35 -accel tcg,thread=multi -cpu max -smp 2 \
+            -m 2560 -display none -monitor none -serial file:serial.log -no-reboot \
+            -drive "file=$image,format=qcow2,if=virtio" -drive file=seed.img,format=raw,if=virtio,readonly=on \
+            -nic user,model=virtio-net-pci || result=$?
+          grep -aE 'USECLOUD_PROBE_(START|OK|ERROR)' serial.log || true
+          if [ "$result" -ne 0 ] || ! grep -aq '^USECLOUD_PROBE_OK Debian 13 Engine ' serial.log; then
+            tail -n 45 serial.log || true
+            exit 1
+          fi
