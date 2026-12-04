@@ -14,3 +14,27 @@ release verification, and show that a disposable host can update and report its
 health after restarting Core. Keep application updates separate. Recovery
 claims must match what the supported deployment layout and data migrations
 actually allow. No test should update the owner's server.
+
+## Disposable host verification
+
+Use a Debian test guest with its own PostgreSQL database and test data. After a
+separately executed service restart, check that the loopback Core listener is
+healthy and serving the requested build, not merely that any build responded:
+
+```sh
+python3 scripts/core-build-check.py v0.4.0-rc.1 299a433e11d5
+```
+
+The version and commit above are examples; obtain both expected values from the
+test build metadata before starting the service. An optional third argument
+selects a different loopback port. A nonzero exit means the probe did not
+confirm the expected build; it does not restart the service or retry.
+
+This read-only check is neither artifact verification nor proof that schema
+migrations can be rolled back. A real update test must also verify persistent
+test data, the application registry and the appropriate recovery path. Exercise
+the probe without a service install using the loopback fixture:
+
+```sh
+python3 scripts/core-build-check-test.py
+```
