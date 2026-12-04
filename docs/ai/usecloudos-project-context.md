@@ -483,10 +483,11 @@ and filesystem security.
 The historical ordering explains why installable applications were added only
 after the platform boundary was exercised. See the current milestone below.
 
-## Current milestone: Files and Backup
+## Accepted milestones: Files, Backup and Store
 
-**Files 0.3.0** is the independently installable shared-storage application.
-Verified at `main` commit `1471eec833b009c2d694740fcacbedbf031d5a24`, it now
+**Files 0.4.0** is the independently installable shared-storage application.
+It supports drag-and-drop uploads through the existing queue
+([PR #42](https://github.com/iamfromhe1l/useCloudOS/pull/42)) and
 queues multiple uploads ([PR #39](https://github.com/iamfromhe1l/useCloudOS/pull/39)),
 duplicates selected regular files without overwriting existing ones
 ([PR #37](https://github.com/iamfromhe1l/useCloudOS/pull/37)), and downloads selected
@@ -494,9 +495,8 @@ files as a ZIP ([PR #40](https://github.com/iamfromhe1l/useCloudOS/pull/40)). Pr
 accepted behavior remains: Type sorting groups regular files by extension,
 malformed pagination returns HTTP 400, upload cancellation is not reported as
 failure, an optional grid exists, and page-scoped multi-selection can copy
-relative paths. See [Files README](../../apps/files/README.md). Files 0.4
-drag-and-drop and Store catalogue discovery exist only as branch work awaiting
-reviews; do not treat them as ready.
+relative paths. A signed upgrade from 0.3 to 0.4 was verified through Store on
+Debian 13 with systemd using a test publisher. See [Files README](../../apps/files/README.md).
 
 **Backup 0.15.0** was accepted via
 [PR #41](https://github.com/iamfromhe1l/useCloudOS/pull/41). It adds a
@@ -507,6 +507,12 @@ The 0.14 to 0.15 update was verified through the Store on Debian 13.8 with
 systemd and developer trust: offline Restic file/folder recovery worked and a
 repeated run did not overwrite. Physical external disk and production
 signature were not tested. See [Backup README](../../apps/backup/README.md).
+
+**Store** supports searching the catalogue by name, description and author, and
+filtering for installed catalogue apps ([PR #43](https://github.com/iamfromhe1l/useCloudOS/pull/43)).
+The installed list retains its last known results if a refresh fails. Returning
+from details keeps the search and restores keyboard focus. The installation flow,
+API and permissions did not change. See [Store design](../design/store.md).
 
 ## GitHub repository
 

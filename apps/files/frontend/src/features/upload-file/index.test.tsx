@@ -25,11 +25,19 @@ vi.mock('@/shared/api', () => ({
 
 function renderUpload() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
+  const component = (writable: boolean) => (
     <QueryClientProvider client={client}>
-      <UploadFile path="docs" disabled={false} max={10_000_000} portal={document.body} />
-    </QueryClientProvider>,
+      <UploadFile
+        path="docs"
+        writable={writable}
+        startDisabled={false}
+        max={10_000_000}
+        portal={document.body}
+      />
+    </QueryClientProvider>
   )
+  const view = render(component(true))
+  return { ...view, revokeWrite: () => view.rerender(component(false)) }
 }
 
 async function chooseFiles(...names: string[]) {
@@ -68,6 +76,23 @@ describe('UploadFile', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(screen.getByRole('button', { name: 'Upload files' })).toBeEnabled()
   })
+
+  it.each(['permission loss', 'leaving Files'] as const)(
+    'stops the queue on %s',
+    async (reason) => {
+      const transfer = Promise.withResolvers<void>()
+      const cancel = vi.fn(() =>
+        transfer.reject(new DOMException('Upload cancelled', 'AbortError')),
+      )
+      uploadFile.mockReturnValue({ promise: transfer.promise, cancel })
+      const view = renderUpload()
+      await chooseFiles('first.txt', 'second.txt')
+      if (reason === 'permission loss') view.revokeWrite()
+      else view.unmount()
+      await waitFor(() => expect(cancel).toHaveBeenCalledOnce())
+      expect(uploadFile).toHaveBeenCalledOnce()
+    },
+  )
 
   it('real error keeps banner and sends host notification', async () => {
     uploadFile.mockImplementation(() => ({
