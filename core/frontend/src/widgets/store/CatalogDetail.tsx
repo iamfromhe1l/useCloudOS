@@ -1,10 +1,11 @@
 import { type PackageMetadata, permissionMetadata } from '@usecloud/manifest'
 
-import { TrustBadge } from '@/entities/application'
+import { TrustBadge, useApplication } from '@/entities/application'
 import { formatBytes } from '@/shared/lib'
 import { Icon, InfoRow, PillButton, SettingsSection } from '@/shared/ui'
 
 import { CatalogCard } from './CatalogCard'
+import { UpdateHistory } from './UpdateHistory'
 export function CatalogDetail({
   candidate,
   back,
@@ -13,12 +14,14 @@ export function CatalogDetail({
   back: () => void
 }) {
   const m = candidate.manifest
+  const installed = useApplication(m.metadata.id)?.installed
   return (
     <div className="mx-auto max-w-4xl space-y-6 p-4 sm:p-8">
       <PillButton tone="quiet" onClick={back} icon={<Icon name="arrowBack" className="size-5" />}>
         All applications
       </PillButton>
       <CatalogCard candidate={candidate} featured detail />
+      <UpdateHistory id={m.metadata.id} installed={Boolean(installed)} />
       <SettingsSection title="About this application">
         <p className="text-body-medium">{m.metadata.description}</p>
         <p className="mt-3 text-body-small text-on-surface-variant">

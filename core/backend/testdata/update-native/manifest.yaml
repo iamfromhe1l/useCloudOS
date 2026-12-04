@@ -1,0 +1,18 @@
+apiVersion: usecloud.io/v1
+kind: App
+metadata:
+  id: update-fixture
+  name: Update Fixture
+  version: 1.0.0
+  author: Test fixture
+platform: { minVersion: 0.1.0, hostVersion: 1 }
+runtime: { type: native }
+backend:
+  type: native
+  executable: backend/service
+  socket: update-fixture.sock
+  routes:
+    - { method: GET, path: /proof, permission: system.read }
+permissions: [system.read, notifications.send]
+
+navigation: { desktop: false, dock: false, colorRole: primary }

@@ -1,0 +1,64 @@
+import { type PackageMetadata, permissionMetadata } from '@usecloud/manifest'
+import { Dialog } from '@usecloud/ui/overlays'
+
+import { type InstalledApplication, TrustBadge } from '@/entities/application'
+
+export function PackageReview({
+  selected,
+  previous,
+}: {
+  selected: PackageMetadata
+  previous?: InstalledApplication
+}) {
+  const updating = Boolean(previous)
+  return (
+    <>
+      <Dialog.Description className="text-body-medium">
+        {updating
+          ? 'Review the package and any new access before updating.'
+          : 'Review this application’s trust and requested access before installing.'}
+      </Dialog.Description>
+      {<TrustBadge trust={selected.trust} publisher={selected.signature?.publisherName} />}
+      <p className="text-body-small">
+        {updating ? (
+          <>
+            Installed version {previous?.manifest.metadata.version} · Target version{' '}
+            {selected.manifest.metadata.version}.
+          </>
+        ) : (
+          <>
+            Version {selected.manifest.metadata.version} · {selected.manifest.runtime.type}.
+          </>
+        )}
+        {selected.trust !== 'verified' &&
+          ' This publisher is not trusted by your platform. Embedded/native code requires explicit development policy.'}
+        {updating &&
+          ' Review all changes before approving. Existing revoked permissions stay revoked; newly requested permissions require this approval.'}
+      </p>
+      {selected.signature && (
+        <details className="text-body-small">
+          <summary>Publisher and integrity details</summary>
+          <p>{selected.signature.publisherId}</p>
+          <p className="text-mono-small break-all">{selected.signature.keyId}</p>
+        </details>
+      )}
+      <ul className="space-y-2">
+        {selected.manifest.permissions.map((p) => (
+          <li key={p} className="space-y-1">
+            <p>
+              {permissionMetadata[p].title}
+              {previous && !previous.manifest.permissions.includes(p) && ' — NEW access'}{' '}
+              <span className="text-body-small text-on-surface-variant">
+                ({permissionMetadata[p].risk} risk)
+              </span>
+            </p>
+            <details className="text-body-small">
+              <summary>Technical identifier</summary>
+              {p}
+            </details>
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}

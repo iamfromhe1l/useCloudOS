@@ -2,6 +2,8 @@ package registry
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"time"
 	"usecloudos/backend/internal/manifest"
@@ -25,7 +27,14 @@ type Application struct {
 	PublisherRevoked     bool              `json:"publisherRevoked,omitempty"`
 	PackageBytes         int64             `json:"packageBytes,omitempty"`
 	ContentDigest        string            `json:"contentDigest,omitempty"`
+	UpdateSnapshot       string            `json:"updateSnapshot,omitempty"`
 	EffectivePermissions []string          `json:"effectivePermissions"`
+}
+
+// Snapshot binds consent to the reviewed package and its persisted revision.
+func (a Application) Snapshot() string {
+	sum := sha256.Sum256([]byte(a.Digest + "\n" + a.UpdatedAt.UTC().Format(time.RFC3339Nano)))
+	return hex.EncodeToString(sum[:])
 }
 
 func (a Application) Has(permission string) bool {
