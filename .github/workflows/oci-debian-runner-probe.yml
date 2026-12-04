@@ -65,7 +65,7 @@ jobs:
                 export DEBIAN_FRONTEND=noninteractive
                 stage=packages
                 apt-get -o Acquire::Retries=2 update > "$log" 2>&1
-                apt-get -o Acquire::Retries=2 install -y --no-install-recommends docker.io busybox-static >> /run/oci-probe-apt.log 2>&1
+                apt-get -o Acquire::Retries=2 install -y --no-install-recommends docker.io docker-cli busybox-static >> /run/oci-probe-apt.log 2>&1
                 stage=engine
                 log=/run/oci-probe-engine.log
                 systemctl start docker > "$log" 2>&1
