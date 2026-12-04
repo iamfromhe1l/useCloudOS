@@ -38,3 +38,28 @@ the probe without a service install using the loopback fixture:
 ```sh
 python3 scripts/core-build-check-test.py
 ```
+
+## Verified runtime baseline
+
+On a disposable Debian 13.8 amd64 guest (systemd 257, PostgreSQL 17.12), two
+Core binaries built from the same commit, `0c5d4da`, with different version
+labels demonstrated the restart boundary: replacing the file alone still
+served A; restart and a second restart both served B. Comparing against B
+while A was running failed the version check. With the test database
+unavailable Core exited and the probe failed. Restoring database connectivity
+brought B back. A synthetic notification read via API matched before and
+after; the three migration records were unchanged, and the registry was empty.
+
+This test did not install a Debian package, change schemas, exercise a
+nonempty app registry, or verify downgrade or crash recovery. It is not a
+production update procedure.
+
+For a separate **synthetic test tree**, inspect known layout conflicts before
+any package experiment:
+
+```sh
+python3 scripts/core-deb-layout-check.py --root /tmp/example-core-fixture
+```
+
+The check does not follow symlinks or read file contents. It does not declare
+a live host safe for installation or authorize taking over a development unit.
