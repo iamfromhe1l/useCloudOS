@@ -2,7 +2,7 @@
 
 Second independently installable useCloudOS application. Core owns the outer
 AppWindow; Files owns listing, paths and file operations. React/Tailwind frontend
-registers usecloud-files-v0-3-0, uses only public UI/theme/SDK/manifest packages,
+registers usecloud-files-v0-4-0, uses only public UI/theme/SDK/manifest packages,
 and follows inherited shell theme inside Shadow DOM. No Core source imports.
 
 Native Go files-service uses the same private Unix HTTP/systemd contract as
@@ -47,7 +47,9 @@ lists page incrementally. Search matches names in the current folder across ever
 without scanning subfolders. It is case-insensitive, uses plain text, and honours
 Show hidden files and the current sort. Uploads accept up to 20 selected files,
 one at a time, with per-file progress, results and cancellation. Existing files
-are never replaced. Entry menus and dialogs use Radix with keyboard focus and
+are never replaced. On supported browsers, drop regular files into the open
+folder to use the same upload queue. Folder drops and drops without write access
+are not accepted. The Upload files button remains available as a fallback. Entry menus and dialogs use Radix with keyboard focus and
 touch-friendly controls.
 List and grid layouts support selecting visible entries and copying selected paths
 relative to shared storage, without write permission or changes to files.
@@ -80,8 +82,7 @@ VM, credentials or user files are required. The fixture is a test-only Vite
 page and is not included in the Files production bundle. The browser test
 complements rather than replaces the Debian `make files-check` integration.
 
-The Files frontend check runs these tests on relevant pull requests from
-branches in this public repository. It uses a standard GitHub-hosted runner
+The Files frontend check runs these tests on the Files feature branch and on relevant pull requests from this public repository. It uses a standard GitHub-hosted runner
 without repository secrets, persistent credentials, caches or artifact uploads.
 Fork pull requests can run the local commands above.
 

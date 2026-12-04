@@ -20,7 +20,7 @@ test('signed Files install, real login and filesystem UI lifecycle', async ({ pa
     ),
     'Refusing to remove a pre-existing app',
   ).toBe(false)
-  const data = await readFile(new URL('../../../artifacts/files-0.3.0.usecloud', import.meta.url))
+  const data = await readFile(new URL('../../../artifacts/files-0.4.0.usecloud', import.meta.url))
   const folder = 'browser-proof-' + Date.now()
   let installed = false
   try {
@@ -34,17 +34,20 @@ test('signed Files install, real login and filesystem UI lifecycle', async ({ pa
     await expect(page.getByRole('dialog')).toHaveCount(0)
     installed = true
     await page.goto('/apps/files')
-    await expect(page.locator('usecloud-files-v0-3-0')).toBeVisible()
+    await expect(page.locator('usecloud-files-v0-4-0')).toBeVisible()
     await page.getByRole('button', { name: 'New folder' }).click()
     await page.getByLabel('Folder name').fill(folder)
     await page.getByRole('button', { name: 'Create', exact: true }).click()
     await expect(page.getByRole('button', { name: folder, exact: true })).toBeVisible()
     await page.getByRole('button', { name: folder, exact: true }).click()
-    await page.getByLabel('Choose file to upload').setInputFiles({
+    await page.getByLabel('Choose files to upload').setInputFiles({
       name: 'hello.txt',
       mimeType: 'text/plain',
       buffer: Buffer.from('real Files browser proof'),
     })
+    const uploads = page.getByRole('dialog', { name: 'Upload files', exact: true })
+    await expect(uploads.getByRole('status')).toHaveText('1 of 1 uploaded')
+    await uploads.getByRole('button', { name: 'Close', exact: true }).click()
     await expect(page.getByRole('button', { name: 'hello.txt', exact: true })).toBeVisible()
     const download = await request.get(
       api + '/api/apps/files/content?path=' + encodeURIComponent(folder + '/hello.txt'),

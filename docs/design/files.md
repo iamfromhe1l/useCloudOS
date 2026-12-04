@@ -8,7 +8,7 @@ belongs to the current window; moving folders clears search and selection. Searc
 Submit with Enter or Search; Clear returns to the first unfiltered page. The View menu owns layout, sort and hidden files.
 List is the default; Grid uses type icons and keeps the same actions, selection
 and pagination. Layout stays selected while browsing and resets when Files is reopened.
-New folder and Upload are real capability-gated actions. Select items starts a
+New folder and Upload are real capability-gated actions. Supported file drops highlight the current folder and use the same queue; dropping does not navigate or open file contents. Select items starts a
 page-local selection mode in either layout. Select all visible applies only to
 the rendered entries, not the entire directory. Copy paths copies selected
 paths relative to shared storage, without modifying files. Download ZIP prepares a bounded local archive of selected regular files without write access. Duplicate files previews

@@ -25,6 +25,7 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
   const [draft, setDraft] = useState('')
   const [search, setSearch] = useState('')
   const [selection, setSelection] = useState<Set<string> | null>(null)
+  const dropTarget = useRef<HTMLDivElement>(null)
   const selectionToggle = useRef<HTMLButtonElement>(null)
   const root = useStorageRoot()
   const entries = useEntries(path, sort, hidden, offset, search)
@@ -74,7 +75,10 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
     })
   }
   return (
-    <div className="flex h-full min-h-0 min-w-0 flex-col bg-surface-container-low">
+    <div
+      ref={dropTarget}
+      className="relative flex h-full min-h-0 min-w-0 flex-col bg-surface-container-low"
+    >
       <header className="shrink-0 space-y-2 border-b border-outline-variant bg-surface-container-low px-3 py-2 sm:px-5 lg:flex lg:items-center lg:gap-4 lg:space-y-0">
         <div className="min-w-0 lg:flex-1">
           <FolderNavigation
@@ -96,10 +100,13 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
           />
           <CreateFolder path={path} disabled={!writable} portal={portal} />
           <UploadFile
+            key={path}
             path={path}
-            disabled={!writable}
+            writable={writable}
+            startDisabled={entries.isPending || entries.isError}
             max={root.data?.maxUploadBytes ?? 0}
             portal={portal}
+            dropTarget={dropTarget}
           />
           <PillButton
             ref={selectionToggle}
