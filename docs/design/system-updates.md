@@ -68,7 +68,8 @@ a live host safe for installation or authorize taking over a development unit.
 
 Use `scripts/core-deb-stage.py --fixture-service` only inside a dedicated
 Debian test workflow. The fixture package owns only the separate binary under
-`/usr/lib/usecloudos-core-fixture` and a static systemd unit. It contains no
+`/usr/lib/usecloudos-core-fixture`, an optional build manifest beside it,
+and a static systemd unit. It contains no
 maintainer scripts, defaults to loopback, and needs a separate operator-supplied
 environment file and database. The default staging package is for archive
 inspection only. Neither artifact is a supported production release.
@@ -86,3 +87,27 @@ update and restart; all three applied migration records were unchanged, and the
 application registry was empty. Archive bytes and local hashes were checked,
 not signatures or repository trust. This does not establish a production update
 channel, rollback after schema changes, or crash recovery.
+
+### Verify installed vs. running package identity
+
+When building the disposable A and B fixtures, embed a Debian-style version
+and the exact full lowercase source commit with the Core build flags. Pass
+the same version and commit to the staging utility using `--version` and
+`--fixture-build-commit` with `--fixture-service`. The latter flag is optional;
+without it the archive does not include `package-build.json`. This manifest
+records the supplied build identity; it is not a signature or verification
+of the binary.
+
+In the disposable guest, from `core/backend`, run the opt-in acceptance test
+against the fixture listener on `127.0.0.1:8080`:
+
+```sh
+USECLOUDOS_DISPOSABLE_CORE_RELATIONSHIP=same-build \
+  go test -mod=readonly -count=1 -run '^TestLiveFixturePackageIdentity$' ./internal/buildinfo
+```
+
+Expect `same-build` after starting A, `different-build` after installing the
+separately built B while A remains running, and `same-build` after an explicit
+restart into B. In every phase use the version and health probe above to
+verify the precise expected running build. The opt-in comparison checks only
+the two identities and does not start, install, restart or prove release trust.
