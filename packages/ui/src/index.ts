@@ -1,4 +1,4 @@
-export { Progress, Skeleton, Spinner } from './Feedback'
+export { OperationProgress, Progress, Skeleton, Spinner } from './Feedback'
 export { Icon, type IconName, isIconName } from './Icon'
 export { IconButton } from './IconButton'
 export { cn } from './lib/cn'
