@@ -55,7 +55,7 @@ nonempty app registry, or verify downgrade or crash recovery. It is not a
 production update procedure.
 
 For a separate **synthetic test tree**, inspect known layout conflicts before
-any package experiment:
+installing anything in the guest:
 
 ```sh
 python3 scripts/core-deb-layout-check.py --root /tmp/example-core-fixture
@@ -63,3 +63,26 @@ python3 scripts/core-deb-layout-check.py --root /tmp/example-core-fixture
 
 The check does not follow symlinks or read file contents. It does not declare
 a live host safe for installation or authorize taking over a development unit.
+
+## Verified package fixture
+
+Use `scripts/core-deb-stage.py --fixture-service` only inside a dedicated
+Debian test workflow. The fixture package owns only the separate binary under
+`/usr/lib/usecloudos-core-fixture` and a static systemd unit. It contains no
+maintainer scripts, defaults to loopback, and needs a separate operator-supplied
+environment file and database. The default staging package is for archive
+inspection only. Neither artifact is a supported production release.
+
+At `a18f72d` on disposable Debian 13.8 amd64 with systemd 257 and PostgreSQL
+17.12, an explicit `dpkg` install left fixture A inactive. Starting it without
+the required environment file failed. After test configuration, the service
+started as an unprivileged user on `127.0.0.1:8080`. Upgrading the package to B
+changed the on-disk binary without replacing the process or its reported version.
+Only an explicit restart advanced the runtime to B; stop/start confirmed B again.
+The two fixture versions were built from the same commit, not a schema upgrade.
+
+A synthetic notification matched byte for byte before and after the package
+update and restart; all three applied migration records were unchanged, and the
+application registry was empty. Archive bytes and local hashes were checked,
+not signatures or repository trust. This does not establish a production update
+channel, rollback after schema changes, or crash recovery.
