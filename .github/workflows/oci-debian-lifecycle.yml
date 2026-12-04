@@ -84,7 +84,7 @@ jobs:
             -drive "file=$image,format=qcow2,if=virtio" -drive file=seed.img,format=raw,if=virtio,readonly=on \
             -drive file=payload.iso,media=cdrom,format=raw,readonly=on \
             -nic user,model=virtio-net-pci || result=$?
-          grep -aE 'USECLOUD_OCI_(START|OK|FAILED|HTTP)' serial.log || true
+          grep -aE 'USECLOUD_OCI_(START|OK|FAILED|HTTP|CHECK)' serial.log || true
           if [ "$result" -ne 0 ] || ! grep -aq '^USECLOUD_OCI_OK Debian 13 Docker ' serial.log; then
             tail -n 45 serial.log || true
             exit 1

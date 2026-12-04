@@ -45,6 +45,15 @@ for marker in a b; do
     mkdir -p "root-$marker/bin"
     install -m 0755 "$(command -v busybox)" "root-$marker/bin/busybox"
     printf %s "$marker" > "root-$marker/marker"
+    cat > "root-$marker/bin/fixture-init" <<'INIT'
+#!/bin/busybox sh
+trap 'exit 0' TERM INT
+while :; do
+    /bin/busybox sleep 1 &
+    wait "$!"
+done
+INIT
+    chmod 0755 "root-$marker/bin/fixture-init"
     tar -C "root-$marker" -cf "$marker.tar" bin marker
     docker image import "$marker.tar" "$registry:$marker" > "$marker.import"
     docker push "$registry:$marker" > "$marker.push"
@@ -84,7 +93,7 @@ runtime:
   type: container
   image: $pin
   internalPort: 8080
-  command: ["/bin/busybox", "sleep", "86400"]
+  command: ["/bin/fixture-init"]
 navigation:
   desktop: false
   dock: false
@@ -112,7 +121,13 @@ CLOUD_CORE_BOOTSTRAP_PASSWORD="$password" "$bin/cloud-core" > core.log 2>&1 &
 unset password
 wait_http "$base/api/v1/health"
 api() { curl --noproxy '*' -sS --max-time 75 -b session -c session -H "Origin: $base" "$@"; }
-expect() { local want=$1 got; shift; got=$(api -o response -w '%{http_code}' "$@"); [[ $got == "$want" ]] || { report "USECLOUD_OCI_HTTP stage=$stage expected=$want actual=$got"; return 1; }; }
+expect() {
+    local want=$1 got rc=0 started=$SECONDS
+    shift
+    got=$(api -o response -w '%{http_code}' "$@") || rc=$?
+    report "USECLOUD_OCI_HTTP stage=$stage expected=$want actual=$got curl=$rc elapsed=$((SECONDS-started))s"
+    [[ $rc == 0 && $got == "$want" ]]
+}
 expect 200 -H 'Content-Type: application/json' --data-binary @login.json "$base/api/v1/login"
 rm -- login.json
 expect 204 -H 'Content-Type: application/json' --data-binary @publisher.json "$base/api/v1/publishers"
@@ -136,6 +151,7 @@ container "$pin_a" 1.0.0 a
 printf 'fixture-data\000\377\n' > expected.bin
 docker exec -i "$name" /bin/busybox sh -c '/bin/busybox cat > /data/keep.bin' < expected.bin
 cmp expected.bin "$data/keep.bin"
+report "USECLOUD_OCI_CHECK signed-install-default-policy-data=ok"
 stage=restart
 expect 204 -X POST "$base/api/v1/apps/oci-fixture/restart"
 container "$pin_a" 1.0.0 a
