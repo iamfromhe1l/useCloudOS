@@ -37,7 +37,8 @@ func latestOperationSummary(jobs []job, active bool) *operationSummary {
 		Kind:   kind,
 		Status: status,
 	}
-	if !j.Time.IsZero() {
+	// A skipped schedule records when the missed window was noticed, not a start.
+	if j.Status != "skipped" && !j.Time.IsZero() {
 		t := j.Time.UTC()
 		summary.StartedAt = &t
 	}

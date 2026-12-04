@@ -6,10 +6,12 @@ export function BackupActivity({
   jobs,
   className,
   latestOperation,
+  stateUnavailable,
 }: {
   jobs: Job[]
   className: string
   latestOperation?: OperationSummary
+  stateUnavailable: boolean
 }) {
   return (
     <section className={className + ' grid gap-4'}>
@@ -27,7 +29,9 @@ export function BackupActivity({
                   : 'Backup'}{' '}
               · {new Date(job.time).toLocaleString()}
             </span>
-            <span className="capitalize">{job.status}</span>
+            <span className="capitalize">
+              {stateUnavailable && job.status === 'running' ? 'Last reported: running' : job.status}
+            </span>
             {job.error && (
               <p className="basis-full text-error first-letter:uppercase">{job.error}</p>
             )}

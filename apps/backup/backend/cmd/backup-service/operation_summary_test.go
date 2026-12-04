@@ -31,9 +31,16 @@ func TestLatestOperationSummary(t *testing.T) {
 				{Kind: tt.kind, Status: tt.status, Time: at},
 				{Kind: "backup", Status: "failed"},
 			}, tt.active)
-			if got.Kind != tt.wantKind || got.Status != tt.wantStatus ||
-				got.StartedAt == nil || !got.StartedAt.Equal(at) || got.StartedAt.Location() != time.UTC {
+			if got.Kind != tt.wantKind || got.Status != tt.wantStatus {
 				t.Fatalf("unexpected summary: %+v", got)
+			}
+			if tt.status == "skipped" {
+				b, err := json.Marshal(got)
+				if err != nil || string(b) != `{"kind":"backup","status":"skipped"}` {
+					t.Fatalf("skipped must omit startedAt: %s, %v", b, err)
+				}
+			} else if got.StartedAt == nil || !got.StartedAt.Equal(at) || got.StartedAt.Location() != time.UTC {
+				t.Fatalf("unexpected summary timestamp: %+v", got)
 			}
 		})
 	}

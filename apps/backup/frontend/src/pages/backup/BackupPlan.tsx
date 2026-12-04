@@ -1,5 +1,5 @@
 import { Button, Skeleton } from '@usecloud/ui'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { type BackupState, planRoute, request } from '@/shared/api'
 
@@ -22,50 +22,73 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
   const [selected, setSelected] = useState('')
   const [tab, setTab] = useState('Overview')
 
-  useEffect(() => {
-    let disposed = false
-    let timer: number
-    async function poll() {
+  const scope = useRef<AbortController | null>(null)
+  const nextRead = useRef(0)
+  const appliedRead = useRef(0)
+
+  const readPlan = useCallback(
+    async (signal: AbortSignal) => {
+      const read = ++nextRead.current
+      const canApply = () => !signal.aborted && read > appliedRead.current
       try {
-        const next = await request<BackupState>(planRoute('state', planId))
-        if (!disposed) {
+        const next = await request<BackupState>(planRoute('state', planId), undefined, signal)
+        if (canApply()) {
+          appliedRead.current = read
           setState(next)
           setLoadError('')
         }
+        return true
       } catch (failure) {
-        if (!disposed) setLoadError((failure as Error).message)
+        if (!canApply()) return false
+        appliedRead.current = read
+        setLoadError((failure as Error).message || 'Backup state is unavailable.')
+        return false
       }
-      if (!disposed) timer = window.setTimeout(poll, 1500)
+    },
+    [planId],
+  )
+
+  useEffect(() => {
+    const controller = new AbortController()
+    scope.current = controller
+    let timer: number
+    async function poll() {
+      await readPlan(controller.signal)
+      if (!controller.signal.aborted) timer = window.setTimeout(poll, 1500)
     }
     void poll()
     return () => {
-      disposed = true
+      controller.abort()
       window.clearTimeout(timer)
     }
-  }, [planId])
+  }, [readPlan])
 
   async function act(
     route: string,
     body: Record<string, string | number | boolean> = {},
     parameters = {},
   ) {
+    const signal = scope.current?.signal
+    if (!signal || signal.aborted) return false
     setPending(route)
     setError('')
     try {
       await request(planRoute(route, planId, parameters), body)
-      setState(await request<BackupState>(planRoute('state', planId)))
+      if (signal.aborted) return false
+      const refreshed = await readPlan(signal)
+      if (signal.aborted) return false
       if (route === 'plan' && 'name' in body) await reloadPlans()
-      return true
+      return refreshed
     } catch (failure) {
-      setError((failure as Error).message)
+      if (!signal.aborted) setError((failure as Error).message)
       return false
     } finally {
-      setPending('')
+      if (!signal.aborted) setPending('')
     }
   }
 
   const jobs = state?.jobs ?? []
-  const running = jobs[0]?.status === 'running'
+  const running = !loadError && (state?.latestOperation?.status ?? jobs[0]?.status) === 'running'
   const snapshots = jobs.filter((job) => job.snapshot && job.status === 'succeeded')
   const check = jobs.find((job) => job.kind === 'check')
   const last = snapshots[0]
@@ -155,7 +178,7 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
                 <Button
                   tone="primary"
                   className="rounded-xl"
-                  disabled={running || Boolean(pending)}
+                  disabled={running || Boolean(pending) || Boolean(loadError)}
                   onClick={() => void act('backup')}
                 >
                   Back up now
@@ -177,6 +200,7 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
           {tab === 'Activity' && (
             <BackupActivity
               jobs={jobs}
+              stateUnavailable={Boolean(loadError)}
               className={surface}
               latestOperation={
                 loadError && state.latestOperation
