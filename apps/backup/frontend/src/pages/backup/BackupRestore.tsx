@@ -55,22 +55,25 @@ export function BackupRestore({
               {state.sourceKind === 'directory' && (
                 <SnapshotBrowser key={selected} planId={planId} snapshot={selected} />
               )}
-              <BackupTrialRestore
-                key={selected}
-                planId={planId}
-                snapshot={selected}
-                folder={state.sourceKind === 'directory'}
-                attempt={state.trials?.find((trial) => trial.snapshot === selected)}
-              />
-              <a
-                className="w-fit rounded-xl bg-[var(--uc-primary)] px-4 py-2 text-[var(--uc-on-primary)]"
-                href={'/api/apps/backup/' + planRoute('restore', planId, { snapshot: selected })}
-              >
-                {state.sourceKind === 'directory'
-                  ? 'Download folder archive'
-                  : 'Download restored file'}
-              </a>
             </>
+          )}
+          <BackupTrialRestore
+            key={selected}
+            planId={planId}
+            snapshot={selected}
+            folder={state.sourceKind === 'directory'}
+            attempt={state.trials?.find((trial) => trial.snapshot === selected)}
+            disabled={Boolean(repositoryBlockedReason)}
+          />
+          {!repositoryBlockedReason && (
+            <a
+              className="w-fit rounded-xl bg-[var(--uc-primary)] px-4 py-2 text-[var(--uc-on-primary)]"
+              href={'/api/apps/backup/' + planRoute('restore', planId, { snapshot: selected })}
+            >
+              {state.sourceKind === 'directory'
+                ? 'Download folder archive'
+                : 'Download restored file'}
+            </a>
           )}
         </div>
       )}

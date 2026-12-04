@@ -30,6 +30,11 @@ try {
       })
       let status = 'running'
       let legacy = false
+      let trialBytes = 4
+      const trialStarted = Promise.withResolvers()
+      const releaseTrial = Promise.withResolvers()
+      const isTrial = (request) =>
+        request.method() === 'POST' && new URL(request.url()).searchParams.has('trial')
       await page.route(fixture + '/**', async (route) => {
         const url = new URL(route.request().url())
         if (url.pathname === '/') {
@@ -54,6 +59,12 @@ try {
             json: { plans: [{ id: 'a', name: 'Fixture', source: 'folder' }] },
           })
         }
+        if (isTrial(route.request())) {
+          trialStarted.resolve()
+          await releaseTrial.promise
+          trialBytes = 8
+          return route.fulfill({ status: 204 })
+        }
         if (url.pathname.endsWith('/restore') && url.searchParams.has('browse')) {
           return route.fulfill({
             json: {
@@ -68,6 +79,14 @@ try {
             source: 'folder',
             sourceKind: 'directory',
             jobs: status === 'running' ? [live, snapshot] : [snapshot],
+            trials: [
+              {
+                snapshot: snapshot.snapshot,
+                status: 'succeeded',
+                time: live.time,
+                result: { bytes: trialBytes, folder: true, files: 1, directories: 0 },
+              },
+            ],
             ...(status === 'running' && {
               copyProgress: { phase: 'sending', bytes: 50, total: 100 },
             }),
@@ -77,17 +96,19 @@ try {
       })
       const cancel = page.getByRole('button', { name: 'Cancel', exact: true })
       const progress = page.getByRole('progressbar')
+      const trial = page.getByRole('button', { name: 'Run trial restore' })
       const actions = [
         page.getByRole('region', { name: 'Snapshot contents' }),
         page.getByRole('link', { name: 'Download example.txt' }),
-        page.getByRole('button', { name: 'Run trial restore' }),
         page.getByRole('link', { name: 'Download folder archive' }),
       ]
       const expectClosed = async () => {
         for (const action of actions) await expect(action).toHaveCount(0)
+        await expect(trial).toBeDisabled()
       }
       const expectOpen = async () => {
         for (const action of actions) await expect(action).toBeVisible()
+        await expect(trial).toBeEnabled()
       }
       await page.goto(fixture)
       await page.getByRole('button', { name: 'Restore', exact: true }).click()
@@ -125,6 +146,30 @@ try {
       await expectClosed()
       status = 'succeeded'
       await expectOpen()
+      const pendingTrial = page.getByText('Checking the stored folder archive…')
+      const unavailable = page.getByText('Wait for Backup to confirm the repository is available.')
+      const trialFinished = page.waitForEvent('requestfinished', { predicate: isTrial })
+      await trial.click()
+      await trialStarted.promise
+      await expect(pendingTrial).toBeVisible()
+      status = 'unavailable'
+      await expect(unavailable).toBeVisible()
+      await expectClosed()
+      await expect(pendingTrial).toBeVisible()
+      if (screenshots)
+        await page.screenshot({
+          path: `${screenshots}/restore-trial-503-${layout}-${theme}.png`,
+        })
+      releaseTrial.resolve()
+      const finished = await trialFinished
+      expect((await finished.response())?.status()).toBe(204)
+      await expect(pendingTrial).toHaveCount(0)
+      await expect(unavailable).toBeVisible()
+      await expect(page.getByText(/^Trial restore passed. Read 4 bytes/)).toBeVisible()
+      await expectClosed()
+      status = 'succeeded'
+      await expectOpen()
+      await expect(page.getByText(/^Trial restore passed. Read 8 bytes/)).toBeVisible()
       console.log(layout, theme, 'PASS')
       await page.context().close()
     }
