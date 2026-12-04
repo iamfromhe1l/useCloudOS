@@ -1,9 +1,20 @@
-import type { Job } from '@/shared/api'
+import type { Job, OperationSummary } from '@/shared/api'
 
-export function BackupActivity({ jobs, className }: { jobs: Job[]; className: string }) {
+import { LatestOperation } from './LatestOperation'
+
+export function BackupActivity({
+  jobs,
+  className,
+  latestOperation,
+}: {
+  jobs: Job[]
+  className: string
+  latestOperation?: OperationSummary
+}) {
   return (
     <section className={className + ' grid gap-4'}>
       <h2 className="text-xl font-medium">Activity</h2>
+      <LatestOperation operation={latestOperation} />
       {jobs.length === 0 && <p>Operations will appear here after you run them.</p>}
       <ul className="divide-y divide-outline-variant">
         {jobs.map((job) => (

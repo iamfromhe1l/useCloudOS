@@ -609,12 +609,17 @@ func (s *service) handler() http.Handler {
 		points := previewRetention(public.Jobs, public.KeepLast)
 		json.NewEncoder(w).Encode(struct {
 			state
-			MediaConfigured   bool             `json:"mediaConfigured"`
-			ScheduleError     string           `json:"scheduleError,omitempty"`
-			RetentionPreview  []retentionPoint `json:"retentionPreview"`
-			RetentionRevision string           `json:"retentionRevision"`
-			CopyProgress      *copyProgress    `json:"copyProgress,omitempty"`
-		}{public, s.mediaPath != "", s.scheduleError, points, s.retentionRevision(points), s.copyProgress})
+			MediaConfigured   bool              `json:"mediaConfigured"`
+			ScheduleError     string            `json:"scheduleError,omitempty"`
+			RetentionPreview  []retentionPoint  `json:"retentionPreview"`
+			RetentionRevision string            `json:"retentionRevision"`
+			CopyProgress      *copyProgress     `json:"copyProgress,omitempty"`
+			LatestOperation   *operationSummary `json:"latestOperation,omitempty"`
+		}{
+			state: public, MediaConfigured: s.mediaPath != "", ScheduleError: s.scheduleError,
+			RetentionPreview: points, RetentionRevision: s.retentionRevision(points),
+			CopyProgress: s.copyProgress, LatestOperation: latestOperationSummary(public.Jobs, s.cancel != nil),
+		})
 	})
 	mux.HandleFunc("POST /plan", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("manage") == "1" {

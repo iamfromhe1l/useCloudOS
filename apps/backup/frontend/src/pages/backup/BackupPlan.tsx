@@ -174,7 +174,17 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
               surface={surface}
             />
           )}
-          {tab === 'Activity' && <BackupActivity jobs={jobs} className={surface} />}
+          {tab === 'Activity' && (
+            <BackupActivity
+              jobs={jobs}
+              className={surface}
+              latestOperation={
+                loadError && state.latestOperation
+                  ? { kind: state.latestOperation.kind, status: 'unknown' }
+                  : state.latestOperation
+              }
+            />
+          )}
           {tab === 'Settings' && (
             <>
               <BackupScheduleSettings
