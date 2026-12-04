@@ -88,7 +88,16 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
   }
 
   const jobs = state?.jobs ?? []
-  const running = !loadError && (state?.latestOperation?.status ?? jobs[0]?.status) === 'running'
+  const operationStatus = state?.latestOperation?.status ?? jobs[0]?.status
+  const running = !loadError && operationStatus === 'running'
+  let repositoryBlockedReason = ''
+  if (loadError || operationStatus === 'unknown') {
+    repositoryBlockedReason = 'Wait for Backup to confirm the repository is available.'
+  } else if (running) {
+    repositoryBlockedReason = 'Wait for the current operation to finish.'
+  } else if (pending) {
+    repositoryBlockedReason = 'Wait for the current request to finish.'
+  }
   const snapshots = jobs.filter((job) => job.snapshot && job.status === 'succeeded')
   const check = jobs.find((job) => job.kind === 'check')
   const last = snapshots[0]
@@ -178,7 +187,7 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
                 <Button
                   tone="primary"
                   className="rounded-xl"
-                  disabled={running || Boolean(pending) || Boolean(loadError)}
+                  disabled={Boolean(repositoryBlockedReason)}
                   onClick={() => void act('backup')}
                 >
                   Back up now
@@ -191,7 +200,7 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
               planId={planId}
               state={state}
               snapshots={snapshots}
-              running={running}
+              repositoryBlockedReason={repositoryBlockedReason}
               selected={selected}
               setSelected={setSelected}
               surface={surface}
@@ -222,7 +231,7 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
               <BackupRetentionSettings
                 keepLast={state.keepLast ?? 0}
                 points={state.retentionPreview ?? []}
-                revision={loadError ? undefined : state.retentionRevision}
+                revision={repositoryBlockedReason ? undefined : state.retentionRevision}
                 planId={planId}
                 pending={Boolean(pending)}
                 save={(keepLast) => act('plan', { keepLast }, { retention: '1' })}
@@ -233,7 +242,7 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
                 external={state.destination === 'media'}
                 hasSnapshot={Boolean(last)}
                 check={check}
-                disabled={!last || running || Boolean(pending) || Boolean(loadError)}
+                disabled={!last || Boolean(repositoryBlockedReason)}
                 runCheck={() => void act('check')}
               />
             </>
