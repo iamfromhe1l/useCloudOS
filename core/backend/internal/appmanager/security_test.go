@@ -60,10 +60,10 @@ func TestSignedUpdateRollback(t *testing.T) {
 		t.Fatal(err)
 	}
 	next := signedVersion(t, key, "0.2.0")
-	if err := m.Update(ctx, next, false); !errors.Is(err, ErrUpdateRejected) || !runtime.running {
+	if err := m.Update(ctx, next, false, old.Snapshot()); !errors.Is(err, ErrUpdateRejected) || !runtime.running {
 		t.Fatalf("declined update altered service: %v", err)
 	}
-	if err := m.Update(ctx, next, true); !errors.Is(err, ErrUpdateRolledBack) {
+	if err := m.Update(ctx, next, true, old.Snapshot()); !errors.Is(err, ErrUpdateRolledBack) {
 		t.Fatalf("wanted confirmed return: %v", err)
 	}
 	a, err := repo.Get(ctx, "example")
@@ -85,7 +85,7 @@ func TestSignedUpdateRollback(t *testing.T) {
 	}
 	check("0.1.0")
 	runtime.failVersion = ""
-	if err := m.Update(ctx, next, true); err != nil {
+	if err := m.Update(ctx, next, true, old.Snapshot()); err != nil {
 		t.Fatal(err)
 	}
 	check("0.2.0")
@@ -97,12 +97,13 @@ func TestUpdateReportsUnconfirmedRecovery(t *testing.T) {
 	runtime := &fakeRuntime{}
 	m := &Manager{Repository: repo, Runtime: runtime, Bus: events.New(), Root: t.TempDir(), DataRoot: t.TempDir(), AllowUnsignedEmbedded: true}
 	p := testPackage(t)
-	if _, err := m.Install(ctx, p, true); err != nil {
+	old, err := m.Install(ctx, p, true)
+	if err != nil {
 		t.Fatal(err)
 	}
 	runtime.fail = true
 	p.Manifest.Metadata.Version = "0.2.0"
-	err := m.Update(ctx, p, true)
+	err = m.Update(ctx, p, true, old.Snapshot())
 	if !errors.Is(err, ErrUpdateRecoveryRequired) || errors.Is(err, ErrUpdateRolledBack) {
 		t.Fatalf("unavailable old service was reported as restored: %v", err)
 	}
@@ -115,7 +116,8 @@ func TestUpdateReportsUnconfirmedRecovery(t *testing.T) {
 func TestRevocationSurvivesUpdateAndTrustDowngrade(t *testing.T) {
 	ctx := context.Background()
 	repo := registrytest.New()
-	m := &Manager{Repository: repo, Runtime: &fakeRuntime{}, Bus: events.New(), Root: filepath.Join(t.TempDir(), "apps"), DataRoot: t.TempDir(), AllowUnsignedEmbedded: true}
+	runtime := &fakeRuntime{}
+	m := &Manager{Repository: repo, Runtime: runtime, Bus: events.New(), Root: filepath.Join(t.TempDir(), "apps"), DataRoot: t.TempDir(), AllowUnsignedEmbedded: true}
 	p := testPackage(t)
 	a, err := m.Install(ctx, p, true)
 	if err != nil {
@@ -125,7 +127,17 @@ func TestRevocationSurvivesUpdateAndTrustDowngrade(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.Manifest.Metadata.Version = "0.2.0"
-	if err = m.Update(ctx, p, true); err != nil {
+	stops := runtime.stops
+	for _, snapshot := range []string{"", a.Snapshot()} {
+		if err := m.Update(ctx, p, true, snapshot); !errors.Is(err, ErrUpdateSnapshotChanged) || runtime.stops != stops {
+			t.Fatalf("stale review was accepted: %v", err)
+		}
+		if _, err := os.Stat(filepath.Join(m.Root, a.Manifest.Metadata.ID, "0.2.0")); !os.IsNotExist(err) {
+			t.Fatal("stale review staged a package")
+		}
+	}
+	a, _ = repo.Get(ctx, a.Manifest.Metadata.ID)
+	if err = m.Update(ctx, p, true, a.Snapshot()); err != nil {
 		t.Fatal(err)
 	}
 	a, _ = repo.Get(ctx, a.Manifest.Metadata.ID)
@@ -136,7 +148,7 @@ func TestRevocationSurvivesUpdateAndTrustDowngrade(t *testing.T) {
 	a.PublisherKey = "existing-trusted-key"
 	_ = repo.Save(ctx, a)
 	p.Manifest.Metadata.Version = "0.3.0"
-	if m.Update(ctx, p, true) == nil {
+	if m.Update(ctx, p, true, a.Snapshot()) == nil {
 		t.Fatal("unsigned downgrade accepted")
 	}
 }

@@ -30,6 +30,20 @@ func (a Auth) Audit(r *http.Request, action, target, result string) {
 		slog.Error("audit persistence unavailable", "action", action, "actor", actor)
 	}
 }
+
+// AuditUpdate records an optional client correlation ID in the existing audit.
+func (a Auth) AuditUpdate(r *http.Request, target, result, attempt string) {
+	if attempt == "" {
+		a.Audit(r, "app.update", target, result)
+		return
+	}
+	_, err := a.Pool.Exec(r.Context(), `INSERT INTO audit_events(actor,action,target,result,metadata)
+		VALUES($1,'app.update',$2,$3,jsonb_build_object('attempt',$4::text))`, User(r.Context()).ID, target, result, attempt)
+	if err != nil {
+		slog.Error("audit persistence unavailable", "action", "app.update")
+	}
+}
+
 func (a Auth) Sessions(w http.ResponseWriter, r *http.Request) {
 	rows, err := a.Pool.Query(r.Context(), "SELECT token_hash,created_at,expires_at,last_seen_at FROM sessions WHERE user_id=$1 AND revoked_at IS NULL AND expires_at>now() ORDER BY created_at DESC LIMIT 100", User(r.Context()).ID)
 	if err != nil {

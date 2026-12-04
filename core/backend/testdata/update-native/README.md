@@ -10,15 +10,14 @@ directory, a Unix socket and a fixed synthetic payload.
 Both update endpoints return HTTP 204 on success. HTTP 409 keeps the usual
 `error.code` and `error.message` envelope:
 
-| Code | State |
-| --- | --- |
-| `UPDATE_REJECTED` | The package was not applied. |
-| `UPDATE_ROLLED_BACK` | The old version's runtime health, current pointer and restored registry were confirmed. |
+| Code                       | State                                                                                              |
+| -------------------------- | -------------------------------------------------------------------------------------------------- |
+| `UPDATE_REJECTED`          | The package was not applied.                                                                       |
+| `UPDATE_ROLLED_BACK`       | The old version's runtime health, current pointer and restored registry were confirmed.            |
 | `UPDATE_RECOVERY_REQUIRED` | Core could not confirm recovery. Keep existing data and involve the administrator before retrying. |
 
 A catalog update requires the reviewed digest (HTTP 400 if omitted). A
-candidate that is no longer in the catalog under that digest remains HTTP
-404. The sideload endpoint still accepts package bytes with explicit consent.
+candidate that is no longer in the catalog under that digest remains HTTP 404. The sideload endpoint still accepts package bytes with explicit consent.
 Core records completed update attempts in its existing `audit_events` table
 as `app.update` with the app ID, actor, timestamp and safe outcome. Audit
 persistence is best effort. No application-data migration is undone by a
@@ -74,3 +73,21 @@ including a stable tie-break for equal timestamps. The response is
 `{"entries":[{"occurredAt":"2026-01-01T00:00:00Z","result":"rolled_back"}]}`.
 An empty history returns `{"entries":[]}`. The API reflects best-effort audit
 records and does not include package versions or actor information.
+
+Both update routes require `expectedSnapshot` from the reviewed installed
+application in `GET /api/v1/apps`. Missing or stale snapshots produce
+`409 UPDATE_SNAPSHOT_CHANGED` before runtime or package changes. Review the
+current version and access before sending the new token.
+
+Clients may send a fresh UUID v4 as `attempt` with an update. The same
+administrator can reconcile it through
+`GET /api/v1/apps/{id}/update-attempt/{attempt}`. Only a unique audit result
+for that actor, app and attempt is returned. A missing or ambiguous record
+returns `{"result":"unknown"}`. Audit is best effort. An unknown result
+does not authorize a retry.
+
+If an attempt remains unknown, keep that tab's update blocked. The owner can
+check the current package and service in Settings → Installed applications
+and inspect Core's `app.update` audit for the specific attempt before making
+any further changes. Health or a familiar version number alone cannot prove
+which request ran. Coordinate recovery separately if Core cannot confirm it.

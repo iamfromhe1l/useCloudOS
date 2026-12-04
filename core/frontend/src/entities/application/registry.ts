@@ -9,6 +9,7 @@ export interface InstalledApplication {
   status: string
   trust: TrustLevel
   digest: string
+  updateSnapshot: string
   grants: string[]
   installedAt: string
   updatedAt: string

@@ -5,7 +5,6 @@ import { useRef, useState } from 'react'
 
 import {
   getCatalog,
-  getUpdateHistory,
   inspectPackage,
   type InstalledApplication,
   updateHistoryKey,
@@ -13,18 +12,16 @@ import {
   useAppMutation,
 } from '@/entities/application'
 import { ApiError } from '@/shared/api'
-import { ErrorState, PillButton, Spinner } from '@/shared/ui'
+import { ErrorState } from '@/shared/ui'
 
 import { PackageActions } from './PackageActions'
 import { PackageReview } from './PackageReview'
+import { PackageTrigger, restorePackageFocus } from './PackageTrigger'
+import { checkAttempt, clearUpdate, hasPendingUpdate, startUpdate } from './update-attempt'
 import { describeUpdateFailure } from './update-outcome'
 
-function pendingKey(id: string) {
-  return 'usecloud:unconfirmed-update:' + id
-}
-
 export function InstallApp({ candidate }: { candidate?: PackageMetadata }) {
-  const input = useRef<HTMLInputElement>(null)
+  const root = useRef<HTMLDivElement>(null)
   const [selected, setSelected] = useState<PackageMetadata | null>(null)
   const [file, setFile] = useState<File | null>(null)
   const [error, setError] = useState('')
@@ -45,22 +42,41 @@ export function InstallApp({ candidate }: { candidate?: PackageMetadata }) {
     !!candidate
   const [previous, setPrevious] = useState<InstalledApplication>()
   const updating = Boolean(previous)
-  async function verifyUpdateState(id: string) {
+  const unresolved = selected && hasPendingUpdate(selected.manifest.metadata.id)
+  async function readInstalled(id: string) {
     const latest = await registry.refetch({ throwOnError: true })
-    const installed = latest.data?.applications.find((app) => app.manifest.metadata.id === id)
+    return latest.data?.applications.find((app) => app.manifest.metadata.id === id)
+  }
+  async function verifyUpdateState(id: string) {
+    const installed = await readInstalled(id)
     if (!installed) throw new ApiError('', 404, 'NOT_FOUND')
-    const history = await getUpdateHistory(id).catch(() => {
-      throw new Error('Update history unavailable')
-    })
-    client.setQueryData([...updateHistoryKey, id], history)
-    if (
-      installed.lastError === 'Application update rollback requires administrator recovery' ||
-      history.entries[0]?.result === 'recovery_required'
-    ) {
+    if (installed.lastError === 'Application update rollback requires administrator recovery') {
       throw new ApiError('', 409, 'UPDATE_RECOVERY_REQUIRED')
     }
-    if (sessionStorage.getItem(pendingKey(id))) throw new Error('Update unconfirmed')
+    if (hasPendingUpdate(id) || !installed.updateSnapshot) throw new Error('Update unconfirmed')
     return installed
+  }
+
+  async function reconcile() {
+    if (!selected || busy) return
+    const id = selected.manifest.metadata.id
+    setChecking(true)
+    try {
+      const installed = await readInstalled(id)
+      const result = await checkAttempt(id, installed)
+      if (result === 'success' && installed) {
+        clearUpdate(id)
+        setFailure(undefined)
+        setSuccess(installed.manifest.metadata.version)
+      } else if (result !== 'unknown') {
+        if (result !== 'recovery_required') clearUpdate(id)
+        setFailure(describeUpdateFailure(new ApiError('', 409, 'UPDATE_' + result.toUpperCase())))
+      }
+    } catch {
+      setFailure(describeUpdateFailure(undefined))
+    } finally {
+      setChecking(false)
+    }
   }
 
   async function review(pkg: PackageMetadata, local: File | null) {
@@ -140,7 +156,7 @@ export function InstallApp({ candidate }: { candidate?: PackageMetadata }) {
       if (
         refreshed.digest !== selected.digest ||
         refreshed.trust !== selected.trust ||
-        installed.digest !== previous?.digest ||
+        installed.updateSnapshot !== previous?.updateSnapshot ||
         failure
       ) {
         setSelected(refreshed)
@@ -148,15 +164,16 @@ export function InstallApp({ candidate }: { candidate?: PackageMetadata }) {
         setChanged(true)
         return
       }
-      sessionStorage.setItem(pendingKey(id), '1')
+      const attempt = startUpdate(id, refreshed.digest, installed.updateSnapshot)
+      const query = new URLSearchParams({
+        confirm: '1',
+        expectedSnapshot: installed.updateSnapshot,
+        attempt,
+      })
+      if (!file) query.set('digest', refreshed.digest)
       submitted = true
       await mutation.mutateAsync({
-        path: file
-          ? '/api/v1/apps/update?confirm=1'
-          : '/api/v1/catalog/' +
-            id +
-            '/update?confirm=1&digest=' +
-            encodeURIComponent(refreshed.digest),
+        path: (file ? '/api/v1/apps/update?' : '/api/v1/catalog/' + id + '/update?') + query,
         method: 'POST',
         body: file ?? undefined,
       })
@@ -167,12 +184,12 @@ export function InstallApp({ candidate }: { candidate?: PackageMetadata }) {
         applied.digest !== refreshed.digest
       )
         throw new Error('Installed package not confirmed')
-      sessionStorage.removeItem(pendingKey(id))
+      clearUpdate(id)
       setSuccess(applied.manifest.metadata.version)
     } catch (err) {
       const outcome = describeUpdateFailure(err)
       if (submitted && outcome.kind !== 'unknown' && outcome.kind !== 'recovery-required') {
-        sessionStorage.removeItem(pendingKey(id))
+        clearUpdate(id)
       }
       setFailure(outcome)
     } finally {
@@ -184,40 +201,16 @@ export function InstallApp({ candidate }: { candidate?: PackageMetadata }) {
     }
   }
   return (
-    <div className="relative">
-      <input
-        ref={input}
-        type="file"
-        accept=".usecloud"
-        aria-label="Select application package"
-        className="sr-only top-0 left-0"
-        onChange={(e) => {
-          const value = e.target.files?.[0]
-          if (value) void inspect(value)
-          e.target.value = ''
-        }}
+    <div className="relative" ref={root}>
+      <PackageTrigger
+        candidate={candidate}
+        installed={Boolean(installedCandidate)}
+        sameVersion={sameVersion}
+        busy={busy}
+        inspecting={inspecting}
+        onInspect={inspect}
+        onReview={review}
       />
-      {!sameVersion && (
-        <PillButton
-          disabled={inspecting || busy}
-          onClick={() => (candidate ? void review(candidate, null) : input.current?.click())}
-        >
-          {(mutation.isPending || inspecting) && <Spinner />}
-          {mutation.isPending
-            ? updating
-              ? 'Updating…'
-              : 'Installing…'
-            : inspecting
-              ? 'Verifying…'
-              : candidate
-                ? sameVersion
-                  ? 'Installed'
-                  : installedCandidate
-                    ? 'Update'
-                    : 'Install'
-                : 'Install from .usecloud file'}
-        </PillButton>
-      )}
       {error && <ErrorState message={error} />}
       <Dialog.Root
         open={!!selected}
@@ -232,7 +225,10 @@ export function InstallApp({ candidate }: { candidate?: PackageMetadata }) {
       >
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-40 bg-scrim/60" />
-          <Dialog.Content className="fixed top-1/2 left-1/2 z-50 max-h-[80dvh] w-[min(90vw,560px)] -translate-x-1/2 -translate-y-1/2 space-y-4 overflow-auto rounded-shape-large border border-outline-variant bg-surface-container-high p-6 text-on-surface">
+          <Dialog.Content
+            onCloseAutoFocus={(event) => restorePackageFocus(root.current, !!success, event)}
+            className="fixed top-1/2 left-1/2 z-50 max-h-[80dvh] w-[min(90vw,560px)] -translate-x-1/2 -translate-y-1/2 space-y-4 overflow-auto rounded-shape-large border border-outline-variant bg-surface-container-high p-6 text-on-surface"
+          >
             <Dialog.Title className="text-title-large font-semibold">
               {updating ? 'Update' : 'Install'} {selected?.manifest.metadata.name}
             </Dialog.Title>
@@ -246,6 +242,7 @@ export function InstallApp({ candidate }: { candidate?: PackageMetadata }) {
               failure={failure}
               installError={!updating ? mutation.error?.message : undefined}
               submit={submit}
+              reconcile={unresolved ? reconcile : undefined}
             />
           </Dialog.Content>
         </Dialog.Portal>

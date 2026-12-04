@@ -230,13 +230,14 @@ func (m *Manager) Uninstall(ctx context.Context, id string, purge bool) error {
 
 // Update outcomes describe package and service state, not app data recovery.
 var (
+	ErrUpdateSnapshotChanged  = errors.New("installed application changed since review")
 	ErrUpdateRejected         = errors.New("application update rejected")
 	ErrUpdateRolledBack       = errors.New("previous application version restored")
 	ErrUpdateRecoveryRequired = errors.New("application update requires administrator recovery")
 )
 
 // Update staging and rollback are explicit; existing data is never replaced.
-func (m *Manager) Update(ctx context.Context, p *apppackage.Package, consent bool) (result error) {
+func (m *Manager) Update(ctx context.Context, p *apppackage.Package, consent bool, expectedSnapshot string) (result error) {
 	// Errors before the first runtime mutation all have the same public outcome.
 	defer func() {
 		if result != nil && !errors.Is(result, ErrUpdateRolledBack) && !errors.Is(result, ErrUpdateRecoveryRequired) {
@@ -251,6 +252,9 @@ func (m *Manager) Update(ctx context.Context, p *apppackage.Package, consent boo
 	old, err := m.Repository.Get(ctx, p.Manifest.Metadata.ID)
 	if err != nil {
 		return err
+	}
+	if expectedSnapshot == "" || expectedSnapshot != old.Snapshot() {
+		return ErrUpdateSnapshotChanged
 	}
 	if m.ResolveTrust != nil {
 		if err := m.ResolveTrust(ctx, p); err != nil {

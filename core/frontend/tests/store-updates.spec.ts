@@ -33,6 +33,9 @@ for (const theme of ['light', 'dark'] as const) {
       permissions: [...old.permissions, 'notifications.send'],
     }
     let applied = false
+    let recoveryNeeded = false
+    let attempt: string | null = null
+    let recorded = false
     let digest = 'fixture-candidate'
     let outcome = ''
     let historyMode = 'empty'
@@ -47,6 +50,10 @@ for (const theme of ['light', 'dark'] as const) {
             {
               manifest: applied ? next : old,
               digest: applied ? digest : 'old',
+              updateSnapshot: applied ? 'next-snapshot' : 'reviewed-snapshot',
+              lastError: recoveryNeeded
+                ? 'Application update rollback requires administrator recovery'
+                : undefined,
               grants: old.permissions,
               status: 'running',
               trust: 'verified',
@@ -69,10 +76,17 @@ for (const theme of ['light', 'dark'] as const) {
         json: { entries: result ? [{ occurredAt: '2026-04-12T10:00:00Z', result }] : [] },
       })
     })
+    await page.route('**/update-attempt/*', (route) => {
+      expect(new URL(route.request().url()).pathname.endsWith('/' + attempt)).toBe(true)
+      return route.fulfill({ json: { result: recorded ? 'success' : 'unknown' } })
+    })
     await page.route('**/api/v1/catalog/containers/update?*', async (route) => {
       submissions++
       const url = new URL(route.request().url())
       expect(url.searchParams.get('confirm')).toBe('1')
+      expect(url.searchParams.get('expectedSnapshot')).toBe('reviewed-snapshot')
+      attempt = url.searchParams.get('attempt')
+      expect(attempt).toMatch(/^[0-9a-f-]{36}$/)
       expect(url.searchParams.get('digest')).toBe(digest)
       if (outcome)
         return route.fulfill({
@@ -107,6 +121,10 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(dialog.getByText(/Installed version 1.0.0.*Target version 2.0.0/)).toBeVisible()
     await expect(dialog.getByText(/NEW access/)).toBeVisible()
     await screenshot('consent')
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await expect(update).toBeFocused()
+    await update.press('Enter')
+    await expect(confirm).toBeEnabled()
     const axe = await new AxeBuilder({ page })
       .include('[role="dialog"]')
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
@@ -127,10 +145,11 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(dialog.getByText('Update complete. Installed version 2.0.0.')).toBeVisible()
     await screenshot('success')
     await dialog.getByRole('button', { name: 'Close', exact: true }).click()
-    await expect(page.getByRole('link', { name: 'Open', exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Open', exact: true })).toBeFocused()
 
     applied = false
     for (const [state, code, message] of [
+      ['snapshot-changed', 'UPDATE_SNAPSHOT_CHANGED', 'The installed application changed.'],
       ['rejected', 'UPDATE_REJECTED', 'The update was not applied.'],
       ['rolled-back', 'UPDATE_ROLLED_BACK', 'The previous version is running again.'],
       ['stale', 'STALE', 'This update candidate is no longer available.'],
@@ -147,12 +166,31 @@ for (const theme of ['light', 'dark'] as const) {
         await expect(dialog.getByRole('button', { name: 'Review current package' })).toHaveCount(0)
       }
       await screenshot(state)
+      if (state === 'unknown') {
+        const check = dialog.getByRole('button', { name: 'Check update outcome', exact: true })
+        const before = submissions
+        const read = page.waitForResponse('**/update-attempt/*')
+        await check.click()
+        expect((await (await read).json()).result).toBe('unknown')
+        await expect(check).toBeEnabled()
+        await expect(confirm).toHaveCount(0)
+        applied = recorded = true
+        await check.click()
+        await expect(dialog.getByText('Update complete. Installed version 2.0.0.')).toBeVisible()
+        expect(submissions).toBe(before)
+        applied = false
+      }
       await dialog.getByRole('button', { name: 'Close', exact: true }).click()
     }
 
     await page.evaluate(() => sessionStorage.clear())
     historyMode = 'recovery'
     const attemptCount = submissions
+    await page.reload()
+    await update.click()
+    await expect(confirm).toBeEnabled()
+    await dialog.press('Escape')
+    recoveryNeeded = true
     await page.reload()
     await update.click()
     await expect(
@@ -162,6 +200,7 @@ for (const theme of ['light', 'dark'] as const) {
     expect(submissions).toBe(attemptCount)
     await dialog.press('Escape')
 
+    recoveryNeeded = false
     for (const [state, label] of [
       ['loading', 'Loading update history'],
       ['empty', 'No recorded updates.'],

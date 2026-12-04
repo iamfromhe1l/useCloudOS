@@ -3,7 +3,7 @@
 Changed Store surfaces: catalog update discovery; package confirmation with
 installed/target versions, trust and new access; pending update; confirmed
 success; rejected, rolled back, recovery required, stale and unknown outcomes;
-and administrator history (loading, empty, error and populated).
+installed snapshot changed, and administrator history (loading, empty, error and populated).
 
 The matrix uses desktop (1440×900) and compact (390×844) in light and dark.
 
@@ -25,3 +25,4 @@ Captured in Chromium through /store using synthetic catalog and response fixture
 | History empty                                     | [PNG](history-empty-desktop-light.png)     | [PNG](history-empty-desktop-dark.png)     | [PNG](history-empty-compact-light.png)     | [PNG](history-empty-compact-dark.png)     |
 | History unavailable                               | [PNG](history-error-desktop-light.png)     | [PNG](history-error-desktop-dark.png)     | [PNG](history-error-compact-light.png)     | [PNG](history-error-compact-dark.png)     |
 | Recorded history                                  | [PNG](history-data-desktop-light.png)      | [PNG](history-data-desktop-dark.png)      | [PNG](history-data-compact-light.png)      | [PNG](history-data-compact-dark.png)      |
+| Installed snapshot changed                        | [PNG](snapshot-changed-desktop-light.png)  | [PNG](snapshot-changed-desktop-dark.png)  | [PNG](snapshot-changed-compact-light.png)  | [PNG](snapshot-changed-compact-dark.png)  |
