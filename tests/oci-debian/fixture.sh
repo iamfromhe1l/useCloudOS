@@ -1,0 +1,156 @@
+#!/bin/bash
+set -Eeuo pipefail
+umask 077
+cd /run/usecloud-oci
+stage=boot
+report() { printf '%s\n' "$*" > /dev/ttyS0; }
+trap 'report "USECLOUD_OCI_FAILED stage=$stage status=$? line=$LINENO"; sync; systemctl --no-block poweroff || :' ERR
+. /etc/os-release
+[[ $ID == debian && $VERSION_ID == 13 ]]
+report "USECLOUD_OCI_START Debian $VERSION_ID $(uname -r)"
+export DEBIAN_FRONTEND=noninteractive
+stage=packages
+apt-get -o Acquire::Retries=2 update > packages.log 2>&1
+apt-get -o Acquire::Retries=2 install -y --no-install-recommends docker.io docker-cli busybox-static docker-registry postgresql jq curl ca-certificates >> packages.log 2>&1
+systemctl start docker postgresql
+pg_lsclusters --no-header | awk '$4 == "online" {ok=1} END {exit !ok}'
+runuser -u postgres -- createuser root
+runuser -u postgres -- createdb -O root usecloudfixture
+stage=registry
+cat > registry.yml <<'REGISTRY'
+version: 0.1
+log:
+  level: warn
+storage:
+  filesystem:
+    rootdirectory: /run/usecloud-oci/registry
+http:
+  addr: 127.0.0.1:5001
+REGISTRY
+docker-registry serve registry.yml > registry.log 2>&1 &
+wait_http() {
+    local uri=$1
+    for _ in {1..50}; do
+        if curl -fsS --noproxy '*' --max-time 2 "$uri" >/dev/null 2>&1; then return; fi
+        sleep 1
+    done
+    return 1
+}
+wait_http http://127.0.0.1:5001/v2/
+registry=127.0.0.1:5001/fixture
+for marker in a b; do
+    mkdir -p "root-$marker/bin"
+    install -m 0755 "$(command -v busybox)" "root-$marker/bin/busybox"
+    printf %s "$marker" > "root-$marker/marker"
+    tar -C "root-$marker" -cf "$marker.tar" bin marker
+    docker image import "$marker.tar" "$registry:$marker" > "$marker.import"
+    docker push "$registry:$marker" > "$marker.push"
+    digest="$(curl --noproxy '*' -fsSI --max-time 10 -H 'Accept: application/vnd.docker.distribution.manifest.v2+json' "http://127.0.0.1:5001/v2/fixture/manifests/$marker" |
+        awk 'tolower($1)=="docker-content-digest:" {gsub(/\r/,"",$2);print $2}')"
+    [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]]
+    printf %s "$registry@$digest" > "$marker.pin"
+done
+pin_a=$(cat a.pin)
+pin_b=$(cat b.pin)
+[[ $pin_a != "$pin_b" ]]
+# Move the original tag away from A after recording its digest.
+docker tag "$registry:b" "$registry:a"
+docker push "$registry:a" > moved.push
+docker image rm "$registry:a" "$registry:b" >/dev/null
+stage=packages-sign
+./usecloud app keygen publisher.key
+./usecloud app public-key publisher.key | jq '.+{publisherId:"oci-fixture",name:"OCI fixture"}' > publisher.json
+for variant in a b; do
+    ver=1.0.0
+    pin=$pin_a
+    if [[ $variant == b ]]; then ver=1.1.0; pin=$pin_b; fi
+    mkdir "package-$variant"
+    cat > "package-$variant/manifest.yaml" <<MANIFEST
+apiVersion: usecloud.io/v1
+kind: App
+metadata:
+  id: oci-fixture
+  name: OCI Fixture
+  version: $ver
+  description: Disposable local acceptance fixture
+  author: OCI fixture
+platform:
+  minVersion: 0.1.0
+  hostVersion: 1
+runtime:
+  type: container
+  image: $pin
+  internalPort: 8080
+  command: ["/bin/busybox", "sleep", "86400"]
+navigation:
+  desktop: false
+  dock: false
+  icon: apps
+  colorRole: primary
+permissions: ["storage.app-data"]
+MANIFEST
+    ./usecloud app pack "package-$variant" "$variant.usecloud" >/dev/null
+    ./usecloud app sign "$variant.usecloud" publisher.key oci-fixture 'OCI fixture'
+    ./usecloud app verify "$variant.usecloud" > "$variant.verify"
+done
+rm -- publisher.key
+stage=core
+base=http://127.0.0.1:18080
+export CLOUD_CORE_DATABASE_URL='postgresql:///usecloudfixture?host=/var/run/postgresql'
+export CLOUD_CORE_APP_ROOT=/var/lib/usecloud-fixture/apps
+export CLOUD_CORE_DATA_ROOT=/var/lib/usecloud-fixture/data
+export CLOUD_CORE_SHARED_ROOT=/var/lib/usecloud-fixture/shared
+export CLOUD_CORE_CATALOG_ROOT=/var/lib/usecloud-fixture/catalog
+export CLOUD_CORE_SOCKET_ROOT=/run/usecloud-fixture/apps
+export CLOUD_CORE_ADDR=127.0.0.1:18080 CLOUD_CORE_ORIGIN=$base CLOUD_CORE_DEV_HTTP=1 CLOUD_CORE_SECURE_COOKIE=0
+password=$(od -An -v -tx1 -N24 /dev/urandom | tr -d ' \n')
+printf '{"username":"owner","password":"%s"}\n' "$password" > login.json
+CLOUD_CORE_BOOTSTRAP_PASSWORD="$password" ./cloud-core > core.log 2>&1 &
+unset password
+wait_http "$base/api/v1/health"
+api() { curl --noproxy '*' -sS --max-time 75 -b session -c session -H "Origin: $base" "$@"; }
+expect() { local want=$1 got; shift; got=$(api -o response -w '%{http_code}' "$@"); [[ $got == "$want" ]] || { report "USECLOUD_OCI_HTTP stage=$stage expected=$want actual=$got"; return 1; }; }
+expect 200 -H 'Content-Type: application/json' --data-binary @login.json "$base/api/v1/login"
+rm -- login.json
+expect 204 -H 'Content-Type: application/json' --data-binary @publisher.json "$base/api/v1/publishers"
+name=usecloud-app-oci-fixture
+data="$CLOUD_CORE_DATA_ROOT/oci-fixture"
+container() {
+    local pin=$1 ver=$2 marker=$3
+    docker inspect "$name" | jq -e --arg pin "$pin" --arg ver "$ver" --arg data "$data" '
+        .[0] | .State.Running and .Config.Image==$pin and
+        .Config.Labels["io.usecloud.app"]=="oci-fixture" and .Config.Labels["io.usecloud.version"]==$ver and
+        .HostConfig.NetworkMode=="none" and .HostConfig.Privileged==false and
+        (.HostConfig.CapDrop|index("ALL")!=null) and ((.HostConfig.CapAdd//[])|length==0) and
+        any(.HostConfig.SecurityOpt[]; .=="no-new-privileges" or .=="no-new-privileges:true") and
+        (.Mounts|length==1 and .[0].Source==$data and .[0].Destination=="/data" and .[0].Type=="bind")' >/dev/null
+    [[ $(docker exec "$name" /bin/busybox cat /marker) == "$marker" ]]
+}
+stage=install
+expect 201 -H 'Content-Type: application/octet-stream' --data-binary @a.usecloud "$base/api/v1/apps/install?confirm=1"
+jq -e --arg pin "$pin_a" '.status=="running" and .trust=="verified" and .manifest.runtime.image==$pin' response >/dev/null
+container "$pin_a" 1.0.0 a
+printf 'fixture-data\000\377\n' > expected.bin
+docker exec -i "$name" /bin/busybox sh -c '/bin/busybox cat > /data/keep.bin' < expected.bin
+cmp expected.bin "$data/keep.bin"
+stage=restart
+expect 204 -X POST "$base/api/v1/apps/oci-fixture/restart"
+container "$pin_a" 1.0.0 a
+docker exec "$name" /bin/busybox cat /data/keep.bin | cmp expected.bin -
+stage=update
+expect 200 "$base/api/v1/apps"
+snap=$(jq -er '.applications[] | select(.manifest.metadata.id=="oci-fixture") | .updateSnapshot' response)
+[[ $snap =~ ^[0-9a-f]{64}$ ]]
+expect 204 -H 'Content-Type: application/octet-stream' --data-binary @b.usecloud "$base/api/v1/apps/update?confirm=1&expectedSnapshot=$snap"
+container "$pin_b" 1.1.0 b
+docker exec "$name" /bin/busybox cat /data/keep.bin | cmp expected.bin -
+stage=uninstall
+expect 204 -X DELETE "$base/api/v1/apps/oci-fixture?confirm=1"
+expect 200 "$base/api/v1/apps"
+jq -e '[.applications[]? | select(.manifest.metadata.id=="oci-fixture")] | length==0' response >/dev/null
+if docker inspect "$name" >/dev/null 2>&1; then false; fi
+cmp expected.bin "$data/keep.bin"
+report "USECLOUD_OCI_OK Debian $VERSION_ID Docker $(docker version --format '{{.Server.Version}}') A=$pin_a B=$pin_b data=$(sha256sum expected.bin | cut -d' ' -f1)"
+rm -- session
+sync
+systemctl --no-block poweroff

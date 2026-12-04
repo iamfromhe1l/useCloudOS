@@ -1,0 +1,89 @@
+name: OCI Debian Core lifecycle
+on:
+  push:
+    branches: ['test/oci-debian-runner']
+    paths: ['.github/workflows/oci-debian-lifecycle.yml']
+permissions: {}
+concurrency:
+  group: oci-debian-runner-probe
+  cancel-in-progress: false
+
+jobs:
+  debian-core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 24
+    steps:
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0, same pin as project CI
+        with:
+          go-version: '1.27.0'
+          cache: false
+      - name: Check signed fixture lifecycle through Core in Debian
+        env:
+          GOTOOLCHAIN: local
+          GOWORK: off
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          umask 077
+          work="$(mktemp -d)"
+          cd "$work"
+          trap 'cd /; rm -rf -- "$work"' EXIT
+          git init -q source
+          git -C source fetch -q --depth=1 https://github.com/iamfromhe1l/useCloudOS.git "$GITHUB_SHA"
+          test "$(git -C source rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
+          exact=529b3e1537b9e7f2aa76f03a05c39a5ec7f6d103
+          git -C source fetch -q --depth=1 https://github.com/iamfromhe1l/useCloudOS.git "$exact"
+          test "$(git -C source rev-parse FETCH_HEAD)" = "$exact"
+          git -C source checkout -q --detach "$exact"
+          mkdir payload
+          git -C source show "$GITHUB_SHA:tests/oci-debian/fixture.sh" > payload/fixture.sh
+          bash -n payload/fixture.sh
+          (
+            cd source/core/backend
+            export CGO_ENABLED=0 GOOS=linux GOARCH=amd64
+            go build -mod=readonly -trimpath -o "$work/payload/cloud-core" ./cmd/cloud-core
+            go build -mod=readonly -trimpath -o "$work/payload/usecloud" ./cmd/usecloud
+          )
+          printf 'USECLOUD_OCI_SOURCE %s\n' "$exact"
+          sudo apt-get -o Acquire::Retries=2 update
+          sudo apt-get -o Acquire::Retries=2 install -y --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils genisoimage
+          dpkg-query -W qemu-system-x86 cloud-image-utils
+
+          # Debian Cloud Image Finder build and digest for this exact QCOW2.
+          image=debian-13-genericcloud-amd64-20261001-2618.qcow2
+          sha512_b64=9G8GcablvexSkauJcrri8Q5UCML2SnQHjxHvwvBqQ2qdAxPtUOBHJULuq/eA6ffHkqwKMUxsIFB/zZ/YG0aMPQ
+          expected="$(printf '%s==' "$sha512_b64" | base64 -d | od -An -v -tx1 | tr -d ' \n')"
+          test "${#expected}" -eq 128
+          if ! curl --proto '=https' --proto-redir '=https' -fLsS --retry 1 --connect-timeout 12 --max-time 95 \
+            -o "$image" "https://cloud.debian.org/images/cloud/trixie/20261001-2618/$image"; then
+            curl --proto '=https' --proto-redir '=https' -fLsS --retry 1 --connect-timeout 12 --max-time 95 \
+              -o "$image" "https://cloudfront.debian.net/cdimage/cloud/trixie/20261001-2618/$image"
+          fi
+          printf '%s  %s\n' "$expected" "$image" | sha512sum -c
+          qemu-img resize -f qcow2 "$image" 8G
+
+          genisoimage -quiet -R -V USECLOUD_FIXTURE -o payload.iso payload
+          cat > user-data <<'CLOUD'
+          #cloud-config
+          ssh_pwauth: false
+          disable_root: true
+          runcmd:
+            - [mkdir, "-p", /mnt/usecloud-fixture, /run/usecloud-oci]
+            - [mount, "-t", iso9660, "-o", "ro,nosuid,nodev,noexec", "LABEL=USECLOUD_FIXTURE", /mnt/usecloud-fixture]
+            - [install, "-m", "0700", /mnt/usecloud-fixture/cloud-core, /mnt/usecloud-fixture/usecloud, /mnt/usecloud-fixture/fixture.sh, /run/usecloud-oci/]
+            - [umount, /mnt/usecloud-fixture]
+            - [bash, /run/usecloud-oci/fixture.sh]
+          CLOUD
+          printf 'instance-id: usecloud-oci-tcg-probe\nlocal-hostname: usecloud-probe\n' > meta-data
+          cloud-localds seed.img user-data meta-data
+          result=0
+          timeout 16m qemu-system-x86_64 -machine q35 -accel tcg,thread=multi -cpu max -smp 2 \
+            -m 3072 -display none -monitor none -serial file:serial.log -no-reboot \
+            -drive "file=$image,format=qcow2,if=virtio" -drive file=seed.img,format=raw,if=virtio,readonly=on \
+            -drive file=payload.iso,media=cdrom,format=raw,readonly=on \
+            -nic user,model=virtio-net-pci || result=$?
+          grep -aE 'USECLOUD_OCI_(START|OK|FAILED|HTTP)' serial.log || true
+          if [ "$result" -ne 0 ] || ! grep -aq '^USECLOUD_OCI_OK Debian 13 Docker ' serial.log; then
+            tail -n 45 serial.log || true
+            exit 1
+          fi
