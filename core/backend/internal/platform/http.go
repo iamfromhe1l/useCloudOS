@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -181,16 +182,38 @@ func (h HTTP) update(w http.ResponseWriter, r *http.Request) {
 	}
 	p, err := h.readPackage(w, r)
 	if err != nil {
-		gateway.Error(w, 400, "INVALID_PACKAGE", err.Error())
+		gateway.Error(w, 400, "INVALID_PACKAGE", "Application package could not be verified")
 		return
 	}
-	if err = h.Manager.Update(r.Context(), p, r.URL.Query().Get("confirm") == "1"); err != nil {
-		gateway.Error(w, 409, "UPDATE_FAILED", "Application update failed or was rolled back")
+	h.completeUpdate(w, r, p)
+}
+
+func (h HTTP) completeUpdate(w http.ResponseWriter, r *http.Request, p *apppackage.Package) {
+	err := h.Manager.Update(r.Context(), p, r.URL.Query().Get("confirm") == "1")
+	result, code, message := updateResponse(err)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 2*time.Second)
+	defer cancel()
+	h.Auth.Audit(r.WithContext(ctx), "app.update", p.Manifest.Metadata.ID, result)
+	if err != nil {
+		gateway.Error(w, 409, code, message)
 		return
 	}
-	h.Auth.Audit(r, "app.update", p.Manifest.Metadata.ID, "success")
 	w.WriteHeader(204)
 }
+
+func updateResponse(err error) (result, code, message string) {
+	switch {
+	case err == nil:
+		return "success", "", ""
+	case errors.Is(err, appmanager.ErrUpdateRolledBack):
+		return "rolled_back", "UPDATE_ROLLED_BACK", "Update failed. The previous version is available."
+	case errors.Is(err, appmanager.ErrUpdateRecoveryRequired):
+		return "recovery_required", "UPDATE_RECOVERY_REQUIRED", "Update failed and the previous version could not be confirmed. Administrator recovery is required."
+	default:
+		return "rejected", "UPDATE_REJECTED", "Update was not applied. Review the package, publisher trust and permissions."
+	}
+}
+
 func (h HTTP) action(w http.ResponseWriter, r *http.Request) {
 	if !admin(w, r) {
 		return
@@ -290,6 +313,12 @@ func (h HTTP) catalogInstall(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	updating := strings.HasSuffix(r.URL.Path, "/update")
+	digest := r.URL.Query().Get("digest")
+	if updating && digest == "" {
+		gateway.Error(w, 400, "UPDATE_REJECTED", "Review the catalog package before confirming the update")
+		return
+	}
 	entries, _ := os.ReadDir(h.CatalogRoot)
 	for _, e := range entries {
 		if e.IsDir() || !strings.HasSuffix(e.Name(), ".usecloud") {
@@ -307,13 +336,9 @@ func (h HTTP) catalogInstall(w http.ResponseWriter, r *http.Request) {
 		if err == nil {
 			err = h.Database.ResolveTrust(r.Context(), p)
 		}
-		if err == nil && catalogMatches(p, id, r.URL.Query().Get("digest")) {
-			if strings.HasSuffix(r.URL.Path, "/update") {
-				if err = h.Manager.Update(r.Context(), p, r.URL.Query().Get("confirm") == "1"); err != nil {
-					gateway.Error(w, 409, "UPDATE_FAILED", "Application update failed or was rolled back")
-					return
-				}
-				w.WriteHeader(204)
+		if err == nil && catalogMatches(p, id, digest) {
+			if updating {
+				h.completeUpdate(w, r, p)
 				return
 			}
 			app, err := h.Manager.Install(r.Context(), p, r.URL.Query().Get("confirm") == "1")
