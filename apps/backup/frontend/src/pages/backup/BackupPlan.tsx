@@ -88,7 +88,10 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
   }
 
   const jobs = state?.jobs ?? []
-  const operationStatus = state?.latestOperation?.status ?? jobs[0]?.status
+  const latestJob = jobs[0]
+  const scheduledBackupFailed =
+    latestJob?.kind === 'backup' && latestJob.scheduled && latestJob.status === 'failed'
+  const operationStatus = state?.latestOperation?.status ?? latestJob?.status
   const running = !loadError && operationStatus === 'running'
   let repositoryBlockedReason = ''
   if (loadError || operationStatus === 'unknown') {
@@ -115,11 +118,12 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
           {error}
         </p>
       )}
-      {(jobs[0]?.status === 'failed' || jobs[0]?.status === 'skipped') &&
-        jobs[0].error &&
+      {!scheduledBackupFailed &&
+        (latestJob?.status === 'failed' || latestJob?.status === 'skipped') &&
+        latestJob.error &&
         tab !== 'Activity' && (
           <p role="alert" className="text-error first-letter:uppercase">
-            {jobs[0].error}
+            {latestJob.error}
           </p>
         )}
       {state?.scheduleError && (

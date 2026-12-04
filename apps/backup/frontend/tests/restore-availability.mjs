@@ -31,6 +31,7 @@ try {
       let status = 'running'
       let legacy = false
       let trialBytes = 4
+      let failure = null
       const trialStarted = Promise.withResolvers()
       const releaseTrial = Promise.withResolvers()
       const isTrial = (request) =>
@@ -78,7 +79,11 @@ try {
           json: {
             source: 'folder',
             sourceKind: 'directory',
-            jobs: status === 'running' ? [live, snapshot] : [snapshot],
+            jobs: failure
+              ? [failure, snapshot]
+              : status === 'running'
+                ? [live, snapshot]
+                : [snapshot],
             trials: [
               {
                 snapshot: snapshot.snapshot,
@@ -170,6 +175,30 @@ try {
       status = 'succeeded'
       await expectOpen()
       await expect(page.getByText(/^Trial restore passed. Read 8 bytes/)).toBeVisible()
+
+      // The persisted fixture is still present after reopening the app.
+      status = 'failed'
+      legacy = false
+      failure = { ...live, status, scheduled: true, error: 'scheduled failure fixture' }
+      await page.reload()
+      const sections = page.getByRole('navigation', { name: 'Backup sections' })
+      for (const section of ['Overview', 'Restore', 'Settings']) {
+        await sections.getByRole('button', { name: section, exact: true }).click()
+        await expect(page.getByText(failure.error, { exact: true })).toHaveCount(0)
+      }
+      await sections.getByRole('button', { name: 'Activity', exact: true }).click()
+      const scheduledDetail = page.getByText(failure.error, { exact: true })
+      await expect(scheduledDetail).toBeVisible()
+      if (screenshots) {
+        await page.screenshot({
+          path: `${screenshots}/activity-scheduled-failed-${layout}-${theme}.png`,
+        })
+      }
+
+      // Preserve the existing banner for a manual failure.
+      failure = { ...live, status, scheduled: false, error: 'manual failure fixture' }
+      await sections.getByRole('button', { name: 'Overview', exact: true }).click()
+      await expect(page.getByRole('alert').filter({ hasText: failure.error })).toBeVisible()
       console.log(layout, theme, 'PASS')
       await page.context().close()
     }
