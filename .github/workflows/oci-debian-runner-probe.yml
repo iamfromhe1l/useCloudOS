@@ -49,24 +49,40 @@ jobs:
                 #!/bin/bash
                 set -Eeuo pipefail
                 report() { printf '%s\n' "$*" > /dev/ttyS0; }
-                fail() { report "USECLOUD_PROBE_ERROR line=$1"; tail -n 12 /run/oci-probe-apt.log > /dev/ttyS0 || :; }
-                trap 'fail "$LINENO"' ERR
+                stage=boot
+                log=/run/oci-probe-apt.log
+                fail() {
+                  report "USECLOUD_PROBE_ERROR stage=$stage status=$1 line=$2"
+                  if test -f "$log"; then tail -n 20 "$log" > /dev/ttyS0 || :; fi
+                  sync
+                  systemctl --no-block poweroff || :
+                }
+                trap 'fail "$?" "$LINENO"' ERR
                 . /etc/os-release
                 test "$ID" = debian
                 test "$VERSION_ID" = 13
                 report "USECLOUD_PROBE_START Debian $VERSION_ID $(uname -r)"
                 export DEBIAN_FRONTEND=noninteractive
-                apt-get -o Acquire::Retries=2 update > /run/oci-probe-apt.log 2>&1
+                stage=packages
+                apt-get -o Acquire::Retries=2 update > "$log" 2>&1
                 apt-get -o Acquire::Retries=2 install -y --no-install-recommends docker.io busybox-static >> /run/oci-probe-apt.log 2>&1
-                systemctl start docker
+                stage=engine
+                log=/run/oci-probe-engine.log
+                systemctl start docker > "$log" 2>&1
                 systemctl is-active --quiet docker
+                engine="$(docker version --format '{{.Server.Version}}' 2>> "$log")"
+                test -n "$engine"
+                report "USECLOUD_PROBE_ENGINE Docker $engine"
+                stage=archive
                 fixture="$(mktemp -d)"
-                mkdir "$fixture/bin"
-                install -m 0755 "$(command -v busybox)" "$fixture/bin/busybox"
-                tar -C "$fixture" -cf - bin | docker import - usecloud-test/probe:local >/dev/null
+                mkdir "$fixture/rootfs" "$fixture/rootfs/bin"
+                install -m 0755 "$(command -v busybox)" "$fixture/rootfs/bin/busybox"
+                tar -C "$fixture/rootfs" -cf "$fixture/rootfs.tar" bin > "$log" 2>&1
+                stage=import
+                docker image import "$fixture/rootfs.tar" usecloud-test/probe:local > "$log" 2>&1
+                stage=container
                 docker run --rm --network=none --cap-drop=ALL --security-opt=no-new-privileges:true \
-                  usecloud-test/probe:local /bin/busybox true
-                engine="$(docker version --format '{{.Server.Version}}')"
+                  usecloud-test/probe:local /bin/busybox true > "$log" 2>&1
                 registry="$(apt-cache policy docker-registry | awk '/Candidate:/ {print $2}')"
                 report "USECLOUD_PROBE_OK Debian $VERSION_ID Engine $engine local-container=ok registry-package=${registry:-unavailable}"
                 sync
@@ -81,7 +97,7 @@ jobs:
             -m 2560 -display none -monitor none -serial file:serial.log -no-reboot \
             -drive "file=$image,format=qcow2,if=virtio" -drive file=seed.img,format=raw,if=virtio,readonly=on \
             -nic user,model=virtio-net-pci || result=$?
-          grep -aE 'USECLOUD_PROBE_(START|OK|ERROR)' serial.log || true
+          grep -aE 'USECLOUD_PROBE_(START|ENGINE|OK|ERROR)' serial.log || true
           if [ "$result" -ne 0 ] || ! grep -aq '^USECLOUD_PROBE_OK Debian 13 Engine ' serial.log; then
             tail -n 45 serial.log || true
             exit 1
