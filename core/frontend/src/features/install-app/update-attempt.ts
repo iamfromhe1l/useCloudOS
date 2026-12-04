@@ -1,6 +1,10 @@
 import type { InstalledApplication } from '@/entities/application'
 import { request } from '@/shared/api'
 
+type InstalledState = Pick<InstalledApplication, 'digest' | 'updateSnapshot' | 'status'> & {
+  manifest: Pick<InstalledApplication['manifest'], 'backend' | 'runtime'>
+}
+
 interface PendingUpdate {
   attempt: string
   targetDigest: string
@@ -25,10 +29,7 @@ export function clearUpdate(id: string) {
   sessionStorage.removeItem(key(id))
 }
 
-export async function checkAttempt(
-  id: string,
-  installed?: Pick<InstalledApplication, 'digest' | 'updateSnapshot' | 'status'>,
-) {
+export async function checkAttempt(id: string, installed?: InstalledState) {
   const raw = sessionStorage.getItem(key(id))
   const pending = raw ? (JSON.parse(raw) as Partial<PendingUpdate>) : null
   if (!pending?.attempt || !installed) return 'unknown'
@@ -43,7 +44,10 @@ export async function checkAttempt(
   if (
     result === 'rolled_back' &&
     installed.updateSnapshot === pending.previousSnapshot &&
-    installed.status === 'running'
+    (installed.status === 'running' ||
+      (installed.status === 'ready' &&
+        !installed.manifest.backend &&
+        installed.manifest.runtime.type !== 'container'))
   ) {
     return result
   }
