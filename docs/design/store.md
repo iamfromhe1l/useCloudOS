@@ -14,3 +14,27 @@ Catalog exposes latest SemVer per app; install is bound to the reviewed package
 digest so multiple local package versions cannot silently select a different
 artifact. This is a narrow correctness fix, not a platform redesign.
 Signed, verified, unsigned and revoked semantics remain server authoritative.
+
+## Catalog discovery milestone
+
+- All apps stays usable independently of the installed-app registry. Search by
+  name, description or author combines with the Installed filter.
+- Installed shows only catalog entries with a matching installed application;
+  it does not replace Settings → Installed Applications for sideloaded apps.
+  Initial registry loading and unavailable registry data are different from an
+  empty result. Returning from a detail preserves the query and filter.
+- Acceptance: one featured entry without duplication, stable filters during
+  refresh, keyboard and touch interaction, reviewed light/dark compact and
+  desktop layouts, and unchanged install/update confirmation.
+
+Chromium visual evidence with a fixture catalog and registry:
+[desktop dark](evidence/store-discovery/desktop-dark.png) and
+[compact light](evidence/store-discovery/compact-light.png).
+
+When the installed registry refresh fails, Store keeps the last known
+Installed results and offers Retry. Returning from a catalog detail restores
+keyboard focus to its card or to search if the card is no longer present.
+
+Registry refresh error with fixture API in Chromium:
+[desktop dark](evidence/store-discovery/refresh-error-desktop-dark.png) and
+[compact light](evidence/store-discovery/refresh-error-compact-light.png).
