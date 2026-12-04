@@ -1,6 +1,13 @@
-import { useSystemInfo } from '@/entities/system'
+import { useCoreBuildVersion, useSystemInfo } from '@/entities/system'
 import { useTheme } from '@/shared/config/theme'
-import { EmptyState, ErrorState, InfoRow, LoadingState, SettingsSection } from '@/shared/ui'
+import {
+  EmptyState,
+  ErrorState,
+  InfoRow,
+  LoadingState,
+  PillButton,
+  SettingsSection,
+} from '@/shared/ui'
 
 import styles from './Settings.module.css'
 export function ComingLater({ title }: { title: string }) {
@@ -42,6 +49,7 @@ export function AccessibilitySettings() {
   )
 }
 export function AboutSettings() {
+  const build = useCoreBuildVersion()
   return (
     <div>
       <h2 className={styles.heading}>About useCloudOS</h2>
@@ -50,6 +58,22 @@ export function AboutSettings() {
           <InfoRow label="Theme engine" value="Material Color Utilities · Tonal Spot" />
           <InfoRow label="Runtime" value="Native Linux cloud-core" />
         </dl>
+      </SettingsSection>
+      <SettingsSection title="Running Core build">
+        {build.data ? (
+          <dl>
+            <InfoRow label="Version" value={build.data.version} mono />
+            <InfoRow label="Commit" value={build.data.commit ?? 'Not recorded'} mono />
+            <InfoRow label="Build time (UTC)" value={build.data.buildTime ?? 'Not recorded'} mono />
+          </dl>
+        ) : build.isError ? (
+          <div className="space-y-2">
+            <ErrorState message="Could not read the running Core build." />
+            <PillButton onClick={() => void build.refetch()}>Retry</PillButton>
+          </div>
+        ) : (
+          <p role="status">Reading the running Core build…</p>
+        )}
       </SettingsSection>
     </div>
   )

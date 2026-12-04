@@ -2,10 +2,12 @@ import { useQuery } from '@tanstack/react-query'
 
 import { request } from '@/shared/api'
 
+import { parseCoreBuildVersion } from './build-version'
 import type { SystemInfo, SystemResources } from './types'
 export type { SystemInfo, SystemResources } from './types'
 export const systemKeys = {
   info: ['system', 'info'],
+  buildVersion: ['system', 'build-version'],
   resources: ['system', 'resources'],
 } as const
 export const useSystemInfo = () =>
@@ -15,4 +17,11 @@ export const useSystemResources = () =>
     queryKey: systemKeys.resources,
     queryFn: () => request<SystemResources>('/api/v1/system/resources'),
     refetchInterval: 10_000,
+  })
+export const useCoreBuildVersion = () =>
+  useQuery({
+    queryKey: systemKeys.buildVersion,
+    queryFn: async ({ signal }) =>
+      parseCoreBuildVersion(await request<unknown>('/api/v1/version', { signal })),
+    retry: false,
   })
