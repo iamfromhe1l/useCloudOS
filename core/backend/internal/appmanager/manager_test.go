@@ -17,6 +17,7 @@ type fakeRuntime struct {
 	fail        bool
 	failVersion string
 	running     bool
+	stops       int
 }
 
 func (f *fakeRuntime) Start(_ context.Context, app registry.Application) error {
@@ -27,6 +28,7 @@ func (f *fakeRuntime) Start(_ context.Context, app registry.Application) error {
 	return nil
 }
 func (f *fakeRuntime) Stop(context.Context, registry.Application) error {
+	f.stops++
 	f.running = false
 	return nil
 }
@@ -111,12 +113,13 @@ func TestUpdateRollbackAndRetry(t *testing.T) {
 	runtime := &fakeRuntime{}
 	manager := &Manager{Repository: repo, Runtime: runtime, Bus: events.New(), Root: t.TempDir(), DataRoot: t.TempDir(), AllowUnsignedEmbedded: true}
 	pkg := testPackage(t)
-	if _, err := manager.Install(ctx, pkg, true); err != nil {
+	old, err := manager.Install(ctx, pkg, true)
+	if err != nil {
 		t.Fatal(err)
 	}
 	pkg.Manifest.Metadata.Version = "0.2.0"
 	runtime.failVersion = "0.2.0"
-	if err := manager.Update(ctx, pkg, true); err == nil {
+	if err := manager.Update(ctx, pkg, true, old.Snapshot()); err == nil {
 		t.Fatal("bad update succeeded")
 	}
 	previous, err := repo.Get(ctx, "example")
@@ -124,7 +127,7 @@ func TestUpdateRollbackAndRetry(t *testing.T) {
 		t.Fatal("old version was not restored")
 	}
 	runtime.failVersion = ""
-	if err := manager.Update(ctx, pkg, true); err != nil {
+	if err := manager.Update(ctx, pkg, true, old.Snapshot()); err != nil {
 		t.Fatal(err)
 	}
 	current, _ := repo.Get(ctx, "example")

@@ -21,7 +21,8 @@ test('real application design review matrix', async ({ page, request }, info) =>
   }
   if (
     !registry.applications.some(
-      (a: { manifest: { metadata: { id: string } } }) => a.manifest.metadata.id === 'files',
+      (a: { manifest: { metadata: { id: string } }; updateSnapshot: string }) =>
+        a.manifest.metadata.id === 'files',
     )
   ) {
     const data = await readFile(new URL('../../../artifacts/files-0.4.0.usecloud', import.meta.url))
@@ -30,13 +31,19 @@ test('real application design review matrix', async ({ page, request }, info) =>
   }
   for (const id of ['files', 'containers']) {
     const installed = registry.applications.find(
-      (a: { manifest: { metadata: { id: string } } }) => a.manifest.metadata.id === id,
+      (a: { manifest: { metadata: { id: string } }; updateSnapshot: string }) =>
+        a.manifest.metadata.id === id,
     )
     if (installed && installed.manifest.metadata.version !== '0.2.0') {
       const data = await readFile(
         new URL('../../../artifacts/' + id + '-0.2.0.usecloud', import.meta.url),
       )
-      const update = await request.post(api + '/api/v1/apps/update?confirm=1', { data })
+      const update = await request.post(
+        api +
+          '/api/v1/apps/update?confirm=1&expectedSnapshot=' +
+          encodeURIComponent(installed.updateSnapshot),
+        { data },
+      )
       expect(update.ok()).toBe(true)
     }
   }

@@ -3,7 +3,6 @@ package appmanager
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -229,8 +228,22 @@ func (m *Manager) Uninstall(ctx context.Context, id string, purge bool) error {
 	return nil
 }
 
+// Update outcomes describe package and service state, not app data recovery.
+var (
+	ErrUpdateSnapshotChanged  = errors.New("installed application changed since review")
+	ErrUpdateRejected         = errors.New("application update rejected")
+	ErrUpdateRolledBack       = errors.New("previous application version restored")
+	ErrUpdateRecoveryRequired = errors.New("application update requires administrator recovery")
+)
+
 // Update staging and rollback are explicit; existing data is never replaced.
-func (m *Manager) Update(ctx context.Context, p *apppackage.Package, consent bool) error {
+func (m *Manager) Update(ctx context.Context, p *apppackage.Package, consent bool, expectedSnapshot string) (result error) {
+	// Errors before the first runtime mutation all have the same public outcome.
+	defer func() {
+		if result != nil && !errors.Is(result, ErrUpdateRolledBack) && !errors.Is(result, ErrUpdateRecoveryRequired) {
+			result = errors.Join(ErrUpdateRejected, result)
+		}
+	}()
 	if !consent {
 		return errors.New("update permission confirmation required")
 	}
@@ -239,6 +252,9 @@ func (m *Manager) Update(ctx context.Context, p *apppackage.Package, consent boo
 	old, err := m.Repository.Get(ctx, p.Manifest.Metadata.ID)
 	if err != nil {
 		return err
+	}
+	if expectedSnapshot == "" || expectedSnapshot != old.Snapshot() {
+		return ErrUpdateSnapshotChanged
 	}
 	if m.ResolveTrust != nil {
 		if err := m.ResolveTrust(ctx, p); err != nil {
@@ -287,11 +303,11 @@ func (m *Manager) Update(ctx context.Context, p *apppackage.Package, consent boo
 	if _, err = os.Lstat(next); !os.IsNotExist(err) {
 		return errors.New("version path already exists")
 	}
-	if err = m.Runtime.Stop(ctx, old); err != nil {
-		return err
+	current := filepath.Join(root, "current")
+	if target, err := os.Readlink(current); err != nil || target != old.Manifest.Metadata.Version {
+		return errors.New("installed version pointer does not match registry")
 	}
 	if err = os.Rename(stage, next); err != nil {
-		_ = m.Runtime.Start(ctx, old)
 		return err
 	}
 	app := old
@@ -319,43 +335,70 @@ func (m *Manager) Update(ctx context.Context, p *apppackage.Package, consent boo
 		app.PublisherName = p.Signature.PublisherName
 		app.ContentDigest = p.Signature.Digest
 	}
+	app.LastError = ""
 	app.UpdatedAt = time.Now().UTC()
-	rollback := func(cause error) error {
+	rollback := func(cause error, startedNew bool) error {
 		recovery, cancel := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
 		defer cancel()
-		stopErr := m.Runtime.Stop(recovery, app)
-		var restoreErr error
-		if stopErr == nil {
-			restoreErr = m.Runtime.Start(recovery, old)
+		recoverPrevious := func() error {
+			if startedNew {
+				if err := m.Runtime.Stop(recovery, app); err != nil {
+					return err
+				}
+			}
+			if startedNew || !updateReady(old, m.Runtime.Status(recovery, old)) {
+				if err := m.Runtime.Start(recovery, old); err != nil {
+					return err
+				}
+			}
+			old.Status = m.Runtime.Status(recovery, old)
+			if !updateReady(old, old.Status) {
+				return errors.New("previous application is not healthy")
+			}
+			if target, err := os.Readlink(current); err != nil || target != old.Manifest.Metadata.Version {
+				return errors.New("previous application pointer could not be confirmed")
+			}
+			if err := m.Repository.Save(recovery, old); err != nil {
+				return err
+			}
+			return os.RemoveAll(next)
 		}
-		if stopErr != nil || restoreErr != nil {
+		if err := recoverPrevious(); err != nil {
 			old.Status = "failed"
 			old.LastError = "Application update rollback requires administrator recovery"
-		} else {
-			old.Status = m.Runtime.Status(recovery, old)
-			_ = os.RemoveAll(next)
+			saveErr := m.Repository.Save(recovery, old)
+			return errors.Join(ErrUpdateRecoveryRequired, cause, err, saveErr)
 		}
-		saveErr := m.Repository.Save(recovery, old)
-		return fmt.Errorf("update rolled back: %w", errors.Join(cause, stopErr, restoreErr, saveErr))
+		return errors.Join(ErrUpdateRolledBack, cause)
+	}
+	if err = m.Runtime.Stop(ctx, old); err != nil {
+		return rollback(err, false)
 	}
 	if err = m.Runtime.Start(ctx, app); err != nil {
-		return rollback(err)
+		return rollback(err, true)
 	}
 	app.Status = m.Runtime.Status(ctx, app)
-	if app.Status != "running" && (app.Manifest.Backend != nil || app.Manifest.Runtime.Type == "container") {
-		return rollback(errors.New("health check failed"))
+	if !updateReady(app, app.Status) {
+		return rollback(errors.New("health check failed"), true)
 	}
 	if err = m.Repository.Save(ctx, app); err != nil {
-		return rollback(err)
+		return rollback(err, true)
 	}
 	temporary := filepath.Join(root, ".current-next")
-	_ = os.Remove(temporary)
+	defer os.Remove(temporary)
 	if err = os.Symlink(p.Manifest.Metadata.Version, temporary); err != nil {
-		return rollback(err)
+		return rollback(err, true)
 	}
-	if err = os.Rename(temporary, filepath.Join(root, "current")); err != nil {
-		return rollback(err)
+	if err = os.Rename(temporary, current); err != nil {
+		return rollback(err, true)
 	}
 	m.emit(ctx, app.Manifest.Metadata.ID, "app.updated")
 	return nil
+}
+
+func updateReady(app registry.Application, status string) bool {
+	if app.Manifest.Backend != nil || app.Manifest.Runtime.Type == "container" {
+		return status == "running"
+	}
+	return status == "ready" || status == "running"
 }

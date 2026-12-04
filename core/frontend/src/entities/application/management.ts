@@ -4,10 +4,13 @@ import type { PackageMetadata } from '@usecloud/manifest'
 import { request } from '@/shared/api'
 
 import { applicationKeys } from './registry'
+export function getCatalog() {
+  return request<{ applications: PackageMetadata[]; source: string }>('/api/v1/catalog')
+}
 export function useCatalog() {
   return useQuery({
     queryKey: ['platform', 'catalog'],
-    queryFn: () => request<{ applications: PackageMetadata[]; source: string }>('/api/v1/catalog'),
+    queryFn: getCatalog,
   })
 }
 export function useAppMutation() {

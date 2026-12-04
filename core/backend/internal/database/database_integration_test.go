@@ -186,4 +186,40 @@ func TestPostgresRegistryAndSessions(t *testing.T) {
 	if database.ResolveTrust(ctx, pack) == nil || database.KeyAllowed(ctx, pack.Signature.KeyID) {
 		t.Fatal("revoked publisher accepted")
 	}
+	t.Run("update history", func(t *testing.T) {
+		at := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+		insert := func(when time.Time, action, target, result string) {
+			t.Helper()
+			_, err := database.Pool.Exec(ctx, `INSERT INTO audit_events(created_at,actor,action,target,result) VALUES($1,'synthetic',$2,$3,$4)`, when, action, target, result)
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		for i := range 21 {
+			insert(at.Add(time.Duration(i)*time.Second), "app.update", "example", "success")
+		}
+		recent := at.Add(time.Minute)
+		insert(recent, "app.update", "example", "rolled_back")
+		insert(recent, "app.update", "example", "recovery_required")
+		insert(recent, "app.update", "example", "private synthetic detail")
+		insert(recent, "app.install", "example", "rejected")
+		insert(recent, "app.update", "other", "rejected")
+		got, err := database.UpdateHistory(ctx, "example")
+		if err != nil || len(got) != 20 {
+			t.Fatalf("history length %d: %v", len(got), err)
+		}
+		if got[0].Result != "recovery_required" || got[1].Result != "rolled_back" || !got[0].OccurredAt.Equal(recent) {
+			t.Fatal("wrong event order or unexpected event")
+		}
+		for i, event := range got[2:] {
+			if event.Result != "success" || !event.OccurredAt.Equal(at.Add(time.Duration(20-i)*time.Second)) {
+				t.Fatalf("unexpected history entry at %d", i+2)
+			}
+		}
+		empty, err := database.UpdateHistory(ctx, "absent")
+		if err != nil || empty == nil || len(empty) != 0 {
+			t.Fatalf("expected allocated empty history: %v", err)
+		}
+	})
+
 }
