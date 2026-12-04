@@ -219,5 +219,38 @@ class CoreDebStageTest(unittest.TestCase):
             self.assertEqual(extracted, expected)
 
 
+    @unittest.skipUnless(DPKG_DEB, "dpkg-deb not available")
+    def test_service_fixture_isolated_and_opt_in(self):
+        binary = self.write_binary()
+        output = self.path("fixture-out")
+        result = subprocess.run(
+            [sys.executable, SCRIPT, "--binary", binary, "--version", VERSION,
+             "--output", output, "--fixture-service"],
+            capture_output=True, timeout=TIMEOUT,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        package = "usecloudos-core-systemd-fixture"
+        archive = os.path.join(output, f"{package}_{VERSION}_amd64.deb")
+        self.assertEqual(self.deb_field(archive, "Package"), package)
+        with self.package_tar("--ctrl-tarfile", archive) as tf:
+            self.assertEqual([m.name for m in tf if not m.isdir()], ["./control"])
+        with self.package_tar("--fsys-tarfile", archive) as tf:
+            members = {m.name: m for m in tf if not m.isdir()}
+            executable = "./usr/lib/usecloudos-core-fixture/cloud-core"
+            unit = "./usr/lib/systemd/system/usecloudos-core-fixture.service"
+            self.assertEqual(set(members), {executable, unit})
+            for name, mode in ((executable, 0o755), (unit, 0o644)):
+                member = members[name]
+                self.assertTrue(member.isfile())
+                self.assertEqual((member.uid, member.gid, member.mode), (0, 0, mode))
+            self.assertEqual(tf.extractfile(members[executable]).read(), make_elf64())
+            data = tf.extractfile(members[unit]).read().decode()
+            self.assertIn("ExecStart=" + executable[1:] + "\n", data)
+            self.assertIn("DynamicUser=yes\n", data)
+            self.assertIn("CLOUD_CORE_ADDR=127.0.0.1:8080\n", data)
+            self.assertIn("EnvironmentFile=/etc/usecloudos-core-fixture.env\n", data)
+            self.assertNotIn("[Install]", data)
+
+
 if __name__ == "__main__":
     unittest.main()
