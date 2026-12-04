@@ -1,6 +1,6 @@
 # ADR: OCI installation boundary for useCloudOS
 
-Status: draft. Scope: upcoming real-engine milestone — installing and managing versioned OCI images as Core-registered apps on a disposable Debian Engine.
+Status: draft; default-policy lifecycle verified on a disposable Debian Engine. Scope: real-engine milestone — installing and managing versioned OCI images as Core-registered apps on a disposable Debian Engine.
 
 ## Context
 
@@ -10,12 +10,12 @@ Containers remains an optional, separate application with its own Docker service
 
 ## Current implementation vs future enforcement
 
-- **Current:** cached preflight and synthetic Engine tests only. Explicit digest pins are accepted; legacy mutable tags still work. The cached check adds no application privileges, registry traffic, or storage access.
+- **Current:** cached preflight, synthetic Engine tests, and an executed graceful OCI lifecycle on disposable Debian as recorded below. Explicit digest pins are accepted; legacy mutable tags still work. The cached check adds no application privileges, registry traffic, or storage access.
 - **Future (pending real tests):** enforcing digest pinning for new installs, full architecture preflight against real manifests, and the acceptance protocol below. The lexical helper only recognizes an explicit SHA-256 suffix; it does not validate names, verify digests or establish artifact trust. Existing tag-based installations are unchanged.
 
 ## Decision
 
-- **Identity:** install and update paths should use an immutable digest-pinned reference so reinstall/update resolves to the same artifact. Existing code pulls by the manifest image string; pinning for new installs is proposed, not yet verified against a real Engine.
+- **Identity:** install and update paths should use an immutable digest-pinned reference so reinstall/update resolves to the same artifact. Existing code pulls by the manifest image string; mandatory pinning for new installs is proposed; explicit pins were verified end to end on a real Engine.
 - **Architecture:** before install, the target image's platform should be checked against the host engine; a verified descriptor excluding the host platform yields a distinct unsupported-platform state. Unreachable Engine, missing authentication, or unavailable metadata is not an architecture mismatch. The existing cache-only startup guard returns a specific error before mutation. A distinct public status and checking uncached manifests are not implemented.
 - **Owned data:** with `storage.app-data`, data lives at the app-owned `DataPath` bind-mounted at `/data` and should remain across stop and version replacement. Default uninstall should preserve data; explicit destructive removal stays separate.
 - **Network policy:** default `NetworkMode: none`; only the existing explicit LAN+Internet grant (bridge) is allowed; partial or ambiguous grants are refused explicitly.
@@ -36,6 +36,17 @@ Setup: one disposable Debian Engine, two local synthetic fixtures A and B with e
 | 7 | Uncached mismatch | A real uncached image without a matching distribution manifest stays a normal Engine selection failure unless that handling is later implemented. |
 | 8 | Ownership & socket | Only app-labeled containers are managed; no Containers dependency, no shared socket permission, registry manifest remains source of truth. |
 | 9 | Cleanup & evidence | After confirming retained data, destroy only the disposable stand and its synthetic fixtures. Archive tested commit, Debian and Engine versions, recorded pins, exit codes, and fixture data checksums. |
+
+### Executed: Debian 13, graceful fixture lifecycle
+
+The [exact GitHub Actions run](https://github.com/iamfromhe1l/useCloudOS/actions/runs/47442997400) built Core and the package CLI from `529b3e1537b9e7f2aa76f03a05c39a5ec7f6d103` and booted a disposable Debian 13 amd64 guest (kernel `6.12.111+deb13-cloud-amd64`, Docker `26.1.5+dfsg1`). The locally signed packages used an isolated fixture registry and a new test owner. No production service or data was used.
+
+- An authenticated install returned HTTP 201 and ran the signed A image by its recorded digest even after its original tag moved to B.
+- Restart returned 204 (3 s) and retained A; signed update returned 204 (5 s), switched to B by digest, and retained byte-identical app data.
+- Default uninstall returned 204 (1 s), removed the container and registry entry, and left the original app-owned file byte-identical.
+- Engine inspection verified no network in the default configuration, dropped capabilities, no-new-privileges, no privileged mode or socket mount, and a single app-owned bind at `/data`.
+
+This was a graceful synthetic container test through the actual Core HTTP API, not a browser Store test or acceptance for arbitrary images. Paired/partial network grants and cached platform mismatch are covered by synthetic tests only in this evidence. A [separate unresponsive-fixture run](https://github.com/iamfromhe1l/useCloudOS/actions/runs/47438815629) lost the HTTP response at restart (curl 52). Its cause and post-request state were not verified, so it remains a separate resilience check. No real-registry interoperability, rollback or destructive data ownership scenario is implied by these results.
 
 ## Consequences
 
