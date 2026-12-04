@@ -111,3 +111,21 @@ separately built B while A remains running, and `same-build` after an explicit
 restart into B. In every phase use the version and health probe above to
 verify the precise expected running build. The opt-in comparison checks only
 the two identities and does not start, install, restart or prove release trust.
+
+The check passed on disposable Debian 13.8 amd64 at `c9719f0`. A and B were
+built from the same full source commit with distinct versions, using a
+separate PostgreSQL instance.
+
+| Checkpoint | Installed | Running | Comparison |
+| --- | --- | --- | --- |
+| After starting A | A | A | `same-build` |
+| After installing B | B | A, same process | `different-build` |
+| After explicitly restarting into B | B | B, new process | `same-build` |
+
+The loopback health and exact version checks passed at each checkpoint, and
+one synthetic PostgreSQL record was unchanged byte for byte. systemd warned
+that the unit file on disk had changed before the restart. The warning does
+not alter the observed build comparison; it belongs in the follow-up
+operator procedure. This was a local dpkg fixture with no schema transition,
+rollback, or signed APT upgrade. The earlier local APT trust check was a
+separate test.
