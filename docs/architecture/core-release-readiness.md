@@ -1,6 +1,6 @@
 # Core release readiness
 
-**Status: proposed packaging and acceptance scope.** The current Lima development
+**Status: disposable package and local APT trust checks passed; no production channel.** The current Lima development
 installer places the binary in `/usr/local/bin` and installs a systemd unit.
 Core applies embedded PostgreSQL migrations before it begins serving HTTP.
 This path is not a production updater.
@@ -27,6 +27,28 @@ repository metadata, not signatures inside individual packages. Offline release
 artifacts require separately authenticated verification before installation.
 Do not add a remote repository, key, automatic updates, or privileged UI to
 the initial disposable test stage.
+
+## Verified local trust boundary
+
+A disposable Debian 13.8 amd64 guest with APT 3.0.4 used a local `file:`
+APT source containing exactly one Core fixture package. APT accepted the
+trusted `InRelease` and original archive, and rejected a same-size archive
+whose contents did not match the advertised digest. In a separate clean APT
+state, an unrelated key in `Signed-By` caused the index refresh and subsequent
+install to fail. The successful install left the unit inactive. An explicit
+restart and a read-only probe confirmed the fixture build.
+
+This verifies a local chain of repository trust and package integrity, not a
+public release, network distribution, signed A→B upgrade, offline package
+signature, or rollback. The disposable keys have been destroyed.
+
+For a first supported channel, prefer standard operator-managed APT with a
+repository-scoped trust key. Keep publication credentials out of Core, and do
+not give a browser request authority to run APT or restart the host. A release
+policy still needs a package-managed install format, trusted key provisioning
+and rotation, verified repository snapshots, and recovery instructions for
+incompatible migrations. Until those are implemented, the UI must not claim
+that updates are available from an authenticated production source.
 
 ## Runtime acceptance
 
