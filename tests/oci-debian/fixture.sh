@@ -9,6 +9,9 @@ trap 'report "USECLOUD_OCI_FAILED stage=$stage status=$? line=$LINENO"; sync; sy
 [[ $ID == debian && $VERSION_ID == 13 ]]
 report "USECLOUD_OCI_START Debian $VERSION_ID $(uname -r)"
 export DEBIAN_FRONTEND=noninteractive
+stage=binaries
+bin=/usr/local/libexec/usecloud-oci-fixture
+[[ -x $bin/usecloud && -x $bin/cloud-core ]]
 stage=packages
 apt-get -o Acquire::Retries=2 update > packages.log 2>&1
 apt-get -o Acquire::Retries=2 install -y --no-install-recommends docker.io docker-cli busybox-static docker-registry postgresql jq curl ca-certificates >> packages.log 2>&1
@@ -58,8 +61,8 @@ docker tag "$registry:b" "$registry:a"
 docker push "$registry:a" > moved.push
 docker image rm "$registry:a" "$registry:b" >/dev/null
 stage=packages-sign
-./usecloud app keygen publisher.key
-./usecloud app public-key publisher.key | jq '.+{publisherId:"oci-fixture",name:"OCI fixture"}' > publisher.json
+"$bin/usecloud" app keygen publisher.key
+"$bin/usecloud" app public-key publisher.key | jq '.+{publisherId:"oci-fixture",name:"OCI fixture"}' > publisher.json
 for variant in a b; do
     ver=1.0.0
     pin=$pin_a
@@ -89,9 +92,9 @@ navigation:
   colorRole: primary
 permissions: ["storage.app-data"]
 MANIFEST
-    ./usecloud app pack "package-$variant" "$variant.usecloud" >/dev/null
-    ./usecloud app sign "$variant.usecloud" publisher.key oci-fixture 'OCI fixture'
-    ./usecloud app verify "$variant.usecloud" > "$variant.verify"
+    "$bin/usecloud" app pack "package-$variant" "$variant.usecloud" >/dev/null
+    "$bin/usecloud" app sign "$variant.usecloud" publisher.key oci-fixture 'OCI fixture'
+    "$bin/usecloud" app verify "$variant.usecloud" > "$variant.verify"
 done
 rm -- publisher.key
 stage=core
@@ -105,7 +108,7 @@ export CLOUD_CORE_SOCKET_ROOT=/run/usecloud-fixture/apps
 export CLOUD_CORE_ADDR=127.0.0.1:18080 CLOUD_CORE_ORIGIN=$base CLOUD_CORE_DEV_HTTP=1 CLOUD_CORE_SECURE_COOKIE=0
 password=$(od -An -v -tx1 -N24 /dev/urandom | tr -d ' \n')
 printf '{"username":"owner","password":"%s"}\n' "$password" > login.json
-CLOUD_CORE_BOOTSTRAP_PASSWORD="$password" ./cloud-core > core.log 2>&1 &
+CLOUD_CORE_BOOTSTRAP_PASSWORD="$password" "$bin/cloud-core" > core.log 2>&1 &
 unset password
 wait_http "$base/api/v1/health"
 api() { curl --noproxy '*' -sS --max-time 75 -b session -c session -H "Origin: $base" "$@"; }

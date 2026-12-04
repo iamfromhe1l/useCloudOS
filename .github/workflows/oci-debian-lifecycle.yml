@@ -70,7 +70,9 @@ jobs:
           runcmd:
             - [mkdir, "-p", /mnt/usecloud-fixture, /run/usecloud-oci]
             - [mount, "-t", iso9660, "-o", "ro,nosuid,nodev,noexec", "LABEL=USECLOUD_FIXTURE", /mnt/usecloud-fixture]
-            - [install, "-m", "0700", /mnt/usecloud-fixture/cloud-core, /mnt/usecloud-fixture/usecloud, /mnt/usecloud-fixture/fixture.sh, /run/usecloud-oci/]
+            - [install, "-d", "-m", "0700", /usr/local/libexec/usecloud-oci-fixture]
+            - [install, "-m", "0700", /mnt/usecloud-fixture/cloud-core, /mnt/usecloud-fixture/usecloud, /usr/local/libexec/usecloud-oci-fixture/]
+            - [install, "-m", "0600", /mnt/usecloud-fixture/fixture.sh, /run/usecloud-oci/fixture.sh]
             - [umount, /mnt/usecloud-fixture]
             - [bash, /run/usecloud-oci/fixture.sh]
           CLOUD
