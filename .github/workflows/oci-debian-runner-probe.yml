@@ -1,0 +1,24 @@
+name: OCI Debian runner probe
+on:
+  push:
+    branches: ['test/oci-debian-runner']
+    paths: ['.github/workflows/oci-debian-runner-probe.yml']
+permissions: {}
+concurrency:
+  group: oci-debian-runner-probe
+  cancel-in-progress: false
+
+jobs:
+  inspect-runner:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Record disposable runner capabilities
+        shell: bash
+        run: |
+          test "$(uname -m)" = x86_64
+          . /etc/os-release
+          printf 'Runner: %s %s\n' "$ID" "$VERSION_ID"
+          if command -v qemu-system-x86_64 >/dev/null; then qemu-system-x86_64 --version | head -n 1; else echo 'QEMU: not preinstalled'; fi
+          if [[ -c /dev/kvm && -r /dev/kvm && -w /dev/kvm ]]; then echo 'KVM device: available to runner user'; else echo 'KVM device: not available to runner user'; fi
+          docker version --format 'Docker client {{.Client.Version}} / server {{.Server.Version}}'
