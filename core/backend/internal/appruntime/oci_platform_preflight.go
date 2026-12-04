@@ -65,40 +65,61 @@ func compareOCIPlatform(host, image ociImagePlatform) ociPlatformMatch {
 // failure it returns unknown; errors are static and never echo the
 // reference, status payload, or transport detail.
 func (o OCI) cachedPinnedImagePlatform(ctx context.Context, ref string, host ociImagePlatform) (ociPlatformMatch, error) {
-	if _, pinned := ociImagePin(ref); !pinned {
+	if !canInspectPinnedOCIPlatform(ref, host) {
 		return ociPlatformUnknown, nil
 	}
-	if !validOCIPlatformToken(host.OS) || !validOCIPlatformToken(host.Architecture) {
-		return ociPlatformUnknown, nil
+	o = o.withoutEngineRedirects()
+	version, err := o.version(ctx)
+	if err != nil {
+		return ociPlatformUnknown, errors.New("failed to resolve cached image platform")
 	}
-	if host.Variant != "" && !validOCIPlatformToken(host.Variant) {
-		return ociPlatformUnknown, nil
-	}
-	// Keep this observation on the supplied Engine endpoint. This copy
-	// preserves the injected transport and does not change other callers.
+	match, _, err := o.observeCachedOCIPlatform(ctx, version, ref, host)
+	return match, err
+}
+
+type ociCacheObservation uint8
+
+const (
+	ociCacheUnavailable ociCacheObservation = iota
+	ociCacheMiss
+	ociCacheHit
+)
+
+func canInspectPinnedOCIPlatform(ref string, host ociImagePlatform) bool {
+	_, pinned := ociImagePin(ref)
+	return pinned && validOCIPlatformToken(host.OS) && validOCIPlatformToken(host.Architecture) &&
+		(host.Variant == "" || validOCIPlatformToken(host.Variant))
+}
+
+func (o OCI) withoutEngineRedirects() OCI {
+	// The copy preserves the injected transport and leaves other requests unchanged.
 	client := *o.client()
 	client.CheckRedirect = func(*http.Request, []*http.Request) error {
 		return http.ErrUseLastResponse
 	}
 	o.Client = &client
-	version, err := o.version(ctx)
-	if err != nil {
-		return ociPlatformUnknown, errors.New("failed to resolve cached image platform")
-	}
+	return o
+}
+
+// observeCachedOCIPlatform reads one exact image reference using an already
+// validated Engine API version. A cached image with unavailable metadata is
+// still a cache hit, but its platform must remain unknown.
+func (o OCI) observeCachedOCIPlatform(ctx context.Context, version, ref string, host ociImagePlatform) (ociPlatformMatch, ociCacheObservation, error) {
+	o = o.withoutEngineRedirects()
 	response, err := o.request(ctx, http.MethodGet, version+"/images/"+url.PathEscape(ref)+"/json", nil)
 	if err != nil {
 		if missing(err) {
-			return ociPlatformUnknown, nil
+			return ociPlatformUnknown, ociCacheMiss, nil
 		}
-		return ociPlatformUnknown, errors.New("failed to inspect cached image")
+		return ociPlatformUnknown, ociCacheUnavailable, errors.New("failed to inspect cached image")
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
-		return ociPlatformUnknown, errors.New("unexpected cached image inspect status")
+		return ociPlatformUnknown, ociCacheUnavailable, errors.New("unexpected cached image inspect status")
 	}
 	image, err := readOCIImagePlatform(response.Body)
 	if err != nil {
-		return ociPlatformUnknown, errors.New("failed to read cached image metadata")
+		return ociPlatformUnknown, ociCacheHit, errors.New("failed to read cached image metadata")
 	}
-	return compareOCIPlatform(host, image), nil
+	return compareOCIPlatform(host, image), ociCacheHit, nil
 }
