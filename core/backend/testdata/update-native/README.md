@@ -67,3 +67,10 @@ rm -f "$out/disposable-key"
    the registry, the pointer and the fixture response header. Compare
    bytes and grants again. Check the guest audit history for
    `rolled_back` and `success`.
+
+An administrator can read up to 20 recorded outcomes for a valid app ID via
+`GET /api/v1/apps/{id}/update-history`. Results are ordered newest first,
+including a stable tie-break for equal timestamps. The response is
+`{"entries":[{"occurredAt":"2026-01-01T00:00:00Z","result":"rolled_back"}]}`.
+An empty history returns `{"entries":[]}`. The API reflects best-effort audit
+records and does not include package versions or actor information.

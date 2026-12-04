@@ -45,6 +45,7 @@ func (h HTTP) Bind(system http.Handler) http.Handler {
 	protected.HandleFunc("PUT /api/v1/apps/{id}/permissions/{permission}", h.permission)
 	protected.HandleFunc("POST /api/v1/logout", h.Auth.Logout)
 	protected.HandleFunc("GET /api/v1/apps", h.list)
+	protected.HandleFunc("GET /api/v1/apps/{id}/update-history", h.updateHistory)
 	protected.HandleFunc("POST /api/v1/apps/inspect", h.inspect)
 	protected.HandleFunc("POST /api/v1/apps/install", h.install)
 	protected.HandleFunc("POST /api/v1/apps/update", h.update)
