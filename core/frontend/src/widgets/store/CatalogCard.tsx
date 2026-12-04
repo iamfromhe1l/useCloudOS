@@ -18,6 +18,7 @@ export function CatalogCard({
 }) {
   const m = candidate.manifest
   const installed = useApplication(m.metadata.id)
+  const currentVersion = installed?.installed?.manifest.metadata.version
   const Identity = showDetails ? 'button' : 'div'
   return (
     <section
@@ -69,19 +70,23 @@ export function CatalogCard({
         </p>
         <div className="mt-4">
           <TrustBadge trust={candidate.trust} publisher={candidate.signature?.publisherName} />
+          {currentVersion && currentVersion !== m.metadata.version && (
+            <p className="mt-2 text-body-small">
+              Installed {currentVersion} · Update available {m.metadata.version}
+            </p>
+          )}
         </div>
       </div>
       <div className={featured ? 'mt-5 flex items-end gap-2 sm:mt-0' : 'mt-5 flex items-end gap-2'}>
-        {installed?.installed?.manifest.metadata.version === m.metadata.version ? (
+        {currentVersion === m.metadata.version ? (
           <Link
             to={'/apps/' + m.metadata.id}
             className="inline-flex min-h-11 items-center justify-center rounded-shape-medium bg-primary px-5 text-label-large font-semibold text-on-primary"
           >
             Open
           </Link>
-        ) : (
-          <InstallApp candidate={candidate} />
-        )}
+        ) : null}
+        <InstallApp candidate={candidate} />
       </div>
     </section>
   )
