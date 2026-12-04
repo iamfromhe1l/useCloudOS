@@ -56,22 +56,46 @@ func (o OCI) request(ctx context.Context, method, path string, body any) (*http.
 	}
 	return response, nil
 }
-func (o OCI) version(ctx context.Context) (string, error) {
+
+// versionAndPlatform performs a single read-only GET /version and returns the
+// validated API version plus the optional Engine platform. A missing or
+// unusable Engine Os/Arch yields a zero platform without failing the API
+// version lookup.
+func (o OCI) versionAndPlatform(ctx context.Context) (string, ociImagePlatform, error) {
+	var platform ociImagePlatform
 	r, err := o.request(ctx, "GET", "/version", nil)
 	if err != nil {
-		return "", err
+		return "", platform, err
 	}
 	defer r.Body.Close()
+	if r.StatusCode != http.StatusOK {
+		return "", platform, engineError{r.StatusCode}
+	}
+	data, err := io.ReadAll(io.LimitReader(r.Body, ociEnginePlatformMaxBytes+1))
+	if err != nil {
+		return "", platform, errors.New("failed to read engine version data")
+	}
+	if len(data) > ociEnginePlatformMaxBytes {
+		return "", platform, errors.New("engine version data too large")
+	}
 	var version struct {
 		APIVersion string `json:"ApiVersion"`
 	}
-	if err = json.NewDecoder(io.LimitReader(r.Body, 65536)).Decode(&version); err != nil {
-		return "", err
+	if err = json.Unmarshal(data, &version); err != nil {
+		return "", platform, err
 	}
 	if !regexp.MustCompile(`^1\.[0-9]+$`).MatchString(version.APIVersion) {
-		return "", errors.New("invalid OCI API version")
+		return "", platform, errors.New("invalid OCI API version")
 	}
-	return "/v" + version.APIVersion, nil
+	if p, platformErr := readOCIEnginePlatform(bytes.NewReader(data)); platformErr == nil {
+		platform = p
+	}
+	return "/v" + version.APIVersion, platform, nil
+}
+
+func (o OCI) version(ctx context.Context) (string, error) {
+	version, _, err := o.versionAndPlatform(ctx)
+	return version, err
 }
 
 type containerState struct {
