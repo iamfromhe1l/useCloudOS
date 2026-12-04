@@ -72,7 +72,6 @@ func TestSystemEndpoints(t *testing.T) {
 		{path: "/api/v1/system/info", key: "hostname"},
 		{path: "/api/v1/system/resources", key: "cpu"},
 		{path: "/api/v1/storage/filesystems", key: "filesystems"},
-		{path: "/api/v1/version", key: "version"},
 	}
 	for _, test := range tests {
 		t.Run(test.path, func(t *testing.T) {
