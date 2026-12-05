@@ -130,7 +130,7 @@ jobs:
           FIXTURE
           bash -n payload/fixture.sh
           sudo apt-get -o Acquire::Retries=2 update
-          sudo apt-get -o Acquire::Retries=2 install -y --no-install-recommends qemu-system-arm qemu-efi-aarch64 qemu-utils cloud-image-utils genisoimage
+          sudo apt-get -o Acquire::Retries=2 install -y --no-install-recommends qemu-system-arm qemu-efi-aarch64 qemu-utils cloud-image-utils genisoimage ipxe-qemu
           test -r /usr/share/AAVMF/AAVMF_CODE.fd
           cp /usr/share/AAVMF/AAVMF_VARS.fd vars.fd
 
