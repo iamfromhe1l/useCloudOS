@@ -1,0 +1,65 @@
+name: System Updates native ARM64 package smoke
+on:
+  push:
+    branches: ['test/oci-debian-runner']
+    paths: ['.github/workflows/system-arm64-package-smoke.yml']
+permissions: {}
+concurrency:
+  group: system-arm64-package-smoke
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 12
+    steps:
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: '1.27.0'
+          cache: false
+      - name: Build native ARM64 ELF and inspect disposable Debian archive
+        env:
+          GOTOOLCHAIN: local
+          GOWORK: off
+          LC_ALL: C
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          umask 077
+          test "$(uname -m)" = aarch64
+          test "$(dpkg --print-architecture)" = arm64
+          test "$(go env GOHOSTARCH)" = arm64
+          work="$(mktemp -d)"
+          cd "$work"
+          trap 'cd /; rm -rf -- "$work"' EXIT
+          exact=90982190a1989fd77ad2b6b4c9d3ef68b5f271ae
+          git init -q source
+          git -C source fetch -q --no-tags --depth=1 https://github.com/iamfromhe1l/useCloudOS.git "$exact"
+          test "$(git -C source rev-parse FETCH_HEAD)" = "$exact"
+          git -C source checkout -q --detach "$exact"
+          for test_file in source/scripts/core-build-check-test.py source/scripts/core-deb-layout-check-test.py source/scripts/core-deb-stage-test.py; do
+            python3 "$test_file"
+          done
+          version=0.0.0~architecturefixture.1
+          (
+            cd source/core/backend
+            export CGO_ENABLED=0 GOOS=linux GOARCH=arm64
+            go build -mod=readonly -trimpath -ldflags "-X usecloudos/backend/internal/buildinfo.Version=$version -X usecloudos/backend/internal/buildinfo.Commit=$exact" -o "$work/cloud-core" ./cmd/cloud-core
+          )
+          readelf -h "$work/cloud-core" > elf-header
+          grep -Eq 'Machine:[[:space:]]+AArch64' elf-header
+          python3 source/scripts/core-deb-stage.py --binary "$work/cloud-core" --version "$version" \
+            --architecture arm64 --output "$work/staged" --fixture-service --fixture-build-commit "$exact"
+          deb="$work/staged/usecloudos-core-systemd-fixture_${version}_arm64.deb"
+          test "$(dpkg-deb --field "$deb" Architecture)" = arm64
+          test "$(dpkg-deb --field "$deb" Version)" = "$version"
+          dpkg-deb --extract "$deb" "$work/inspect"
+          cmp "$work/cloud-core" "$work/inspect/usr/lib/usecloudos-core-fixture/cloud-core"
+          jq -e --arg v "$version" --arg s "$exact" '.version==$v and .commit==$s' "$work/inspect/usr/lib/usecloudos-core-fixture/package-build.json" >/dev/null
+          if python3 source/scripts/core-deb-stage.py --binary "$work/cloud-core" --version "$version" \
+            --architecture amd64 --output "$work/mismatch" >wrong-arch.log 2>&1; then
+            exit 1
+          fi
+          grep -Fq 'does not match declared --architecture amd64' wrong-arch.log
+          test ! -e "$work/mismatch"
+          printf 'USECLOUD_ARM64_OK source=%s native=ubuntu archive=arm64 payload=exact manifest=exact mismatched-amd64=rejected no-install-or-runtime\n' "$exact"
