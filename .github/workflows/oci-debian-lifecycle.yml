@@ -1,4 +1,4 @@
-name: OCI Debian bounded restart acceptance
+name: OCI Debian network grant acceptance
 on:
   push:
     branches: ['test/oci-debian-runner']

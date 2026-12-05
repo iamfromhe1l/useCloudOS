@@ -72,17 +72,28 @@ docker image rm "$registry:a" "$registry:b" >/dev/null
 stage=packages-sign
 "$bin/usecloud" app keygen publisher.key
 "$bin/usecloud" app public-key publisher.key | jq '.+{publisherId:"oci-fixture",name:"OCI fixture"}' > publisher.json
-for variant in a b; do
+for variant in a b paired partial; do
+    appid=oci-fixture
+    permissions='["storage.app-data"]'
     ver=1.0.0
     pin=$pin_a
     runtime_command='["/bin/busybox", "sleep", "86400"]'
     if [[ $variant == b ]]; then ver=1.1.0; pin=$pin_b; runtime_command='["/bin/fixture-init"]'; fi
+    case "$variant" in
+        paired|partial)
+            appid="oci-fixture-$variant"
+            pin=$pin_b
+            runtime_command='["/bin/fixture-init"]'
+            permissions='["network.lan"]'
+            if [[ $variant == paired ]]; then permissions='["network.lan","network.internet"]'; fi
+            ;;
+    esac
     mkdir "package-$variant"
     cat > "package-$variant/manifest.yaml" <<MANIFEST
 apiVersion: usecloud.io/v1
 kind: App
 metadata:
-  id: oci-fixture
+  id: $appid
   name: OCI Fixture
   version: $ver
   description: Disposable local acceptance fixture
@@ -100,7 +111,7 @@ navigation:
   dock: false
   icon: apps
   colorRole: primary
-permissions: ["storage.app-data"]
+permissions: $permissions
 MANIFEST
     "$bin/usecloud" app pack "package-$variant" "$variant.usecloud" >/dev/null
     "$bin/usecloud" app sign "$variant.usecloud" publisher.key oci-fixture 'OCI fixture'
@@ -184,6 +195,27 @@ expect 200 "$base/api/v1/apps"
 jq -e '[.applications[]? | select(.manifest.metadata.id=="oci-fixture")] | length==0' response >/dev/null
 if docker inspect "$name" >/dev/null 2>&1; then false; fi
 cmp expected.bin "$data/keep.bin"
+# These applications make no external requests. Only inspect the Engine configuration.
+stage=network-paired
+expect 201 -H 'Content-Type: application/octet-stream' --data-binary @paired.usecloud "$base/api/v1/apps/install?confirm=1"
+jq -e '.status=="running" and .trust=="verified" and (.grants|sort)==["network.internet","network.lan"]' response >/dev/null
+docker inspect usecloud-app-oci-fixture-paired | jq -e '
+    .[0] | .State.Running and .Config.Labels["io.usecloud.app"]=="oci-fixture-paired" and
+    .HostConfig.NetworkMode=="bridge" and .HostConfig.Privileged==false and
+    (.HostConfig.CapDrop|index("ALL")!=null) and ((.HostConfig.CapAdd//[])|length==0) and
+    any(.HostConfig.SecurityOpt[]; .=="no-new-privileges" or .=="no-new-privileges:true") and
+    ((.Mounts//[])|length==0)' >/dev/null
+expect 204 -X DELETE "$base/api/v1/apps/oci-fixture-paired?confirm=1"
+report 'USECLOUD_OCI_CHECK paired-network-bridge=ok'
+stage=network-partial
+expect 201 -H 'Content-Type: application/octet-stream' --data-binary @partial.usecloud "$base/api/v1/apps/install?confirm=1"
+jq -e '.status=="failed" and .trust=="verified" and .grants==["network.lan"]' response >/dev/null
+containers=$(docker container ls --all --filter 'name=^/usecloud-app-oci-fixture-partial$' --format '{{.Names}}')
+[[ -z $containers ]]
+expect 204 -X DELETE "$base/api/v1/apps/oci-fixture-partial?confirm=1"
+expect 200 "$base/api/v1/apps"
+jq -e '[.applications[]? | select(.manifest.metadata.id=="oci-fixture-paired" or .manifest.metadata.id=="oci-fixture-partial")] | length==0' response >/dev/null
+report 'USECLOUD_OCI_CHECK partial-network-no-container=ok'
 report "USECLOUD_OCI_OK Debian $VERSION_ID Docker $(docker version --format '{{.Server.Version}}') A=$pin_a B=$pin_b data=$(sha256sum expected.bin | cut -d' ' -f1)"
 rm -- session
 sync
