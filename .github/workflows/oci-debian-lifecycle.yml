@@ -1,4 +1,4 @@
-name: OCI Debian Core lifecycle
+name: OCI Debian slow-stop observation
 on:
   push:
     branches: ['test/oci-debian-runner']

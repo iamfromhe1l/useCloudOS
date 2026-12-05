@@ -75,7 +75,8 @@ stage=packages-sign
 for variant in a b; do
     ver=1.0.0
     pin=$pin_a
-    if [[ $variant == b ]]; then ver=1.1.0; pin=$pin_b; fi
+    runtime_command='["/bin/busybox", "sleep", "86400"]'
+    if [[ $variant == b ]]; then ver=1.1.0; pin=$pin_b; runtime_command='["/bin/fixture-init"]'; fi
     mkdir "package-$variant"
     cat > "package-$variant/manifest.yaml" <<MANIFEST
 apiVersion: usecloud.io/v1
@@ -93,7 +94,7 @@ runtime:
   type: container
   image: $pin
   internalPort: 8080
-  command: ["/bin/fixture-init"]
+  command: $runtime_command
 navigation:
   desktop: false
   dock: false
@@ -153,7 +154,21 @@ docker exec -i "$name" /bin/busybox sh -c '/bin/busybox cat > /data/keep.bin' < 
 cmp expected.bin "$data/keep.bin"
 report "USECLOUD_OCI_CHECK signed-install-default-policy-data=ok"
 stage=restart
-expect 204 -X POST "$base/api/v1/apps/oci-fixture/restart"
+report "USECLOUD_OCI_CHECK restart-before $(docker inspect --format 'running={{.State.Running}} started={{.State.StartedAt}}' "$name")"
+restart_result=0
+expect 204 -X POST "$base/api/v1/apps/oci-fixture/restart" || restart_result=$?
+for delay in 0 3; do
+    sleep "$delay"
+    runtime_state=$(docker inspect --format 'running={{.State.Running}} exit={{.State.ExitCode}} started={{.State.StartedAt}} finished={{.State.FinishedAt}}' "$name" 2>/dev/null) || runtime_state=unavailable
+    api_code=$(api -o state-response -w '%{http_code}' "$base/api/v1/apps") || api_code=unavailable
+    registry_state=unavailable
+    if [[ $api_code == 200 ]]; then
+        registry_state=$(jq -er '.applications[] | select(.manifest.metadata.id=="oci-fixture") | .status' state-response) || registry_state=unavailable
+        case "$registry_state" in running|stopped|failed|installed|unavailable) ;; *) registry_state=unexpected;; esac
+    fi
+    report "USECLOUD_OCI_CHECK restart-after delay=${delay}s $runtime_state registry=$registry_state http=$api_code"
+done
+test "$restart_result" -eq 0
 container "$pin_a" 1.0.0 a
 docker exec "$name" /bin/busybox cat /data/keep.bin | cmp expected.bin -
 stage=update
