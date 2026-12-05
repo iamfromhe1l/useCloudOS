@@ -69,7 +69,8 @@ publish() {
 apt_fixture() {
     local version=$1
     apt-get "${source_opts[@]}" -o APT::Update::Error-Mode=any update > apt.log 2>&1
-    apt-get "${source_opts[@]}" -y --no-install-recommends install "$pkg=$version" >> apt.log 2>&1
+    shift
+    apt-get "${source_opts[@]}" -y --no-install-recommends "$@" install "$pkg=$version" >> apt.log 2>&1
     [[ $(dpkg-query -W -f '${Version}' "$pkg") == "$version" ]]
     jq -e --arg v "$version" --arg s "$exact" '.version==$v and .commit==$s' /usr/lib/usecloudos-core-fixture/package-build.json >/dev/null
 }
@@ -115,11 +116,41 @@ pid_b=$(main_pid)
 [[ $pid_b =~ ^[1-9][0-9]*$ && $pid_b != "$pid_a" ]]
 snapshot > state-b
 cmp state-a state-b
+report 'USECLOUD_APT_CHECK signed-upgrade-restart-b=ok state=unchanged'
+
+# This is a package-only downgrade of same-source, same-schema fixtures.
+stage=apt-downgrade-a
+publish "$PWD/a.deb"
+apt-get "${source_opts[@]}" -o APT::Update::Error-Mode=any update > apt.log 2>&1
+if LC_ALL=C apt-get "${source_opts[@]}" -y --no-install-recommends install "$pkg=$v_a" >> apt.log 2>&1; then
+    false
+fi
+grep -Fq 'Packages were downgraded and -y was used without --allow-downgrades.' apt.log
+[[ $(dpkg-query -W -f '${Version}' "$pkg") == "$v_b" ]]
+[[ $(main_pid) == "$pid_b" ]]
+verify_running "$v_b"
+
+apt_fixture "$v_a" --allow-downgrades
+[[ $(main_pid) == "$pid_b" ]]
+verify_running "$v_b"
+if verify_running "$v_a"; then false; fi
+snapshot > state-downgrade-before-restart
+cmp state-a state-downgrade-before-restart
+report 'USECLOUD_APT_CHECK default-downgrade-refused=ok signed-opt-in-downgrade-a=ok runtime-b-unchanged=ok'
+stage=restart-a
+systemctl daemon-reload
+systemctl restart "$unit"
+wait_running "$v_a"
+pid_final=$(main_pid)
+[[ $pid_final =~ ^[1-9][0-9]*$ && $pid_final != "$pid_b" && $pid_final != "$pid_a" ]]
+snapshot > state-final
+cmp state-a state-final
+report 'USECLOUD_APT_CHECK downgrade-restart-a=ok state=unchanged'
 systemctl stop "$unit"
 stage=evidence
 apt_version=$(apt-get --version | awk 'NR==1 {v=$2} END {print v}')
 [[ $apt_version =~ ^[0-9][0-9.]+$ ]]
-digest=$(sha256sum state-b)
+digest=$(sha256sum state-final)
 digest=${digest%% *}
 [[ $digest =~ ^[0-9a-f]{64}$ ]]
 report "USECLOUD_APT_OK Debian $VERSION_ID APT $apt_version source=$exact state=$digest"

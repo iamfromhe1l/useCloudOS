@@ -17,7 +17,7 @@ jobs:
         with:
           go-version: '1.27.0'
           cache: false
-      - name: Check Core A-to-B through a local signed APT source
+      - name: Check signed fixture upgrade and same-schema package downgrade
         env:
           GOTOOLCHAIN: local
           GOWORK: off
@@ -31,7 +31,7 @@ jobs:
           git init -q source
           git -C source fetch -q --depth=1 https://github.com/iamfromhe1l/useCloudOS.git "$GITHUB_SHA"
           test "$(git -C source rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
-          exact=d04f64a4dc0d991a9e945441c48fd79e952f62cb
+          exact=1a052d8610c9aadce884968d10672d04350019f7
           git -C source fetch -q --depth=1 https://github.com/iamfromhe1l/useCloudOS.git "$exact"
           test "$(git -C source rev-parse FETCH_HEAD)" = "$exact"
           git -C source checkout -q --detach "$exact"
@@ -90,7 +90,7 @@ jobs:
             -drive file=payload.iso,media=cdrom,format=raw,readonly=on \
             -nic user,model=virtio-net-pci || result=$?
           grep -aE 'USECLOUD_APT_(START|OK|FAILED|CHECK)' serial.log || true
-          if [ "$result" -ne 0 ] || grep -aq '^USECLOUD_APT_FAILED ' serial.log || ! grep -aq '^USECLOUD_APT_OK Debian 13 APT ' serial.log; then
+          if [ "$result" -ne 0 ] || grep -aq '^USECLOUD_APT_FAILED ' serial.log || ! grep -aq '^USECLOUD_APT_CHECK downgrade-restart-a=ok state=unchanged$' serial.log || ! grep -aq '^USECLOUD_APT_OK Debian 13 APT ' serial.log; then
             tail -n 45 serial.log || true
             exit 1
           fi
