@@ -46,7 +46,13 @@ The [exact GitHub Actions run](https://github.com/iamfromhe1l/useCloudOS/actions
 - Default uninstall returned 204 (1 s), removed the container and registry entry, and left the original app-owned file byte-identical.
 - Engine inspection verified no network in the default configuration, dropped capabilities, no-new-privileges, no privileged mode or socket mount, and a single app-owned bind at `/data`.
 
-This was a graceful synthetic container test through the actual Core HTTP API, not a browser Store test or acceptance for arbitrary images. Paired/partial network grants and cached platform mismatch are covered by synthetic tests only in this evidence. A [separate unresponsive-fixture run](https://github.com/iamfromhe1l/useCloudOS/actions/runs/47438815629) lost the HTTP response at restart (curl 52). Its cause and post-request state were not verified, so it remains a separate resilience check. No real-registry interoperability, rollback or destructive data ownership scenario is implied by these results.
+This was a graceful synthetic container test through the actual Core HTTP API, not a browser Store test or acceptance for arbitrary images. This specific run covered only the default network state; the separate grant-policy test is recorded below. A [separate unresponsive-fixture run](https://github.com/iamfromhe1l/useCloudOS/actions/runs/47438815629) lost the HTTP response at restart (curl 52). Its cause and post-request state were not verified, so it remains a separate resilience check. No real-registry interoperability, rollback or destructive data ownership scenario is implied by these results.
+
+### Executed: slow restart and network grant policy
+
+The [Debian network grant run](https://github.com/iamfromhe1l/useCloudOS/actions/runs/47464806549) built Core from `d58a5e470f568c2b6578cc71e3eaf2f1af178036` and repeated the signed lifecycle with a slow-stop A fixture. Restart returned HTTP 204 in 14 s and readback showed a new container start timestamp, with the application running both immediately and after 3 s. The update and default uninstall succeeded and left the synthetic file byte-identical. The restart-only 45 s write deadline is covered by targeted Go tests; the live elapsed time was below the former 15 s server default, so this run does not demonstrate recovery past that threshold.
+
+The same job used two other signed fixture IDs to verify default grant handling at the real Docker Engine. Core started the paired LAN+Internet fixture in `bridge` mode, with no mounts, added capabilities or privileged runtime settings. Core registered the LAN-only fixture with a failed application status and no container was created. Both synthetic registry entries were removed after the checks. The apps did not send traffic; this verifies configured policy, not reachability, firewall rules or registry authentication. Real-engine cached platform mismatch was not covered in these runs.
 
 ## Consequences
 
