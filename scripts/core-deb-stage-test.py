@@ -116,6 +116,37 @@ class CoreDebStageTest(unittest.TestCase):
         self.assertNotEqual(proc.returncode, 0)
         self.assert_no_output_created(out)
 
+    def test_declared_architecture_mismatch_leaves_no_output(self):
+        for declared, machine in (("amd64", 183), ("arm64", 62)):
+            with self.subTest(declared=declared):
+                data = bytearray(make_elf64())
+                struct.pack_into("<H", data, 18, machine)
+                binary = self.write_binary(bytes(data), name=f"{declared}-wrong")
+                output = self.path(f"{declared}-out")
+                proc = self.run_cli(binary, VERSION, output, "--architecture", declared)
+                self.assertNotEqual(proc.returncode, 0)
+                self.assertIn(f"does not match declared --architecture {declared}", proc.stderr)
+                self.assert_no_output_created(output)
+
+    @unittest.skipUnless(DPKG_DEB, "dpkg-deb not available")
+    def test_arm64_package_filename_and_control_match_elf(self):
+        data = bytearray(make_elf64())
+        struct.pack_into("<H", data, 18, 183)
+        binary = self.write_binary(bytes(data), name="name-does-not-determine-architecture")
+        for pkg, args in (
+            (PKG_NAME, ()),
+            ("usecloudos-core-systemd-fixture", ("--fixture-service",)),
+        ):
+            with self.subTest(package=pkg):
+                output = self.path(pkg)
+                proc = self.run_cli(binary, VERSION, output, "--architecture", "arm64", *args)
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                filename = f"{pkg}_{VERSION}_arm64.deb"
+                self.assertEqual(os.listdir(output), [filename])
+                archive = os.path.join(output, filename)
+                self.assertEqual(self.deb_field(archive, "Architecture"), "arm64")
+                self.assertEqual(self.deb_field(archive, "Package"), pkg)
+
     def test_non_elf_fails(self):
         binary = self.write_binary(b"not an elf at all\x00\x01")
         out = self.path("out")

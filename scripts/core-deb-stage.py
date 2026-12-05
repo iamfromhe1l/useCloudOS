@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline staging utility for Debian 13 amd64 cloud-core inspection .deb.
+"""Offline staging utility for Debian 13 amd64/arm64 cloud-core inspection .deb.
 
 Inspection-only first slice: validates a prebuilt cloud-core binary and
 stages a minimal package containing /usr/bin/cloud-core plus a control file.
@@ -23,6 +23,7 @@ FIXTURE_PACKAGE = "usecloudos-core-systemd-fixture"
 FIXTURE_BINARY = "usr/lib/usecloudos-core-fixture/cloud-core"
 FIXTURE_METADATA = "usr/lib/usecloudos-core-fixture/package-build.json"
 FIXTURE_UNIT = "usr/lib/systemd/system/usecloudos-core-fixture.service"
+ARCHITECTURES = {"amd64": 62, "arm64": 183}
 FIXTURE_UNIT_CONTENT = """\
 [Unit]
 Description=Disposable useCloudOS Core package fixture
@@ -51,7 +52,7 @@ COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
 CONTROL_TEMPLATE = """\
 Package: {package}
 Version: {version}
-Architecture: amd64
+Architecture: {architecture}
 Maintainer: local staging <none>
 Description: {description}
  For disposable test environments only. Not a signed release artifact.
@@ -64,7 +65,7 @@ def fail(message):
     sys.exit(1)
 
 
-def validated_header(source):
+def validated_header(source, architecture):
     mode = os.fstat(source.fileno()).st_mode
     if not stat.S_ISREG(mode) or not mode & 0o111:
         fail("binary must be a regular executable file")
@@ -72,8 +73,11 @@ def validated_header(source):
     if len(header) != 64 or header[:7] != b"\x7fELF\x02\x01\x01":
         fail("binary must be little-endian ELF64")
     kind, machine, version = struct.unpack_from("<HHI", header, 16)
-    if kind not in (2, 3) or machine != 62 or version != 1:
-        fail("binary must be amd64 ELF executable or PIE")
+    if kind not in (2, 3) or version != 1:
+        fail("binary must be an ELF64 executable or PIE")
+    if machine != ARCHITECTURES[architecture]:
+        fail("binary e_machine does not match declared --architecture %s"
+             % architecture)
     if struct.unpack_from("<H", header, 52)[0] != 64:
         fail("invalid ELF64 header size")
     return header
@@ -103,11 +107,15 @@ def validate_output(output):
 
 def main(argv):
     parser = argparse.ArgumentParser(
-        description="Stage a minimal inspection-only .deb for cloud-core (Debian 13 amd64)."
+        description="Stage a minimal inspection-only .deb for cloud-core (Debian 13 amd64/arm64)."
     )
     parser.add_argument("--binary", required=True, help="path to prebuilt cloud-core ELF binary")
     parser.add_argument("--version", required=True, help="Debian package version")
     parser.add_argument("--output", required=True, help="new output directory for the .deb")
+    parser.add_argument("--architecture", default="amd64",
+                        choices=["amd64", "arm64"],
+                        help="declared package architecture; must match the "
+                             "binary's ELF e_machine (default: amd64)")
     parser.add_argument("--fixture-service", action="store_true",
                         help="include a non-enabled unit for a disposable Debian guest")
     parser.add_argument("--fixture-build-commit",
@@ -134,15 +142,17 @@ def main(argv):
         # component symlink or block opening a FIFO.
         fd = os.open(args.binary, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
         with os.fdopen(fd, "rb") as source:
-            build(source, validated_header(source), args.version, output, dpkg_deb,
-                  args.fixture_service, args.fixture_build_commit)
+            build(source, validated_header(source, args.architecture), args.version,
+                  output, dpkg_deb, args.fixture_service, args.fixture_build_commit,
+                  args.architecture)
     except (OSError, subprocess.SubprocessError):
         fail("cannot stage package; check input and output permissions")
 
     return 0
 
 
-def build(source, header, version, output, dpkg_deb, fixture_service, build_commit):
+def build(source, header, version, output, dpkg_deb, fixture_service, build_commit,
+          architecture):
     package = FIXTURE_PACKAGE if fixture_service else PACKAGE_NAME
     description = ("disposable cloud-core systemd fixture" if fixture_service
                    else "disposable cloud-core staging artifact for local inspection only")
@@ -162,7 +172,8 @@ def build(source, header, version, output, dpkg_deb, fixture_service, build_comm
         control = os.path.join(control_dir, "control")
         with open(control, "x", encoding="utf-8") as file:
             file.write(CONTROL_TEMPLATE.format(package=package, version=version,
-                                               description=description))
+                                               description=description,
+                                               architecture=architecture))
         os.chmod(control, 0o644)
         if fixture_service:
             unit = os.path.join(tree, FIXTURE_UNIT)
@@ -190,7 +201,7 @@ def build(source, header, version, output, dpkg_deb, fixture_service, build_comm
             stderr=subprocess.DEVNULL,
             timeout=120,
         )
-        name = f"{package}_{version}_amd64.deb"
+        name = f"{package}_{version}_{architecture}.deb"
         os.mkdir(output, 0o700)
         try:
             os.link(archive, os.path.join(output, name))
