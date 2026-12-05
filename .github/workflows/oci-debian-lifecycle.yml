@@ -1,4 +1,4 @@
-name: OCI Debian slow-stop observation
+name: OCI Debian bounded restart acceptance
 on:
   push:
     branches: ['test/oci-debian-runner']
@@ -31,7 +31,7 @@ jobs:
           git init -q source
           git -C source fetch -q --depth=1 https://github.com/iamfromhe1l/useCloudOS.git "$GITHUB_SHA"
           test "$(git -C source rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
-          exact=529b3e1537b9e7f2aa76f03a05c39a5ec7f6d103
+          exact=d58a5e470f568c2b6578cc71e3eaf2f1af178036
           git -C source fetch -q --depth=1 https://github.com/iamfromhe1l/useCloudOS.git "$exact"
           test "$(git -C source rev-parse FETCH_HEAD)" = "$exact"
           git -C source checkout -q --detach "$exact"
