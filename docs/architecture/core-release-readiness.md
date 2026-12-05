@@ -62,6 +62,12 @@ The [Debian A→B→A fixture run](https://github.com/iamfromhe1l/useCloudOS/act
 
 This confirms an explicit package downgrade in a same-schema fixture, not rollback of migrations, recovery from interrupted packaging, or a supported downgrade procedure for existing installations.
 
+### ARM64 archive inspection
+
+A [native ARM64 runner](https://github.com/iamfromhe1l/useCloudOS/actions/runs/47539591649) built Core from `90982190a1989fd77ad2b6b4c9d3ef68b5f271ae` on Ubuntu. The staging tool produced a disposable Debian package whose arm64 filename and control metadata matched the AArch64 ELF. The extracted binary was byte-identical to the build, the build manifest matched the source, and declaring amd64 for that binary was rejected without creating an output directory. The default amd64 packaging path is unchanged.
+
+This confirms the build and archive layout only. It does not confirm installation, updates or service operation on Debian ARM64.
+
 ## Runtime acceptance
 
 - Verify the artifact, architecture and intended version before applying an
