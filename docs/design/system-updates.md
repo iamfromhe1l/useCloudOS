@@ -130,3 +130,5 @@ operator procedure. This was a local dpkg fixture with no schema transition,
 rollback, or signed APT upgrade. The earlier local APT trust check was a
 separate test. The [subsequent signed APT A→B run](../architecture/core-release-readiness.md#signed-ab-update-in-one-debian-guest)
 combined repository trust and installed/running build checks in one disposable guest.
+
+A [separate disposable Debian run](../architecture/core-release-readiness.md#explicit-downgrade-with-an-unchanged-schema) also verified an explicit A→B→A package downgrade with same-source builds and no schema changes. The running build changed only after an operator restarted Core. This is not a recovery procedure for incompatible migrations or existing installations.

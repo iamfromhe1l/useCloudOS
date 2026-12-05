@@ -56,6 +56,12 @@ The [reproducible Debian fixture run](https://github.com/iamfromhe1l/useCloudOS/
 
 This test used same-source fixture builds and a disposable signing key. It does not establish a public source, a schema-changing upgrade, rollback or crash recovery.
 
+### Explicit downgrade with an unchanged schema
+
+The [Debian A→B→A fixture run](https://github.com/iamfromhe1l/useCloudOS/actions/runs/47502022877) used two signed packages built from the same source, `1a052d8610c9aadce884968d10672d04350019f7`. Noninteractive APT refused the downgrade without explicit permission, leaving B installed and running. After the operator explicitly permitted the exact downgrade, A was installed while B kept running. Only a separate service restart started the exact A build. The synthetic PostgreSQL row, migration records and registry counts remained unchanged; the app registry was empty.
+
+This confirms an explicit package downgrade in a same-schema fixture, not rollback of migrations, recovery from interrupted packaging, or a supported downgrade procedure for existing installations.
+
 ## Runtime acceptance
 
 - Verify the artifact, architecture and intended version before applying an
