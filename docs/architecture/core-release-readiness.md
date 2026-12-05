@@ -68,6 +68,12 @@ A [native ARM64 runner](https://github.com/iamfromhe1l/useCloudOS/actions/runs/4
 
 This confirms the build and archive layout only. It does not confirm installation, updates or service operation on Debian ARM64.
 
+### Disposable Debian ARM64 runtime
+
+A [separate Debian 13 ARM64 guest](https://github.com/iamfromhe1l/useCloudOS/actions/runs/47548232563) running Linux `6.12.94+deb13-cloud-arm64` installed the same-source fixture with `dpkg` from local read-only media. The guest checked the fixture archive hash and package fields. Installation left the service inactive. An explicit start and restart both served the exact expected build, with a different process after restart. A synthetic PostgreSQL row, applied migrations and empty app registry counts were unchanged.
+
+This confirms installation and restart of a local disposable fixture on Debian ARM64. It does not confirm signed APT upgrades or downgrades on ARM64, installation on existing servers, hardware-specific operation, or public distribution.
+
 ## Runtime acceptance
 
 - Verify the artifact, architecture and intended version before applying an
