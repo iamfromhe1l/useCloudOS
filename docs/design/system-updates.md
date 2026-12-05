@@ -128,4 +128,5 @@ that the unit file on disk had changed before the restart. The warning does
 not alter the observed build comparison; it belongs in the follow-up
 operator procedure. This was a local dpkg fixture with no schema transition,
 rollback, or signed APT upgrade. The earlier local APT trust check was a
-separate test.
+separate test. The [subsequent signed APT A→B run](../architecture/core-release-readiness.md#signed-ab-update-in-one-debian-guest)
+combined repository trust and installed/running build checks in one disposable guest.

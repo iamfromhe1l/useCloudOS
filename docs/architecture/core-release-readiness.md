@@ -50,6 +50,12 @@ and rotation, verified repository snapshots, and recovery instructions for
 incompatible migrations. Until those are implemented, the UI must not claim
 that updates are available from an authenticated production source.
 
+### Signed A→B update in one Debian guest
+
+The [reproducible Debian fixture run](https://github.com/iamfromhe1l/useCloudOS/actions/runs/47486530512) built Core from `d04f64a4dc0d991a9e945441c48fd79e952f62cb`. In an isolated Debian 13 amd64 guest using APT 3.0.4, one repository-scoped test key signed a local APT snapshot for each of the two Core package versions. The first signed install left the service inactive. After it started, the second signed install recorded B on disk while the original A process kept running. An explicit `daemon-reload` and restart started a new process running B; the loopback health and full build-identity checks passed. The PostgreSQL fixture row, applied migration records and registry counts matched before and after the upgrade. The app registry was empty.
+
+This test used same-source fixture builds and a disposable signing key. It does not establish a public source, a schema-changing upgrade, rollback or crash recovery.
+
 ## Runtime acceptance
 
 - Verify the artifact, architecture and intended version before applying an
