@@ -11,7 +11,7 @@ concurrency:
 jobs:
   debian-system:
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 25
+    timeout-minutes: 36
     steps:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0, same pin as project CI
         with:
@@ -78,6 +78,7 @@ jobs:
           apt-get -o Acquire::Retries=2 update > apt.log 2>&1
           apt-get -o Acquire::Retries=2 install -y --no-install-recommends postgresql apt-utils gnupg jq ca-certificates >> apt.log 2>&1
           systemctl start postgresql
+          report 'USECLOUD_APT_CHECK prerequisites=ready'
           stage=database
           dbpass=$(od -An -v -tx1 -N24 /dev/urandom | tr -d ' \n')
           test -n "$dbpass"
@@ -102,6 +103,7 @@ jobs:
           install -d -m 0700 /run/usecloud-apt/gnupg
           export GNUPGHOME=/run/usecloud-apt/gnupg
           signer=fixture-release@example.invalid
+          report 'USECLOUD_APT_CHECK synthetic-database=ready'
           gpg --batch --pinentry-mode loopback --passphrase '' --quick-generate-key "$signer" ed25519 sign 1d > signer.log 2>&1
           gpg --batch --export "$signer" > /var/lib/usecloud-apt-fixture/fixture-release.gpg
           test -s /var/lib/usecloud-apt-fixture/fixture-release.gpg
@@ -144,6 +146,7 @@ jobs:
           snapshot() {
               psqlq -c 'SELECT id, encode(bytes, '\''hex'\'') FROM apt_fixture ORDER BY id; SELECT name,applied_at FROM schema_migrations ORDER BY name; SELECT count(*) FROM installed_apps; SELECT count(*) FROM app_permissions;'
           }
+          report 'USECLOUD_APT_CHECK ephemeral-signing-key=ready'
           stage=apt-install-a
           publish "$PWD/a.deb"
           apt_fixture "$v_a"
@@ -247,13 +250,13 @@ jobs:
           printf 'instance-id: usecloud-system-arm-tcg-fixture\nlocal-hostname: usecloud-arm-probe\n' > meta-data
           cloud-localds seed.img user-data meta-data
           result=0
-          timeout 16m qemu-system-aarch64 -machine virt -accel tcg,thread=multi -cpu max -smp 2 \
+          timeout 28m qemu-system-aarch64 -machine virt -accel tcg,thread=multi -cpu max -smp 2 \
             -m 4096 -display none -monitor none -serial file:serial.log -no-reboot \
             -drive if=pflash,format=raw,unit=0,readonly=on,file=/usr/share/AAVMF/AAVMF_CODE.fd \
             -drive if=pflash,format=raw,unit=1,file=vars.fd \
             -drive "file=$image,format=qcow2,if=virtio" -drive file=seed.img,format=raw,if=virtio,readonly=on \
             -drive file=payload.iso,format=raw,if=virtio,readonly=on \
-            -device virtio-serial-pci -chardev file,id=proof,path=proof.log \
+            -device virtio-rng-pci -device virtio-serial-pci -chardev file,id=proof,path=proof.log \
             -device virtserialport,chardev=proof,name=org.usecloudos.proof \
             -nic user,model=virtio-net-pci || result=$?
           if [ -f proof.log ]; then tr -d '\r' < proof.log > proof.txt; else : > proof.txt; fi
