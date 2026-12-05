@@ -52,7 +52,13 @@ This was a graceful synthetic container test through the actual Core HTTP API, n
 
 The [Debian network grant run](https://github.com/iamfromhe1l/useCloudOS/actions/runs/47464806549) built Core from `d58a5e470f568c2b6578cc71e3eaf2f1af178036` and repeated the signed lifecycle with a slow-stop A fixture. Restart returned HTTP 204 in 14 s and readback showed a new container start timestamp, with the application running both immediately and after 3 s. The update and default uninstall succeeded and left the synthetic file byte-identical. The restart-only 45 s write deadline is covered by targeted Go tests; the live elapsed time was below the former 15 s server default, so this run does not demonstrate recovery past that threshold.
 
-The same job used two other signed fixture IDs to verify default grant handling at the real Docker Engine. Core started the paired LAN+Internet fixture in `bridge` mode, with no mounts, added capabilities or privileged runtime settings. Core registered the LAN-only fixture with a failed application status and no container was created. Both synthetic registry entries were removed after the checks. The apps did not send traffic; this verifies configured policy, not reachability, firewall rules or registry authentication. Real-engine cached platform mismatch was not covered in these runs.
+The same job used two other signed fixture IDs to verify default grant handling at the real Docker Engine. Core started the paired LAN+Internet fixture in `bridge` mode, with no mounts, added capabilities or privileged runtime settings. Core registered the LAN-only fixture with a failed application status and no container was created. Both synthetic registry entries were removed after the checks. The apps did not send traffic; this verifies configured policy, not reachability, firewall rules or registry authentication. The additional cached platform case is recorded below.
+
+### Executed: cached platform mismatch
+
+The [cached architecture run](https://github.com/iamfromhe1l/useCloudOS/actions/runs/47470809324) rebuilt exact Core `d58a5e470f568c2b6578cc71e3eaf2f1af178036` on a disposable Debian 13 amd64 Engine. The test cached a local digest-pinned Linux ARM64 image containing only a text marker, then submitted a signed fixture through the authenticated install API. Core registered the attempted install with a failed status and logged the explicit architecture mismatch. Docker inventory contained no container for that fixture. The test removed the synthetic registration and no fixture image code was executed for this case.
+
+This verifies a known incompatible, already-cached single-platform image. It does not test multi-platform distribution manifests, remote or uncached platform selection, or a dedicated user-facing status. The previous lifecycle and network-grant checks also passed in this run.
 
 ## Consequences
 
