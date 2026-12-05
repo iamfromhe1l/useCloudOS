@@ -116,6 +116,12 @@ pid_b=$(main_pid)
 snapshot > state-b
 cmp state-a state-b
 systemctl stop "$unit"
-report "USECLOUD_APT_OK Debian $VERSION_ID APT $(apt-get --version | head -n 1 | awk '{print $2}') source=$exact state=$(sha256sum state-b | cut -d' ' -f1)"
+stage=evidence
+apt_version=$(apt-get --version | awk 'NR==1 {v=$2} END {print v}')
+[[ $apt_version =~ ^[0-9][0-9.]+$ ]]
+digest=$(sha256sum state-b)
+digest=${digest%% *}
+[[ $digest =~ ^[0-9a-f]{64}$ ]]
+report "USECLOUD_APT_OK Debian $VERSION_ID APT $apt_version source=$exact state=$digest"
 sync
 systemctl --no-block poweroff

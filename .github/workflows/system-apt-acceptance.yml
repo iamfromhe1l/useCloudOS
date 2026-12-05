@@ -90,7 +90,7 @@ jobs:
             -drive file=payload.iso,media=cdrom,format=raw,readonly=on \
             -nic user,model=virtio-net-pci || result=$?
           grep -aE 'USECLOUD_APT_(START|OK|FAILED|CHECK)' serial.log || true
-          if [ "$result" -ne 0 ] || ! grep -aq '^USECLOUD_APT_OK Debian 13 APT ' serial.log; then
+          if [ "$result" -ne 0 ] || grep -aq '^USECLOUD_APT_FAILED ' serial.log || ! grep -aq '^USECLOUD_APT_OK Debian 13 APT ' serial.log; then
             tail -n 45 serial.log || true
             exit 1
           fi
