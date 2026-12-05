@@ -19,11 +19,13 @@ export function BackupTrialRestore({
   snapshot,
   folder,
   attempt,
+  disabled,
 }: {
   planId: string
   snapshot: string
   folder: boolean
   attempt?: TrialAttempt
+  disabled: boolean
 }) {
   const controller = useRef<AbortController>(null)
   const [running, setRunning] = useState(false)
@@ -32,6 +34,7 @@ export function BackupTrialRestore({
   useEffect(() => () => controller.current?.abort(), [])
 
   async function run() {
+    if (disabled || running) return
     const task = new AbortController()
     controller.current = task
     setRunning(true)
@@ -52,7 +55,7 @@ export function BackupTrialRestore({
       <Button
         className="w-fit rounded-xl"
         tone="neutral"
-        disabled={running}
+        disabled={disabled || running}
         onClick={() => void run()}
       >
         Run trial restore

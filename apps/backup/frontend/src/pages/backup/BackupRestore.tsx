@@ -8,7 +8,7 @@ export function BackupRestore({
   planId,
   state,
   snapshots,
-  running,
+  repositoryBlockedReason,
   selected,
   setSelected,
   surface,
@@ -16,7 +16,7 @@ export function BackupRestore({
   planId: string
   state: BackupState
   snapshots: Job[]
-  running: boolean
+  repositoryBlockedReason: string
   selected: string
   setSelected: (value: string) => void
   surface: string
@@ -44,25 +44,28 @@ export function BackupRestore({
       )}
       {selected && (
         <div className="grid gap-3">
-          <p>
-            Download a copy of <strong className="break-all">{state.source}</strong> from the
-            selected date. The source stays in place.
-          </p>
-          {state.sourceKind === 'directory' && !running && (
-            <SnapshotBrowser key={selected} planId={planId} snapshot={selected} />
-          )}
-          {!running && (
-            <BackupTrialRestore
-              key={selected}
-              planId={planId}
-              snapshot={selected}
-              folder={state.sourceKind === 'directory'}
-              attempt={state.trials?.find((trial) => trial.snapshot === selected)}
-            />
-          )}
-          {running ? (
-            <p>Wait for the current operation to finish.</p>
+          {repositoryBlockedReason ? (
+            <p role="status">{repositoryBlockedReason}</p>
           ) : (
+            <>
+              <p>
+                Download a copy of <strong className="break-all">{state.source}</strong> from the
+                selected date. The source stays in place.
+              </p>
+              {state.sourceKind === 'directory' && (
+                <SnapshotBrowser key={selected} planId={planId} snapshot={selected} />
+              )}
+            </>
+          )}
+          <BackupTrialRestore
+            key={selected}
+            planId={planId}
+            snapshot={selected}
+            folder={state.sourceKind === 'directory'}
+            attempt={state.trials?.find((trial) => trial.snapshot === selected)}
+            disabled={Boolean(repositoryBlockedReason)}
+          />
+          {!repositoryBlockedReason && (
             <a
               className="w-fit rounded-xl bg-[var(--uc-primary)] px-4 py-2 text-[var(--uc-on-primary)]"
               href={'/api/apps/backup/' + planRoute('restore', planId, { snapshot: selected })}

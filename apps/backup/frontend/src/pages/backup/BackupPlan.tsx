@@ -1,5 +1,5 @@
 import { Button, Skeleton } from '@usecloud/ui'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { type BackupState, planRoute, request } from '@/shared/api'
 
@@ -22,50 +22,85 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
   const [selected, setSelected] = useState('')
   const [tab, setTab] = useState('Overview')
 
-  useEffect(() => {
-    let disposed = false
-    let timer: number
-    async function poll() {
+  const scope = useRef<AbortController | null>(null)
+  const nextRead = useRef(0)
+  const appliedRead = useRef(0)
+
+  const readPlan = useCallback(
+    async (signal: AbortSignal) => {
+      const read = ++nextRead.current
+      const canApply = () => !signal.aborted && read > appliedRead.current
       try {
-        const next = await request<BackupState>(planRoute('state', planId))
-        if (!disposed) {
+        const next = await request<BackupState>(planRoute('state', planId), undefined, signal)
+        if (canApply()) {
+          appliedRead.current = read
           setState(next)
           setLoadError('')
         }
+        return true
       } catch (failure) {
-        if (!disposed) setLoadError((failure as Error).message)
+        if (!canApply()) return false
+        appliedRead.current = read
+        setLoadError((failure as Error).message || 'Backup state is unavailable.')
+        return false
       }
-      if (!disposed) timer = window.setTimeout(poll, 1500)
+    },
+    [planId],
+  )
+
+  useEffect(() => {
+    const controller = new AbortController()
+    scope.current = controller
+    let timer: number
+    async function poll() {
+      await readPlan(controller.signal)
+      if (!controller.signal.aborted) timer = window.setTimeout(poll, 1500)
     }
     void poll()
     return () => {
-      disposed = true
+      controller.abort()
       window.clearTimeout(timer)
     }
-  }, [planId])
+  }, [readPlan])
 
   async function act(
     route: string,
     body: Record<string, string | number | boolean> = {},
     parameters = {},
   ) {
+    const signal = scope.current?.signal
+    if (!signal || signal.aborted) return false
     setPending(route)
     setError('')
     try {
       await request(planRoute(route, planId, parameters), body)
-      setState(await request<BackupState>(planRoute('state', planId)))
+      if (signal.aborted) return false
+      const refreshed = await readPlan(signal)
+      if (signal.aborted) return false
       if (route === 'plan' && 'name' in body) await reloadPlans()
-      return true
+      return refreshed
     } catch (failure) {
-      setError((failure as Error).message)
+      if (!signal.aborted) setError((failure as Error).message)
       return false
     } finally {
-      setPending('')
+      if (!signal.aborted) setPending('')
     }
   }
 
   const jobs = state?.jobs ?? []
-  const running = jobs[0]?.status === 'running'
+  const latestJob = jobs[0]
+  const scheduledBackupFailed =
+    latestJob?.kind === 'backup' && latestJob.scheduled && latestJob.status === 'failed'
+  const operationStatus = state?.latestOperation?.status ?? latestJob?.status
+  const running = !loadError && operationStatus === 'running'
+  let repositoryBlockedReason = ''
+  if (loadError || operationStatus === 'unknown') {
+    repositoryBlockedReason = 'Wait for Backup to confirm the repository is available.'
+  } else if (running) {
+    repositoryBlockedReason = 'Wait for the current operation to finish.'
+  } else if (pending) {
+    repositoryBlockedReason = 'Wait for the current request to finish.'
+  }
   const snapshots = jobs.filter((job) => job.snapshot && job.status === 'succeeded')
   const check = jobs.find((job) => job.kind === 'check')
   const last = snapshots[0]
@@ -83,11 +118,12 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
           {error}
         </p>
       )}
-      {(jobs[0]?.status === 'failed' || jobs[0]?.status === 'skipped') &&
-        jobs[0].error &&
+      {!scheduledBackupFailed &&
+        (latestJob?.status === 'failed' || latestJob?.status === 'skipped') &&
+        latestJob.error &&
         tab !== 'Activity' && (
           <p role="alert" className="text-error first-letter:uppercase">
-            {jobs[0].error}
+            {latestJob.error}
           </p>
         )}
       {state?.scheduleError && (
@@ -155,7 +191,7 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
                 <Button
                   tone="primary"
                   className="rounded-xl"
-                  disabled={running || Boolean(pending)}
+                  disabled={Boolean(repositoryBlockedReason)}
                   onClick={() => void act('backup')}
                 >
                   Back up now
@@ -168,13 +204,24 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
               planId={planId}
               state={state}
               snapshots={snapshots}
-              running={running}
+              repositoryBlockedReason={repositoryBlockedReason}
               selected={selected}
               setSelected={setSelected}
               surface={surface}
             />
           )}
-          {tab === 'Activity' && <BackupActivity jobs={jobs} className={surface} />}
+          {tab === 'Activity' && (
+            <BackupActivity
+              jobs={jobs}
+              stateUnavailable={Boolean(loadError)}
+              className={surface}
+              latestOperation={
+                loadError && state.latestOperation
+                  ? { kind: state.latestOperation.kind, status: 'unknown' }
+                  : state.latestOperation
+              }
+            />
+          )}
           {tab === 'Settings' && (
             <>
               <BackupScheduleSettings
@@ -188,7 +235,7 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
               <BackupRetentionSettings
                 keepLast={state.keepLast ?? 0}
                 points={state.retentionPreview ?? []}
-                revision={loadError ? undefined : state.retentionRevision}
+                revision={repositoryBlockedReason ? undefined : state.retentionRevision}
                 planId={planId}
                 pending={Boolean(pending)}
                 save={(keepLast) => act('plan', { keepLast }, { retention: '1' })}
@@ -199,7 +246,7 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
                 external={state.destination === 'media'}
                 hasSnapshot={Boolean(last)}
                 check={check}
-                disabled={!last || running || Boolean(pending) || Boolean(loadError)}
+                disabled={!last || Boolean(repositoryBlockedReason)}
                 runCheck={() => void act('check')}
               />
             </>
