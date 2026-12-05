@@ -3,7 +3,7 @@ set -Eeuo pipefail
 umask 077
 cd /run/usecloud-apt
 stage=boot
-report() { printf '%s\n' "$*" > /dev/ttyS0; }
+report() { printf '%s\n' "$*" > /dev/ttyS1; }
 fail() {
     report "USECLOUD_APT_FAILED stage=$stage status=$1 line=$2"
     case "$stage" in
