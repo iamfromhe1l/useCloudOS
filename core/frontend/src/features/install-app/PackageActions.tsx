@@ -1,6 +1,6 @@
 import { Dialog } from '@usecloud/ui/overlays'
 
-import { ErrorState, PillButton, Spinner } from '@/shared/ui'
+import { ErrorState, OperationProgress, PillButton } from '@/shared/ui'
 
 import type { describeUpdateFailure } from './update-outcome'
 
@@ -36,14 +36,16 @@ export function PackageActions({
   return (
     <>
       {busy && (
-        <p role="status" className="flex items-center gap-2 text-body-medium">
-          <Spinner />{' '}
-          {pending
-            ? updating
-              ? 'Updating application…'
-              : 'Installing application…'
-            : 'Checking the reviewed package…'}
-        </p>
+        <OperationProgress
+          className="text-body-medium"
+          label={
+            pending
+              ? updating
+                ? 'Updating application…'
+                : 'Installing application…'
+              : 'Checking the reviewed package…'
+          }
+        />
       )}
       {success && (
         <p role="status" className="text-body-medium">

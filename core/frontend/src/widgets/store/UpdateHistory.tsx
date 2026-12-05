@@ -1,5 +1,5 @@
 import { type UpdateResult, useUpdateHistory } from '@/entities/application'
-import { ErrorState, PillButton, SettingsSection, Skeleton } from '@/shared/ui'
+import { ErrorState, OperationHistoryRow, PillButton, SettingsSection, Skeleton } from '@/shared/ui'
 
 const labels: Record<UpdateResult, string> = {
   success: 'Updated',
@@ -27,15 +27,17 @@ export function UpdateHistory({ id, installed }: { id: string; installed: boolea
       ) : (
         <ol className="divide-y divide-outline-variant">
           {history.data.entries.map(({ occurredAt, result }, index) => (
-            <li
-              className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2 text-body-medium"
+            <OperationHistoryRow
+              className="gap-x-4 gap-y-1 py-2 text-body-medium"
               key={index}
+              trailing={
+                <time className="text-on-surface-variant" dateTime={occurredAt}>
+                  {new Date(occurredAt).toLocaleString()}
+                </time>
+              }
             >
-              <span>{labels[result]}</span>
-              <time className="text-on-surface-variant" dateTime={occurredAt}>
-                {new Date(occurredAt).toLocaleString()}
-              </time>
-            </li>
+              {labels[result]}
+            </OperationHistoryRow>
           ))}
         </ol>
       )}

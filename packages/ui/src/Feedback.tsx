@@ -38,3 +38,36 @@ export function Progress({ value, label }: { value: number; label: string }) {
     </div>
   )
 }
+
+export function OperationProgress({
+  label,
+  value,
+  detail,
+  className,
+}: {
+  label: string
+  value?: number
+  detail?: string
+  className?: string
+}) {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return (
+      <div className={cn('grid gap-2', className)}>
+        <p className="min-w-0 [overflow-wrap:anywhere]" role="status">
+          {label}
+        </p>
+        <Progress label={label} value={value} />
+        {detail && <p className="text-sm text-on-surface-variant">{detail}</p>}
+      </div>
+    )
+  }
+
+  return (
+    <div className={cn('flex items-center gap-2', className)} role="status">
+      <span aria-hidden="true" className="inline-flex shrink-0">
+        <Spinner />
+      </span>
+      <span className="min-w-0 [overflow-wrap:anywhere]">{label}</span>
+    </div>
+  )
+}

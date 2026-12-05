@@ -509,8 +509,12 @@ Store installation and retention preview were exercised on isolated Debian 13
 with systemd; an existing recovery point remained downloadable after the
 policy changed. That check did not qualify physical USB devices.
 
-Proceed with small, separately reviewed Backup V1 slices: scheduled failure
-notifications, clearer progress, and explicit, guarded retention enforcement.
+Proceed with small, separately reviewed Backup V1 slices for clearer progress
+and explicit, guarded retention enforcement. The earlier scheduled failure
+notification goal was replaced: the Backup backend persists failures in the
+existing per-plan history, and authorized users see them only in Backup
+Activity. This scope excludes separate delivery and Control Center entries.
+See [Background operations boundary](../architecture/background-operations-boundary.md).
 Treat destructive cleanup as separate from the current preview. Do not mix
 these changes with Files improvements; test each against the current main.
 
