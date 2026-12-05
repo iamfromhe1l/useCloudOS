@@ -69,10 +69,24 @@ pin_b=$(cat b.pin)
 docker tag "$registry:b" "$registry:a"
 docker push "$registry:a" > moved.push
 docker image rm "$registry:a" "$registry:b" >/dev/null
+stage=cache-platform
+mkdir metadata-only
+printf '%s\n' 'Synthetic alternate architecture; no executable' > metadata-only/synthetic
+tar -C metadata-only -cf metadata-only.tar synthetic
+docker image import --platform=linux/arm64 metadata-only.tar "$registry:alternate" > alternate.import
+docker push "$registry:alternate" > alternate.push
+alternate_digest=$(curl --noproxy '*' -fsSI --max-time 10 -H 'Accept: application/vnd.docker.distribution.manifest.v2+json' "http://127.0.0.1:5001/v2/fixture/manifests/alternate" |
+    awk 'tolower($1)=="docker-content-digest:" {gsub(/\r/,"",$2);print $2}')
+[[ $alternate_digest =~ ^sha256:[0-9a-f]{64}$ ]]
+pin_alternate="$registry@$alternate_digest"
+docker image rm "$registry:alternate" >/dev/null
+docker pull --platform=linux/arm64 "$pin_alternate" > alternate.pull
+[[ $(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$pin_alternate") == linux/arm64 ]]
+[[ $(docker version --format '{{.Server.Os}}/{{.Server.Arch}}') == linux/amd64 ]]
 stage=packages-sign
 "$bin/usecloud" app keygen publisher.key
 "$bin/usecloud" app public-key publisher.key | jq '.+{publisherId:"oci-fixture",name:"OCI fixture"}' > publisher.json
-for variant in a b paired partial; do
+for variant in a b paired partial mismatch; do
     appid=oci-fixture
     permissions='["storage.app-data"]'
     ver=1.0.0
@@ -86,6 +100,12 @@ for variant in a b paired partial; do
             runtime_command='["/bin/fixture-init"]'
             permissions='["network.lan"]'
             if [[ $variant == paired ]]; then permissions='["network.lan","network.internet"]'; fi
+            ;;
+        mismatch)
+            appid=oci-fixture-mismatch
+            pin=$pin_alternate
+            permissions='[]'
+            runtime_command='["/no-fixture-entrypoint"]'
             ;;
     esac
     mkdir "package-$variant"
@@ -216,6 +236,14 @@ expect 204 -X DELETE "$base/api/v1/apps/oci-fixture-partial?confirm=1"
 expect 200 "$base/api/v1/apps"
 jq -e '[.applications[]? | select(.manifest.metadata.id=="oci-fixture-paired" or .manifest.metadata.id=="oci-fixture-partial")] | length==0' response >/dev/null
 report 'USECLOUD_OCI_CHECK partial-network-no-container=ok'
+stage=cached-platform-mismatch
+expect 201 -H 'Content-Type: application/octet-stream' --data-binary @mismatch.usecloud "$base/api/v1/apps/install?confirm=1"
+jq -e --arg pin "$pin_alternate" '.status=="failed" and .trust=="verified" and .manifest.runtime.image==$pin' response >/dev/null
+grep -Fq 'OCI image platform is incompatible with this engine; choose a matching image' core.log
+containers=$(docker container ls --all --filter 'name=^/usecloud-app-oci-fixture-mismatch$' --format '{{.Names}}')
+[[ -z $containers ]]
+expect 204 -X DELETE "$base/api/v1/apps/oci-fixture-mismatch?confirm=1"
+report 'USECLOUD_OCI_CHECK cached-platform-mismatch-no-container=ok'
 report "USECLOUD_OCI_OK Debian $VERSION_ID Docker $(docker version --format '{{.Server.Version}}') A=$pin_a B=$pin_b data=$(sha256sum expected.bin | cut -d' ' -f1)"
 rm -- session
 sync

@@ -1,4 +1,4 @@
-name: OCI Debian network grant acceptance
+name: OCI Debian cached platform acceptance
 on:
   push:
     branches: ['test/oci-debian-runner']
