@@ -1,0 +1,110 @@
+name: System Updates synthetic schema recovery
+on:
+  push:
+    branches: ['test/oci-debian-runner']
+    paths: ['.github/workflows/system-schema-recovery.yml']
+permissions: {}
+concurrency:
+  group: system-schema-recovery
+  cancel-in-progress: false
+
+jobs:
+  debian-system:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0, same pin as project CI
+        with:
+          go-version: '1.27.0'
+          cache: false
+      - name: Check old Core after synthetic schema divergence and fresh guest restore
+        env:
+          GOTOOLCHAIN: local
+          GOWORK: off
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          umask 077
+          work="$(mktemp -d)"
+          cd "$work"
+          trap 'cd /; rm -rf -- "$work"' EXIT
+          git init -q source
+          git -C source fetch -q --depth=1 https://github.com/iamfromhe1l/useCloudOS.git "$GITHUB_SHA"
+          test "$(git -C source rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
+          exact=042792de3edef94618b44cdff52c6460db97c489
+          git -C source fetch -q --depth=1 https://github.com/iamfromhe1l/useCloudOS.git "$exact"
+          test "$(git -C source rev-parse FETCH_HEAD)" = "$exact"
+          git -C source checkout -q --detach "$exact"
+          mkdir payload
+          git -C source show "$GITHUB_SHA:tests/system-debian/schema-recovery-fixture.sh" > payload/fixture.sh
+          bash -n payload/fixture.sh
+          cp source/scripts/core-build-check.py payload/build-check.py
+          printf '%s\n' "$exact" > payload/exact-source
+          for variant in a; do
+            version=0.0.0~aptfixture.1
+            (
+              cd source/core/backend
+              export CGO_ENABLED=0 GOOS=linux GOARCH=amd64
+              go build -mod=readonly -trimpath -ldflags "-X usecloudos/backend/internal/buildinfo.Version=$version -X usecloudos/backend/internal/buildinfo.Commit=$exact" -o "$work/cloud-core-$variant" ./cmd/cloud-core
+            )
+            python3 source/scripts/core-deb-stage.py --binary "$work/cloud-core-$variant" --version "$version" --output "$work/deb-$variant" --fixture-service --fixture-build-commit "$exact"
+            cp "$work/deb-$variant/usecloudos-core-systemd-fixture_${version}_amd64.deb" "payload/$variant.deb"
+          done
+          git -C source show "$GITHUB_SHA:tests/system-debian/recovery-registry-record.json" > payload/registry-record.json
+          (cd payload; sha256sum a.deb fixture.sh build-check.py exact-source registry-record.json > SHA256SUMS)
+          printf 'USECLOUD_SCHEMA_BUILD %s\n' "$exact"
+          sudo apt-get -o Acquire::Retries=2 update
+          sudo apt-get -o Acquire::Retries=2 install -y --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils genisoimage
+          dpkg-query -W qemu-system-x86 cloud-image-utils
+
+          # Debian Cloud Image Finder build and digest for this exact QCOW2.
+          image=debian-13-genericcloud-amd64-20261001-2618.qcow2
+          sha512_b64=9G8GcablvexSkauJcrri8Q5UCML2SnQHjxHvwvBqQ2qdAxPtUOBHJULuq/eA6ffHkqwKMUxsIFB/zZ/YG0aMPQ
+          expected="$(printf '%s==' "$sha512_b64" | base64 -d | od -An -v -tx1 | tr -d ' \n')"
+          test "${#expected}" -eq 128
+          if ! curl --proto '=https' --proto-redir '=https' -fLsS --retry 1 --connect-timeout 12 --max-time 95 \
+            -o "$image" "https://cloud.debian.org/images/cloud/trixie/20261001-2618/$image"; then
+            curl --proto '=https' --proto-redir '=https' -fLsS --retry 1 --connect-timeout 12 --max-time 95 \
+              -o "$image" "https://cloudfront.debian.net/cdimage/cloud/trixie/20261001-2618/$image"
+          fi
+          printf '%s  %s\n' "$expected" "$image" | sha512sum -c
+          qemu-img resize -f qcow2 "$image" 8G
+
+          chmod a-w "$image"
+          qemu-img create -f qcow2 -F qcow2 -b "$work/$image" source.qcow2 8G
+          qemu-img create -f qcow2 -F qcow2 -b "$work/$image" restore.qcow2 8G
+          truncate -s 64M transfer.img
+          mkfs.ext4 -q -F -L UCRECOVERY transfer.img
+          genisoimage -quiet -R -V USECLOUD_DB_FIXTURE -o payload.iso payload
+          for phase in source restore; do
+            cat > "user-data-$phase" <<CLOUD
+          #cloud-config
+          ssh_pwauth: false
+          disable_root: true
+          runcmd:
+            - [install, "-d", "-m", "0700", /mnt/usecloud-apt, /run/usecloud-apt]
+            - [mount, "-t", iso9660, "-o", "ro,nosuid,nodev,noexec", "LABEL=USECLOUD_DB_FIXTURE", /mnt/usecloud-apt]
+            - [install, "-m", "0600", /mnt/usecloud-apt/a.deb, /mnt/usecloud-apt/fixture.sh, /mnt/usecloud-apt/build-check.py, /mnt/usecloud-apt/exact-source, /mnt/usecloud-apt/registry-record.json, /mnt/usecloud-apt/SHA256SUMS, /run/usecloud-apt/]
+            - [umount, /mnt/usecloud-apt]
+            - [bash, /run/usecloud-apt/fixture.sh, "$phase"]
+          CLOUD
+            printf 'instance-id: usecloud-db-%s\nlocal-hostname: usecloud-%s\n' "$phase" "$phase" > "meta-data-$phase"
+            cloud-localds "seed-$phase.img" "user-data-$phase" "meta-data-$phase"
+            readonly_mode=off
+            if [[ $phase == restore ]]; then readonly_mode=on; fi
+            result=0
+            timeout 15m qemu-system-x86_64 -machine q35 -accel tcg,thread=multi -cpu max -smp 2 \
+              -m 3072 -display none -monitor none -serial file:"$phase.serial" -serial file:"$phase.proof" -no-reboot \
+              -drive "file=$phase.qcow2,format=qcow2,if=virtio" -drive "file=seed-$phase.img,format=raw,if=virtio,readonly=on" \
+              -drive "file=transfer.img,format=raw,if=virtio,readonly=$readonly_mode" \
+              -drive file=payload.iso,media=cdrom,format=raw,readonly=on \
+              -nic user,model=virtio-net-pci || result=$?
+            tr -d '\r' < "$phase.proof" > "$phase.txt"
+            cat "$phase.txt"
+            if [[ $result != 0 ]] || grep -q '^USECLOUD_SCHEMA_FAILED ' "$phase.txt"; then exit 1; fi
+            if [[ $phase == source ]]; then
+              grep -Fxq "USECLOUD_SCHEMA_SOURCE_OK source=$exact same-build-refused=ok backup=verified" "$phase.txt"
+            else
+              grep -Eq "^USECLOUD_SCHEMA_RESTORE_OK source=$exact same-build-healthy=ok registry=unchanged state=[0-9a-f]{64}$" "$phase.txt"
+            fi
+          done
