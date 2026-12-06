@@ -80,16 +80,22 @@ A [second Debian 13 ARM64 run](https://github.com/iamfromhe1l/useCloudOS/actions
 
 This confirms the same-schema package cycle in a disposable ARM64 guest. It does not confirm updating existing servers, schema rollback, physical NAS compatibility, or public distribution.
 
-### Recovery acceptance (not yet verified)
+### Recovery acceptance
 
-The following operator-only cases require isolated Debian guests and synthetic
-data. They are separate from the verified same-schema package cycle.
+The following operator-only cases use isolated Debian guests and synthetic
+data. Only the controlled restart case below has been verified; the other two remain open.
 
 | Scenario | When not to proceed | Evidence needed |
 |---|---|---|
 | Package installation interrupted before restart | Do not restart or declare success while package state is incomplete or inconsistent. A healthy old process is not proof of installation. | Record the interruption, package state, running build and health. After completing the intended install in the same fixture, verify package state, restart into the exact expected build, and compare the synthetic data. |
 | Restart fails with unchanged schema | Failed startup, a stale build or a healthy response from the wrong process is not success. | Record the controlled failure and diagnostic outcome without credentials. Recover in the same fixture, then verify the exact running build, service health and unchanged synthetic data. |
 | Update applies an incompatible schema change | Stop the downgrade path. Replacing the binary does not restore the schema. | In a separate isolated guest restore a verified pre-update database backup. Confirm that the matching pre-update Core starts and that schema, migration records and synthetic application records match the baseline. |
+
+### Controlled same-schema restart recovery on Debian amd64
+
+A [disposable Debian 13 fixture run](https://github.com/iamfromhe1l/useCloudOS/actions/runs/47608618942) installed signed package B over A from the same source, `9cadf5a5d734429eeec42e7a8a24d4c76f758656`. A fixture-only systemd override intentionally failed the next start before Core ran. B remained installed, systemd reported a failed unit with no Core process, the loopback HTTP port refused connections, and the synthetic PostgreSQL snapshot matched the baseline. After removal of that override, an explicit restart in the same guest served the exact B build; the synthetic row, migration records and empty app registry were unchanged.
+
+This verifies manual recovery from that controlled startup failure only. It does not cover interrupted package installation, an application crash during startup, incompatible schema recovery, or a production recovery procedure.
 
 ## Runtime acceptance
 
