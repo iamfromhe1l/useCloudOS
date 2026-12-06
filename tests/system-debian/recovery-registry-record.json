@@ -1,0 +1,39 @@
+{
+  "manifest": {
+    "apiVersion": "usecloud.io/v1",
+    "kind": "App",
+    "metadata": {
+      "id": "recovery-example",
+      "name": "Recovery Example",
+      "version": "0.1.0",
+      "description": "Synthetic disposable test record for backup and restore validation",
+      "author": "Recovery Test"
+    },
+    "platform": {
+      "minVersion": "1.0.0",
+      "hostVersion": 1
+    },
+    "runtime": {
+      "type": "external"
+    },
+    "frontend": {
+      "type": "external",
+      "url": "https://example.invalid/recovery"
+    },
+    "navigation": {
+      "desktop": false,
+      "dock": false,
+      "icon": "recovery",
+      "colorRole": "primary"
+    },
+    "permissions": []
+  },
+  "status": "stopped",
+  "trust": "unsigned",
+  "digest": "",
+  "grants": [],
+  "install": "",
+  "data": "",
+  "installedAt": "2024-01-01T00:00:00Z",
+  "updatedAt": "2024-01-01T00:00:00Z"
+}
