@@ -83,7 +83,9 @@ This confirms the same-schema package cycle in a disposable ARM64 guest. It does
 ### Recovery acceptance
 
 The following operator-only cases use isolated Debian guests and synthetic
-data. Only the controlled restart case below has been verified; the other two remain open.
+data. The controlled restart and the pause after unpacking are verified below.
+An interruption during unpack or recovery after an incompatible schema change
+remains unverified.
 
 | Scenario | When not to proceed | Evidence needed |
 |---|---|---|
@@ -96,6 +98,12 @@ data. Only the controlled restart case below has been verified; the other two re
 A [disposable Debian 13 fixture run](https://github.com/iamfromhe1l/useCloudOS/actions/runs/47608618942) installed signed package B over A from the same source, `9cadf5a5d734429eeec42e7a8a24d4c76f758656`. A fixture-only systemd override intentionally failed the next start before Core ran. B remained installed, systemd reported a failed unit with no Core process, the loopback HTTP port refused connections, and the synthetic PostgreSQL snapshot matched the baseline. After removal of that override, an explicit restart in the same guest served the exact B build; the synthetic row, migration records and empty app registry were unchanged.
 
 This verifies manual recovery from that controlled startup failure only. It does not cover interrupted package installation, an application crash during startup, incompatible schema recovery, or a production recovery procedure.
+
+### Resuming after a deliberate package configuration pause
+
+A [disposable Debian 13 amd64 run](https://github.com/iamfromhe1l/useCloudOS/actions/runs/47620816094) used signed packages from `d193536997097221945b9513ff871f8b709bcb12`. APT retrieved the exact B archive from the signed local source. The fixture unpacked B with dpkg but deliberately paused before configuration. The package database showed B as unpacked, not installed, while the original A process remained healthy and the synthetic PostgreSQL snapshot matched the baseline. Configuring only B completed the package installation without changing the running process or test data. After a separate restart, the expected B build was healthy and the snapshot still matched.
+
+This verifies a pause between unpack and configuration for this same-schema fixture. It does not cover a crash during unpack, power loss, or recovery after an incompatible migration.
 
 ## Runtime acceptance
 
