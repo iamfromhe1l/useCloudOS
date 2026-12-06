@@ -80,6 +80,17 @@ A [second Debian 13 ARM64 run](https://github.com/iamfromhe1l/useCloudOS/actions
 
 This confirms the same-schema package cycle in a disposable ARM64 guest. It does not confirm updating existing servers, schema rollback, physical NAS compatibility, or public distribution.
 
+### Recovery acceptance (not yet verified)
+
+The following operator-only cases require isolated Debian guests and synthetic
+data. They are separate from the verified same-schema package cycle.
+
+| Scenario | When not to proceed | Evidence needed |
+|---|---|---|
+| Package installation interrupted before restart | Do not restart or declare success while package state is incomplete or inconsistent. A healthy old process is not proof of installation. | Record the interruption, package state, running build and health. After completing the intended install in the same fixture, verify package state, restart into the exact expected build, and compare the synthetic data. |
+| Restart fails with unchanged schema | Failed startup, a stale build or a healthy response from the wrong process is not success. | Record the controlled failure and diagnostic outcome without credentials. Recover in the same fixture, then verify the exact running build, service health and unchanged synthetic data. |
+| Update applies an incompatible schema change | Stop the downgrade path. Replacing the binary does not restore the schema. | In a separate isolated guest restore a verified pre-update database backup. Confirm that the matching pre-update Core starts and that schema, migration records and synthetic application records match the baseline. |
+
 ## Runtime acceptance
 
 - Verify the artifact, architecture and intended version before applying an
