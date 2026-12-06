@@ -83,9 +83,9 @@ This confirms the same-schema package cycle in a disposable ARM64 guest. It does
 ### Recovery acceptance
 
 The following operator-only cases use isolated Debian guests and synthetic
-data. The controlled restart and the pause after unpacking are verified below.
-An interruption during unpack or recovery after an incompatible schema change
-remains unverified.
+data. The three bounded fixture cases below cover controlled restart, a pause
+after unpacking and restoration after synthetic schema divergence. An abrupt
+interruption during unpack remains unverified.
 
 | Scenario | When not to proceed | Evidence needed |
 |---|---|---|
@@ -104,6 +104,14 @@ This verifies manual recovery from that controlled startup failure only. It does
 A [disposable Debian 13 amd64 run](https://github.com/iamfromhe1l/useCloudOS/actions/runs/47620816094) used signed packages from `d193536997097221945b9513ff871f8b709bcb12`. APT retrieved the exact B archive from the signed local source. The fixture unpacked B with dpkg but deliberately paused before configuration. The package database showed B as unpacked, not installed, while the original A process remained healthy and the synthetic PostgreSQL snapshot matched the baseline. Configuring only B completed the package installation without changing the running process or test data. After a separate restart, the expected B build was healthy and the snapshot still matched.
 
 This verifies a pause between unpack and configuration for this same-schema fixture. It does not cover a crash during unpack, power loss, or recovery after an incompatible migration.
+
+### Recovery from a synthetic incompatible registry schema
+
+A [two-guest Debian 13 amd64 fixture](https://github.com/iamfromhe1l/useCloudOS/actions/runs/47649642253) used the same Core build from `042792de3edef94618b44cdff52c6460db97c489` throughout. The source guest started with one inert registered app and captured the registry record, column metadata, migration records and a separate test row. It verified a pre-change PostgreSQL dump. A fixture-only rename of the registry column then made that same Core build fail before serving HTTP; its structured diagnostic identified the missing column.
+
+A second guest independently provisioned the database role and restored the verified dump into an empty database. The selected schema and migration records, full normalized application record, app version and test bytes matched the source baseline both before and after the same Core build started healthy. The affected source database was not overwritten.
+
+This verifies a manual restore after simulated schema incompatibility, not an actual shipped migration, automatic rollback, application files, or a supported procedure for existing servers.
 
 ## Runtime acceptance
 
