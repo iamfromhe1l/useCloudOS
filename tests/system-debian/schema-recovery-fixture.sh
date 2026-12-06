@@ -104,8 +104,25 @@ SQL
     [[ $failed == 1 ]]
     [[ $(systemctl show -p MainPID --value "$unit") == 0 ]]
     if verify_core; then false; fi
-    journalctl --no-pager -u "$unit" -b > service.log
-    grep -Fq 'column "record" does not exist' service.log
+    journalctl --no-pager -o cat -u "$unit" -b > service.log
+    python3 - service.log <<'CHECK_DIAGNOSTIC'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8", errors="replace") as log:
+    for line in log:
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(event, dict) or event.get("msg") != "cloud-core stopped":
+            continue
+        error = event.get("error")
+        if isinstance(error, str) and 'column "record" does not exist' in error and "SQLSTATE 42703" in error:
+            break
+    else:
+        raise SystemExit(1)
+CHECK_DIAGNOSTIC
     umount "$media"
     report "USECLOUD_SCHEMA_SOURCE_OK source=$exact same-build-refused=ok backup=verified"
 else

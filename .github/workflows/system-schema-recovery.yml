@@ -37,6 +37,7 @@ jobs:
           git -C source checkout -q --detach "$exact"
           mkdir payload
           git -C source show "$GITHUB_SHA:tests/system-debian/schema-recovery-fixture.sh" > payload/fixture.sh
+          # Parse the Core JSON diagnostic in the guest without publishing raw logs.
           bash -n payload/fixture.sh
           cp source/scripts/core-build-check.py payload/build-check.py
           printf '%s\n' "$exact" > payload/exact-source
