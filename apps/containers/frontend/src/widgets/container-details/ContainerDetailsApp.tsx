@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 
 import { containerStatusTone, useContainer } from '@/entities/container'
+import type { ContainerDiscovery } from '@/features/container-discovery'
 import { ContainerActions } from '@/features/container-lifecycle'
 import { ErrorState, Icon, LoadingState, RetryAction, StatusChip } from '@/shared/ui'
 import { AppContent } from '@/shared/ui/AppContent'
@@ -14,7 +15,7 @@ import { ContainerStatsView } from './ContainerStatsView'
 const tabs = ['Overview', 'Stats', 'Ports', 'Logs'] as const
 export function ContainerDetailsApp({ id }: { id: string }) {
   const query = useContainer(id)
-  const { search } = useLocation()
+  const { search, state } = useLocation()
   const requestedTab = new URLSearchParams(search).get('tab') === 'logs' ? 'logs' : 'overview'
   const [tab, setTab] = useState(requestedTab)
   useEffect(() => setTab(requestedTab), [requestedTab])
@@ -33,8 +34,14 @@ export function ContainerDetailsApp({ id }: { id: string }) {
       </AppContent>
     )
   const name = container.name || container.id.slice(0, 12)
+  const listState = (state as { discovery?: ContainerDiscovery } | null)?.discovery
   const back = (
-    <Link to="/containers" aria-label="Back to containers" className={styles.back}>
+    <Link
+      to="/containers"
+      state={listState ? { discovery: listState } : undefined}
+      aria-label="Back to containers"
+      className={styles.back}
+    >
       <Icon name="arrowBack" className="size-5" />
     </Link>
   )
