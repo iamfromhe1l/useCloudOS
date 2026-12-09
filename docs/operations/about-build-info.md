@@ -26,7 +26,9 @@ not the Linux host version (Settings → System) and not application versions
 The Running Core build section offers one **Copy build info** action. It places
 version, commit and build time on the clipboard only when you activate it;
 nothing is copied automatically and no data leaves the shell. Unrecorded fields
-are copied as `Not recorded`. The outcome is announced in a status region:
+are copied as `Not recorded`. When the running build is not confirmed current —
+a failed re-read after a successful read — the action is hidden, so a stale
+build cannot be copied as current. The outcome is announced in a status region:
 
 - success — "Copied build info to the clipboard.";
 - browser denied access — "Copy failed. Your browser blocked clipboard access.";
@@ -36,9 +38,14 @@ are copied as `Not recorded`. The outcome is announced in a status region:
 ## Loading and error
 
 While the version is being read, About shows "Reading the running Core build…".
-On a read error it shows "Could not read the running Core build." with a Retry
-button; Retry only reads the version endpoint again. The rest of About stays
-usable in both cases.
+On a read error with no previous successful read, About shows "Could not read
+the running Core build." with a Retry button; Retry only reads the version
+endpoint again. If a re-read fails after a successful read, About keeps showing
+the last confirmed build, marked with a "Last confirmed build" warning and the
+message "The latest read failed, so this build is not confirmed as current.",
+and offers Retry. Retry reads the version endpoint once more; when it succeeds,
+the newer build replaces the stale one, the warning clears and Copy build info
+returns. The rest of About stays usable in both cases.
 
 ## Interpreting unrecorded data
 

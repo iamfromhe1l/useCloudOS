@@ -9,7 +9,12 @@ operator guidance for this surface is in
 
 The release or development version comes from the running backend. Unrecorded
 commit and build time remain explicitly unrecorded, not inferred. On a read error
-the rest of About stays usable and Retry only reads that endpoint again.
+the rest of About stays usable and Retry only reads that endpoint again. If a
+re-read fails after a successful read, the last confirmed build stays visible but
+is marked "Last confirmed build" as not confirmed current, and Copy build info is
+hidden so stale data cannot be copied as current. See
+[evidence/about-stale-build](evidence/about-stale-build/README.md) for the
+captured desktop/compact light/dark matrix.
 
 ## Copy build info
 
