@@ -50,10 +50,13 @@ AUTH=required APPS=none make dev
 These are for the development host only. The scripts provision a Debian guest,
 prepare its database, build and start Core as a service, and run the host
 frontend. `AUTH=required` requires an owner login; `APPS=none` skips optional
-app preinstallation. It **does not** remove existing applications or erase
-previous state. To observe a clean registry, use a fresh evaluation environment,
-not a reset of an existing installation. Keep the terminal running while using
-the development frontend.
+app preinstallation. This option does not uninstall existing applications or
+erase their data. It is **not a read-only mode**: the workflow still prepares
+the database, rebuilds and reinstalls Core, and restarts its service. Use it
+only in a development evaluation environment, not as an inspection command
+against an existing deployment. To observe a clean registry, use a fresh
+evaluation environment, not a reset of an existing installation. Keep the
+terminal running while using the development frontend.
 
 Open <http://127.0.0.1:5173> on that same host. The frontend proxies to Core
 through the documented local VM port forward. The development server requires
@@ -136,8 +139,12 @@ Backing up only the source checkout or installed binaries is not a data backup.
 Core's PostgreSQL registry and credentials, application-owned persistent data,
 and any separately configured shared storage must be considered together.
 For the Lima environment, platform data is persisted on the separate `/data`
-disk; Docker images and containers on the primary VM disk do not survive
-removal of that VM. A retained data disk is not a substitute for a tested backup.
+disk. Docker images, containers (including their writable layers), and Docker
+volumes stored under the default Docker data directory on the primary VM disk
+do not survive removal of that VM. Data separately stored on the retained
+`/data` disk is distinct from those Docker-managed files; verify the actual
+storage location and backup coverage before retiring any environment. A
+retained data disk is not a substitute for a tested backup.
 See [platform data](../architecture/data.md) and
 [Lima filesystems](../development/lima.md#filesystems-and-data-disks).
 
