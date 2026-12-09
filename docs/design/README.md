@@ -23,6 +23,7 @@ not platform boundaries.
   [loading and feedback](loading-feedback.md).
 - [Files](files.md), [Store](store.md), [Compose preview](compose-preview.md),
   [Storage overview](storage-overview.md),
+  [Catalog recipes](catalog-recipes.md), [GitHub importer preview](github-importer-preview.md),
   [responsive](responsive.md).
 - [Architecture](architecture.md), [performance](performance.md),
   [quality bar](quality-bar.md), [audit and review evidence](audit-v2.md).
