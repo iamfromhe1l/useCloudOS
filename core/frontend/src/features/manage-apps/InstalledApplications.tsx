@@ -1,5 +1,5 @@
 import { Dialog } from '@usecloud/ui/overlays'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import {
@@ -39,6 +39,8 @@ function ApplicationManagement({ app }: { app: InstalledApplication }) {
   const mutation = useAppMutation()
   const [remove, setRemove] = useState(false)
   const [purge, setPurge] = useState(false)
+  const uninstallButton = useRef<HTMLButtonElement>(null)
+  const cancelButton = useRef<HTMLButtonElement>(null)
   // Headless or failed container apps have no openable interface; see docs/design/store.md.
   const manageOnly = m.runtime.type === 'container' && (app.status === 'failed' || !m.frontend)
   const action = (name: string) =>
@@ -102,7 +104,12 @@ function ApplicationManagement({ app }: { app: InstalledApplication }) {
             </PillButton>
           </>
         )}
-        <PillButton tone="danger" onClick={() => setRemove(true)} disabled={mutation.isPending}>
+        <PillButton
+          ref={uninstallButton}
+          tone="danger"
+          onClick={() => setRemove(true)}
+          disabled={mutation.isPending}
+        >
           Uninstall
         </PillButton>
       </div>
@@ -110,7 +117,21 @@ function ApplicationManagement({ app }: { app: InstalledApplication }) {
       <Dialog.Root open={remove} onOpenChange={setRemove}>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-40 bg-scrim/60" />
-          <Dialog.Content className="fixed top-1/2 left-1/2 z-50 w-[min(90vw,480px)] -translate-x-1/2 -translate-y-1/2 space-y-4 rounded-shape-large bg-surface-container-high p-6 text-on-surface">
+          <Dialog.Content
+            onOpenAutoFocus={(event) => {
+              if (cancelButton.current) {
+                event.preventDefault()
+                cancelButton.current.focus()
+              }
+            }}
+            onCloseAutoFocus={(event) => {
+              if (uninstallButton.current) {
+                event.preventDefault()
+                uninstallButton.current.focus()
+              }
+            }}
+            className="fixed top-1/2 left-1/2 z-50 w-[min(90vw,480px)] -translate-x-1/2 -translate-y-1/2 space-y-4 rounded-shape-large bg-surface-container-high p-6 text-on-surface"
+          >
             <Dialog.Title className="text-title-large">Remove {m.metadata.name}?</Dialog.Title>
             <Dialog.Description>
               The application service and package will be removed. Data is kept unless you
@@ -141,7 +162,9 @@ function ApplicationManagement({ app }: { app: InstalledApplication }) {
                 Confirm removal
               </PillButton>
               <Dialog.Close asChild>
-                <PillButton tone="quiet">Cancel</PillButton>
+                <PillButton ref={cancelButton} tone="quiet">
+                  Cancel
+                </PillButton>
               </Dialog.Close>
             </div>
           </Dialog.Content>

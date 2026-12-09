@@ -1,7 +1,7 @@
 import { resolve } from 'node:path'
 
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
 
 import { assertShellGeometry, preparePage } from './helpers'
 
@@ -25,7 +25,18 @@ const manifest = {
   navigation: { desktop: true, dock: false, icon: 'apps', colorRole: 'tertiary' },
 }
 const candidate = { manifest, digest: 'reviewed-oci-fixture', trust: 'verified' }
-const diagnostic = 'OCI image platform is incompatible with this engine; choose a matching image.'
+// Core registers a failed start with this generic lastError, not the engine's diagnostic.
+const diagnostic = 'Application service failed to start'
+
+async function expectAccessible(page: Page, selector: string) {
+  const { violations } = await new AxeBuilder({ page })
+    .include(selector)
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze()
+  expect(violations.filter(({ impact }) => impact === 'critical' || impact === 'serious')).toEqual(
+    [],
+  )
+}
 
 for (const theme of ['light', 'dark'] as const) {
   for (const status of ['failed', 'running'] as const) {
@@ -101,15 +112,10 @@ for (const theme of ['light', 'dark'] as const) {
       expect(installs).toBe(1)
       await assertShellGeometry(page)
       await screenshot('oci-' + status)
-      const { violations } = await new AxeBuilder({ page })
-        .include('[data-app-window]')
-        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-        .analyze()
-      expect(
-        violations.filter(({ impact }) => impact === 'critical' || impact === 'serious'),
-      ).toEqual([])
+      await expectAccessible(page, '[data-app-window]')
+      await expect(manage).toBeFocused()
 
-      await manage.click()
+      await manage.press('Enter')
       await expect(page).toHaveURL(/\/settings\?section=apps$/)
       const entry = page.getByRole('heading', { name: 'OCI Fixture' }).locator('..').locator('..')
       await expect(entry.getByRole('link', { name: 'Open' })).toHaveCount(0)
@@ -117,9 +123,19 @@ for (const theme of ['light', 'dark'] as const) {
       if (status === 'failed') await expect(entry.getByText(diagnostic)).toBeVisible()
       await assertShellGeometry(page)
       await screenshot('oci-managed-' + status)
-      await entry.getByRole('button', { name: 'Uninstall' }).click()
+      await expectAccessible(page, '[data-app-window]')
+      const uninstall = entry.getByRole('button', { name: 'Uninstall' })
+      await uninstall.focus()
+      await uninstall.press('Enter')
       const removal = page.getByRole('dialog', { name: 'Remove OCI Fixture?' })
       await expect(removal.getByRole('checkbox')).not.toBeChecked()
+      await expectAccessible(page, '[role="dialog"]')
+      await expect(removal.getByRole('button', { name: 'Cancel' })).toBeFocused()
+      await removal.press('Escape')
+      await expect(removal).toBeHidden()
+      await expect(uninstall).toBeFocused()
+      await uninstall.press('Enter')
+      await expect(removal).toBeVisible()
       await screenshot('oci-remove-' + status)
       await removal.getByRole('button', { name: 'Confirm removal' }).click()
       await expect(page.getByRole('heading', { name: 'OCI Fixture' })).toHaveCount(0)
