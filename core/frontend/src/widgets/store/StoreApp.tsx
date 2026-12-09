@@ -10,6 +10,7 @@ import { selectCatalog } from './catalog-discovery'
 import { CatalogCard } from './CatalogCard'
 import { CatalogDetail } from './CatalogDetail'
 import { CatalogSearch } from './CatalogSearch'
+import { StoreRecipesView } from './StoreRecipesView'
 
 export function StoreApp() {
   const catalog = useCatalog()
@@ -18,6 +19,9 @@ export function StoreApp() {
   const [installedOnly, setInstalledOnly] = useState(false)
   const [selected, setSelected] = useState<string | null>(null)
   const [sideload, setSideload] = useState(false)
+  const [recipesOpen, setRecipesOpen] = useState(false)
+  const recipesRef = useRef<HTMLButtonElement>(null)
+  const restoreRecipesFocus = useRef(false)
   const rootRef = useRef<HTMLDivElement | null>(null)
   const searchRef = useRef<HTMLInputElement | null>(null)
   const restoreFocus = useRef<string | null>(null)
@@ -52,6 +56,11 @@ export function StoreApp() {
     restoreFocus.current = selected
     setSelected(null)
   }
+  useEffect(() => {
+    if (recipesOpen || !restoreRecipesFocus.current) return
+    restoreRecipesFocus.current = false
+    recipesRef.current?.focus()
+  }, [recipesOpen])
   const retryCatalog = () => {
     retryIntent.current = { origin: document.activeElement }
     void catalog.refetch().then((result) => {
@@ -71,7 +80,14 @@ export function StoreApp() {
   }, [catalog.isError])
   return (
     <AppWindow appId="store">
-      {detail ? (
+      {recipesOpen ? (
+        <StoreRecipesView
+          back={() => {
+            restoreRecipesFocus.current = true
+            setRecipesOpen(false)
+          }}
+        />
+      ) : detail ? (
         <CatalogDetail candidate={detail} back={backToCatalog} />
       ) : (
         <div ref={rootRef} className="mx-auto max-w-6xl space-y-6 p-4 sm:p-8">
@@ -116,6 +132,16 @@ export function StoreApp() {
                 Installed
               </PillButton>
             </div>
+            <PillButton
+              ref={recipesRef}
+              tone="neutral"
+              onClick={() => {
+                retryIntent.current = null
+                setRecipesOpen(true)
+              }}
+            >
+              Recipes
+            </PillButton>
             {showStatus && (
               <p
                 role="status"
