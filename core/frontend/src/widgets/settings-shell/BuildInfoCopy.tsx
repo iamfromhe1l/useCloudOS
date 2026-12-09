@@ -18,7 +18,11 @@ export function BuildInfoCopy({
   build: CoreBuildVersion
   buttonRef?: Ref<HTMLButtonElement>
 }) {
-  const [feedback, setFeedback] = useState<string>()
+  // Feedback belongs to the build it was copied for: when the build identity
+  // changes the message is dropped instead of claiming the clipboard holds a
+  // version that is no longer displayed.
+  const identity = `${build.version}|${build.commit ?? ''}|${build.buildTime ?? ''}`
+  const [feedback, setFeedback] = useState<{ identity: string; message: string }>()
   const clipboardAvailable =
     typeof navigator !== 'undefined' &&
     typeof navigator.clipboard !== 'undefined' &&
@@ -28,11 +32,18 @@ export function BuildInfoCopy({
     if (!clipboardAvailable) return
     try {
       await navigator.clipboard.writeText(buildInfoText(build))
-      setFeedback('Copied build info to the clipboard.')
+      setFeedback({ identity, message: 'Copied build info to the clipboard.' })
     } catch {
-      setFeedback('Copy failed. Your browser blocked clipboard access.')
+      setFeedback({ identity, message: 'Copy failed. Your browser blocked clipboard access.' })
     }
   }
+
+  const message =
+    feedback && feedback.identity === identity
+      ? feedback.message
+      : clipboardAvailable
+        ? ''
+        : 'Clipboard unavailable'
 
   return (
     <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -47,7 +58,7 @@ export function BuildInfoCopy({
         role="status"
         className="min-w-0 text-body-small [overflow-wrap:anywhere] text-on-surface-variant"
       >
-        {feedback ?? (clipboardAvailable ? '' : 'Clipboard unavailable')}
+        {message}
       </p>
     </div>
   )
