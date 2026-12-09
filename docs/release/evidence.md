@@ -50,7 +50,7 @@ runs were also checked against their exact head commits and reported success.
 
 | Accepted PR                                                               | User-facing result                                                              | Browser/unit evidence                                                                                                                                                                                                                                                                                            | Historical native evidence and limits                                                                                                                                                                                                                                                                           |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [#41](https://github.com/iamfromhe1l/useCloudOS/pull/41), merge `1471eec` | Backup 0.15 offline recovery instruction distinct from separate password export | [Recovery screenshots](../../apps/backup/review/recovery-kit/), reported Core unit tests; real Restic tests separately                                                                                                                                                                                           | On candidate `b4501089`, Debian 13.8/systemd 257/Restic 0.20.0: Store 0.14 → 0.15, retained plans/history, recovered bytes and resumed schedule. Physical external media and different physical recovery machine not qualified.                                                                                 |
+| [#41](https://github.com/iamfromhe1l/useCloudOS/pull/41), merge `1471eec` | Backup 0.15 offline recovery instruction distinct from separate password export | [Recovery screenshots](../../apps/backup/review/recovery-kit/), reported Core unit tests; real Restic tests separately                                                                                                                                                                                           | On candidate `b4501089`, Debian 13.8/systemd 257/Restic 0.20.0: Store 0.14 → 0.15, retained plans/history, recovered bytes and resumed schedule. The test VM used Store development mode; production signing, physical external media and recovery on a different physical machine were not qualified.          |
 | [#42](https://github.com/iamfromhe1l/useCloudOS/pull/42), merge `8abf011` | Files 0.4 drag-and-drop, queue, cancellation, existing data                     | Final `40604bb`: 50 Vitest, 28 Chromium scenarios with test gateway, [frontend run](https://github.com/iamfromhe1l/useCloudOS/actions/runs/47180527889), [backend run](https://github.com/iamfromhe1l/useCloudOS/actions/runs/47180527942), [desktop PNG](../design/evidence/files-drop-upload/desktop-dark.png) | Earlier `4c4c0faa` signed Store 0.3 → 0.4 on Debian 13.8/systemd verified bytes, access and private socket. Full signed upgrade not repeated on final head; ZIP/group operations fixture-only in this cycle.                                                                                                    |
 | [#43](https://github.com/iamfromhe1l/useCloudOS/pull/43), merge `299a433` | Catalog search/filter, retained search, focus, stale feedback                   | `84b2ffd`: 18 Vitest, 12 Chromium fixture scenarios; [search](../design/evidence/store-discovery/desktop-dark.png), [refresh error](../design/evidence/store-discovery/refresh-error-compact-light.png)                                                                                                          | No real package installation in this slice.                                                                                                                                                                                                                                                                     |
 | [#44](https://github.com/iamfromhe1l/useCloudOS/pull/44), merge `de8f81d` | Application update consent, rollback visibility and history                     | `5c2bd3b`: 21 Vitest, 8 fixture browser runs, [64 PNGs](../design/evidence/application-updates/README.md)                                                                                                                                                                                                        | `bd0ef6b`: signed v1/v2 update and failed health check with rollback on Debian 13.8/systemd/PostgreSQL; checked data, grants and history. Lost response and some error states fixture-only; no crash recovery qualification.                                                                                    |
@@ -63,7 +63,7 @@ synthetic files or images is an actual runtime experiment on non-user data,
 not production acceptance. Unit/race tests, build checks and accessibility
 assertions have separate scopes; passing one does not imply the others.
 
-At the inventory date, [#48](https://github.com/iamfromhe1l/useCloudOS/pull/48)
+On the inventory date (2026-12-09, UTC), [#48](https://github.com/iamfromhe1l/useCloudOS/pull/48)
 (Store UX), [#49](https://github.com/iamfromhe1l/useCloudOS/pull/49)
 (Compose preview), [#50](https://github.com/iamfromhe1l/useCloudOS/pull/50)
 (Storage overview) and [#51](https://github.com/iamfromhe1l/useCloudOS/pull/51)
@@ -140,8 +140,14 @@ commands are part of this document.
    visible. Measure only existing fixture/read-only view transitions and
    record cold and warm samples separately. Keep a monotonic timer, exclude
    manual think time, and record timeouts as failures rather than deleting them.
-4. Use 20 attempts per profile and scenario; report median, nearest-rank p95,
-   sample count, failure count and timeout bound in milliseconds. For memory,
+4. Use 20 attempts per profile and scenario, with a fixed timeout bound chosen
+   before testing. Report median and nearest-rank p95 in milliseconds **conditional
+   on successful completions**, explicitly giving the successful sample count out
+   of 20, failure count, timeout count and timeout bound. Retain unsuccessful runs
+   and their elapsed time or censoring bound in the raw record; do not replace
+   them with successes or silently exclude them. If none complete, both latency
+   statistics are unavailable; compare completion rates alongside latency to
+   avoid treating a fast but unreliable profile as an improvement. For memory,
    report median and maximum in MiB, accounting method and sample interval.
    If a metric is unavailable, mark it unavailable.
 5. Compare fixed-condition results, not just the fastest run. Note swap,
@@ -151,9 +157,9 @@ commands are part of this document.
 
 Suggested record (blank intentionally):
 
-| Revision / architecture / profile | Scenario / cold or warm | Attempts / failures | Median ms / p95 ms | Idle memory median / max MiB | Notes                            |
-| --------------------------------- | ----------------------- | ------------------- | ------------------ | ---------------------------- | -------------------------------- |
-| Not measured                      | Not measured            | —                   | —                  | —                            | Record metric scope and versions |
+| Revision / architecture / profile | Scenario / cold or warm | Attempts / successes / failures / timeouts | Timeout bound ms | Successful median / p95 ms | Idle memory median / max MiB | Notes                            |
+| --------------------------------- | ----------------------- | ------------------------------------------ | ---------------- | -------------------------- | ---------------------------- | -------------------------------- |
+| Not measured                      | Not measured            | —                                          | —                | —                          | —                            | Record metric scope and versions |
 
 Report each artifact with revision, fixture-vs-native classification,
 environment, viewport/theme if applicable, scenario and result. Keep personal
