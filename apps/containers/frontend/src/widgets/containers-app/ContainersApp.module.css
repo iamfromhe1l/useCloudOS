@@ -16,6 +16,8 @@
 }
 .list {
   display: grid;
+  /* The context-menu wrapper must not size the track from unbroken row text. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.65rem;
 }
 .actions {
