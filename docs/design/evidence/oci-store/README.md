@@ -1,26 +1,55 @@
 # OCI Store UI evidence
 
-Chromium captures using synthetic application API fixtures: failed and running headless container apps, Store cards, Settings Apps management, and removal confirmation. No real containers or user data were involved.
+Fresh Chromium 156.0.8078.79 (Debian 13) captures from the
+`b52b4bad22522b23f7f9eabf9e2e53b3acb0fc87` checkout using
+`core/frontend/tests/store-oci-install.spec.ts` with
+`USECLOUD_OCI_EVIDENCE` set and system Chromium selected in a temporary
+Playwright configuration. The production UI and test thresholds were unchanged.
+All 24 PNGs were newly captured and visually reviewed in this run.
 
-Each state is captured in compact (390 x 844) and desktop (1440 x 900), light and dark. Qwen reported eight passing browser scenarios; the implementation review inspected representative captures. This is not final independent module acceptance.
+The test uses synthetic HTTP fixtures for a headless OCI package, installation
+and registry state, and removal. The failed fixture returns the generic
+diagnostic “Application service failed to start”. No real containers, package
+installations, or user data were involved.
 
-## Evidence provenance
+## Capture matrix
 
-The 24 PNGs present at base revision
-`93da578a81f0c1d50755e9842a616c78f54df566` are historical repository captures.
-They have been retained unchanged: they are not the recovered review archive
-and are not claimed as newly captured or independently accepted.
+Desktop is 1440 × 900; compact is 390 × 844. Each state is captured in light
+and dark themes.
 
-The separately verified review archive was retained in Library with expected SHA-256
-`3666524beddf643394460e8af0fd993fda8a18ba0a3cdd48c9d770d7decd784a`.
-Its authorized materialization was blocked by HTTP 403 in the new
-environment. Its contents, digest and paths could not be reverified here.
-No replacement images were generated, and no historical images were
-substituted for that archive. The prior local commit was not recovered.
+| State                  | Desktop light                                          | Desktop dark                                         | Compact light                                          | Compact dark                                         |
+| ---------------------- | ------------------------------------------------------ | ---------------------------------------------------- | ------------------------------------------------------ | ---------------------------------------------------- |
+| Store: running         | [desktop light](oci-running-desktop-light.png)         | [desktop dark](oci-running-desktop-dark.png)         | [compact light](oci-running-compact-light.png)         | [compact dark](oci-running-compact-dark.png)         |
+| Store: failed          | [desktop light](oci-failed-desktop-light.png)          | [desktop dark](oci-failed-desktop-dark.png)          | [compact light](oci-failed-compact-light.png)          | [compact dark](oci-failed-compact-dark.png)          |
+| Settings Apps: running | [desktop light](oci-managed-running-desktop-light.png) | [desktop dark](oci-managed-running-desktop-dark.png) | [compact light](oci-managed-running-compact-light.png) | [compact dark](oci-managed-running-compact-dark.png) |
+| Settings Apps: failed  | [desktop light](oci-managed-failed-desktop-light.png)  | [desktop dark](oci-managed-failed-desktop-dark.png)  | [compact light](oci-managed-failed-compact-light.png)  | [compact dark](oci-managed-failed-compact-dark.png)  |
+| Removal: running       | [desktop light](oci-remove-running-desktop-light.png)  | [desktop dark](oci-remove-running-desktop-dark.png)  | [compact light](oci-remove-running-compact-light.png)  | [compact dark](oci-remove-running-compact-dark.png)  |
+| Removal: failed        | [desktop light](oci-remove-failed-desktop-light.png)   | [desktop dark](oci-remove-failed-desktop-dark.png)   | [compact light](oci-remove-failed-compact-light.png)   | [compact dark](oci-remove-failed-compact-dark.png)   |
 
-The existing `store-oci-install.spec.ts` was rerun on that base in the new
-environment using system Chromium: all eight compact/desktop light/dark
-fixture scenarios passed, including the accessibility assertions, management
-navigation, and removal with data retention. No evidence screenshots were
-captured during this rerun; it does not validate the missing archive or a
-real OCI service.
+## Verification
+
+All eight browser scenarios passed, including the existing shell geometry,
+WCAG axe assertions (no critical or serious violations in the scoped
+application window/dialog), status text, absence of Open for headless/failed
+apps, keyboard navigation to Settings Apps, removal dialog focus and Escape,
+and confirmation without selecting permanent data deletion. The screenshots
+show the status and management controls, and the unchecked deletion option.
+
+Core frontend checks also passed: Prettier, ESLint/architecture, TypeScript,
+25 Vitest tests, production build and unchanged bundle budgets. The existing
+InstalledApplications unit test received a formatting-only correction. In
+addition, 14 adjacent Store discovery, update/history and rollback-reconciliation
+fixture scenarios passed in compact and desktop layouts. The update scenarios
+use the existing non-OCI package fixture, not a real OCI update.
+
+The fixtures do not establish real runtime health, publisher trust decisions,
+or a real install/update/remove operation. This is visual and functional
+evidence of the tested UI paths, not acceptance of the OCI runtime.
+
+## Historical provenance
+
+The previous 24 repository PNGs at `93da578a81f0c1d50755e9842a616c78f54df566`
+remain available in Git history. This run replaces them with newly captured
+screenshots, not with a copy of the earlier Library review archive. The
+archive was unavailable due to HTTP 403 and was not reread or represented as
+recovered. The prior local commit was not recovered.

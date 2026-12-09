@@ -21,8 +21,10 @@ for existing lifecycle and removal controls. Headless OCI applications also
 link to their management page. The Settings Apps card applies the same rule:
 headless or failed container applications offer lifecycle and removal controls
 without an Open link, because their application window has no interface to open.
-A successful registration alone does not indicate that the service started. Screenshots and regression scenarios use synthetic API
-responses, with ordinary status text for architecture incompatibility.
+A successful registration alone does not indicate that the service started.
+The current screenshots and browser regression scenarios use synthetic HTTP
+responses with the generic failed-service diagnostic; a platform incompatibility
+can also be presented as ordinary diagnostic text.
 
 Store and Settings Apps expose the registered runtime state, not a guarantee
 of service health. Failed may also reflect publisher trust policy. Administrators

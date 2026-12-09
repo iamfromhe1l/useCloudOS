@@ -80,10 +80,13 @@ describe('InstalledApplications', () => {
   })
 
   it('omits Open and shows the diagnostic for a failed container application', async () => {
-    const diagnostic = 'OCI image platform is incompatible with this engine; choose a matching image.'
+    const diagnostic =
+      'OCI image platform is incompatible with this engine; choose a matching image.'
     vi.stubGlobal(
       'fetch',
-      registryFetch([installedApplication(ociManifest, { status: 'failed', lastError: diagnostic })]),
+      registryFetch([
+        installedApplication(ociManifest, { status: 'failed', lastError: diagnostic }),
+      ]),
     )
     renderPage(<InstalledApplications />)
 
