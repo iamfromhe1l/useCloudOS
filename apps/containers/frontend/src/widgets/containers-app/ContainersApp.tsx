@@ -43,15 +43,35 @@ export function ContainersApp() {
   }
 
   // Restore focus when returning from details: the activated container if it is
-  // still visible, otherwise the search field. Runs once per mount.
+  // still visible, otherwise the search field. Runs once per mount. The shell
+  // focuses <main> on every route change and that effect can run after this one,
+  // stealing focus. A focusin listener re-asserts focus if it lands on the
+  // shell's main or the body, then removes itself so later focus changes are
+  // untouched. The listener is a no-op in isolated renders without the shell.
   useEffect(() => {
     if (focusRestored.current || !navState?.focus || query.isPending) return
     focusRestored.current = true
     const target = navState.focus
-    const link = listRef.current?.querySelector<HTMLElement>(
-      '[data-container-id="' + CSS.escape(target) + '"]',
-    )
-    ;(link ?? searchRef.current)?.focus()
+    const restore = () => {
+      const link = listRef.current?.querySelector<HTMLElement>(
+        '[data-container-id="' + CSS.escape(target) + '"]',
+      )
+      const element = link ?? searchRef.current
+      element?.focus()
+    }
+    restore()
+    const onFocusIn = (event: FocusEvent) => {
+      const active = event.target as HTMLElement | null
+      if (!active || (active.id !== 'main-content' && active !== document.body)) return
+      restore()
+      document.removeEventListener('focusin', onFocusIn)
+    }
+    document.addEventListener('focusin', onFocusIn)
+    const stop = window.setTimeout(() => document.removeEventListener('focusin', onFocusIn), 2000)
+    return () => {
+      document.removeEventListener('focusin', onFocusIn)
+      window.clearTimeout(stop)
+    }
   }, [navState, visible, query.isPending])
 
   const unavailable = query.error instanceof ApiError && query.error.code === 'DOCKER_UNAVAILABLE'
