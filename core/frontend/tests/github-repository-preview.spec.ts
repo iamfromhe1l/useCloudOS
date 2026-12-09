@@ -72,6 +72,19 @@ for (const theme of ['light', 'dark']) {
     await input.press('Enter')
     await expect(region.getByText('Local metadata unavailable')).toBeVisible()
     await check('unavailable')
+    const longRepository = 'a'.repeat(39) + '/' + 'b'.repeat(100)
+    await input.fill(longRepository)
+    await input.press('Enter')
+    const longMessage = region.getByText(
+      'No supplied metadata matches ' +
+        longRepository +
+        '. This does not establish whether the repository exists.',
+    )
+    await expect(longMessage).toBeVisible()
+    expect(
+      await longMessage.evaluate((element) => element.scrollWidth <= element.clientWidth),
+    ).toBe(true)
+    await check('unavailable-long')
     await input.fill('example-owner')
     await input.press('Enter')
     await expect(region.getByRole('alert')).toContainText('Invalid repository reference')

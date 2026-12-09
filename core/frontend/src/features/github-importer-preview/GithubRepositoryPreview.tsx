@@ -72,14 +72,16 @@ export function GithubRepositoryPreview({ fixtures }: { fixtures: readonly Repos
             message="Enter a repository link or owner/repository, without a branch or file path."
           />
         ) : result.kind === 'unavailable' ? (
-          <EmptyState
-            title="Local metadata unavailable"
-            message={
-              'No supplied metadata matches ' +
-              result.repository +
-              '. This does not establish whether the repository exists.'
-            }
-          />
+          <div className="min-w-0 wrap-anywhere">
+            <EmptyState
+              title="Local metadata unavailable"
+              message={
+                'No supplied metadata matches ' +
+                result.repository +
+                '. This does not establish whether the repository exists.'
+              }
+            />
+          </div>
         ) : (
           <TonalSurface className="space-y-4">
             <div>

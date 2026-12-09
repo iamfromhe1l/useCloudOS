@@ -13,7 +13,8 @@ surrounding whitespace, accepts the conventional repository trailing slash
 and optional `.git` suffix, and normalizes owner/repository case for lookup.
 The displayed reference is text, not a navigation link. The supported shape
 is limited to ordinary repository root names (owner up to 39 characters,
-repository segment up to 100); branch/file paths and other hosts are not part
+repository segment up to 100, including the optional four-character `.git`
+suffix before normalization); branch/file paths and other hosts are not part
 of this format. This is a display lookup convention, not a guarantee of actual
 GitHub name availability.
 
@@ -48,7 +49,9 @@ shell scripts, manifest or Compose execution, permissions, credentials or
 installation. Metadata does not prove source identity, publisher trust,
 compatibility, version availability or that package/Compose files exist.
 The current component accepts only caller-supplied synthetic data; it makes
-no claims about live GitHub.
+no claims about live GitHub. Assistive-technology announcement behavior should
+be verified separately at production integration; scoped axe does not establish
+that live announcements are delivered as intended.
 
 ## Acceptance
 

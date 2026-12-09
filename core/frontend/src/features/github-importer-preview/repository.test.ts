@@ -52,3 +52,33 @@ describe('local repository reference', () => {
     expect(result.metadata.composeServices).toBeNull()
   })
 })
+
+describe('repository reference length conventions', () => {
+  const owner = 'a'.repeat(39)
+  const name = 'b'.repeat(100)
+
+  it('accepts exact owner and repository segment limits', () => {
+    expect(normalizeRepositoryReference(owner + '/' + name)).toBe(owner + '/' + name)
+    expect(normalizeRepositoryReference(owner + 'a/' + name)).toBeNull()
+    expect(normalizeRepositoryReference(owner + '/' + name + 'b')).toBeNull()
+  })
+
+  it('counts the conventional .git suffix in the 100-character input segment', () => {
+    const short = 'b'.repeat(96)
+    expect(normalizeRepositoryReference('https://github.com/' + owner + '/' + short + '.git')).toBe(
+      owner + '/' + short,
+    )
+    expect(
+      normalizeRepositoryReference('https://github.com/' + owner + '/' + short + 'b.git'),
+    ).toBeNull()
+  })
+
+  it('matches ordinary mixed-case input to a mixed-case fixture', () => {
+    const mixed = { ...fixture, repository: 'Example-Owner/Example-Project' }
+    expect(previewRepository('example-owner/EXAMPLE-PROJECT', [mixed])).toEqual({
+      kind: 'ready',
+      repository: fixture.repository,
+      metadata: mixed,
+    })
+  })
+})
