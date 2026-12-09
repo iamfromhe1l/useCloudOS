@@ -2,20 +2,12 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { ContainersPage } from '@/pages/containers'
 import { jsonResponse, renderPage } from '@/shared/test/render'
 
-import { ContainersPage } from './ContainersPage'
+import { container } from './testHelpers'
 
 afterEach(() => vi.unstubAllGlobals())
-
-const container = {
-  id: 'abc123',
-  name: 'jellyfin',
-  image: 'jellyfin/jellyfin:latest',
-  state: 'running',
-  status: 'Up 2 hours',
-  created_at: '2026-10-06T12:00:00Z',
-}
 
 describe('ContainersPage', () => {
   it('renders the container list', async () => {
@@ -44,6 +36,7 @@ describe('ContainersPage', () => {
     })
     vi.stubGlobal('fetch', fetchMock)
     renderPage(<ContainersPage />, '/containers')
+
     const user = userEvent.setup()
 
     const stopButton = await screen.findByRole('button', { name: 'Stop jellyfin' })
