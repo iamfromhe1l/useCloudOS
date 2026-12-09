@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 
 import { AppIcon, manifestIdentity, TrustBadge, useApplication } from '@/entities/application'
 import { InstallApp } from '@/features/install-app'
-import { Icon } from '@/shared/ui'
+import { Icon, StatusChip } from '@/shared/ui'
 
 export function CatalogCard({
   candidate,
@@ -18,7 +18,11 @@ export function CatalogCard({
 }) {
   const m = candidate.manifest
   const installed = useApplication(m.metadata.id)
-  const currentVersion = installed?.installed?.manifest.metadata.version
+  const runtime = installed?.installed
+  const currentVersion = runtime?.manifest.metadata.version
+  const oci = runtime?.manifest.runtime.type === 'container'
+  const failed = oci && runtime.status === 'failed'
+  const manage = oci && (failed || !runtime.manifest.frontend)
   const Identity = showDetails ? 'button' : 'div'
   return (
     <section
@@ -70,6 +74,16 @@ export function CatalogCard({
         </p>
         <div className="mt-4">
           <TrustBadge trust={candidate.trust} publisher={candidate.signature?.publisherName} />
+          {oci && (
+            <div className="mt-2 space-y-1">
+              <StatusChip tone={failed ? 'error' : 'neutral'}>{runtime.status}</StatusChip>
+              {failed && (
+                <p className="text-body-small [overflow-wrap:anywhere]">
+                  {runtime.lastError || 'Application service failed to start.'}
+                </p>
+              )}
+            </div>
+          )}
           {currentVersion && currentVersion !== m.metadata.version && (
             <p className="mt-2 text-body-small">
               Installed {currentVersion} · Update available {m.metadata.version}
@@ -78,12 +92,12 @@ export function CatalogCard({
         </div>
       </div>
       <div className={featured ? 'mt-5 flex items-end gap-2 sm:mt-0' : 'mt-5 flex items-end gap-2'}>
-        {currentVersion === m.metadata.version ? (
+        {manage || currentVersion === m.metadata.version ? (
           <Link
-            to={'/apps/' + m.metadata.id}
+            to={manage ? '/settings?section=apps' : '/apps/' + m.metadata.id}
             className="inline-flex min-h-11 items-center justify-center rounded-shape-medium bg-primary px-5 text-label-large font-semibold text-on-primary"
           >
-            Open
+            {manage ? 'Manage application' : 'Open'}
           </Link>
         ) : null}
         <InstallApp candidate={candidate} />

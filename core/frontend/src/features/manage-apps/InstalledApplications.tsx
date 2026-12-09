@@ -1,5 +1,5 @@
 import { Dialog } from '@usecloud/ui/overlays'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import {
@@ -17,7 +17,10 @@ import { ApplicationPermissions } from './ApplicationPermissions'
 export function InstalledApplications() {
   const query = useApplicationRegistry()
   if (query.isPending) return <LoadingState />
-  if (query.isError) return <ErrorState message="Application registry unavailable." />
+  if (query.isError)
+    return (
+      <ErrorState message="Application registry unavailable. Current application status could not be confirmed." />
+    )
   const apps = query.data?.applications ?? []
   if (!apps.length)
     return (
@@ -36,9 +39,17 @@ export function InstalledApplications() {
 }
 function ApplicationManagement({ app }: { app: InstalledApplication }) {
   const m = app.manifest
-  const mutation = useAppMutation()
+  const mutation = useAppMutation({ refreshOnError: true })
   const [remove, setRemove] = useState(false)
   const [purge, setPurge] = useState(false)
+  const changeRemovalDialog = (open: boolean) => {
+    setPurge(false)
+    setRemove(open)
+  }
+  const uninstallButton = useRef<HTMLButtonElement>(null)
+  const cancelButton = useRef<HTMLButtonElement>(null)
+  // Headless or failed container apps have no openable interface; see docs/design/store.md.
+  const manageOnly = m.runtime.type === 'container' && (app.status === 'failed' || !m.frontend)
   const action = (name: string) =>
     mutation.mutate({ path: '/api/v1/apps/' + m.metadata.id + '/' + name, method: 'POST' })
   return (
@@ -51,6 +62,11 @@ function ApplicationManagement({ app }: { app: InstalledApplication }) {
           {m.metadata.version} · {m.runtime.type}
         </span>
       </div>
+      {m.runtime.type === 'container' && app.status === 'failed' && (
+        <p className="text-body-small [overflow-wrap:anywhere] text-error">
+          {app.lastError || 'Application service failed to start.'}
+        </p>
+      )}
       <p className="text-body-small">
         By {m.metadata.author}. Application data is retained separately from the package.
       </p>
@@ -77,9 +93,11 @@ function ApplicationManagement({ app }: { app: InstalledApplication }) {
         </Link>
       </details>
       <div className="flex flex-wrap items-center gap-2">
-        <Link to={'/apps/' + m.metadata.id} className="text-primary underline">
-          Open
-        </Link>
+        {!manageOnly && (
+          <Link to={'/apps/' + m.metadata.id} className="text-primary underline">
+            Open
+          </Link>
+        )}
         {(m.backend || m.runtime.type === 'container') && (
           <>
             <PillButton disabled={mutation.isPending} onClick={() => action('restart')}>
@@ -93,15 +111,34 @@ function ApplicationManagement({ app }: { app: InstalledApplication }) {
             </PillButton>
           </>
         )}
-        <PillButton tone="danger" onClick={() => setRemove(true)} disabled={mutation.isPending}>
+        <PillButton
+          ref={uninstallButton}
+          tone="danger"
+          onClick={() => changeRemovalDialog(true)}
+          disabled={mutation.isPending}
+        >
           Uninstall
         </PillButton>
       </div>
       {mutation.isError && <ErrorState message={mutation.error.message} />}
-      <Dialog.Root open={remove} onOpenChange={setRemove}>
+      <Dialog.Root open={remove} onOpenChange={changeRemovalDialog}>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-40 bg-scrim/60" />
-          <Dialog.Content className="fixed top-1/2 left-1/2 z-50 w-[min(90vw,480px)] -translate-x-1/2 -translate-y-1/2 space-y-4 rounded-shape-large bg-surface-container-high p-6 text-on-surface">
+          <Dialog.Content
+            onOpenAutoFocus={(event) => {
+              if (cancelButton.current) {
+                event.preventDefault()
+                cancelButton.current.focus()
+              }
+            }}
+            onCloseAutoFocus={(event) => {
+              if (uninstallButton.current) {
+                event.preventDefault()
+                uninstallButton.current.focus()
+              }
+            }}
+            className="fixed top-1/2 left-1/2 z-50 w-[min(90vw,480px)] -translate-x-1/2 -translate-y-1/2 space-y-4 rounded-shape-large bg-surface-container-high p-6 text-on-surface"
+          >
             <Dialog.Title className="text-title-large">Remove {m.metadata.name}?</Dialog.Title>
             <Dialog.Description>
               The application service and package will be removed. Data is kept unless you
@@ -125,14 +162,16 @@ function ApplicationManagement({ app }: { app: InstalledApplication }) {
                         (purge ? '&purgeData=1' : ''),
                       method: 'DELETE',
                     },
-                    { onSuccess: () => setRemove(false) },
+                    { onSuccess: () => changeRemovalDialog(false) },
                   )
                 }
               >
                 Confirm removal
               </PillButton>
               <Dialog.Close asChild>
-                <PillButton tone="quiet">Cancel</PillButton>
+                <PillButton ref={cancelButton} tone="quiet">
+                  Cancel
+                </PillButton>
               </Dialog.Close>
             </div>
           </Dialog.Content>
