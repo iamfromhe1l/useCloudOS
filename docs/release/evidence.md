@@ -5,7 +5,7 @@ This inventory describes accepted main at
 It is an evidence index and demonstration plan, not a release certification.
 It separates historical results from proposed repeatable experiments. No new
 installation, runtime acceptance, network test or benchmark was performed for
-this document.
+the original inventory; subsequent measurement evidence is linked separately.
 
 ## Architecture being demonstrated
 
@@ -108,6 +108,10 @@ acceptance records in [Files](../../apps/files/RELEASE-CHECKLIST.md),
 this presentation does not change their prerequisites.
 
 ## Low-resource measurement protocol (proposed, not measured)
+
+A later [first measured frontend reference](performance/README.md) records an
+actual local synthetic-HTTP run on the available 4-CPU quota / 16-GiB-limit
+cloud environment. The full two-profile/native protocol below remains unmeasured.
 
 The hypothesis is that clean Core remains responsive with constrained resources
 and that independent app loading avoids paying all UI costs at initial boot.
