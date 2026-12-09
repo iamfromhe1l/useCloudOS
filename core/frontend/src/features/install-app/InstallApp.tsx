@@ -226,7 +226,9 @@ export function InstallApp({ candidate }: { candidate?: PackageMetadata }) {
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-40 bg-scrim/60" />
           <Dialog.Content
-            onCloseAutoFocus={(event) => restorePackageFocus(root.current, !!success, event)}
+            onCloseAutoFocus={(event) =>
+              restorePackageFocus(root.current, !!success || mutation.isSuccess, event)
+            }
             className="fixed top-1/2 left-1/2 z-50 max-h-[80dvh] w-[min(90vw,560px)] -translate-x-1/2 -translate-y-1/2 space-y-4 overflow-auto rounded-shape-large border border-outline-variant bg-surface-container-high p-6 text-on-surface"
           >
             <Dialog.Title className="text-title-large font-semibold">

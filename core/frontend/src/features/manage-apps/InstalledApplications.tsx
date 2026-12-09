@@ -39,6 +39,8 @@ function ApplicationManagement({ app }: { app: InstalledApplication }) {
   const mutation = useAppMutation()
   const [remove, setRemove] = useState(false)
   const [purge, setPurge] = useState(false)
+  // Headless or failed container apps have no openable interface; see docs/design/store.md.
+  const manageOnly = m.runtime.type === 'container' && (app.status === 'failed' || !m.frontend)
   const action = (name: string) =>
     mutation.mutate({ path: '/api/v1/apps/' + m.metadata.id + '/' + name, method: 'POST' })
   return (
@@ -51,6 +53,11 @@ function ApplicationManagement({ app }: { app: InstalledApplication }) {
           {m.metadata.version} · {m.runtime.type}
         </span>
       </div>
+      {m.runtime.type === 'container' && app.status === 'failed' && (
+        <p className="text-body-small [overflow-wrap:anywhere] text-error">
+          {app.lastError || 'Application service failed to start.'}
+        </p>
+      )}
       <p className="text-body-small">
         By {m.metadata.author}. Application data is retained separately from the package.
       </p>
@@ -77,9 +84,11 @@ function ApplicationManagement({ app }: { app: InstalledApplication }) {
         </Link>
       </details>
       <div className="flex flex-wrap items-center gap-2">
-        <Link to={'/apps/' + m.metadata.id} className="text-primary underline">
-          Open
-        </Link>
+        {!manageOnly && (
+          <Link to={'/apps/' + m.metadata.id} className="text-primary underline">
+            Open
+          </Link>
+        )}
         {(m.backend || m.runtime.type === 'container') && (
           <>
             <PillButton disabled={mutation.isPending} onClick={() => action('restart')}>
