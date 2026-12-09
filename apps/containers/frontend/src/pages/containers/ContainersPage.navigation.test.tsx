@@ -94,6 +94,35 @@ describe('ContainersPage discovery navigation', () => {
     expect(screen.queryByRole('heading', { name: 'nextcloud' })).not.toBeInTheDocument()
   })
 
+  it('rebuilds list conditions from the details URL when history state is absent', async () => {
+    stubListAndDetails()
+    const { getNavigate } = renderPageWithNavigate(
+      <Routes>
+        <Route path="/containers" element={<ContainersPage />} />
+        <Route path="/containers/:id" element={<ContainerDetailsPage />} />
+      </Routes>,
+      '/containers',
+    )
+    const user = userEvent.setup()
+    await screen.findByRole('heading', { name: 'jellyfin' })
+
+    // The shell replays browser Back/Forward by re-navigating the internal router
+    // from the shell URL, which carries the conditions in the search but not the
+    // history state. The Back control must rebuild the list URL from the details
+    // route's own search instead of the lost state.
+    act(() => getNavigate()('/containers/abc123?query=jelly&filter=running'))
+    await screen.findByRole('link', { name: 'Back to containers' })
+
+    await user.click(screen.getByRole('link', { name: 'Back to containers' }))
+    expect(searchBox()).toHaveValue('jelly')
+    expect(screen.getByRole('radio', { name: 'Running', exact: true })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    )
+    expect(screen.getByRole('heading', { name: 'jellyfin' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'nextcloud' })).not.toBeInTheDocument()
+  })
+
   it('restores focus with an empty query and a single filter', async () => {
     stubListAndDetails()
     renderApp('/containers')

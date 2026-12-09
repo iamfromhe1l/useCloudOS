@@ -5,7 +5,9 @@ import { Link, useLocation } from 'react-router-dom'
 import { containerStatusTone, useContainer } from '@/entities/container'
 import {
   defaultDiscovery,
+  discoveryFromSearchParams,
   discoveryToSearchParams,
+  hasDiscoveryParams,
   readContainerNavigationState,
 } from '@/features/container-discovery'
 import { ContainerActions } from '@/features/container-lifecycle'
@@ -20,13 +22,19 @@ const tabs = ['Overview', 'Stats', 'Ports', 'Logs'] as const
 export function ContainerDetailsApp({ id }: { id: string }) {
   const query = useContainer(id)
   const { search, state } = useLocation()
-  const requestedTab = new URLSearchParams(search).get('tab') === 'logs' ? 'logs' : 'overview'
+  const searchParams = new URLSearchParams(search)
+  const requestedTab = searchParams.get('tab') === 'logs' ? 'logs' : 'overview'
   const [tab, setTab] = useState(requestedTab)
   useEffect(() => setTab(requestedTab), [requestedTab])
   // The list passes its discovery conditions and the activated container id so
-  // the Back control can restore both the conditions and the focus.
+  // the Back control can restore both the conditions and the focus. Conditions
+  // also travel in the details URL, which the host preserves across browser
+  // Back/Forward; history state alone is dropped when the shell replays those
+  // navigations, so prefer the URL and fall back to the carried state.
   const navState = readContainerNavigationState(state)
-  const discovery = navState?.discovery ?? defaultDiscovery
+  const discovery = hasDiscoveryParams(searchParams)
+    ? discoveryFromSearchParams(searchParams)
+    : (navState?.discovery ?? defaultDiscovery)
   const back = (
     <Link
       to={{ pathname: '/containers', search: discoveryToSearchParams(discovery).toString() }}

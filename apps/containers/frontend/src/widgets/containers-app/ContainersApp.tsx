@@ -6,6 +6,7 @@ import {
   ContainerFilters,
   ContainerSearch,
   ContainerSort,
+  discoveryToSearchParams,
   readContainerNavigationState,
   useContainerDiscovery,
 } from '@/features/container-discovery'
@@ -165,12 +166,19 @@ function ContainerListItem({
   const name = container.name || container.id.slice(0, 12)
   // The activated container id and the current discovery conditions travel with
   // the navigation so returning from details can restore focus and conditions.
-  // Conditions also live in the route search for browser Back/Forward.
+  // Conditions also live in the route search for browser Back/Forward, and are
+  // carried in the details URL so the Back control can rebuild the list URL from
+  // the URL alone; history state is lost when the shell replays Back/Forward.
   const navigationState = { focus: container.id, discovery: conditions }
+  const detailsSearch = discoveryToSearchParams(conditions).toString()
   const actions = (
     <div className={styles.actions}>
       <Link
-        to={'/containers/' + encodeURIComponent(container.id)}
+        to={
+          '/containers/' +
+          encodeURIComponent(container.id) +
+          (detailsSearch ? '?' + detailsSearch : '')
+        }
         state={navigationState}
         aria-label={'View details for ' + name}
         className={styles.details}

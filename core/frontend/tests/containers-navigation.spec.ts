@@ -182,6 +182,28 @@ test('containers navigation restores conditions on browser Back and Forward', as
   await expect(page.getByRole('heading', { name: 'api-backend' }).first()).toBeVisible()
 })
 
+test('containers navigation keeps conditions after Back, Forward and explicit Back', async ({
+  page,
+}) => {
+  await openContainers(page)
+  await applyConditions(page)
+
+  await page.getByRole('link', { name: 'View details for api-backend' }).click()
+  await expect(page.getByRole('link', { name: 'Back to containers' })).toBeVisible()
+  await page.waitForURL(/\/apps\/containers\/api-02/)
+
+  // Regression: browser Back then Forward replays the details entry without
+  // history state, so the explicit Back control must rebuild the list conditions
+  // from the details URL instead of the dropped state.
+  await page.goBack()
+  await expectConditionsRestored(page)
+  await page.goForward()
+  await expect(page.getByRole('link', { name: 'Back to containers' })).toBeVisible()
+
+  await page.getByRole('link', { name: 'Back to containers' }).click()
+  await expectConditionsRestored(page)
+})
+
 test('containers navigation restores conditions and focus from the Logs view', async ({ page }) => {
   await openContainers(page)
   await applyConditions(page)

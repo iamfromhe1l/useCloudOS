@@ -56,6 +56,14 @@ export function discoveryFromSearchParams(params: URLSearchParams): ContainerDis
   }
 }
 
+// True when the search carries at least one discovery param. The detail route
+// uses this to tell "conditions travel in the URL" apart from an unrelated
+// search (e.g. ?tab=logs), so the Back control can prefer the URL over the
+// transient history state.
+export function hasDiscoveryParams(params: URLSearchParams): boolean {
+  return params.has(queryParam) || params.has(filterParam) || params.has(sortParam)
+}
+
 // History state can be replayed or hand-edited, so it is validated before use.
 export function isContainerDiscovery(value: unknown): value is ContainerDiscovery {
   if (typeof value !== 'object' || value === null) return false

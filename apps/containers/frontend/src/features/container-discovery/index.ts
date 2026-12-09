@@ -12,6 +12,7 @@ export {
   discoveryToSearchParams,
   displayName,
   hasDiscoveryConditions,
+  hasDiscoveryParams,
   isContainerDiscovery,
   readContainerNavigationState,
 } from './discovery'
