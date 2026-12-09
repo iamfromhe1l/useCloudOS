@@ -87,3 +87,9 @@ test/report output is excluded from Vite watch to avoid QA-induced reloads.
 
 No design assets were copied from end-4. No runtime shell dependency, animation
 framework, fake app/data/progress or broad platform redesign was introduced.
+
+## Compose preview · scoped additive review
+
+The Containers local preview uses existing shell and application UI patterns,
+with no change to frozen shell geometry. Its synthetic browser review rounds
+and captures are recorded separately in [Compose preview evidence](evidence/compose-preview/README.md).

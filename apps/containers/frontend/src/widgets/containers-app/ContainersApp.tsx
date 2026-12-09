@@ -36,6 +36,12 @@ export function ContainersApp() {
     >
       <div className={styles.toolbar}>
         <ContainerFilters value={filter} onChange={setFilter} />
+        <Link
+          to="/containers/compose-preview"
+          className="inline-flex min-h-11 items-center justify-center rounded-shape-medium bg-primary px-4 text-label-large font-semibold text-on-primary focus-visible:outline-2 focus-visible:outline-primary"
+        >
+          Compose preview
+        </Link>
       </div>
       <div className={styles.content}>
         {query.isPending && <LoadingState />}
