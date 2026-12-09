@@ -6,9 +6,9 @@ by a future catalog curator. It is not an installable package, an OCI image
 manifest, a Compose file, a dependency resolver or permission approval.
 
 The current Store lists local `.usecloud` packages. Compose preview belongs to
-Containers and describes a different input format. This slice does not change
-either surface, Core backend, package signing or registry data. The component
-is available in Storybook only; **there is no new production Store route**.
+Containers and describes a different input format. The initial slice did not change
+either surface, Core backend, package signing or registry data. Store now
+composes the accepted component in its local Recipes view; see integration below.
 
 ## Format 1
 
@@ -71,15 +71,42 @@ mapping in this schema.
 - No real package, upstream verification, network or container action has
   been performed.
 
+## Store integration (UC-063)
+
+Open Store → Recipes, then choose **Shared files and recovery**. This is a
+separate read-only view in the existing Store window, not an application
+card or a package availability claim. **All applications** returns to the
+prior search/filter and restores focus to Recipes; reopening clears the
+selection. Choosing a recipe marks its button pressed. A missing collection
+source has an explicit empty state; a selected invalid declaration uses
+the existing validator error state.
+
+The bundled local declaration is based on the accepted first-party
+[Files manifest](../../apps/files/manifest/manifest.yaml), [Files guide](../../apps/files/README.md),
+[Backup manifest](../../apps/backup/manifest/manifest.yaml) and
+[Backup guide](../../apps/backup/README.md) at
+`d7db9b4d51cb72dac0b72d6e0ad3c12df913cd98`. It proposes Files 0.4.0 and
+Backup 0.15.0 without declaring either an application dependency on the
+other. The requirements summarize shared storage, write access for file
+changes, Restic 0.20.0 and the documented Backup storage options. These are
+metadata descriptions only; availability and installed status are unknown,
+and requirements do not grant access. No synthetic recipe is shipped in
+production. The local source has no remote/API fetch, and the existing Store
+application catalog and registry queries retain their independent behavior.
+
+[Integrated UI evidence](evidence/store-recipes/README.md) uses actual Store
+with synthetic catalog/registry responses, plus isolated Storybook states
+for unavailable source and invalid declarations.
+
 ## Future integration handoff
 
-Store can later supply recipes from a deliberate local catalog source and
-embed this private feature on its own route or details surface. That work
-must decide how curator approvals and versioned package identities are bound
-to existing signed-package trust, compatibility and registry state; unknown
+Further integration must decide how curator approvals and versioned package
+identities are bound to existing signed-package trust, compatibility and
+registry state; unknown
 availability must stay explicit. The preview cannot be forwarded to an
-installer or turned into automatic permission grants. No integration with
-Store search, Containers or About/System is included here.
+installer or turned into automatic permission grants. Recipes remain independent
+of the application search/filter, and GitHub importer, Containers and
+About/System integration is out of scope.
 
 See the [browser matrix](evidence/catalog-recipes/README.md) for provenance
 and reproduction.

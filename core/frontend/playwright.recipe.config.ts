@@ -4,7 +4,11 @@ import config from './playwright.config'
 
 export default defineConfig({
   ...config,
-  testMatch: ['catalog-recipe-preview.spec.ts', 'github-repository-preview.spec.ts'],
+  testMatch: [
+    'catalog-recipe-preview.spec.ts',
+    'github-repository-preview.spec.ts',
+    'store-recipes-states.spec.ts',
+  ],
   use: {
     ...config.use,
     baseURL: 'http://127.0.0.1:6006',

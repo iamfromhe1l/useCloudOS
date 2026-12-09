@@ -2,7 +2,13 @@ name: Storage frontend
 
 on:
   push:
-    branches: [feat/storage-overview, feat/catalog-recipes, feat/github-importer-preview]
+    branches:
+      [
+        feat/storage-overview,
+        feat/catalog-recipes,
+        feat/github-importer-preview,
+        feat/store-recipes,
+      ]
   pull_request:
     branches: [main]
     paths:
@@ -24,7 +30,7 @@ jobs:
   frontend:
     if: >-
       github.event.repository.private == false &&
-      ((github.event_name == 'push' && (github.ref == 'refs/heads/feat/storage-overview' || github.ref == 'refs/heads/feat/catalog-recipes' || github.ref == 'refs/heads/feat/github-importer-preview')) ||
+      ((github.event_name == 'push' && (github.ref == 'refs/heads/feat/storage-overview' || github.ref == 'refs/heads/feat/catalog-recipes' || github.ref == 'refs/heads/feat/github-importer-preview' || github.ref == 'refs/heads/feat/store-recipes')) ||
        (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: ubuntu-24.04
     timeout-minutes: 12
@@ -49,7 +55,7 @@ jobs:
       - name: Storage browser regression (synthetic HTTP fixtures)
         run: >-
           npm run visual:test -w @usecloud/core-frontend --
-          tests/storage-overview.spec.ts
+          tests/storage-overview.spec.ts tests/store-recipes.spec.ts
           --project=compact --project=desktop --workers=2
       - name: Catalog recipe and GitHub preview (local Storybook fixtures)
         env:
