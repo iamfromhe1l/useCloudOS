@@ -109,6 +109,10 @@ this presentation does not change their prerequisites.
 
 ## Low-resource measurement protocol (proposed, not measured)
 
+A later [first measured frontend reference](performance/README.md) records an
+actual local synthetic-HTTP run on the available 4-CPU quota / 16-GiB-limit
+cloud environment. The full two-profile/native protocol below remains unmeasured.
+
 The hypothesis is that clean Core remains responsive with constrained resources
 and that independent app loading avoids paying all UI costs at initial boot.
 Existing [bundle budgets](../design/performance.md#enforced-bundle-budgets) are
