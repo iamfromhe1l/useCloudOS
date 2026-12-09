@@ -15,6 +15,25 @@ digest so multiple local package versions cannot silently select a different
 artifact. This is a narrow correctness fix, not a platform redesign.
 Signed, verified, unsigned and revoked semantics remain server authoritative.
 
+OCI installations retain their registered runtime status in the catalog. If the
+runtime failed, the card shows the service diagnostic and links to Settings → Apps
+for existing lifecycle and removal controls. Headless OCI applications also
+link to their management page. The Settings Apps card applies the same rule:
+headless or failed container applications offer lifecycle and removal controls
+without an Open link, because their application window has no interface to open.
+A successful registration alone does not indicate that the service started.
+The current screenshots and browser regression scenarios use synthetic HTTP
+responses with the generic failed-service diagnostic; a platform incompatibility
+can also be presented as ordinary diagnostic text.
+
+Store and Settings Apps expose the registered runtime state, not a guarantee
+of service health. Failed may also reflect publisher trust policy. Administrators
+authorize install/update, lifecycle, permission and removal actions; ordinary
+users can read management information but cannot perform those mutations.
+Removal retains application data by default; deletion is a separate explicit
+choice. See the [user guide](../users/oci-apps.md) and the
+[fixture evidence and provenance](evidence/oci-store/README.md).
+
 ## Catalog discovery milestone
 
 - All apps stays usable independently of the installed-app registry. Search by

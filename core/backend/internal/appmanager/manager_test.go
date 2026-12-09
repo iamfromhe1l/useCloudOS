@@ -6,9 +6,11 @@ import (
 	"go.yaml.in/yaml/v3"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"usecloudos/backend/internal/apppackage"
 	"usecloudos/backend/internal/events"
+	"usecloudos/backend/internal/manifest"
 	"usecloudos/backend/internal/registry"
 	"usecloudos/backend/internal/registrytest"
 )
@@ -18,12 +20,14 @@ type fakeRuntime struct {
 	failVersion string
 	running     bool
 	stops       int
+	started     []string
 }
 
 func (f *fakeRuntime) Start(_ context.Context, app registry.Application) error {
 	if f.fail || app.Manifest.Metadata.Version == f.failVersion {
 		return errors.New("crash")
 	}
+	f.started = append(f.started, app.Manifest.Runtime.Image)
 	f.running = true
 	return nil
 }
@@ -134,4 +138,107 @@ func TestUpdateRollbackAndRetry(t *testing.T) {
 	if current.Manifest.Metadata.Version != "0.2.0" {
 		t.Fatal("new version not saved")
 	}
+}
+
+// containerPackage builds a real .usecloud archive from a test-created directory
+// with a container runtime pinned to image and no backend/frontend executables.
+func containerPackage(t *testing.T, id, version, image string) *apppackage.Package {
+	t.Helper()
+	m := registrytest.Manifest()
+	m.Metadata.ID, m.Metadata.Version = id, version
+	m.Runtime = manifest.Runtime{Type: "container", Image: image, InternalPort: 8080}
+	m.Backend, m.Frontend = nil, nil
+	m.Permissions = []string{"storage.app-data"}
+	raw, err := yaml.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	if err = os.WriteFile(filepath.Join(dir, "manifest.yaml"), raw, 0644); err != nil {
+		t.Fatal(err)
+	}
+	data, err := apppackage.Pack(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := apppackage.Inspect(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Manifest.Runtime.Type != "container" || p.Manifest.Runtime.Image != image || p.Manifest.Backend != nil || p.Manifest.Frontend != nil {
+		t.Fatal("inspected package changed the container runtime")
+	}
+	return p
+}
+
+// TestContainerPackageLifecycle exercises install, stop/start, upgrade and
+// uninstall of pinned OCI packages against a synthetic filesystem and
+// in-memory registry with a recording fake runtime (no real Engine).
+func TestContainerPackageLifecycle(t *testing.T) {
+	ctx := context.Background()
+	const id = "ocictl"
+	const prefix = "registry.invalid/ocictl@sha256:"
+	pinA, pinB := prefix+strings.Repeat("1", 64), prefix+strings.Repeat("2", 64)
+	pkgA := containerPackage(t, id, "1.0.0", pinA)
+	pkgB := containerPackage(t, id, "1.1.0", pinB)
+	repo := registrytest.New()
+	runtime := &fakeRuntime{}
+	m := &Manager{Repository: repo, Runtime: runtime, Bus: events.New(), Root: filepath.Join(t.TempDir(), "apps"), DataRoot: t.TempDir(), AllowUnsignedEmbedded: true}
+
+	app, err := m.Install(ctx, pkgA, true)
+	if err != nil {
+		t.Fatalf("install A: %v", err)
+	}
+	if app.Status != "running" || len(runtime.started) != 1 || runtime.started[0] != pinA {
+		t.Fatalf("install did not start exact A pin: %v", runtime.started)
+	}
+	const payload = "app-owned-bytes"
+	statePath := filepath.Join(app.DataPath, "state")
+	if err = os.WriteFile(statePath, []byte(payload), 0600); err != nil {
+		t.Fatal(err)
+	}
+	expectData := func(stage string) {
+		t.Helper()
+		got, err := os.ReadFile(statePath)
+		if err != nil || string(got) != payload {
+			t.Fatalf("%s changed app-owned bytes: %q, err=%v", stage, got, err)
+		}
+	}
+	if err = m.Action(ctx, id, "stop"); err != nil {
+		t.Fatalf("stop: %v", err)
+	}
+	if err = m.Action(ctx, id, "start"); err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	if len(runtime.started) != 2 || runtime.started[1] != pinA {
+		t.Fatalf("restart did not reuse pin A: %v", runtime.started)
+	}
+
+	expectData("restart")
+	installed, err := repo.Get(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = m.Update(ctx, pkgB, true, installed.Snapshot()); err != nil {
+		t.Fatalf("upgrade: %v", err)
+	}
+	if len(runtime.started) != 3 || runtime.started[2] != pinB {
+		t.Fatalf("upgrade did not start exact B pin: %v", runtime.started)
+	}
+	upgraded, err := repo.Get(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if upgraded.Manifest.Metadata.Version != "1.1.0" || upgraded.Manifest.Runtime.Image != pinB ||
+		upgraded.DataPath != app.DataPath || !upgraded.Has("storage.app-data") {
+		t.Fatal("registry did not persist the updated pin or keep the original data boundary")
+	}
+	expectData("update")
+	if err = m.Uninstall(ctx, id, false); err != nil {
+		t.Fatalf("uninstall: %v", err)
+	}
+	if _, err = repo.Get(ctx, id); !errors.Is(err, registry.ErrNotFound) {
+		t.Fatal("registration not removed")
+	}
+	expectData("uninstall")
 }
