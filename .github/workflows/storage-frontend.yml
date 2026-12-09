@@ -83,12 +83,39 @@ jobs:
         if: failure() && steps.home-browser.outcome == 'failure'
         env:
           HOME_PR_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: node core/frontend/scripts/collect-home-visual-diagnostics.mjs
+        run: |
+          for viewport in compact medium desktop large; do
+            node core/frontend/scripts/collect-home-visual-diagnostics.mjs "$viewport" || exit 1
+          done
       - name: Upload Home first-attempt compact diagnostics
         if: failure() && steps.home-browser.outcome == 'failure'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: home-visual-compact-${{ github.run_id }}-${{ github.run_attempt }}
-          path: core/frontend/artifacts/home-visual-diagnostics/
+          path: core/frontend/artifacts/home-visual-diagnostics/compact/
+          retention-days: 3
+          if-no-files-found: error
+      - name: Upload Home first-attempt medium diagnostics
+        if: failure() && steps.home-browser.outcome == 'failure'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: home-visual-medium-${{ github.run_id }}-${{ github.run_attempt }}
+          path: core/frontend/artifacts/home-visual-diagnostics/medium/
+          retention-days: 3
+          if-no-files-found: error
+      - name: Upload Home first-attempt desktop diagnostics
+        if: failure() && steps.home-browser.outcome == 'failure'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: home-visual-desktop-${{ github.run_id }}-${{ github.run_attempt }}
+          path: core/frontend/artifacts/home-visual-diagnostics/desktop/
+          retention-days: 3
+          if-no-files-found: error
+      - name: Upload Home first-attempt large diagnostics
+        if: failure() && steps.home-browser.outcome == 'failure'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: home-visual-large-${{ github.run_id }}-${{ github.run_attempt }}
+          path: core/frontend/artifacts/home-visual-diagnostics/large/
           retention-days: 3
           if-no-files-found: error

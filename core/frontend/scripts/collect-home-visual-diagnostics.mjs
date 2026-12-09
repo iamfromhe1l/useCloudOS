@@ -6,21 +6,25 @@ import { resolve } from 'node:path'
 
 const root = resolve(import.meta.dirname, '..')
 const results = resolve(root, 'test-results')
-const output = resolve(root, 'artifacts/home-visual-diagnostics')
+const viewport = process.argv[2]
+if (!['compact', 'medium', 'desktop', 'large'].includes(viewport)) {
+  throw new Error('Expected a known Home viewport')
+}
+const output = resolve(root, 'artifacts/home-visual-diagnostics', viewport)
 const names =
   /^(home-(?:friendly|details|clean|unavailable|cached)-(?:light|dark)|home-long-values)-(actual|expected|diff)\.png$/
 const files = []
 const maxFiles = 33
 const maxBytes = 5 * 1024 * 1024
-await mkdir(resolve(root, 'artifacts'), { recursive: true })
+await mkdir(resolve(root, 'artifacts/home-visual-diagnostics'), { recursive: true })
 await mkdir(output)
 
-// Only compact, first-attempt screenshot outputs from the ordinary Home fixtures.
+// Only the selected viewport, first-attempt screenshot outputs from the ordinary Home fixtures.
 for (const folder of await readdir(results, { withFileTypes: true }).catch((error) => {
   if (error.code === 'ENOENT') return []
   throw error
 })) {
-  if (!folder.isDirectory() || !folder.name.endsWith('-compact')) continue
+  if (!folder.isDirectory() || !folder.name.endsWith('-' + viewport)) continue
   if (!folder.name.startsWith('home-friendly-ux-') && !folder.name.startsWith('overflow-')) continue
   for (const entry of await readdir(resolve(results, folder.name), { withFileTypes: true })) {
     if (!entry.isFile() || !names.test(entry.name)) continue
@@ -59,9 +63,11 @@ const manifest = {
   checkout: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(),
   run: process.env.GITHUB_RUN_ID ?? null,
   attempt: process.env.GITHUB_RUN_ATTEMPT ?? null,
-  viewport: 'compact',
+  viewport,
   retry: 0,
   files,
 }
 await writeFile(resolve(output, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n')
-console.log('Home visual diagnostics: ' + files.length + ' PNG files and manifest')
+console.log(
+  'Home visual diagnostics (' + viewport + '): ' + files.length + ' PNG files and manifest',
+)

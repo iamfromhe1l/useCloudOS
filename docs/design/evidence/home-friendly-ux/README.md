@@ -30,11 +30,12 @@ viewports; visual comparisons are soft assertions so both everyday screenshots
 and subsequent keyboard/retry checks are still exercised, while any mismatch
 fails the test.
 
-If the Home browser step fails, the workflow collects only matching compact
-first-attempt actual/expected/diff PNG files (maximum 33 files, each at most
-5 MiB) plus a manifest of PR head, checkout SHA, run/attempt, locked renderer
-version and per-file SHA-256. It uploads the diagnostic directory as
-`home-visual-compact-<run>-<attempt>` with three-day retention; no traces,
+If the Home browser step fails, the workflow collects only matching
+first-attempt actual/expected/diff PNG files (maximum 33 files per viewport,
+each at most 5 MiB) plus a separate manifest for each of compact, medium,
+desktop and large, containing PR head, checkout SHA, run/attempt, locked renderer
+version and per-file SHA-256. It uploads each diagnostic directory as
+`home-visual-<viewport>-<run>-<attempt>` with three-day retention; no traces,
 logs, environment dump or user data are included. A manifest with missing
 triplet members is not proof that the missing images were captured. References
 must be reviewed against the canonical renderer before any baseline change.
