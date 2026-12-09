@@ -1,5 +1,6 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MANIFEST_API_VERSION, type AppManifest, type PackageMetadata } from '@usecloud/manifest'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { jsonResponse, renderPage } from '@/shared/test/render'
@@ -8,18 +9,24 @@ import { StoreApp } from './StoreApp'
 
 afterEach(() => vi.unstubAllGlobals())
 
-const entry = (id: string, name: string) => ({
-  manifest: {
-    metadata: { id, name, description: `${name} for your cloud`, author: 'Acme', version: '1.0.0' },
-    runtime: { type: 'native' },
-    navigation: { icon: 'apps', colorRole: 'primary', dock: true, desktop: true },
-  },
+const manifest = (id: string, name: string): AppManifest => ({
+  apiVersion: MANIFEST_API_VERSION,
+  kind: 'App',
+  metadata: { id, name, description: `${name} for your cloud`, author: 'Acme', version: '1.0.0' },
+  platform: { minVersion: '0.1.0', hostVersion: 1 },
+  runtime: { type: 'native' },
+  navigation: { icon: 'apps', colorRole: 'primary', dock: true, desktop: true },
+  permissions: [],
+})
+
+const entry = (id: string, name: string): PackageMetadata => ({
+  manifest: manifest(id, name),
   digest: `digest-${id}`,
   trust: 'unsigned',
 })
 
 const installedEntry = (id: string, name: string) => ({
-  manifest: entry(id, name).manifest,
+  manifest: manifest(id, name),
   status: 'running',
   trust: 'unsigned',
   digest: `digest-${id}`,
@@ -118,7 +125,7 @@ describe('StoreApp discovery', () => {
     const input = await screen.findByRole('textbox', { name: 'Search applications' })
     await user.type(input, 'zzz')
     expect(await screen.findByText('No matching applications')).toBeInTheDocument()
-    expect(counter()).toBeNull()
+    expect(counter()).toHaveTextContent('No results for "zzz"')
 
     await user.click(screen.getByRole('button', { name: 'Clear search' }))
 
@@ -142,6 +149,22 @@ describe('StoreApp discovery', () => {
 
     await user.click(screen.getByRole('button', { name: 'Clear search' }))
     expect(await screen.findByText('1 installed app')).toBeInTheDocument()
+  })
+
+  it('announces zero matches through the live status without moving focus', async () => {
+    vi.stubGlobal('fetch', storeFetch())
+    renderPage(<StoreApp />)
+    const user = userEvent.setup()
+    const input = await screen.findByRole('textbox', { name: 'Search applications' })
+    await user.type(input, 'zzz')
+    expect(await screen.findByText('No matching applications')).toBeInTheDocument()
+
+    const status = counter()
+    expect(status).not.toBeNull()
+    expect(status).toHaveAttribute('role', 'status')
+    expect(status).toHaveTextContent('No results for "zzz"')
+    // The announcement is read out by the live region; focus stays in the search field.
+    expect(input).toHaveFocus()
   })
 
   it('clears via the keyboard and returns focus to the search field', async () => {
@@ -242,6 +265,37 @@ describe('StoreApp discovery', () => {
     expect(screen.getByText('Showing last known results.')).toBeInTheDocument()
     expect(counter()).toBeNull()
     expect(document.querySelector('[data-catalog-app="containers"]')).not.toBeNull()
+  })
+
+  it('keeps focus off the search field when a background refresh succeeds after a failed retry', async () => {
+    const mode: { current: 'ok' | 'fail' | 'hold' } = { current: 'ok' }
+    vi.stubGlobal(
+      'fetch',
+      refreshFetch({ installed: [installedEntry('containers', 'Containers')], mode }),
+    )
+    renderPage(<StoreApp />)
+    const user = userEvent.setup()
+    expect(await screen.findByText('2 apps')).toBeInTheDocument()
+
+    mode.current = 'fail'
+    window.dispatchEvent(new Event('visibilitychange'))
+    expect(await screen.findByText('Could not refresh the catalog')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+    await screen.findByRole('button', { name: 'Retry' })
+    expect(screen.getByText('Could not refresh the catalog')).toBeInTheDocument()
+
+    // The user keeps working with the filters instead of waiting for the retry.
+    await user.click(screen.getByRole('button', { name: 'Installed' }))
+    expect(screen.getByRole('button', { name: 'Installed' })).toHaveFocus()
+
+    // A later background refresh succeeds on its own.
+    mode.current = 'ok'
+    window.dispatchEvent(new Event('visibilitychange'))
+    expect(await screen.findByText('1 installed app')).toBeInTheDocument()
+
+    // The retry intent is spent; focus stays where the user put it.
+    expect(screen.getByRole('button', { name: 'Installed' })).toHaveFocus()
   })
 
   it('hides the installed count when the registry refresh fails', async () => {

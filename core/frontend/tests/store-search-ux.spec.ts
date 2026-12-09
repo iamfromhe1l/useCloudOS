@@ -75,7 +75,7 @@ test('Store search clears explicitly, restores focus and the catalog count', asy
 
   await search.fill('zzz')
   await expect(page.getByText('No matching applications')).toBeVisible()
-  await expect(counter).toHaveCount(0)
+  await expect(counter).toHaveText('No results for "zzz"')
 
   await search.focus()
   await page.keyboard.press('Tab')

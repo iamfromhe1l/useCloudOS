@@ -5,7 +5,7 @@ import { AppWindow, useApplicationRegistry, useCatalog } from '@/entities/applic
 import { InstallApp } from '@/features/install-app'
 import { EmptyState, ErrorState, Icon, PillButton, Skeleton } from '@/shared/ui'
 
-import { describeResultCount } from './catalog-count'
+import { describeNoResults, describeResultCount } from './catalog-count'
 import { selectCatalog } from './catalog-discovery'
 import { CatalogCard } from './CatalogCard'
 import { CatalogDetail } from './CatalogDetail'
@@ -21,7 +21,7 @@ export function StoreApp() {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const searchRef = useRef<HTMLInputElement | null>(null)
   const restoreFocus = useRef<string | null>(null)
-  const restoreSearchFocus = useRef(false)
+  const retryIntent = useRef<{ origin: Element | null } | null>(null)
   const apps = catalog.data?.applications ?? []
   const installedIds = installedOnly
     ? new Set(registry.data?.applications.map((app) => app.manifest.metadata.id))
@@ -31,9 +31,9 @@ export function StoreApp() {
   const visibleCount = results.length + (featured ? 1 : 0)
   const awaitingRegistry = installedOnly && !registry.data
   const showResults = !awaitingRegistry && !!catalog.data
-  // A failed refresh leaves stale data on screen; the count must not assert it as current.
-  const showCount =
-    showResults && visibleCount > 0 && !catalog.isError && !(installedOnly && registry.isError)
+  // A failed refresh leaves stale data on screen; the status must not assert it as current.
+  // Zero matches keep the live region mounted so the empty result is announced, not just shown.
+  const showStatus = showResults && !catalog.isError && !(installedOnly && registry.isError)
   const detail = apps.find((a) => a.manifest.metadata.id === selected)
   useEffect(() => {
     if (restoreFocus.current === null) return
@@ -53,13 +53,20 @@ export function StoreApp() {
     setSelected(null)
   }
   const retryCatalog = () => {
-    restoreSearchFocus.current = true
-    void catalog.refetch()
+    retryIntent.current = { origin: document.activeElement }
+    void catalog.refetch().then((result) => {
+      // A failed attempt must not leave the intent armed for a later background success.
+      if (result.isError) retryIntent.current = null
+    })
   }
-  // A successful retry unmounts the Retry button; return focus to the search field.
+  // A successful retry unmounts the Retry button; return focus to the search field only
+  // when the user has not moved focus since the retry was requested.
   useEffect(() => {
-    if (!restoreSearchFocus.current || catalog.isError) return
-    restoreSearchFocus.current = false
+    const intent = retryIntent.current
+    if (!intent || catalog.isError) return
+    retryIntent.current = null
+    const active = document.activeElement
+    if (active && active !== document.body && active !== intent.origin) return
     searchRef.current?.focus()
   }, [catalog.isError])
   return (
@@ -109,13 +116,15 @@ export function StoreApp() {
                 Installed
               </PillButton>
             </div>
-            {showCount && (
+            {showStatus && (
               <p
                 role="status"
                 data-catalog-count
-                className="ml-auto text-body-small text-on-surface-variant"
+                className="ml-auto min-w-0 text-body-small text-on-surface-variant [overflow-wrap:anywhere]"
               >
-                {describeResultCount(visibleCount, search, installedOnly)}
+                {visibleCount > 0
+                  ? describeResultCount(visibleCount, search, installedOnly)
+                  : describeNoResults(search, installedOnly)}
               </p>
             )}
           </div>
