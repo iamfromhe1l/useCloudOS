@@ -48,3 +48,41 @@ it('keeps selection, folder navigation and reachable actions across layouts', ()
   fireEvent.click(files().getByRole('button', { name: 'Projects' }))
   expect(navigate).toHaveBeenCalledExactlyOnceWith('Projects')
 })
+
+it('describes the active sort column and direction for assistive technology', () => {
+  const entries: FileEntry[] = [
+    {
+      name: 'Notes.md',
+      path: 'Notes.md',
+      kind: 'file',
+      size: 64,
+      modifiedAt: '2026-12-03T08:30:00Z',
+    },
+  ]
+  const client = new QueryClient()
+  function renderWithSort(sort: string) {
+    return (
+      <QueryClientProvider client={client}>
+        <FileList
+          entries={entries}
+          navigate={vi.fn()}
+          writable={false}
+          portal={document.body}
+          sort={sort}
+        />
+      </QueryClientProvider>
+    )
+  }
+  const { rerender } = render(renderWithSort('name'))
+  expect(screen.getByText('Sorted by name, A to Z')).toBeInTheDocument()
+  expect(screen.getByRole('list', { name: 'Files and folders' })).toHaveAttribute(
+    'aria-describedby',
+    expect.any(String),
+  )
+  rerender(renderWithSort('size'))
+  expect(screen.getByText('Sorted by size, largest first')).toBeInTheDocument()
+  rerender(renderWithSort('modified'))
+  expect(screen.getByText('Sorted by modified, newest first')).toBeInTheDocument()
+  rerender(renderWithSort('type'))
+  expect(screen.getByText('Sorted by type')).toBeInTheDocument()
+})

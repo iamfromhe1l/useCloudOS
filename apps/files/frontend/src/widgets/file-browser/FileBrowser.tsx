@@ -1,5 +1,5 @@
 import { usePermission } from '@usecloud/app-sdk/react'
-import { EmptyState, ErrorState, PillButton, Skeleton } from '@usecloud/ui'
+import { ErrorState, PillButton, Skeleton } from '@usecloud/ui'
 import { useReducer, useRef, useState } from 'react'
 
 import { formatBytes, useEntries, useStorageRoot } from '@/entities/file-entry'
@@ -11,6 +11,7 @@ import { FileSearch } from './FileSearch'
 import { FileSelectionBar } from './FileSelectionBar'
 import { FileViewMenu } from './FileViewMenu'
 import { initialFolderHistory, reduceFolderHistory } from './folder-history'
+import { FolderEmptyState } from './FolderEmptyState'
 import { FolderNavigation } from './FolderNavigation'
 
 export function FileBrowser({ portal }: { portal: HTMLElement }) {
@@ -178,22 +179,7 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
         )}
         {entries.data && !entries.isError && visible.length === 0 && (
           <div className="py-12">
-            <EmptyState
-              title={
-                offset > 0
-                  ? 'No items on this page'
-                  : search
-                    ? 'No matching items'
-                    : 'No files here'
-              }
-              message={
-                offset > 0
-                  ? 'Use Previous to go back to an earlier page.'
-                  : search
-                    ? 'Try another name or clear the search. Subfolders are not searched.'
-                    : 'Upload a file or create a folder to get started.'
-              }
-            />
+            <FolderEmptyState offset={offset} search={search} writable={writable} />
           </div>
         )}
         {visible.length > 0 && (
@@ -208,6 +194,7 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
             navigate={navigate}
             writable={writable && !entries.isPlaceholderData}
             portal={portal}
+            sort={sort}
           />
         )}
       </div>

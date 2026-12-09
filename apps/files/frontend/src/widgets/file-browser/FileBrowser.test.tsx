@@ -60,6 +60,12 @@ it('renders empty storage and disables write actions for read-only root', async 
   )
   view()
   expect(await screen.findByText('No files here')).toBeVisible()
+  expect(
+    screen.getByText('Shared storage is read-only, so files cannot be added here.'),
+  ).toBeVisible()
+  expect(
+    screen.queryByText('Upload a file or create a folder to get started.'),
+  ).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'New folder' })).toBeDisabled()
 })
 it('handles storage errors and permission revocation without a blank screen', async () => {
