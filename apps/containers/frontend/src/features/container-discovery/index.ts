@@ -3,11 +3,16 @@ export { ContainerSearch } from './ContainerSearch'
 export { ContainerSort } from './ContainerSort'
 export {
   type ContainerDiscovery,
+  type ContainerNavigationState,
   type ContainerSortMode,
   type ContainerStateFilter,
   defaultDiscovery,
   discoverContainers,
+  discoveryFromSearchParams,
+  discoveryToSearchParams,
   displayName,
   hasDiscoveryConditions,
+  isContainerDiscovery,
+  readContainerNavigationState,
 } from './discovery'
 export { useContainerDiscovery } from './useContainerDiscovery'

@@ -3,11 +3,13 @@ import type { PropsWithChildren, ReactNode } from 'react'
 interface Props extends PropsWithChildren {
   title?: string
   subtitle?: string
+  /** Announce subtitle changes (e.g. a result counter) via an accessible status. */
+  subtitleLive?: boolean
   leading?: ReactNode
   actions?: ReactNode
 }
 /** Interior view only. Core owns outer window identity, bounds and chrome. */
-export function AppContent({ title, subtitle, leading, actions, children }: Props) {
+export function AppContent({ title, subtitle, subtitleLive, leading, actions, children }: Props) {
   return (
     <div className="min-w-0">
       {(title || subtitle || actions || leading) && (
@@ -20,7 +22,10 @@ export function AppContent({ title, subtitle, leading, actions, children }: Prop
               </h2>
             )}
             {subtitle && (
-              <p className="text-body-small text-on-surface-variant">
+              <p
+                role={subtitleLive ? 'status' : undefined}
+                className="text-body-small text-on-surface-variant"
+              >
                 <OverflowText text={subtitle} />
               </p>
             )}

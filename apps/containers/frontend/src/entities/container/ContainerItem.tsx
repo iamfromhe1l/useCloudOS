@@ -14,7 +14,9 @@ export function ContainerItem({
 }) {
   const name = container.name || container.id.slice(0, 12)
   return (
-    <article className={styles.item}>
+    // tabIndex -1 keeps the row out of the tab order but lets the list restore
+    // focus to the activated container after returning from details.
+    <article className={styles.item} data-container-id={container.id} tabIndex={-1}>
       <span className={styles.icon}>
         <Icon name="deployedCode" className="size-6" />
       </span>

@@ -46,8 +46,9 @@ const containers = [
   },
 ]
 
+const listRoute = /\/api\/apps\/containers\/containers$/
 async function mockDiscoveryBackend(page: Page) {
-  await page.route(/\/api\/apps\/containers\/containers$/, async (route) => {
+  await page.route(listRoute, async (route) => {
     return route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -117,5 +118,53 @@ for (const theme of ['dark', 'light'] as const) {
     await openContainers(page)
     await captureDiscovery(page, 'containers-discovery-empty' + suffix + '.png')
     await expect(page.getByRole('heading', { name: 'No containers found' })).toBeVisible()
+  })
+
+  test('containers discovery background refresh error ' + theme, async ({ page }) => {
+    // First load succeeds; the manual refresh fails; Retry recovers. The list and
+    // the active filter must survive the failed refresh. Drop the default backend
+    // route so this test controls every list response, including the refresh.
+    await page.unroute(listRoute)
+    let listCalls = 0
+    await page.route(listRoute, async (route) => {
+      listCalls += 1
+      // The refresh (call 2) and its single automatic retry (call 3, QueryClient
+      // retry: 1) both fail so the error state persists; the manual Retry (call 4)
+      // then recovers.
+      if (listCalls === 2 || listCalls === 3)
+        return route.fulfill({
+          status: 500,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            error: { code: 'DOCKER_OPERATION_FAILED', message: 'refresh failed' },
+          }),
+        })
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ containers }),
+      })
+    })
+    await openContainers(page)
+    await expect(page.getByRole('heading', { name: 'web-frontend' })).toBeVisible()
+
+    // Apply a filter so conditions are active when the refresh fails.
+    await page.getByRole('radio', { name: 'Running', exact: true }).click()
+    await expect(page.getByText('Showing 2 of 5 containers')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Refresh containers' }).click()
+    await expect(page.getByRole('alert')).toContainText('Showing the last loaded container list.')
+    // The list and the filter survive the failed refresh.
+    await expect(page.getByRole('heading', { name: 'web-frontend' })).toBeVisible()
+    await expect(page.getByRole('radio', { name: 'Running', exact: true })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    )
+    await captureDiscovery(page, 'containers-discovery-refresh-error' + suffix + '.png')
+
+    // Retry succeeds and clears the alert.
+    await page.getByRole('button', { name: 'Retry' }).click()
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: 'web-frontend' })).toBeVisible()
   })
 }

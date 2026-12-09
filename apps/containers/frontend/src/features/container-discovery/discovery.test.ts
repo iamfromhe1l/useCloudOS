@@ -6,7 +6,11 @@ import {
   type ContainerDiscovery,
   defaultDiscovery,
   discoverContainers,
+  discoveryFromSearchParams,
+  discoveryToSearchParams,
   hasDiscoveryConditions,
+  isContainerDiscovery,
+  readContainerNavigationState,
 } from './discovery'
 
 function container(overrides: Partial<ContainerSummary> & { id: string }): ContainerSummary {
@@ -107,5 +111,77 @@ describe('hasDiscoveryConditions', () => {
     expect(hasDiscoveryConditions({ ...defaultDiscovery, query: 'x' })).toBe(true)
     expect(hasDiscoveryConditions({ ...defaultDiscovery, filter: 'running' })).toBe(true)
     expect(hasDiscoveryConditions({ ...defaultDiscovery, sort: 'name' })).toBe(true)
+  })
+})
+
+describe('discovery search params', () => {
+  it('writes only non-default values so the default route stays clean', () => {
+    expect(discoveryToSearchParams(defaultDiscovery).toString()).toBe('')
+    expect(discoveryToSearchParams({ ...defaultDiscovery, query: 'jelly' }).toString()).toBe(
+      'query=jelly',
+    )
+    expect(discoveryToSearchParams({ ...defaultDiscovery, filter: 'running' }).toString()).toBe(
+      'filter=running',
+    )
+    expect(discoveryToSearchParams({ ...defaultDiscovery, sort: 'name' }).toString()).toBe(
+      'sort=name',
+    )
+  })
+
+  it('round-trips every combination of conditions', () => {
+    const cases: ContainerDiscovery[] = [
+      { query: 'jelly', filter: 'running', sort: 'name' },
+      { query: '', filter: 'stopped', sort: 'status' },
+      { query: 'repo/alpha', filter: 'other', sort: 'default' },
+      { query: 'a b', filter: 'all', sort: 'name' },
+    ]
+    for (const conditions of cases) {
+      expect(discoveryFromSearchParams(discoveryToSearchParams(conditions))).toEqual(conditions)
+    }
+  })
+
+  it('falls back to defaults for unknown or malformed params', () => {
+    const params = new URLSearchParams('query=jelly&filter=bogus&sort=nope')
+    expect(discoveryFromSearchParams(params)).toEqual({
+      query: 'jelly',
+      filter: 'all',
+      sort: 'default',
+    })
+  })
+
+  it('treats missing params as the default conditions', () => {
+    expect(discoveryFromSearchParams(new URLSearchParams())).toEqual(defaultDiscovery)
+  })
+})
+
+describe('navigation state', () => {
+  it('accepts a valid discovery and focus', () => {
+    const state = readContainerNavigationState({
+      discovery: { query: 'jelly', filter: 'running', sort: 'name' },
+      focus: 'abc123',
+    })
+    expect(state).toEqual({
+      discovery: { query: 'jelly', filter: 'running', sort: 'name' },
+      focus: 'abc123',
+    })
+  })
+
+  it('rejects malformed discovery but keeps a valid focus', () => {
+    const state = readContainerNavigationState({ discovery: { query: 1 }, focus: 'abc123' })
+    expect(state).toEqual({ focus: 'abc123' })
+  })
+
+  it('returns null when nothing usable is present', () => {
+    expect(readContainerNavigationState(null)).toBeNull()
+    expect(readContainerNavigationState('string')).toBeNull()
+    expect(readContainerNavigationState({})).toBeNull()
+    expect(readContainerNavigationState({ discovery: 'nope' })).toBeNull()
+  })
+
+  it('isContainerDiscovery validates the shape', () => {
+    expect(isContainerDiscovery({ query: '', filter: 'all', sort: 'default' })).toBe(true)
+    expect(isContainerDiscovery({ query: '', filter: 'bogus', sort: 'default' })).toBe(false)
+    expect(isContainerDiscovery({ query: '', filter: 'all', sort: 'bogus' })).toBe(false)
+    expect(isContainerDiscovery(null)).toBe(false)
   })
 })

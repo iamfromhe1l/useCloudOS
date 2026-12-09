@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
+import { useSearchParams } from 'react-router-dom'
 
 import type { ContainerSummary } from '@/entities/container'
 
@@ -6,25 +7,31 @@ import {
   type ContainerDiscovery,
   type ContainerSortMode,
   type ContainerStateFilter,
-  defaultDiscovery,
   discoverContainers,
+  discoveryFromSearchParams,
+  discoveryToSearchParams,
   hasDiscoveryConditions,
 } from './discovery'
 
-export function useContainerDiscovery(
-  containers: ContainerSummary[],
-  initial?: ContainerDiscovery,
-) {
-  const [conditions, setConditions] = useState<ContainerDiscovery>(initial ?? defaultDiscovery)
+// Conditions are derived from the route's search params and written back with
+// replace, so the list's own history entry always carries them and browser
+// Back/Forward restores the exact conditions instead of resetting them.
+export function useContainerDiscovery(containers: ContainerSummary[]) {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const conditions = useMemo(() => discoveryFromSearchParams(searchParams), [searchParams])
   const visible = useMemo(
     () => discoverContainers(containers, conditions),
     [containers, conditions],
   )
-  const setQuery = (query: string) => setConditions((current) => ({ ...current, query }))
-  const setFilter = (filter: ContainerStateFilter) =>
-    setConditions((current) => ({ ...current, filter }))
-  const setSort = (sort: ContainerSortMode) => setConditions((current) => ({ ...current, sort }))
-  const reset = () => setConditions(defaultDiscovery)
+
+  const update = (patch: Partial<ContainerDiscovery>) => {
+    setSearchParams(discoveryToSearchParams({ ...conditions, ...patch }), { replace: true })
+  }
+  const setQuery = (query: string) => update({ query })
+  const setFilter = (filter: ContainerStateFilter) => update({ filter })
+  const setSort = (sort: ContainerSortMode) => update({ sort })
+  const reset = () => setSearchParams(new URLSearchParams(), { replace: true })
+
   return {
     conditions,
     visible,
