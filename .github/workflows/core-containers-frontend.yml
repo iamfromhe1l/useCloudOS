@@ -62,12 +62,16 @@ jobs:
               sha256sum "$font_file" | cut -d' ' -f1
             done
             echo '```'
-          } | tee -a "$GITHUB_STEP_SUMMARY"
+          } | tee core/frontend/visual-reference-environment.txt | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Run Containers browser regression
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ github.workspace }}/core/frontend/test-results/containers-visual-results.json
+          PLAYWRIGHT_HTML_OPEN: never
         run: >-
           npm run visual:test -w @usecloud/core-frontend --
           containers-discovery.spec.ts containers-navigation.spec.ts visual.spec.ts overflow.spec.ts
           --grep 'containers discovery|containers navigation|containers visual shell|containers light theme|very long container strings'
+          --reporter=list,html,json
       - name: Upload browser reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -78,3 +82,21 @@ jobs:
             core/frontend/test-results
           retention-days: 7
           if-no-files-found: ignore
+
+      - name: Collect compact first-attempt visual report
+        if: always()
+        run: >-
+          python3 core/frontend/scripts/collect-container-visual-reports.py
+          --report core/frontend/test-results/containers-visual-results.json
+          --results core/frontend/test-results
+          --snapshots core/frontend/tests/__screenshots__
+          --environment core/frontend/visual-reference-environment.txt
+          --output core/frontend/compact-visual-reports
+      - name: Upload compact visual comparisons
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: core-containers-visual-first-attempt
+          path: core/frontend/compact-visual-reports
+          retention-days: 7
+          if-no-files-found: error

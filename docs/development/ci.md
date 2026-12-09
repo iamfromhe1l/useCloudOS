@@ -38,9 +38,17 @@ production Core build is part of this workflow.
 
 ### Artifacts
 
-The Playwright HTML report and failure diffs/traces are uploaded as one
-artifact with 7-day retention. CI never updates snapshot thresholds or
-committed baselines.
+The complete Playwright HTML/JSON reports and failure diffs/traces are uploaded
+as `core-containers-browser-reports` with seven-day retention. CI also uploads
+`core-containers-visual-first-attempt`: original, byte-identical PNG
+expected/actual/diff triplets from failed first attempts only, excluding retry
+copies, traces and videos. The manifest identifies the PR head/base, actual
+checkout SHA (which may be a merge ref), run ID/attempt and unique job key,
+and records each PNG's size and SHA-256. Rendering metadata is preserved from
+the environment step and existing canonical-font test attachments. Incomplete
+triplets are listed separately; the full report remains available for diagnosis.
+The job key maps directly to the numeric job via the run's jobs list.
+CI never updates snapshot thresholds or committed baselines.
 
 ### Reproducible visual reference
 
