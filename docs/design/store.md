@@ -24,6 +24,14 @@ without an Open link, because their application window has no interface to open.
 A successful registration alone does not indicate that the service started. Screenshots and regression scenarios use synthetic API
 responses, with ordinary status text for architecture incompatibility.
 
+Store and Settings Apps expose the registered runtime state, not a guarantee
+of service health. Failed may also reflect publisher trust policy. Administrators
+authorize install/update, lifecycle, permission and removal actions; ordinary
+users can read management information but cannot perform those mutations.
+Removal retains application data by default; deletion is a separate explicit
+choice. See the [user guide](../users/oci-apps.md) and the
+[fixture evidence and provenance](evidence/oci-store/README.md).
+
 ## Catalog discovery milestone
 
 - All apps stays usable independently of the installed-app registry. Search by
