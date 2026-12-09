@@ -47,6 +47,31 @@ and offers Retry. Retry reads the version endpoint once more; when it succeeds,
 the newer build replaces the stale one, the warning clears and Copy build info
 returns. The rest of About stays usable in both cases.
 
+Retry is a keyboard-focusable control. When a successful Retry replaces a stale
+or errored reading, focus moves to Copy build info so a keyboard user keeps
+their place instead of losing it to the page. If the Clipboard API is
+unavailable, Copy build info is disabled and this focus recovery does not apply.
+
+## Operator recovery scenario
+
+When About shows "Last confirmed build", the displayed build is the last
+successful read of the version endpoint, not a confirmed current build. An
+operator should:
+
+1. Read the marked version, commit and build time. They describe the last
+   confirmed read; treat them as unconfirmed until the next read succeeds.
+2. Activate Retry. About reads `GET /api/v1/version` once more.
+3. On success, the confirmed build replaces the stale one, the warning clears,
+   Copy build info returns and focus moves to Copy build info.
+4. On failure, the stale build stays marked and Retry remains available.
+
+Retry only reads the version endpoint. It does not restart Core, install a
+package, change the running process or retry on a timer. A stale reading means
+the version endpoint could not be reached at that moment; it is not a diagnosis
+of Core health and not a signal that an update is available. Check Core health
+and the running build separately, as described in
+[System updates](../design/system-updates.md).
+
 ## Interpreting unrecorded data
 
 `Not recorded` means the build was not stamped with that metadata — typically a
@@ -72,10 +97,18 @@ described in [System updates](../design/system-updates.md#disposable-host-verifi
 
 ## Limits
 
+- About is read-only identification, not an updater. It performs no update
+  lookup, no installation, no restart and no rollback; this surface must not be
+  presented as a finished update mechanism.
 - There is no production update channel. About must not be read as an available
   update, and the UI must not claim updates from an authenticated production
   source.
+- A stale or failed reading is a failed read of the version endpoint, not a
+  diagnosis of Core health and not evidence that an update is available.
 - There is no automatic rollback. Replacing the binary does not undo a database
   migration.
 - There is no universal schema migration. Recovery from an incompatible schema
   is a manual backup/restore procedure, verified only with synthetic fixtures.
+- Keyboard activation of Retry and Copy build info, and the focus recovery after
+  a successful Retry, are covered by unit tests in jsdom. They are not yet
+  confirmed in a reviewed browser capture.

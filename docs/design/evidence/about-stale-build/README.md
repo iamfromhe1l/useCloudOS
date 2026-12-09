@@ -13,6 +13,12 @@ re-read is failed with 503, and Retry succeeds with a newer build. No real
 system operations, privileges or credentials are involved. An axe WCAG scan is
 asserted in the same run.
 
+The focus recovery after Retry is behavioral — a successful Retry moves focus to
+Copy build info — and does not change these captured visual states, so the
+matrix below remains valid. Keyboard activation of Retry is verified by unit
+tests rather than browser captures. Refreshing these PNGs is required only if
+the layout, controls or copy of the three states changes.
+
 `visual_review=pending` — screenshots await review by Dot.
 
 | State                                  | Desktop light                    | Desktop dark                    | Compact light                    | Compact dark                    |

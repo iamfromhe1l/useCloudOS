@@ -12,7 +12,9 @@ commit and build time remain explicitly unrecorded, not inferred. On a read erro
 the rest of About stays usable and Retry only reads that endpoint again. If a
 re-read fails after a successful read, the last confirmed build stays visible but
 is marked "Last confirmed build" as not confirmed current, and Copy build info is
-hidden so stale data cannot be copied as current. See
+hidden so stale data cannot be copied as current. A successful Retry restores
+Copy build info and moves focus to it, so a keyboard user keeps their place
+instead of losing focus to the page. See
 [evidence/about-stale-build](evidence/about-stale-build/README.md) for the
 captured desktop/compact light/dark matrix.
 

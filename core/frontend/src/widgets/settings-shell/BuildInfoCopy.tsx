@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { type Ref, useState } from 'react'
 
 import type { CoreBuildVersion } from '@/entities/system'
 import { PillButton } from '@/shared/ui'
@@ -11,7 +11,13 @@ export function buildInfoText(build: CoreBuildVersion) {
   ].join('\n')
 }
 
-export function BuildInfoCopy({ build }: { build: CoreBuildVersion }) {
+export function BuildInfoCopy({
+  build,
+  buttonRef,
+}: {
+  build: CoreBuildVersion
+  buttonRef?: Ref<HTMLButtonElement>
+}) {
   const [feedback, setFeedback] = useState<string>()
   const clipboardAvailable =
     typeof navigator !== 'undefined' &&
@@ -30,7 +36,11 @@ export function BuildInfoCopy({ build }: { build: CoreBuildVersion }) {
 
   return (
     <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-      <PillButton disabled={!clipboardAvailable} onClick={() => void copyBuildInfo()}>
+      <PillButton
+        ref={buttonRef}
+        disabled={!clipboardAvailable}
+        onClick={() => void copyBuildInfo()}
+      >
         Copy build info
       </PillButton>
       <p

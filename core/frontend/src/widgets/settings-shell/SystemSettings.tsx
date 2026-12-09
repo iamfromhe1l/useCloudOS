@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react'
+
 import { useCoreBuildVersion, useSystemInfo } from '@/entities/system'
 import { useTheme } from '@/shared/config/theme'
 import {
@@ -52,6 +54,20 @@ export function AccessibilitySettings() {
 }
 export function AboutSettings() {
   const build = useCoreBuildVersion()
+  const copyButtonRef = useRef<HTMLButtonElement>(null)
+  const wasErrored = useRef(false)
+  // When a failed read clears after Retry, the Retry button is removed and
+  // focus would fall to the body; move it to the restored copy action instead.
+  useEffect(() => {
+    if (build.isError) {
+      wasErrored.current = true
+      return
+    }
+    if (wasErrored.current) {
+      wasErrored.current = false
+      if (build.data) copyButtonRef.current?.focus()
+    }
+  }, [build.data, build.isError])
   const buildRows = build.data && (
     <dl>
       <InfoRow label="Version" value={build.data.version} mono />
@@ -87,7 +103,7 @@ export function AboutSettings() {
           ) : (
             <>
               {buildRows}
-              <BuildInfoCopy build={build.data} />
+              <BuildInfoCopy build={build.data} buttonRef={copyButtonRef} />
             </>
           )
         ) : build.isError ? (
