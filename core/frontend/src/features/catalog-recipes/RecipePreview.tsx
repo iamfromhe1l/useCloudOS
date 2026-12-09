@@ -25,7 +25,8 @@ export function RecipePreview({ source }: { source: unknown }) {
             <h3 className="text-title-large font-semibold wrap-anywhere">{result.recipe.title}</h3>
             <p className="text-body-medium wrap-anywhere">{result.recipe.description}</p>
             <p className="text-body-small text-on-surface-variant">
-              {result.recipe.applications.length} proposed applications · Format 1
+              {result.recipe.applications.length} proposed{' '}
+              {result.recipe.applications.length === 1 ? 'application' : 'applications'} · Format 1
             </p>
           </TonalSurface>
           <p className="text-body-small text-on-surface-variant">

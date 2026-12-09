@@ -51,7 +51,8 @@ IDs (letters, digits, hyphens; starts with a letter, up to 64 characters).
 Version labels are explicit dotted numeric versions with optional prerelease
 or build suffix, up to 64 characters; this is a bounded display format,
 not full Semantic Versioning or version resolution. Dependencies are up to
-20 unique in-recipe IDs without self references or cycles. Requirements are
+20 declared entries, but at most 19 distinct other applications can be valid;
+references must be unique in-recipe IDs without self references or cycles. Requirements are
 up to 12 plain descriptions of 240 characters each. Lists can be empty.
 Valid data is copied into a normalized typed result. There is no executable
 field, image URL, package download, script, runtime option, host path or grant

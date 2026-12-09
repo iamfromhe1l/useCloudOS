@@ -34,3 +34,22 @@ const sample = {
 export const Ready: Story = { args: { source: sample } }
 export const Empty: Story = { args: { source: null } }
 export const Invalid: Story = { args: { source: { ...sample, schemaVersion: 2 } } }
+export const LongFields: Story = {
+  args: {
+    source: {
+      ...sample,
+      title: 'Example' + 'ReadingRoom'.repeat(12),
+      description: 'A long local description. '.repeat(19),
+      applications: [
+        {
+          id: 'example-' + 'library'.repeat(8),
+          name: 'Example' + 'Library'.repeat(21),
+          upstream: 'Example' + 'Project'.repeat(21),
+          version: '1.2.0-' + 'a'.repeat(58),
+          dependencies: [],
+          requirements: ['Storage' + 'Requirement'.repeat(20)],
+        },
+      ],
+    },
+  },
+}

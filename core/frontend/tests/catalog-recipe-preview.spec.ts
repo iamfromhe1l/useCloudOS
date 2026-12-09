@@ -4,7 +4,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
 for (const theme of ['light', 'dark']) {
-  for (const state of ['ready', 'empty', 'invalid']) {
+  for (const state of ['ready', 'empty', 'invalid', 'long-fields']) {
     test('Recipe preview ' + state + ' in ' + theme, async ({ page }, info) => {
       test.skip(
         !process.env.USECLOUD_RECIPE_STORYBOOK ||
@@ -41,6 +41,10 @@ for (const theme of ['light', 'dark']) {
             /Publisher trust, compatibility and availability have not been verified/,
           ),
         ).toBeVisible()
+      } else if (state === 'long-fields') {
+        await expect(region.getByText('1 proposed application · Format 1')).toBeVisible()
+        await expect(region.getByText('Example' + 'Library'.repeat(21))).toBeVisible()
+        await expect(region.getByText('Storage' + 'Requirement'.repeat(20))).toBeVisible()
       } else if (state === 'empty') {
         await expect(region.getByText('No recipe selected')).toBeVisible()
       } else {
