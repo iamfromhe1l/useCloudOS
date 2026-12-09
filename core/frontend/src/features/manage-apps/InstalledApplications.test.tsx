@@ -1,4 +1,5 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import type { AppManifest } from '@usecloud/manifest'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -94,6 +95,82 @@ describe('InstalledApplications', () => {
     expect(screen.queryByRole('link', { name: 'Open' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Uninstall' })).toBeInTheDocument()
+  })
+
+  it('starts each removal dialog with the data-retention default and resets on dismissal', async () => {
+    const fetch = registryFetch([installedApplication(ociManifest)])
+    vi.stubGlobal('fetch', fetch)
+    const user = userEvent.setup()
+    renderPage(<InstalledApplications />)
+    const uninstall = await screen.findByRole('button', { name: 'Uninstall' })
+
+    for (const dismiss of ['Cancel', 'Escape'] as const) {
+      await user.click(uninstall)
+      const dialog = within(await screen.findByRole('dialog', { name: 'Remove OCI Fixture?' }))
+      const checkbox = dialog.getByRole('checkbox', {
+        name: /permanently delete application data/i,
+      })
+      expect(checkbox).not.toBeChecked()
+      await user.click(checkbox)
+      expect(checkbox).toBeChecked()
+      if (dismiss === 'Cancel') await user.click(dialog.getByRole('button', { name: 'Cancel' }))
+      else await user.keyboard('{Escape}')
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    }
+    await user.click(uninstall)
+    expect(await screen.findByRole('checkbox')).not.toBeChecked()
+    await user.keyboard('{Escape}')
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('refreshes the registry after a failed lifecycle action', async () => {
+    const app = installedApplication(ociManifest)
+    let status = 'running'
+    const fetch = vi.fn((input: RequestInfo | URL) => {
+      const path = String(input)
+      if (path.endsWith('/apps'))
+        return jsonResponse({ applications: [{ ...app, status }], systemApplications: [] })
+      if (path.endsWith('/restart')) {
+        status = 'failed'
+        return jsonResponse({ error: { message: 'Application service unavailable' } }, 503)
+      }
+      throw new Error(`Unexpected request: ${path}`)
+    })
+    vi.stubGlobal('fetch', fetch)
+    const user = userEvent.setup()
+    renderPage(<InstalledApplications />)
+    await user.click(await screen.findByRole('button', { name: 'Restart' }))
+    expect(await screen.findByText('failed', { exact: true })).toBeInTheDocument()
+    expect(await screen.findByText('Application service unavailable')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Stop' })).not.toBeInTheDocument()
+  })
+
+  it('reports uncertainty when the registry cannot be refreshed after a lifecycle error', async () => {
+    const app = installedApplication(ociManifest)
+    let unavailable = false
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const path = String(input)
+        if (path.endsWith('/apps'))
+          return unavailable
+            ? jsonResponse({ error: { message: 'Registry unavailable' } }, 503)
+            : jsonResponse({ applications: [app], systemApplications: [] })
+        if (path.endsWith('/restart')) {
+          unavailable = true
+          return jsonResponse({ error: { message: 'Application service unavailable' } }, 503)
+        }
+        throw new Error(`Unexpected request: ${path}`)
+      }),
+    )
+    const user = userEvent.setup()
+    renderPage(<InstalledApplications />)
+    await user.click(await screen.findByRole('button', { name: 'Restart' }))
+    expect(
+      await screen.findByText(/Current application status could not be confirmed/),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Stop' })).not.toBeInTheDocument()
   })
 
   it('keeps Open for an ordinary application with an embedded interface', async () => {

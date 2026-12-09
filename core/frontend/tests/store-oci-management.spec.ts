@@ -91,11 +91,13 @@ for (const theme of ['light', 'dark'] as const) {
     await page.route('**/api/v1/apps/oci-fixture/restart', (route) => {
       expect(route.request().method()).toBe('POST')
       actions.push('restart')
-      if (rejectRestart)
+      if (rejectRestart) {
+        application.status = 'failed'
         return route.fulfill({
           status: 503,
           json: { error: { message: 'Application service unavailable', code: 'REQUEST_FAILED' } },
         })
+      }
       application.status = 'running'
       return route.fulfill({ status: 204 })
     })
@@ -135,9 +137,10 @@ for (const theme of ['light', 'dark'] as const) {
     rejectRestart = true
     await restart.click()
     await expect(entry.getByText('Application service unavailable')).toBeVisible()
-    await expect(entry.getByText('running', { exact: true })).toBeVisible()
+    await expect(entry.getByText('failed', { exact: true })).toBeVisible()
     await expect(restart).toBeEnabled()
-    await expect(stop).toBeEnabled()
+    await expect(start).toBeEnabled()
+    await expect(stop).toHaveCount(0)
     await expectAccessible(page, '[data-app-window]')
     await capture(page, 'oci-lifecycle-error', info.project.name, theme)
     expect(actions).toEqual(['start', 'stop', 'restart', 'restart'])

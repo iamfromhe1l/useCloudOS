@@ -17,7 +17,10 @@ import { ApplicationPermissions } from './ApplicationPermissions'
 export function InstalledApplications() {
   const query = useApplicationRegistry()
   if (query.isPending) return <LoadingState />
-  if (query.isError) return <ErrorState message="Application registry unavailable." />
+  if (query.isError)
+    return (
+      <ErrorState message="Application registry unavailable. Current application status could not be confirmed." />
+    )
   const apps = query.data?.applications ?? []
   if (!apps.length)
     return (
@@ -36,9 +39,13 @@ export function InstalledApplications() {
 }
 function ApplicationManagement({ app }: { app: InstalledApplication }) {
   const m = app.manifest
-  const mutation = useAppMutation()
+  const mutation = useAppMutation({ refreshOnError: true })
   const [remove, setRemove] = useState(false)
   const [purge, setPurge] = useState(false)
+  const changeRemovalDialog = (open: boolean) => {
+    setPurge(false)
+    setRemove(open)
+  }
   const uninstallButton = useRef<HTMLButtonElement>(null)
   const cancelButton = useRef<HTMLButtonElement>(null)
   // Headless or failed container apps have no openable interface; see docs/design/store.md.
@@ -107,14 +114,14 @@ function ApplicationManagement({ app }: { app: InstalledApplication }) {
         <PillButton
           ref={uninstallButton}
           tone="danger"
-          onClick={() => setRemove(true)}
+          onClick={() => changeRemovalDialog(true)}
           disabled={mutation.isPending}
         >
           Uninstall
         </PillButton>
       </div>
       {mutation.isError && <ErrorState message={mutation.error.message} />}
-      <Dialog.Root open={remove} onOpenChange={setRemove}>
+      <Dialog.Root open={remove} onOpenChange={changeRemovalDialog}>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-40 bg-scrim/60" />
           <Dialog.Content
@@ -155,7 +162,7 @@ function ApplicationManagement({ app }: { app: InstalledApplication }) {
                         (purge ? '&purgeData=1' : ''),
                       method: 'DELETE',
                     },
-                    { onSuccess: () => setRemove(false) },
+                    { onSuccess: () => changeRemovalDialog(false) },
                   )
                 }
               >
