@@ -5,7 +5,7 @@ This inventory describes accepted main at
 It is an evidence index and demonstration plan, not a release certification.
 It separates historical results from proposed repeatable experiments. No new
 installation, runtime acceptance, network test or benchmark was performed for
-this document.
+the original inventory; subsequent measurement evidence is linked separately.
 
 ## Architecture being demonstrated
 

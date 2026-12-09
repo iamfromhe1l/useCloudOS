@@ -1,11 +1,11 @@
-import { readFile, writeFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { open, readFile } from 'node:fs/promises'
 import { arch, availableParallelism, release } from 'node:os'
 import { performance } from 'node:perf_hooks'
 
 import { chromium, expect, type Page, test } from '@playwright/test'
-import { parse } from 'yaml'
 
-import { preparePage } from '../tests/helpers'
+import { createFixtureRouter } from './fixtureRouter'
 
 const baseURL = 'http://127.0.0.1:4173'
 const attempts = 20
@@ -18,8 +18,8 @@ type Task = 'home-cold' | 'store-cold' | 'home-warm' | 'store-warm'
 type Attempt = {
   task: Task
   attempt: number
-  status: 'success' | 'timeout' | 'failure'
-  elapsedMs: number
+  status: 'success' | 'timeout' | 'failure' | 'skipped-prerequisite'
+  elapsedMs: number | null
 }
 
 async function ownBrowserMemory(pid: number) {
@@ -36,21 +36,15 @@ const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, 
 test('production frontend with local synthetic Core fixtures', async () => {
   test.skip(!process.env.USECLOUD_PERFORMANCE_OUTPUT, 'Explicit local benchmark output required')
   const output = process.env.USECLOUD_PERFORMANCE_OUTPUT!
+  const revision = process.env.USECLOUD_PERFORMANCE_REVISION
+  const npmVersion = process.env.USECLOUD_PERFORMANCE_NPM_VERSION
+  if (!revision || !/^[0-9a-f]{40}$/.test(revision) || !npmVersion)
+    throw new Error('Provide measured application revision and npm version')
+  const outputFile = await open(output, 'wx')
+  const startedAt = new Date().toISOString()
   const rows: Attempt[] = []
   const idle: { sample: number; rssMiB: number | null; peakRssMiB: number | null }[] = []
-  const unexpected: string[] = []
-  const catalog = await Promise.all(
-    ['containers', 'files'].map(async (id) => ({
-      manifest: parse(
-        await readFile(
-          new URL('../../../apps/' + id + '/manifest/manifest.yaml', import.meta.url),
-          'utf8',
-        ),
-      ),
-      digest: 'fixture-' + id,
-      trust: 'unsigned',
-    })),
-  )
+  const { setup, counts, unexpected } = await createFixtureRouter(baseURL)
   const server = await chromium.launchServer({
     host: '127.0.0.1',
     executablePath: process.env.USECLOUD_CHROMIUM,
@@ -58,6 +52,22 @@ test('production frontend with local synthetic Core fixtures', async () => {
   const pid = server.process().pid!
   const browser = await chromium.connect(server.wsEndpoint())
   const environment = {
+    os: (await readFile('/etc/os-release', 'utf8'))
+      .split('\n')
+      .find((line) => line.startsWith('PRETTY_NAME='))
+      ?.slice(12)
+      .replace(/^"|"$/g, ''),
+    npmVersion,
+    measuredApplicationRevision: revision,
+    harnessSha256: createHash('sha256')
+      .update(await readFile(new URL(import.meta.url)))
+      .digest('hex'),
+    fixtureRouterSha256: createHash('sha256')
+      .update(await readFile(new URL('./fixtureRouter.ts', import.meta.url)))
+      .digest('hex'),
+    buildManifestSha256: createHash('sha256')
+      .update(await readFile(new URL('../../dist/.vite/manifest.json', import.meta.url)))
+      .digest('hex'),
     browserVersion: browser.version(),
     nodeVersion: process.version,
     architecture: arch(),
@@ -68,59 +78,6 @@ test('production frontend with local synthetic Core fixtures', async () => {
     meminfo: (await readFile('/proc/meminfo', 'utf8'))
       .split('\n')
       .filter((line) => /^(MemTotal|MemAvailable|SwapTotal):/.test(line)),
-  }
-  async function setup(page: Page) {
-    await page.route('**/*', (route) => {
-      const url = new URL(route.request().url())
-      if (
-        url.origin === baseURL &&
-        !url.pathname.startsWith('/api/') &&
-        !url.pathname.startsWith('/app-assets/')
-      )
-        return route.continue()
-      unexpected.push(url.pathname)
-      return route.abort()
-    })
-    await preparePage(page, 'dark')
-    await page.route('**/api/v1/apps', (route) =>
-      route.fulfill({
-        json: {
-          systemApplications: [
-            {
-              id: 'home',
-              name: 'Home',
-              route: '/',
-              icon: 'home',
-              colorRole: 'primary',
-              desktop: false,
-              dock: true,
-            },
-            {
-              id: 'settings',
-              name: 'Settings',
-              route: '/settings',
-              icon: 'settings',
-              colorRole: 'secondary',
-              desktop: true,
-              dock: true,
-            },
-            {
-              id: 'store',
-              name: 'Store',
-              route: '/store',
-              icon: 'apps',
-              colorRole: 'tertiary',
-              desktop: true,
-              dock: true,
-            },
-          ],
-          applications: [],
-        },
-      }),
-    )
-    await page.route('**/api/v1/catalog', (route) =>
-      route.fulfill({ json: { applications: catalog, source: 'local' } }),
-    )
   }
   async function ready(page: Page, view: 'home' | 'store', started: number) {
     const targets =
@@ -161,6 +118,7 @@ test('production frontend with local synthetic Core fixtures', async () => {
       status,
       elapsedMs: Math.round((performance.now() - started) * 10) / 10,
     })
+    return status
   }
   async function context() {
     const ctx = await browser.newContext({
@@ -169,6 +127,7 @@ test('production frontend with local synthetic Core fixtures', async () => {
       locale: 'en-US',
       timezoneId: 'UTC',
       reducedMotion: 'reduce',
+      serviceWorkers: 'block',
     })
     const page = await ctx.newPage()
     await setup(page)
@@ -179,32 +138,49 @@ test('production frontend with local synthetic Core fixtures', async () => {
     for (let i = 1; i <= attempts; i++) {
       const first = await context()
       try {
-        await measure('home-cold', i, first.page, () =>
+        const home = await measure('home-cold', i, first.page, () =>
           first.page.goto(baseURL + '/', { waitUntil: 'domcontentloaded', timeout }),
         )
-        await measure('store-warm', i, first.page, () =>
-          first.page
-            .getByRole('navigation', { name: 'Primary navigation' })
-            .getByRole('link', { name: 'Store' })
-            .click({ timeout }),
-        )
+        if (home !== 'success')
+          rows.push({
+            task: 'store-warm',
+            attempt: i,
+            status: 'skipped-prerequisite',
+            elapsedMs: null,
+          })
+        else
+          await measure('store-warm', i, first.page, () =>
+            first.page
+              .getByRole('navigation', { name: 'Primary navigation' })
+              .getByRole('link', { name: 'Store' })
+              .click({ timeout }),
+          )
       } finally {
         await first.ctx.close()
       }
       const second = await context()
       try {
-        await measure('store-cold', i, second.page, () =>
+        const store = await measure('store-cold', i, second.page, () =>
           second.page.goto(baseURL + '/store', { waitUntil: 'domcontentloaded', timeout }),
         )
-        await measure('home-warm', i, second.page, () =>
-          second.page
-            .getByRole('navigation', { name: 'Primary navigation' })
-            .getByRole('link', { name: 'Home' })
-            .click({ timeout }),
-        )
+        if (store !== 'success')
+          rows.push({
+            task: 'home-warm',
+            attempt: i,
+            status: 'skipped-prerequisite',
+            elapsedMs: null,
+          })
+        else
+          await measure('home-warm', i, second.page, () =>
+            second.page
+              .getByRole('navigation', { name: 'Primary navigation' })
+              .getByRole('link', { name: 'Home' })
+              .click({ timeout }),
+          )
       } finally {
         await second.ctx.close()
       }
+      await checkpoint(false)
     }
     const { ctx, page } = await context()
     try {
@@ -213,6 +189,7 @@ test('production frontend with local synthetic Core fixtures', async () => {
       await wait(idleSeconds * 1000)
       for (let i = 1; i <= samples; i++) {
         idle.push({ sample: i, ...(await ownBrowserMemory(pid)) })
+        await checkpoint(false)
         if (i < samples) await wait(sampleIntervalSeconds * 1000)
       }
     } finally {
@@ -220,12 +197,22 @@ test('production frontend with local synthetic Core fixtures', async () => {
     }
     peak = await ownBrowserMemory(pid)
   } finally {
-    await browser.close()
-    await server.close()
-    await writeFile(
-      output,
+    try {
+      await checkpoint(rows.length === attempts * 4 && idle.length === samples && peak !== null)
+    } finally {
+      await outputFile.close()
+      await browser.close()
+      await server.close()
+    }
+  }
+  async function checkpoint(complete: boolean) {
+    const raw =
       JSON.stringify(
         {
+          schemaVersion: 2,
+          complete,
+          startedAt,
+          recordedAt: new Date().toISOString(),
           browser: 'Chromium',
           environment,
           attempts,
@@ -235,12 +222,16 @@ test('production frontend with local synthetic Core fixtures', async () => {
           rows,
           idle,
           finalBrowserProcessMemory: peak,
+          requestCounts: counts,
           unexpectedRequestCount: unexpected.length,
+          unexpectedRequests: unexpected,
         },
         null,
         2,
-      ) + '\n',
-    )
+      ) + '\n'
+    const bytes = Buffer.from(raw)
+    await outputFile.write(bytes, 0, bytes.length, 0)
+    await outputFile.truncate(bytes.length)
   }
   expect(rows).toHaveLength(attempts * 4)
   expect(unexpected).toEqual([])
