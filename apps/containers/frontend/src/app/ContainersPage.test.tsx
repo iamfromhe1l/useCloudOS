@@ -2,9 +2,9 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { ContainersPage } from '@/pages/containers'
 import { jsonResponse, renderPage } from '@/shared/test/render'
 
-import { ContainersPage } from './ContainersPage'
 import { container } from './testHelpers'
 
 afterEach(() => vi.unstubAllGlobals())

@@ -17,6 +17,9 @@ and local publisher trust/revocation. Native app
 backends run under systemd through private Unix sockets; frontend modules load
 on demand as Custom Elements. Mature external web apps keep their own UI.
 
+For users: [Getting started](docs/users/getting-started.md) and
+[Installing and managing OCI apps](docs/users/oci-apps.md).
+
 ## Local development
 
 macOS Intel and Apple Silicon use automatically selected headless Debian Lima.

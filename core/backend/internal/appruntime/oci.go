@@ -56,22 +56,46 @@ func (o OCI) request(ctx context.Context, method, path string, body any) (*http.
 	}
 	return response, nil
 }
-func (o OCI) version(ctx context.Context) (string, error) {
+
+// versionAndPlatform performs a single read-only GET /version and returns the
+// validated API version plus the optional Engine platform. A missing or
+// unusable Engine Os/Arch yields a zero platform without failing the API
+// version lookup.
+func (o OCI) versionAndPlatform(ctx context.Context) (string, ociImagePlatform, error) {
+	var platform ociImagePlatform
 	r, err := o.request(ctx, "GET", "/version", nil)
 	if err != nil {
-		return "", err
+		return "", platform, err
 	}
 	defer r.Body.Close()
+	if r.StatusCode != http.StatusOK {
+		return "", platform, engineError{r.StatusCode}
+	}
+	data, err := io.ReadAll(io.LimitReader(r.Body, ociEnginePlatformMaxBytes+1))
+	if err != nil {
+		return "", platform, errors.New("failed to read engine version data")
+	}
+	if len(data) > ociEnginePlatformMaxBytes {
+		return "", platform, errors.New("engine version data too large")
+	}
 	var version struct {
 		APIVersion string `json:"ApiVersion"`
 	}
-	if err = json.NewDecoder(io.LimitReader(r.Body, 65536)).Decode(&version); err != nil {
-		return "", err
+	if err = json.Unmarshal(data, &version); err != nil {
+		return "", platform, err
 	}
 	if !regexp.MustCompile(`^1\.[0-9]+$`).MatchString(version.APIVersion) {
-		return "", errors.New("invalid OCI API version")
+		return "", platform, errors.New("invalid OCI API version")
 	}
-	return "/v" + version.APIVersion, nil
+	if p, platformErr := readOCIEnginePlatform(bytes.NewReader(data)); platformErr == nil {
+		platform = p
+	}
+	return "/v" + version.APIVersion, platform, nil
+}
+
+func (o OCI) version(ctx context.Context) (string, error) {
+	version, _, err := o.versionAndPlatform(ctx)
+	return version, err
 }
 
 type containerState struct {
@@ -109,9 +133,20 @@ func (o OCI) Start(ctx context.Context, a registry.Application) error {
 	if a.Has("network.lan") != a.Has("network.internet") {
 		return errors.New("OCI network policy currently supports none or explicitly granted LAN and Internet together")
 	}
-	version, err := o.version(ctx)
+	version, host, err := o.versionAndPlatform(ctx)
 	if err != nil {
 		return err
+	}
+	// Before any mutation, observe the cached platform of a digest-pinned
+	// reference against the engine platform. Only a definitively incompatible
+	// result blocks; unknown outcomes preserve existing behavior.
+	cacheObservation := ociCacheUnavailable
+	if canInspectPinnedOCIPlatform(a.Manifest.Runtime.Image, host) {
+		match, observation, _ := o.observeCachedOCIPlatform(ctx, version, a.Manifest.Runtime.Image, host)
+		if match == ociPlatformIncompatible {
+			return errors.New("OCI image platform is incompatible with this engine; choose a matching image")
+		}
+		cacheObservation = observation
 	}
 	state, err := o.inspect(ctx, version, a)
 	if err == nil && state.Config.Labels["io.usecloud.version"] != a.Manifest.Metadata.Version {
@@ -126,12 +161,18 @@ func (o OCI) Start(ctx context.Context, a registry.Application) error {
 	if missing(err) {
 		// Pull through the Engine API. Decode bounded progress frames and never
 		// expose raw daemon errors to the platform client.
-		image, lookupErr := o.request(ctx, "GET", version+"/images/"+url.PathEscape(a.Manifest.Runtime.Image)+"/json", nil)
-		if lookupErr == nil {
-			image.Body.Close()
-		} else if !missing(lookupErr) {
-			return lookupErr
-		} else {
+		shouldPull := cacheObservation == ociCacheMiss
+		if cacheObservation == ociCacheUnavailable {
+			image, lookupErr := o.request(ctx, "GET", version+"/images/"+url.PathEscape(a.Manifest.Runtime.Image)+"/json", nil)
+			if lookupErr == nil {
+				image.Body.Close()
+			} else if missing(lookupErr) {
+				shouldPull = true
+			} else {
+				return lookupErr
+			}
+		}
+		if shouldPull {
 			r, err := o.request(ctx, "POST", version+"/images/create?"+url.Values{"fromImage": {a.Manifest.Runtime.Image}}.Encode(), nil)
 			if err != nil {
 				return err

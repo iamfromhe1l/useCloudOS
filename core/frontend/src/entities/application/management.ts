@@ -13,13 +13,15 @@ export function useCatalog() {
     queryFn: getCatalog,
   })
 }
-export function useAppMutation() {
+export function useAppMutation({ refreshOnError = false } = {}) {
   const client = useQueryClient()
   return useMutation({
     mutationFn: ({ path, method, body }: { path: string; method: string; body?: BodyInit }) =>
       request<unknown>(path, { method, body }),
-    onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: applicationKeys.all })
+    onSettled: async (_data, error) => {
+      if (!error || refreshOnError) {
+        await client.invalidateQueries({ queryKey: applicationKeys.all })
+      }
     },
   })
 }

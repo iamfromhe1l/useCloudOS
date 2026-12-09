@@ -4,9 +4,9 @@ import { Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ContainerDetailsPage } from '@/pages/container-details'
+import { ContainersPage } from '@/pages/containers'
 import { renderPage, renderPageWithNavigate } from '@/shared/test/render'
 
-import { ContainersPage } from './ContainersPage'
 import { renderApp, searchBox, stubList, stubListAndDetails } from './testHelpers'
 
 afterEach(() => vi.unstubAllGlobals())

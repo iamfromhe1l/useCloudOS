@@ -234,3 +234,20 @@ test('containers navigation restores conditions and focus from the Logs view', a
   await expectConditionsRestored(page)
   await expect(page.locator('[data-container-id="api-02"]')).toBeFocused()
 })
+
+test('containers discovery conditions survive Compose preview and explicit Back', async ({
+  page,
+}) => {
+  await openContainers(page)
+  await applyConditions(page)
+  const compose = page.getByRole('link', { name: 'Compose preview' })
+  await expect(compose).toBeVisible()
+  await compose.click()
+  await expect(page.getByRole('textbox', { name: 'Compose YAML' })).toBeVisible()
+  await page.goBack()
+  await expectConditionsRestored(page)
+  await page.goForward()
+  await expect(page.getByRole('textbox', { name: 'Compose YAML' })).toBeVisible()
+  await page.getByRole('link', { name: 'Back to containers' }).click()
+  await expectConditionsRestored(page)
+})

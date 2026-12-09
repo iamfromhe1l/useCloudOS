@@ -1,11 +1,18 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useAppContext } from '@usecloud/app-sdk/react'
 import { PortalProvider } from '@usecloud/ui'
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 
 import { ContainerDetailsPage } from '@/pages/container-details'
 import { ContainersPage } from '@/pages/containers'
+import { LoadingState } from '@/shared/ui'
+
+const ComposePreviewPage = lazy(() =>
+  import('@/pages/compose-preview').then(({ ComposePreviewPage }) => ({
+    default: ComposePreviewPage,
+  })),
+)
 function ReportRoute() {
   const location = useLocation()
   const host = useAppContext()
@@ -97,6 +104,14 @@ export function ContainersApplication({ portalContainer }: { portalContainer: HT
           <ReportRoute />
           <Routes>
             <Route path="/containers" element={<ContainersPage />} />
+            <Route
+              path="/containers/compose-preview"
+              element={
+                <Suspense fallback={<LoadingState />}>
+                  <ComposePreviewPage />
+                </Suspense>
+              }
+            />
             <Route path="/containers/:id" element={<ContainerDetailsPage />} />
             <Route path="*" element={<p role="alert">Container view not found.</p>} />
           </Routes>

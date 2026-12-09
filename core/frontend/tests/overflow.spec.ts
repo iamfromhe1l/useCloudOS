@@ -2,8 +2,9 @@ import { expect, test } from '@playwright/test'
 
 import { assertShellGeometry, container, preparePage } from './helpers'
 test.beforeEach(async ({ page }, info) => preparePage(page, info.title))
-test('very long system and container strings', async ({ page }) => {
-  const long = 'very-long-unbroken-value-'.repeat(18)
+const long = 'very-long-unbroken-value-'.repeat(18)
+
+async function mockLongSystemInfo(page: import('@playwright/test').Page) {
   await page.route('**/api/v1/system/info', (route) =>
     route.fulfill({
       json: {
@@ -14,10 +15,18 @@ test('very long system and container strings', async ({ page }) => {
       },
     }),
   )
+}
+
+test('very long system strings', async ({ page }) => {
+  await mockLongSystemInfo(page)
   await page.goto('/')
   await expect(page.getByText(long, { exact: true }).first()).toBeVisible()
   await assertShellGeometry(page)
   await expect(page).toHaveScreenshot('home-long-values.png', { fullPage: true })
+})
+
+test('very long container strings', async ({ page }) => {
+  await mockLongSystemInfo(page)
   await page.route('**/api/apps/containers/containers', (route) =>
     route.fulfill({
       json: { containers: [{ ...container, name: long, image: long, status: long }] },

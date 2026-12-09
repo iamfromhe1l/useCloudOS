@@ -3,9 +3,8 @@ import { Route, Routes } from 'react-router-dom'
 import { vi } from 'vitest'
 
 import { ContainerDetailsPage } from '@/pages/container-details'
+import { ContainersPage } from '@/pages/containers'
 import { jsonResponse, renderPage } from '@/shared/test/render'
-
-import { ContainersPage } from './ContainersPage'
 
 export const container = {
   id: 'abc123',
