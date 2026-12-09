@@ -1,0 +1,157 @@
+import { resolve } from 'node:path'
+
+import AxeBuilder from '@axe-core/playwright'
+import { expect, type Page, test } from '@playwright/test'
+
+import { assertShellGeometry, preparePage } from './helpers'
+
+const GB = 1024 ** 3
+const root = {
+  mount_point: '/',
+  filesystem: 'ext4',
+  total_bytes: 64 * GB,
+  used_bytes: 18 * GB,
+  available_bytes: 42 * GB,
+  usage_percent: 28.1,
+}
+const data = {
+  mount_point: '/data',
+  filesystem: 'ext4',
+  total_bytes: 128 * GB,
+  used_bytes: 96 * GB,
+  available_bytes: 30 * GB,
+  usage_percent: 75,
+}
+
+function gate() {
+  let release!: () => void
+  const promise = new Promise<void>((done) => {
+    release = done
+  })
+  return { promise, release }
+}
+
+async function accessible(page: Page) {
+  const { violations } = await new AxeBuilder({ page })
+    .include('[data-app-window]')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze()
+  expect(violations.filter(({ impact }) => impact === 'serious' || impact === 'critical')).toEqual(
+    [],
+  )
+  await assertShellGeometry(page)
+}
+
+async function capture(page: Page, state: string, project: string, theme: string) {
+  if (!process.env.USECLOUD_STORAGE_EVIDENCE) return
+  await page.evaluate(() => document.fonts.ready)
+  await page.screenshot({
+    path: resolve(
+      process.env.USECLOUD_STORAGE_EVIDENCE,
+      state + '-' + project + '-' + theme + '.png',
+    ),
+    animations: 'disabled',
+  })
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test('Storage readings, refresh and empty in ' + theme, async ({ page }, info) => {
+    test.skip(!['compact', 'desktop'].includes(info.project.name))
+    test.setTimeout(90_000)
+    await preparePage(page, theme)
+    let hold = gate()
+    let waiting = true
+    let fail = false
+    let readings = [root, data]
+    await page.route('**/api/v1/storage/filesystems', async (route) => {
+      expect(route.request().method()).toBe('GET')
+      if (waiting) await hold.promise
+      if (fail)
+        return route.fulfill({ status: 503, json: { error: { message: 'Synthetic unavailable' } } })
+      return route.fulfill({ json: { filesystems: readings } })
+    })
+    await page.goto('/settings')
+    const tab = page.getByRole('tab', { name: 'Storage', exact: true })
+    await tab.click()
+    await expect(page.getByText('Reading storage…')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Reading…' })).toBeDisabled()
+    await accessible(page)
+    await capture(page, 'loading', info.project.name, theme)
+    waiting = false
+    hold.release()
+    const system = page.getByRole('group', { name: 'Filesystem /', exact: true })
+    const disk = page.getByRole('group', { name: 'Filesystem /data' })
+    await expect(system.getByText('42 GB')).toBeVisible()
+    await expect(disk.getByText('30 GB')).toBeVisible()
+    await expect(system.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '28.1')
+    await expect(disk.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '75')
+    await expect(page.getByText('192 GB', { exact: true })).toHaveCount(0)
+    await accessible(page)
+    await capture(page, 'ready', info.project.name, theme)
+
+    hold = gate()
+    waiting = true
+    const refresh = page.getByRole('button', { name: 'Refresh', exact: true })
+    await refresh.focus()
+    await refresh.press('Enter')
+    await expect(page.getByRole('button', { name: 'Reading…' })).toBeDisabled()
+    await expect(system.getByText('42 GB')).toBeVisible()
+    await expect(page.getByText('Refreshing readings…')).toBeVisible()
+    await accessible(page)
+    await capture(page, 'refreshing', info.project.name, theme)
+    fail = true
+    waiting = false
+    hold.release()
+    await expect(page.getByRole('alert')).toContainText('Showing last known readings')
+    await expect(system.getByText('42 GB')).toBeVisible()
+    await expect(disk.getByText('30 GB')).toBeVisible()
+    await accessible(page)
+    await capture(page, 'stale', info.project.name, theme)
+
+    fail = false
+    readings = [
+      { ...root, used_bytes: 20 * GB, available_bytes: 40 * GB, usage_percent: 31.3 },
+      data,
+    ]
+    const retry = page.getByRole('button', { name: 'Retry', exact: true })
+    await retry.focus()
+    await retry.press('Enter')
+    await expect(system.getByText('40 GB')).toBeVisible()
+    await expect(system.getByText('42 GB')).toHaveCount(0)
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    await accessible(page)
+    await capture(page, 'recovered', info.project.name, theme)
+
+    readings = []
+    await refresh.click()
+    await expect(page.getByRole('heading', { name: 'No filesystems reported' })).toBeVisible()
+    await expect(page.getByRole('progressbar')).toHaveCount(0)
+    await accessible(page)
+    await capture(page, 'empty', info.project.name, theme)
+  })
+
+  test('Storage unavailable before first reading in ' + theme, async ({ page }, info) => {
+    test.skip(!['compact', 'desktop'].includes(info.project.name))
+    await preparePage(page, theme)
+    let fail = true
+    await page.route('**/api/v1/storage/filesystems', (route) => {
+      expect(route.request().method()).toBe('GET')
+      return fail
+        ? route.fulfill({ status: 503, json: { error: { message: 'Synthetic unavailable' } } })
+        : route.fulfill({ json: { filesystems: [root] } })
+    })
+    await page.goto('/settings')
+    await page.getByRole('tab', { name: 'Storage', exact: true }).click()
+    await expect(page.getByRole('alert')).toContainText('Storage unavailable')
+    await expect(page.getByText('No filesystems reported')).toHaveCount(0)
+    await expect(page.getByRole('progressbar')).toHaveCount(0)
+    await accessible(page)
+    await capture(page, 'unavailable', info.project.name, theme)
+    fail = false
+    await page.getByRole('button', { name: 'Retry', exact: true }).click()
+    await expect(
+      page.getByRole('group', { name: 'Filesystem /', exact: true }).getByText('42 GB'),
+    ).toBeVisible()
+    await expect(page.getByRole('alert')).toHaveCount(0)
+  })
+}
