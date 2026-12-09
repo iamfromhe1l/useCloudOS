@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, type Page, test } from '@playwright/test'
+import { expect, type Locator, type Page, test } from '@playwright/test'
 
 import { preparePage } from './helpers'
 
@@ -57,16 +57,23 @@ async function mockDiscoveryBackend(page: Page) {
   })
 }
 
-async function captureDiscovery(page: Page, screenshot: string) {
+async function captureDiscovery(page: Page, screenshot: string, focused?: Locator) {
   await page.evaluate(() => document.fonts.ready)
   await expect(page.locator('html')).toHaveAttribute('data-theme-seed', '#a7c957')
+  // Capture the actual focused search before the accessibility audit,
+  // after asserting it rather than restoring focus for a picture.
+  if (focused) {
+    await expect(focused).toBeFocused()
+    await expect(page).toHaveScreenshot(screenshot, { fullPage: true, animations: 'disabled' })
+  }
   const results = await new AxeBuilder({ page }).analyze()
   expect(
     results.violations.filter((violation) =>
       ['serious', 'critical'].includes(violation.impact ?? ''),
     ),
   ).toEqual([])
-  await expect(page).toHaveScreenshot(screenshot, { fullPage: true, animations: 'disabled' })
+  if (!focused)
+    await expect(page).toHaveScreenshot(screenshot, { fullPage: true, animations: 'disabled' })
 }
 
 async function openContainers(page: Page) {
@@ -100,11 +107,20 @@ for (const theme of ['dark', 'light'] as const) {
 
   test('containers discovery no matches ' + theme, async ({ page }) => {
     await openContainers(page)
-    await page
-      .getByRole('textbox', { name: 'Search containers by name or image' })
-      .fill('nonexistent')
-    await captureDiscovery(page, 'containers-discovery-no-matches' + suffix + '.png')
+    await expect(page.getByText('5 containers on Docker Engine')).toBeVisible()
+    const search = page.getByRole('textbox', { name: 'Search containers by name or image' })
+    await search.click()
+    await search.fill('nonexisten')
     await expect(page.getByRole('heading', { name: 'No matches' })).toBeVisible()
+    // Wait for the embedded route to be reflected in the shell before
+    // checking focus: a delayed shell route update must not steal it.
+    await expect(page).toHaveURL(/\/apps\/containers\/?\?query=nonexisten$/)
+    // Filtering is not navigation: the user must be able to continue typing.
+    await expect(search).toBeFocused()
+    await page.keyboard.type('t')
+    await expect(search).toHaveValue('nonexistent')
+    await expect(page).toHaveURL(/\/apps\/containers\/?\?query=nonexistent$/)
+    await captureDiscovery(page, 'containers-discovery-no-matches' + suffix + '.png', search)
   })
 
   test('containers discovery empty list ' + theme, async ({ page }) => {
