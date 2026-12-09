@@ -53,3 +53,9 @@ jobs:
           tests/store-oci-registry-error.spec.ts
           tests/store-discovery.spec.ts tests/store-updates.spec.ts tests/store-update-reconcile.spec.ts
           --project=compact --project=desktop --workers=2
+      - name: About browser regression (synthetic HTTP fixtures)
+        run: >-
+          npm run visual:test -w @usecloud/core-frontend --
+          tests/about-build-copy.spec.ts tests/about-stale-build.spec.ts
+          tests/core-build-about.spec.ts
+          --project=compact --project=desktop --workers=2
