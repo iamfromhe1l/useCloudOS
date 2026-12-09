@@ -38,3 +38,43 @@ keyboard focus to its card or to search if the card is no longer present.
 Registry refresh error with fixture API in Chromium:
 [desktop dark](evidence/store-discovery/refresh-error-desktop-dark.png) and
 [compact light](evidence/store-discovery/refresh-error-compact-light.png).
+
+When a catalog refresh fails while last known results are on screen, Store
+keeps those results visible and labels the banner "Could not refresh the
+catalog" with "Showing last known results.", so stale data is never presented
+as current; the result count stays hidden. Retry is disabled and reads
+"Retrying…" while the request is in flight. A successful retry preserves the
+active query and filter and returns keyboard focus to the search field. When
+the catalog fails with no data at all, the full "Catalog unavailable" state is
+shown instead.
+
+Chromium visual evidence of the stale refresh and retry recovery:
+
+- Stale refresh: [compact dark](evidence/store-search-ux/stale-refresh-compact-dark.png),
+  [desktop dark](evidence/store-search-ux/stale-refresh-desktop-dark.png),
+  [compact light](evidence/store-search-ux/stale-refresh-compact-light.png),
+  [desktop light](evidence/store-search-ux/stale-refresh-desktop-light.png)
+- Retry focus: [compact dark](evidence/store-search-ux/retry-focus-compact-dark.png),
+  [desktop dark](evidence/store-search-ux/retry-focus-desktop-dark.png),
+  [compact light](evidence/store-search-ux/retry-focus-compact-light.png),
+  [desktop light](evidence/store-search-ux/retry-focus-desktop-light.png)
+
+## Search and result count
+
+Search matches name, description or author and combines with the Installed
+filter. The result count announces the visible matches; it stays hidden while
+the catalog loads and whenever a refresh fails, so it never presents stale data
+as current. The search field is a plain wrapper rather than a label, keeping the
+clear button an independent control. Clearing restores the full catalog and
+returns keyboard focus to the field.
+
+Chromium visual evidence with a fixture catalog:
+
+- Clear search: [compact dark](evidence/store-search-ux/clear-search-compact-dark.png),
+  [desktop dark](evidence/store-search-ux/clear-search-desktop-dark.png),
+  [compact light](evidence/store-search-ux/clear-search-compact-light.png),
+  [desktop light](evidence/store-search-ux/clear-search-desktop-light.png)
+- Installed filter: [compact dark](evidence/store-search-ux/installed-filter-compact-dark.png),
+  [desktop dark](evidence/store-search-ux/installed-filter-desktop-dark.png),
+  [compact light](evidence/store-search-ux/installed-filter-compact-light.png),
+  [desktop light](evidence/store-search-ux/installed-filter-desktop-light.png)

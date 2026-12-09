@@ -5,9 +5,11 @@ import { AppWindow, useApplicationRegistry, useCatalog } from '@/entities/applic
 import { InstallApp } from '@/features/install-app'
 import { EmptyState, ErrorState, Icon, PillButton, Skeleton } from '@/shared/ui'
 
+import { describeResultCount } from './catalog-count'
 import { selectCatalog } from './catalog-discovery'
 import { CatalogCard } from './CatalogCard'
 import { CatalogDetail } from './CatalogDetail'
+import { CatalogSearch } from './CatalogSearch'
 
 export function StoreApp() {
   const catalog = useCatalog()
@@ -19,14 +21,19 @@ export function StoreApp() {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const searchRef = useRef<HTMLInputElement | null>(null)
   const restoreFocus = useRef<string | null>(null)
+  const restoreSearchFocus = useRef(false)
   const apps = catalog.data?.applications ?? []
   const installedIds = installedOnly
     ? new Set(registry.data?.applications.map((app) => app.manifest.metadata.id))
     : undefined
   const { featured, results } = selectCatalog(apps, search, installedIds)
   const filtered = search.trim().length > 0
+  const visibleCount = results.length + (featured ? 1 : 0)
   const awaitingRegistry = installedOnly && !registry.data
   const showResults = !awaitingRegistry && !!catalog.data
+  // A failed refresh leaves stale data on screen; the count must not assert it as current.
+  const showCount =
+    showResults && visibleCount > 0 && !catalog.isError && !(installedOnly && registry.isError)
   const detail = apps.find((a) => a.manifest.metadata.id === selected)
   useEffect(() => {
     if (restoreFocus.current === null) return
@@ -45,6 +52,16 @@ export function StoreApp() {
     restoreFocus.current = selected
     setSelected(null)
   }
+  const retryCatalog = () => {
+    restoreSearchFocus.current = true
+    void catalog.refetch()
+  }
+  // A successful retry unmounts the Retry button; return focus to the search field.
+  useEffect(() => {
+    if (!restoreSearchFocus.current || catalog.isError) return
+    restoreSearchFocus.current = false
+    searchRef.current?.focus()
+  }, [catalog.isError])
   return (
     <AppWindow appId="store">
       {detail ? (
@@ -58,17 +75,7 @@ export function StoreApp() {
                 Useful applications. Running on your terms.
               </p>
             </div>
-            <label className="flex min-h-11 min-w-0 items-center gap-2 rounded-full bg-surface-container-high px-4 focus-within:ring-2 focus-within:ring-primary">
-              <Icon name="search" className="size-5" />
-              <input
-                ref={searchRef}
-                aria-label="Search applications"
-                placeholder="Search applications"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="w-44 min-w-0 bg-transparent text-body-medium outline-none"
-              />
-            </label>
+            <CatalogSearch value={search} onChange={setSearch} inputRef={searchRef} />
             <DropdownMenu.Root>
               <DropdownMenu.Trigger asChild>
                 <PillButton iconOnly tone="quiet" aria-label="Store options">
@@ -85,21 +92,32 @@ export function StoreApp() {
               </MenuContent>
             </DropdownMenu.Root>
           </header>
-          <div role="group" aria-label="Filter catalog" className="flex flex-wrap gap-2">
-            <PillButton
-              tone={installedOnly ? 'quiet' : 'primary'}
-              aria-pressed={!installedOnly}
-              onClick={() => setInstalledOnly(false)}
-            >
-              All apps
-            </PillButton>
-            <PillButton
-              tone={installedOnly ? 'primary' : 'quiet'}
-              aria-pressed={installedOnly}
-              onClick={() => setInstalledOnly(true)}
-            >
-              Installed
-            </PillButton>
+          <div className="flex flex-wrap items-center gap-2">
+            <div role="group" aria-label="Filter catalog" className="flex flex-wrap gap-2">
+              <PillButton
+                tone={installedOnly ? 'quiet' : 'primary'}
+                aria-pressed={!installedOnly}
+                onClick={() => setInstalledOnly(false)}
+              >
+                All apps
+              </PillButton>
+              <PillButton
+                tone={installedOnly ? 'primary' : 'quiet'}
+                aria-pressed={installedOnly}
+                onClick={() => setInstalledOnly(true)}
+              >
+                Installed
+              </PillButton>
+            </div>
+            {showCount && (
+              <p
+                role="status"
+                data-catalog-count
+                className="ml-auto text-body-small text-on-surface-variant"
+              >
+                {describeResultCount(visibleCount, search, installedOnly)}
+              </p>
+            )}
           </div>
           {sideload && (
             <section className="rounded-shape-medium border border-outline-variant p-4">
@@ -120,8 +138,17 @@ export function StoreApp() {
           )}
           {catalog.isError && (
             <ErrorState
-              message="Catalog unavailable. Installed applications remain usable."
-              action={<PillButton onClick={() => catalog.refetch()}>Retry</PillButton>}
+              title={catalog.data ? 'Could not refresh the catalog' : 'Unable to load'}
+              message={
+                catalog.data
+                  ? 'Showing last known results.'
+                  : 'Catalog unavailable. Installed applications remain usable.'
+              }
+              action={
+                <PillButton disabled={catalog.isFetching} onClick={retryCatalog}>
+                  {catalog.isFetching ? 'Retrying…' : 'Retry'}
+                </PillButton>
+              }
             />
           )}
           {awaitingRegistry && registry.isPending && (
