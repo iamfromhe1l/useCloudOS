@@ -76,3 +76,60 @@ describe('AboutSettings build info copy', () => {
     expect(screen.getByText('Clipboard unavailable')).toBeVisible()
   })
 })
+
+describe('AboutSettings read-only states', () => {
+  it('shows a reading status while the version request is pending', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>(() => {})),
+    )
+    renderPage(<AboutSettings />)
+    expect(await screen.findByText('Reading the running Core build…')).toBeVisible()
+    expect(screen.getByText('Material Color Utilities · Tonal Spot')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Copy build info' })).toBeNull()
+  })
+
+  it('contains a failed version request and offers Retry', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(JSON.stringify({ error: { message: 'Fixture failure' } }), {
+            status: 503,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        ),
+      ),
+    )
+    renderPage(<AboutSettings />)
+    expect(await screen.findByText('Could not read the running Core build.')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeVisible()
+    expect(screen.queryByText('Fixture failure')).toBeNull()
+    expect(screen.getByText('Material Color Utilities · Tonal Spot')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Copy build info' })).toBeNull()
+  })
+
+  it('Retry reads the version endpoint again and shows the build', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: { message: 'Fixture failure' } }), {
+          status: 503,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ version: 'v0.4.0-rc.1', commit: '299a433e11d5', build_time: 'unknown' }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      )
+    vi.stubGlobal('fetch', fetchMock)
+    renderPage(<AboutSettings />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }))
+    expect(await screen.findByText('v0.4.0-rc.1')).toBeVisible()
+    expect(screen.getByText('299a433e11d5')).toBeVisible()
+    expect(screen.getAllByText('Not recorded')).toHaveLength(1)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+})

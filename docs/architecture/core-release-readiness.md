@@ -5,6 +5,20 @@ installer places the binary in `/usr/local/bin` and installs a systemd unit.
 Core applies embedded PostgreSQL migrations before it begins serving HTTP.
 This path is not a production updater.
 
+## Read-only About surface
+
+Settings → About identifies the running Core build read-only: version, commit
+and build time from `GET /api/v1/version`, a user-activated clipboard copy, and
+a contained loading/error state with Retry. It performs no update lookup,
+installation or background polling. User and operator guidance is in
+[About build info](../operations/about-build-info.md).
+
+Proven at the shell level: unit tests cover the clipboard outcomes and the
+loading/error/Retry states; a browser spec covers the same states plus an axe
+scan; disposable guests verified the restart boundary between installed and
+running builds. These checks identify builds. They do not establish a
+production update channel, automatic rollback, or a universal schema migration.
+
 ## First supported candidate
 
 Evaluate an offline Core-only `.deb` on a disposable Debian 13 systemd guest,
