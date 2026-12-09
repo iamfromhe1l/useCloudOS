@@ -1,0 +1,55 @@
+name: Compose preview frontend
+
+on:
+  push:
+    branches: [feat/compose-importer]
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/compose-frontend.yml'
+      - 'apps/containers/frontend/**'
+      - 'core/frontend/tests/compose-preview.spec.ts'
+      - 'packages/**'
+      - 'package.json'
+      - 'package-lock.json'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compose-frontend-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    if: >-
+      github.event.repository.private == false &&
+      ((github.event_name == 'push' && github.ref == 'refs/heads/feat/compose-importer') ||
+       (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Build shared packages
+        run: npm run build:shared
+      - name: Containers and Core frontend checks
+        run: |
+          npm run lint
+          npm run test -w @usecloud/containers
+          npm run build -w @usecloud/containers
+          npm run check -w @usecloud/core-frontend
+          npm run storybook:build -w @usecloud/core-frontend
+      - name: Install Chromium
+        run: ./node_modules/.bin/playwright install chromium
+      - name: Local Compose preview (synthetic HTTP fixtures)
+        run: >-
+          npm run visual:test -w @usecloud/core-frontend --
+          tests/compose-preview.spec.ts --project=compact --project=desktop --workers=2
