@@ -1,6 +1,11 @@
 import { Link } from 'react-router-dom'
 
-import { AppIcon, type Application, useApplications } from '@/entities/application'
+import {
+  AppIcon,
+  type Application,
+  useApplicationRegistry,
+  useApplications,
+} from '@/entities/application'
 import { ApplicationMenu } from '@/features/application-menu'
 import { Tooltip } from '@/shared/ui'
 
@@ -24,14 +29,28 @@ export function DesktopGrid({
 }
 export function DesktopApplications() {
   const applications = useApplications()
+  const registry = useApplicationRegistry()
   return (
-    <nav className={styles.launchers} aria-label="Desktop applications">
-      {applications
-        .filter((app) => app.desktop)
-        .map((app) => (
-          <DesktopAppIcon key={app.id} application={app} />
-        ))}
-    </nav>
+    <section aria-labelledby="home-apps">
+      <h2 id="home-apps" className={styles.heading}>
+        Your apps
+      </h2>
+      <nav className={styles.launchers} aria-label="Desktop applications">
+        {applications
+          .filter((app) => app.desktop)
+          .sort((a, b) => Number(Boolean(b.installed)) - Number(Boolean(a.installed)))
+          .map((app) => (
+            <DesktopAppIcon key={app.id} application={app} />
+          ))}
+      </nav>
+      {registry.isError && <p>Could not refresh your apps.</p>}
+      {registry.isPending && <p>Loading apps…</p>}
+      {registry.isSuccess && registry.data.applications.length === 0 && (
+        <p className={styles.invitation}>
+          No installed apps yet. <Link to="/store">Explore the Store</Link>
+        </p>
+      )}
+    </section>
   )
 }
 export function DesktopAppIcon({ application }: { application: Application }) {

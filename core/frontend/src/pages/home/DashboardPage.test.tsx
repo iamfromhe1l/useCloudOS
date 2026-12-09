@@ -1,4 +1,5 @@
 import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { jsonResponse, renderPage } from '@/shared/test/render'
@@ -52,11 +53,27 @@ function dashboardFetch(registryAvailable = true) {
 }
 
 describe('DashboardPage', () => {
+  it('distinguishes pending requests from empty or unavailable data', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>(() => {})),
+    )
+    renderPage(<DashboardPage />)
+
+    expect(screen.getByText('Checking server…')).toBeVisible()
+    expect(screen.getByText('Checking storage…')).toBeVisible()
+    expect(screen.getByText('Loading apps…')).toBeVisible()
+    expect(screen.queryByRole('link', { name: 'Explore the Store' })).not.toBeInTheDocument()
+  })
+
   it('renders real API data from independent queries', async () => {
     vi.stubGlobal('fetch', dashboardFetch())
     renderPage(<DashboardPage />)
 
-    expect(screen.getAllByText('Loading...').length).toBeGreaterThan(0)
+    expect(await screen.findByText('Server responding')).toBeVisible()
+    expect(await screen.findByText('Data space unknown')).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Explore the Store' })).toBeVisible()
+    await userEvent.click(screen.getByText('Technical details'))
     expect((await screen.findAllByText('usecloud-dev')).length).toBeGreaterThan(0)
     expect(screen.getByText('Debian GNU/Linux 13')).toBeInTheDocument()
     expect(screen.getByText('12.4%')).toBeInTheDocument()
@@ -67,6 +84,9 @@ describe('DashboardPage', () => {
     vi.stubGlobal('fetch', dashboardFetch(false))
     renderPage(<DashboardPage />)
 
+    expect(await screen.findByText('Could not refresh your apps.')).toBeVisible()
+    expect(screen.queryByRole('link', { name: 'Explore the Store' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByText('Technical details'))
     expect(await screen.findByText('Application registry unavailable.')).toBeInTheDocument()
     expect(screen.getAllByText('usecloud-dev').length).toBeGreaterThan(0)
   })

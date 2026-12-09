@@ -22,6 +22,7 @@ test('workspace never scrolls behind shell controls', async ({ page }) => {
 
 test('Home widgets occupy disjoint named grid areas', async ({ page }) => {
   await page.goto('/')
+  await page.getByText('Technical details', { exact: true }).click()
   const cells = page.getByRole('region', { name: 'System widgets' }).locator(':scope > div')
   await expect(cells).toHaveCount(5)
   const boxes = await cells.evaluateAll((items) =>
