@@ -5,7 +5,8 @@ import { type BackupState, planRoute, request } from '@/shared/api'
 
 import { BackupActivity } from './BackupActivity'
 import { BackupCopyStatus } from './BackupCopyStatus'
-import { BackupRepositorySettings, repositoryCheckOutcome } from './BackupRepositorySettings'
+import { BackupOverview } from './BackupOverview'
+import { BackupRepositorySettings } from './BackupRepositorySettings'
 import { BackupRestore } from './BackupRestore'
 import { BackupRetentionSettings } from './BackupRetentionSettings'
 import { BackupScheduleSettings } from './BackupScheduleSettings'
@@ -104,6 +105,7 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
   const snapshots = jobs.filter((job) => job.snapshot && job.status === 'succeeded')
   const check = jobs.find((job) => job.kind === 'check')
   const last = snapshots[0]
+  const lastAttempt = jobs.find((job) => job.kind === 'backup')
 
   return (
     <div className="flex flex-col gap-4">
@@ -163,41 +165,15 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
             </div>
           )}
           {tab === 'Overview' && (
-            <section className={surface + ' grid gap-4'}>
-              <h2 className="text-xl font-medium">
-                {last ? 'Restore point available' : 'Ready for the first backup'}
-              </h2>
-              <dl className="grid gap-2">
-                <div>
-                  <dt className="font-medium">Source</dt>
-                  <dd className="break-all">{state.source}</dd>
-                </div>
-                <div>
-                  <dt className="font-medium">Destination</dt>
-                  <dd>
-                    {state.destination === 'media' ? 'Configured backup drive' : 'App storage'}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="font-medium">Last successful backup</dt>
-                  <dd>{last ? new Date(last.time).toLocaleString() : 'None yet'}</dd>
-                </div>
-                <div>
-                  <dt className="font-medium">Repository integrity</dt>
-                  <dd>{repositoryCheckOutcome(check)}</dd>
-                </div>
-              </dl>
-              <div>
-                <Button
-                  tone="primary"
-                  className="rounded-xl"
-                  disabled={Boolean(repositoryBlockedReason)}
-                  onClick={() => void act('backup')}
-                >
-                  Back up now
-                </Button>
-              </div>
-            </section>
+            <BackupOverview
+              state={state}
+              last={last}
+              lastAttempt={lastAttempt}
+              check={check}
+              blocked={Boolean(repositoryBlockedReason)}
+              onBackup={() => void act('backup')}
+              surface={surface}
+            />
           )}
           {tab === 'Restore' && (
             <BackupRestore
