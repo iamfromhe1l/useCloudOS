@@ -35,6 +35,10 @@ build cannot be copied as current. The outcome is announced in a status region:
 - Clipboard API absent — the action is disabled and labelled "Clipboard
   unavailable".
 
+The success feedback is tied to the build identity that was copied: when the
+displayed build identity changes, the previous feedback is hidden and is not
+announced for the new build.
+
 ## Loading and error
 
 While the version is being read, About shows "Reading the running Core build…".
@@ -51,7 +55,8 @@ Retry is a keyboard-focusable control. When a successful Retry replaces a stale
 or errored reading, focus moves to Copy build info so a keyboard user keeps
 their place instead of losing it to the page; this recovery is verified in unit
 tests and in a real browser run. If the Clipboard API is unavailable, Copy build
-info is disabled and this focus recovery does not apply.
+info is disabled and focus recovery falls back to the build card, so the
+keyboard user still keeps their place.
 
 ## Operator recovery scenario
 
