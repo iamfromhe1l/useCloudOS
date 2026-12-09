@@ -11,6 +11,7 @@ afterEach(() => vi.unstubAllGlobals())
 const entry = (id: string, name: string) => ({
   manifest: {
     metadata: { id, name, description: `${name} for your cloud`, author: 'Acme', version: '1.0.0' },
+    runtime: { type: 'native' },
     navigation: { icon: 'apps', colorRole: 'primary', dock: true, desktop: true },
   },
   digest: `digest-${id}`,
