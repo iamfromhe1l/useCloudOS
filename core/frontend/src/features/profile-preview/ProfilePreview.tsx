@@ -46,6 +46,10 @@ export function ProfilePreview({ initialProfileId }: { initialProfileId?: string
         <p className="mt-1 text-body-small text-on-surface-variant">
           Read-only preview of suggested applications. Nothing is installed, applied or removed.
         </p>
+        <p className="mt-2 text-body-small wrap-anywhere text-on-surface-variant">
+          Synthetic preview data. Availability is not a live registry result, and selecting an entry
+          does not install, apply or change permissions.
+        </p>
       </header>
 
       <SegmentedControl
@@ -89,12 +93,21 @@ export function ProfilePreview({ initialProfileId }: { initialProfileId?: string
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
                   <StatusChip tone={presentation.tone}>{presentation.label}</StatusChip>
-                  <Switch
-                    label={`Include ${entry.application.name}`}
-                    checked={selected.has(appId)}
-                    disabled={!selectable}
-                    onCheckedChange={(checked) => toggle(appId, checked)}
-                  />
+                  <div className="flex items-center gap-2">
+                    {!selectable && (
+                      <span className="text-label-medium text-on-surface-variant">
+                        Selection unavailable
+                      </span>
+                    )}
+                    <div className={selectable ? undefined : 'opacity-60'}>
+                      <Switch
+                        label={`Include ${entry.application.name}`}
+                        checked={selected.has(appId)}
+                        disabled={!selectable}
+                        onCheckedChange={(checked) => toggle(appId, checked)}
+                      />
+                    </div>
+                  </div>
                 </div>
               </div>
               <p className="text-body-small wrap-anywhere text-on-surface-variant">
@@ -104,11 +117,6 @@ export function ProfilePreview({ initialProfileId }: { initialProfileId?: string
           )
         })}
       </div>
-
-      <p className="text-body-small wrap-anywhere text-on-surface-variant">
-        Synthetic preview data. Availability is not a live registry result, and selecting an entry
-        does not install, apply or change permissions.
-      </p>
     </section>
   )
 }

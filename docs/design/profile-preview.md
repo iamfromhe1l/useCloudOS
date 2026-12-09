@@ -35,8 +35,8 @@ is installed by the preview.
 ```
 
 Only `available` entries can be selected; `unavailable` and `unknown` entries
-are disabled and state why. Switching profiles resets the selection to that
-profile's defaults. The component renders no buttons and performs no API calls.
+are disabled, show the visible “Selection unavailable” cue and state why.
+Switching profiles resets the selection to that profile's defaults. The component renders no buttons and performs no API calls.
 
 ## Acceptance
 
@@ -46,13 +46,16 @@ profile's defaults. The component renders no buttons and performs no API calls.
 - Optional entries can be selected and unselected with a switch; the live count
   of selected suggestions updates. Unavailable and unknown entries are disabled.
 - Availability is shown honestly: Available, Unavailable and Unknown each carry
-  a status chip and a note that availability is not a live registry result.
+  a status chip and explanatory note; the synthetic/non-live availability caveat
+  appears before the cards, including on compact screens.
 - No application is presented as preinstalled, and no Install, Apply, Remove or
   permission control exists anywhere in the component.
 - The preview never reads family data: fixtures are synthetic, there are no API
   calls, and browser checks reject unexpected API and external requests.
 - Local fixture Storybook browser checks cover light/dark, desktop/compact,
-  layout and scoped axe, with zero critical or serious violations.
+  layout and scoped axe, with zero critical or serious violations. Keyboard
+  checks cover focus, disabled choices, switching profiles, toggling Files,
+  live count and resetting defaults; the normal OCI frontend PR CI runs the suite.
 
 ## Future integration handoff
 
@@ -61,8 +64,9 @@ versioned catalog source and embed this private feature on its own route. That
 work must decide how suggested availability is bound to real registry state and
 how an explicit user choice becomes an actual, separately approved install; the
 preview cannot be forwarded to an installer or turned into automatic permission
-grants. No integration with Store, Containers, About/System or any family data
-is included here.
+grants. Permission preview and any production integration are explicitly
+outside this isolated prototype. No integration with Store, Containers, About/System or any
+family data is included here.
 
 See the [browser matrix](evidence/profile-preview/README.md) for provenance
 and reproduction.

@@ -34,6 +34,23 @@ for (const theme of ['light', 'dark']) {
         ),
       ).toBeVisible()
       await expect(region.getByRole('button')).toHaveCount(0)
+      const caveat = region.getByText(
+        /Synthetic preview data. Availability is not a live registry result/,
+      )
+      await expect(caveat).toBeInViewport({ ratio: 1 })
+      const firstCard = region.getByRole('group', {
+        name: profile === 'family' ? 'Files' : 'Containers',
+        exact: true,
+      })
+      expect((await caveat.boundingBox())!.y + (await caveat.boundingBox())!.height).toBeLessThan(
+        (await firstCard.boundingBox())!.y,
+      )
+      for (const name of ['Backup', 'Containers']) {
+        const card = region.getByRole('group', { name, exact: true })
+        await expect(card.getByText('Selection unavailable', { exact: true })).toBeVisible()
+        await expect(card.getByRole('switch')).toBeDisabled()
+        await expect(card.getByRole('switch')).not.toBeChecked()
+      }
       if (profile === 'family') {
         await expect(region.getByRole('radio', { name: 'Family' })).toBeChecked()
         await expect(region.getByRole('switch', { name: 'Include Files' })).toBeChecked()
@@ -58,7 +75,6 @@ for (const theme of ['light', 'dark']) {
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
       ).toBe(true)
-      expect(unexpected).toEqual([])
       if (process.env.USECLOUD_PROFILE_EVIDENCE) {
         await page.evaluate(() => document.fonts.ready)
         await page.screenshot({
@@ -70,6 +86,59 @@ for (const theme of ['light', 'dark']) {
           fullPage: true,
         })
       }
+
+      const initialFamily = profile === 'family'
+      const initial = region.getByRole('radio', { name: initialFamily ? 'Family' : 'Home Server' })
+      const other = region.getByRole('radio', { name: initialFamily ? 'Home Server' : 'Family' })
+      const files = region.getByRole('switch', { name: 'Include Files' })
+      const backup = region.getByRole('switch', { name: 'Include Backup' })
+      const containers = region.getByRole('switch', { name: 'Include Containers' })
+      const count = region.getByRole('status')
+      const assertSelection = async (filesSelected: boolean) => {
+        await expect(files).toBeChecked({ checked: filesSelected })
+        await expect(count).toHaveText(
+          `${filesSelected ? 1 : 0} of 3 suggested applications selected`,
+        )
+        await expect(backup).toBeDisabled()
+        await expect(containers).toBeDisabled()
+        await expect(backup).not.toBeChecked()
+        await expect(containers).not.toBeChecked()
+      }
+
+      // Start at the selected profile's roving-tabindex radio. Tab bypasses
+      // the unavailable switches; Space toggles only the available Files.
+      await initial.focus()
+      await expect(initial).toBeFocused()
+      await page.keyboard.press('Tab')
+      await expect(files).toBeFocused()
+      await page.keyboard.press('Space')
+      await assertSelection(!initialFamily)
+      await page.keyboard.press('Tab')
+      await expect(backup).not.toBeFocused()
+      await expect(containers).not.toBeFocused()
+
+      // Arrow navigation moves focus to the adjacent profile. Space selects
+      // it, reset to the target's defaults, and a round trip restores the
+      // original defaults rather than retaining the previous opt-in choice.
+      await initial.focus()
+      await page.keyboard.press(initialFamily ? 'ArrowRight' : 'ArrowLeft')
+      await expect(other).toBeFocused()
+      await page.keyboard.press('Space')
+      await expect(other).toBeChecked()
+      await expect(other).toBeFocused()
+      await assertSelection(!initialFamily)
+      await page.keyboard.press('Tab')
+      await expect(files).toBeFocused()
+      await page.keyboard.press('Space')
+      await assertSelection(initialFamily)
+      await other.focus()
+      await page.keyboard.press(initialFamily ? 'ArrowLeft' : 'ArrowRight')
+      await expect(initial).toBeFocused()
+      await page.keyboard.press('Space')
+      await expect(initial).toBeChecked()
+      await expect(initial).toBeFocused()
+      await assertSelection(initialFamily)
+      expect(unexpected).toEqual([])
     })
   }
 }
