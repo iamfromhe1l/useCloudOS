@@ -11,22 +11,31 @@ interface SortMeta {
   description: string
 }
 
-// Mirrors the fixed-direction ordering the Files backend applies per sort key.
+// Mirrors the fixed-direction ordering the Files backend applies per sort key:
+// directories always come first, then the selected key in its fixed direction.
 const SORT_META: Record<string, SortMeta> = {
-  name: { column: 'name', direction: 'asc', description: 'Sorted by name, A to Z' },
-  size: { column: 'size', direction: 'desc', description: 'Sorted by size, largest first' },
+  name: {
+    column: 'name',
+    direction: 'asc',
+    description: 'Sorted by name, folders first, then A to Z',
+  },
+  size: {
+    column: 'size',
+    direction: 'desc',
+    description: 'Sorted by size, folders first, then largest first',
+  },
   modified: {
     column: 'modified',
     direction: 'desc',
-    description: 'Sorted by modified, newest first',
+    description: 'Sorted by modified, folders first, then newest first',
   },
-  type: { column: null, direction: 'asc', description: 'Sorted by type' },
+  type: { column: null, direction: 'asc', description: 'Sorted by type, folders first' },
 }
 
 const DEFAULT_SORT_META: SortMeta = {
   column: 'name',
   direction: 'asc',
-  description: 'Sorted by name, A to Z',
+  description: 'Sorted by name, folders first, then A to Z',
 }
 
 function SortArrow({ direction }: { direction: SortDirection }) {

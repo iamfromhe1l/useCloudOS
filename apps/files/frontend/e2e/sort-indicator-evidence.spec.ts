@@ -43,11 +43,18 @@ test.describe('Files sort indicator and read-only empty state evidence', () => {
       await page.setViewportSize({ width: variant.width, height: variant.height })
       await page.emulateMedia({ colorScheme: variant.theme })
 
-      // Sort indicator: default sort marks the Name column as active.
+      // Sort indicator: default sort marks the Name column as active. The
+      // fixture models the backend directories-first ordering, so the captured
+      // rows are the honest Name-ascending order (folders first, then A to Z).
       await mockApi(page)
       await page.goto(`/e2e/fixture.html?readonly=1&theme=${variant.theme}`)
       await expect(page.getByRole('list', { name: 'Files and folders' })).toBeVisible()
-      await expect(page.getByText('Sorted by name, A to Z')).toHaveCount(1)
+      await expect(page.getByText('Sorted by name, folders first, then A to Z')).toHaveCount(1)
+      expect(
+        await page
+          .locator('ul[aria-label="Files and folders"] > li button[aria-pressed]')
+          .evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label'))),
+      ).toEqual(['Projects', 'Image.svg', 'Notes.md', 'Shortcut.txt'])
       await capture(page, `sort-name-${variant.viewport}-${variant.theme}`)
       await runAxe(page)
 

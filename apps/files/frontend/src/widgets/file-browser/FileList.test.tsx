@@ -73,16 +73,20 @@ it('describes the active sort column and direction for assistive technology', ()
       </QueryClientProvider>
     )
   }
+  // The list must point assistive technology at the live sort description, not
+  // merely render hidden text that could drift from the announced value.
+  function announcedSort(): string | null {
+    const list = screen.getByRole('list', { name: 'Files and folders' })
+    const id = list.getAttribute('aria-describedby')
+    expect(id).toBeTruthy()
+    return document.getElementById(id ?? '')?.textContent ?? null
+  }
   const { rerender } = render(renderWithSort('name'))
-  expect(screen.getByText('Sorted by name, A to Z')).toBeInTheDocument()
-  expect(screen.getByRole('list', { name: 'Files and folders' })).toHaveAttribute(
-    'aria-describedby',
-    expect.any(String),
-  )
+  expect(announcedSort()).toBe('Sorted by name, folders first, then A to Z')
   rerender(renderWithSort('size'))
-  expect(screen.getByText('Sorted by size, largest first')).toBeInTheDocument()
+  expect(announcedSort()).toBe('Sorted by size, folders first, then largest first')
   rerender(renderWithSort('modified'))
-  expect(screen.getByText('Sorted by modified, newest first')).toBeInTheDocument()
+  expect(announcedSort()).toBe('Sorted by modified, folders first, then newest first')
   rerender(renderWithSort('type'))
-  expect(screen.getByText('Sorted by type')).toBeInTheDocument()
+  expect(announcedSort()).toBe('Sorted by type, folders first')
 })

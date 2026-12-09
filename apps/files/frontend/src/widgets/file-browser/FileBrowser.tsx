@@ -11,7 +11,7 @@ import { FileSearch } from './FileSearch'
 import { FileSelectionBar } from './FileSelectionBar'
 import { FileViewMenu } from './FileViewMenu'
 import { initialFolderHistory, reduceFolderHistory } from './folder-history'
-import { FolderEmptyState } from './FolderEmptyState'
+import { FolderEmptyState, type StorageState } from './FolderEmptyState'
 import { FolderNavigation } from './FolderNavigation'
 
 export function FileBrowser({ portal }: { portal: HTMLElement }) {
@@ -33,6 +33,13 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
   const canRead = usePermission('storage.shared.read')
   const canWrite = usePermission('storage.shared.write')
   const writable = canWrite && !!root.data?.writable
+  // Unknown storage (root pending or failed) must not be described as read-only.
+  const storageState: StorageState =
+    root.isError || !root.data
+      ? 'unknown'
+      : root.data.writable && canWrite
+        ? 'writable'
+        : 'read-only'
   function resetFolderView() {
     setOffset(0)
     setDraft('')
@@ -179,7 +186,12 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
         )}
         {entries.data && !entries.isError && visible.length === 0 && (
           <div className="py-12">
-            <FolderEmptyState offset={offset} search={search} writable={writable} />
+            <FolderEmptyState
+              offset={offset}
+              search={search}
+              storageState={storageState}
+              onRetry={() => void root.refetch()}
+            />
           </div>
         )}
         {visible.length > 0 && (
