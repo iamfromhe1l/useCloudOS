@@ -24,6 +24,17 @@ export function SettingsShell({ sections }: { sections: Record<string, ReactNode
   const selected = destinations.some((item) => item.id === params.get('section'))
     ? params.get('section')!
     : 'appearance'
+  const requestedSection = useRef(selected)
+  useEffect(() => {
+    requestedSection.current = selected
+  }, [selected])
+  function selectSection(section: string) {
+    // Radix can emit the same selection from pointer and focus before the
+    // route commits. One selection must produce one history entry.
+    if (requestedSection.current === section) return
+    requestedSection.current = section
+    setParams({ section })
+  }
   useEffect(() => {
     if (!compact) return
     navigation.current?.querySelector('[data-state="active"]')?.scrollIntoView({
@@ -35,7 +46,7 @@ export function SettingsShell({ sections }: { sections: Record<string, ReactNode
     <AppWindow appId="settings">
       <Tabs.Root
         value={selected}
-        onValueChange={(section) => setParams({ section })}
+        onValueChange={selectSection}
         className={styles.layout}
         orientation={compact ? 'horizontal' : 'vertical'}
       >

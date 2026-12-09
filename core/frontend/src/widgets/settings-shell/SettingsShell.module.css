@@ -76,6 +76,7 @@
   }
   .navItem {
     flex: none;
+    scroll-margin-inline: 0.35rem;
   }
   .content {
     padding: 0.85rem;
