@@ -1,18 +1,27 @@
 import { ErrorState, Icon, StatusChip } from '@/shared/ui'
 
-import type { ComposePreview } from './parseCompose'
+import type { ComposePreview, PreviewValues } from './parseCompose'
 
-function Values({ values }: { values: string[] }) {
-  return values.length ? (
-    <ul className="space-y-1 text-body-small [overflow-wrap:anywhere]">
-      {values.map((value, index) => (
-        <li className="font-mono whitespace-pre-wrap" key={index}>
-          {value}
-        </li>
-      ))}
-    </ul>
-  ) : (
-    <p className="text-body-small text-on-surface-variant">None declared</p>
+function Values({ field, empty = 'None declared' }: { field: PreviewValues; empty?: string }) {
+  return (
+    <div className="space-y-1">
+      {field.values.length ? (
+        <ul className="space-y-1 text-body-small [overflow-wrap:anywhere]">
+          {field.values.map((value, index) => (
+            <li className="font-mono whitespace-pre-wrap" key={index}>
+              {value}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-body-small text-on-surface-variant">
+          {field.incomplete ? 'Not previewed' : empty}
+        </p>
+      )}
+      {field.incomplete && field.values.length > 0 && (
+        <p className="text-body-small text-on-surface-variant">Some details not previewed</p>
+      )}
+    </div>
   )
 }
 
@@ -65,20 +74,20 @@ export function ComposePreviewResult({ result }: { result: ComposePreview }) {
           <dl className="grid gap-3 sm:grid-cols-2">
             <div className="min-w-0 sm:col-span-2">
               <dt className="text-label-medium text-on-surface-variant">Image</dt>
-              <dd className="font-mono text-body-small whitespace-pre-wrap">
-                {service.image ?? 'Not declared'}
+              <dd>
+                <Values field={service.image} empty="Not declared" />
               </dd>
             </div>
             <div className="min-w-0">
               <dt className="mb-1 text-label-medium text-on-surface-variant">Ports</dt>
               <dd>
-                <Values values={service.ports} />
+                <Values field={service.ports} />
               </dd>
             </div>
             <div className="min-w-0">
               <dt className="mb-1 text-label-medium text-on-surface-variant">Volumes</dt>
               <dd>
-                <Values values={service.volumes} />
+                <Values field={service.volumes} />
               </dd>
             </div>
           </dl>
@@ -86,7 +95,7 @@ export function ComposePreviewResult({ result }: { result: ComposePreview }) {
       ))}
       <section className="space-y-1 rounded-shape-medium border border-outline-variant bg-surface-container p-4">
         <h4 className="text-title-medium font-semibold">Declared named volumes</h4>
-        <Values values={result.volumes} />
+        <Values field={result.volumes} />
       </section>
     </div>
   )

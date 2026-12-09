@@ -5,19 +5,28 @@ const MAX_SERVICES = 40
 const MAX_ENTRIES = 32
 const MAX_VALUE = 512
 
+export interface PreviewValues {
+  values: string[]
+  incomplete: boolean
+}
+
 export interface ComposeService {
   name: string
-  image: string | null
-  ports: string[]
-  volumes: string[]
+  image: PreviewValues
+  ports: PreviewValues
+  volumes: PreviewValues
 }
 
 export type ComposePreview =
   | { kind: 'empty' }
   | { kind: 'error'; message: string }
-  | { kind: 'ready'; services: ComposeService[]; volumes: string[]; warnings: string[] }
+  | { kind: 'ready'; services: ComposeService[]; volumes: PreviewValues; warnings: string[] }
 
 const error = (message: string): ComposePreview => ({ kind: 'error', message })
+const values = (items: string[] = [], incomplete = false): PreviewValues => ({
+  values: items,
+  incomplete,
+})
 
 function text(node: unknown, allowNumber = false): string | null {
   if (!isScalar(node)) return null
@@ -32,6 +41,7 @@ function ignoredFields(map: YAMLMap, allowed: string[], context: string, warning
     .filter(({ key }) => !allowed.includes(text(key) ?? ''))
     .map(({ key }) => text(key) ?? 'non-text field')
   if (ignored.length) warnings.push(context + ': ignored fields — ' + ignored.join(', '))
+  return ignored.length > 0
 }
 
 function entries(
@@ -39,27 +49,28 @@ function entries(
   key: 'ports' | 'volumes',
   context: string,
   warnings: string[],
-): string[] {
-  if (!map.has(key)) return []
+): PreviewValues {
+  if (!map.has(key)) return values()
   const node = map.get(key, true)
   if (!isSeq(node)) {
     warnings.push(context + ': ' + key + ' must be a list; not shown.')
-    return []
+    return values([], true)
   }
   if (node.items.length > MAX_ENTRIES) {
     warnings.push(context + ': ' + key + ' exceeds the preview limit; not shown.')
-    return []
+    return values([], true)
   }
   const fields =
     key === 'ports'
       ? ['target', 'published', 'protocol', 'host_ip', 'mode']
       : ['type', 'source', 'target', 'read_only']
-  return node.items.flatMap((item, index) => {
+  let incomplete = false
+  const shown = node.items.flatMap((item, index) => {
     const short = text(item, key === 'ports')
     if (short !== null) return [short]
     const label = context + ': ' + key + ' entry ' + (index + 1)
     if (isMap(item)) {
-      ignoredFields(item, fields, label, warnings)
+      if (ignoredFields(item, fields, label, warnings)) incomplete = true
       const values = fields.flatMap((field) => {
         if (!item.has(field)) return []
         const value = item.get(field, true)
@@ -67,14 +78,19 @@ function entries(
           field === 'read_only' && isScalar(value) && typeof value.value === 'boolean'
             ? String(value.value)
             : text(value, key === 'ports')
-        if (display === null) warnings.push(label + ': ' + field + ' not shown.')
+        if (display === null) {
+          incomplete = true
+          warnings.push(label + ': ' + field + ' not shown.')
+        }
         return display === null ? [] : [field + ': ' + display]
       })
       if (values.length) return [values.join(' · ')]
     }
+    incomplete = true
     warnings.push(label + ': unsupported entry; not shown.')
     return []
   })
+  return values(shown, incomplete)
 }
 
 /** Project selected YAML AST scalars only. No alias expansion, interpolation or execution. */
@@ -106,28 +122,39 @@ export function parseCompose(source: string): ComposePreview {
       const context = 'Service ' + name
       ignoredFields(value, ['image', 'ports', 'volumes'], context, warnings)
       const image = text(value.get('image', true))
-      if (image === null) warnings.push(context + ': no readable image declared.')
+      if (image === null)
+        warnings.push(
+          context +
+            (value.has('image') ? ': image declaration not shown.' : ': no image declared.'),
+        )
       result.push({
         name,
-        image,
+        image: values(image === null ? [] : [image], value.has('image') && image === null),
         ports: entries(value, 'ports', context, warnings),
         volumes: entries(value, 'volumes', context, warnings),
       })
     }
-    const volumes: string[] = []
+    const volumes = values()
     if (root.has('volumes')) {
       const declarations = root.get('volumes', true)
-      if (!isMap(declarations) || declarations.items.length > MAX_ENTRIES)
+      if (!isMap(declarations) || declarations.items.length > MAX_ENTRIES) {
+        volumes.incomplete = true
         warnings.push('Document volumes are not a mapping within the preview limit; not shown.')
-      else
+      } else
         for (const { key, value } of declarations.items) {
           const name = text(key)
-          if (name) volumes.push(name)
-          else warnings.push('A volume declaration has no readable name.')
-          if (isMap(value) && value.items.length)
+          if (name) volumes.values.push(name)
+          else {
+            volumes.incomplete = true
+            warnings.push('A volume declaration has no readable name.')
+          }
+          if (isMap(value) && value.items.length) {
+            volumes.incomplete = true
             warnings.push('Volume declaration options are not interpreted.')
-          else if (value != null && !(isScalar(value) && value.value === null) && !isMap(value))
+          } else if (value != null && !(isScalar(value) && value.value === null) && !isMap(value)) {
+            volumes.incomplete = true
             warnings.push('A volume declaration has unsupported options.')
+          }
         }
     }
     return { kind: 'ready', services: result, volumes, warnings }

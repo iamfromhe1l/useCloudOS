@@ -19,6 +19,8 @@ after an explicit preview action.
   and top-level named volume declarations. Short scalar declarations and
   selected long-form fields are displayed as text, never interpreted.
 - Unsupported fields produce scoped warnings (field names, not their values).
+  Absent or genuinely empty declarations display None/Not declared; omitted
+  data displays Not previewed, and partial data is explicitly marked.
   Empty input, invalid YAML, wrong document shape, unreadable file and size
   limits receive ordinary empty/error states. No misleading installation or
   validation result is shown.

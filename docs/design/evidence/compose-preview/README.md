@@ -9,8 +9,10 @@ container, install, mount or external connection was exercised.
 
 ## Capture matrix
 
-Compact: 390 × 844. Desktop: 1440 × 900. All 32 PNGs are real browser
-captures from the final review round, not mockups.
+Compact: 390 × 844. Desktop: 1440 × 900. All 36 PNGs are real browser captures, not mockups.
+After independent review of `7aecd2ac65cd970eda3588a7160ccded53252f29`, the
+full matrix was recaptured; 32 original states were rechecked and four
+omitted/partial declaration captures added. All changed captures were visually reviewed.
 
 | State                                   | Desktop light                                        | Desktop dark                                       | Compact light                                        | Compact dark                                       |
 | --------------------------------------- | ---------------------------------------------------- | -------------------------------------------------- | ---------------------------------------------------- | -------------------------------------------------- |
@@ -20,6 +22,7 @@ captures from the final review round, not mockups.
 | Ready                                   | [desktop light](ready-desktop-light.png)             | [desktop dark](ready-desktop-dark.png)             | [compact light](ready-compact-light.png)             | [compact dark](ready-compact-dark.png)             |
 | Multiple services and long declarations | [desktop light](multiple-services-desktop-light.png) | [desktop dark](multiple-services-desktop-dark.png) | [compact light](multiple-services-compact-light.png) | [compact dark](multiple-services-compact-dark.png) |
 | Warnings                                | [desktop light](warning-desktop-light.png)           | [desktop dark](warning-desktop-dark.png)           | [compact light](warning-compact-light.png)           | [compact dark](warning-compact-dark.png)           |
+| Omitted and partial declarations        | [desktop light](omitted-desktop-light.png)           | [desktop dark](omitted-desktop-dark.png)           | [compact light](omitted-compact-light.png)           | [compact dark](omitted-compact-dark.png)           |
 | Malformed document                      | [desktop light](error-desktop-light.png)             | [desktop dark](error-desktop-dark.png)             | [compact light](error-compact-light.png)             | [compact dark](error-compact-dark.png)             |
 | Oversized file                          | [desktop light](oversize-desktop-light.png)          | [desktop dark](oversize-desktop-dark.png)          | [compact light](oversize-compact-light.png)          | [compact dark](oversize-compact-dark.png)          |
 
@@ -43,13 +46,18 @@ captures from the final review round, not mockups.
 - Eight scoped Playwright scenarios: paste, file selection, empty, valid,
   multi-service, ignored fields, invalid YAML, oversized local file, Clear,
   Back and re-entry, including a fixture with unavailable container list data.
+  The review regression distinguishes missing, omitted and partially visible
+  fields (image, ports, service volumes and named volumes), checks keyboard
+  Tab/Enter/focus and leaves a filled, ready preview before re-entering the
+  empty view. Unit tests confirm the ordinary 40/32/512 limits and exact UTF-8
+  size boundary.
 - Scoped axe: no serious or critical violations, with existing shell geometry
   assertions. No container API request observed while the preview was open.
-- Containers unit tests: 14/14 including parser and ordinary form read-error
+- Containers unit tests: 19/19 including parser and ordinary form read-error
   and reset tests; Core unit tests: 28/28.
 - Root ESLint, Core architecture graph, TypeScript, both builds, Core bundle
   budget and Storybook passed. YAML 2.9.1 is the already-locked version, with a
-  direct app dependency. The preview is lazy; its production chunk is 38.30 KiB
+  direct app dependency. The preview is lazy; its production chunk is 38.44 KiB
   gzip and Core initial budgets are unchanged (JS 144.1, CSS 12.1, fonts 73.0 KiB).
 - Existing Containers visual shell dark/light and Logs-navigation regression
   passed 12/12 in the four standard viewport sizes after intentionally
