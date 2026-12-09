@@ -11,22 +11,52 @@ function ReportRoute() {
   const host = useAppContext()
   const navigate = useNavigate()
   const lastHostRoute = useRef(host.route)
+  const popstateRoute = useRef<string | null>(null)
+  const pendingReports = useRef<string[]>([])
   const relative = (location.pathname.replace(/^\/containers/, '') || '/') + location.search
   const shellPrefix = '/apps/' + host.applicationId
   useEffect(() => {
-    if (lastHostRoute.current !== host.route) {
-      lastHostRoute.current = host.route
-      if (host.route !== relative)
-        navigate('/containers' + (host.route === '/' ? '' : host.route), { replace: true })
+    // A browser history traversal is authoritative while the memory router
+    // and the host context catch up. An intermediate render of the old route
+    // must not send it back to the host or undo the traversal.
+    const traversedRoute = popstateRoute.current
+    if (traversedRoute !== null) {
+      if (relative !== traversedRoute) {
+        navigate('/containers' + (traversedRoute === '/' ? '' : traversedRoute), {
+          replace: true,
+        })
+      } else if (host.route === traversedRoute) {
+        lastHostRoute.current = host.route
+        popstateRoute.current = null
+      }
       return
     }
-    if (relative !== host.route) {
+    if (lastHostRoute.current !== host.route) {
+      lastHostRoute.current = host.route
+      const acknowledged = pendingReports.current.lastIndexOf(host.route)
+      if (acknowledged >= 0) {
+        // The shell is acknowledging an earlier app-originated change, not
+        // asking the app to undo a newer search or filter selection.
+        pendingReports.current.splice(0, acknowledged + 1)
+      } else {
+        pendingReports.current = []
+        if (host.route !== relative)
+          navigate('/containers' + (host.route === '/' ? '' : host.route), { replace: true })
+        return
+      }
+    }
+    if (relative !== host.route || pendingReports.current.length > 0) {
       // After a popstate-driven Back/Forward the shell URL already reflects this
       // route while the host prop may still lag; pushing again would duplicate the
       // history entry and break Forward. Only push when the shell URL differs.
       const shellUrl = shellPrefix + (relative === '/' ? '' : relative)
-      if (window.location.pathname + window.location.search !== shellUrl)
+      if (
+        window.location.pathname + window.location.search !== shellUrl &&
+        pendingReports.current.at(-1) !== relative
+      ) {
+        pendingReports.current.push(relative)
         host.navigation.setRoute(relative)
+      }
     }
   }, [relative, host.route, host.navigation, navigate, shellPrefix])
 
@@ -40,8 +70,14 @@ function ReportRoute() {
       const { pathname, search } = window.location
       if (!pathname.startsWith(shellPrefix)) return
       const shellRoute = (pathname.slice(shellPrefix.length) || '/') + search
+      pendingReports.current = []
       const target = '/containers' + (shellRoute === '/' ? '' : shellRoute)
       const current = location.pathname + location.search
+      if (target === current && lastHostRoute.current === shellRoute) {
+        popstateRoute.current = null
+        return
+      }
+      popstateRoute.current = shellRoute
       if (target !== current) navigate(target, { replace: true })
     }
     window.addEventListener('popstate', onPopState)

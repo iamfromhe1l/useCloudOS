@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page, test } from '@playwright/test'
 
 import { preparePage } from './helpers'
@@ -106,10 +107,19 @@ async function applyConditions(page: Page) {
   await searchBox(page).fill('backend')
   await page.getByRole('radio', { name: 'Running', exact: true }).click()
   await page.getByRole('radio', { name: 'Name', exact: true }).click()
-  await expect(page.getByText('Showing 1 of 5 containers')).toBeVisible()
+  await expectConditionsRestored(page)
 }
 
 async function expectConditionsRestored(page: Page) {
+  // A matching result count alone does not prove the selected filter or sort
+  // was written to the shell history entry: the query is already restrictive.
+  await expect(page).toHaveURL(
+    (url) =>
+      /^\/apps\/containers\/?$/.test(url.pathname) &&
+      url.searchParams.get('query') === 'backend' &&
+      url.searchParams.get('filter') === 'running' &&
+      url.searchParams.get('sort') === 'name',
+  )
   await expect(searchBox(page)).toHaveValue('backend')
   await expect(page.getByRole('radio', { name: 'Running', exact: true })).toHaveAttribute(
     'aria-checked',
@@ -121,6 +131,7 @@ async function expectConditionsRestored(page: Page) {
   )
   await expect(page.getByRole('heading', { name: 'api-backend' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'web-frontend' })).toHaveCount(0)
+  await expect(page.getByText('Showing 1 of 5 containers')).toBeVisible()
 }
 
 test.beforeEach(async ({ page }, info) => {
@@ -178,8 +189,13 @@ test('containers navigation restores conditions on browser Back and Forward', as
   await expectConditionsRestored(page)
 
   await page.goForward()
+  await expect(page).toHaveURL(/\/apps\/containers\/api-02/)
   await expect(page.getByRole('link', { name: 'Back to containers' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'api-backend' }).first()).toBeVisible()
+  const { violations } = await new AxeBuilder({ page }).analyze()
+  expect(violations.filter(({ impact }) => impact === 'serious' || impact === 'critical')).toEqual(
+    [],
+  )
 })
 
 test('containers navigation keeps conditions after Back, Forward and explicit Back', async ({
