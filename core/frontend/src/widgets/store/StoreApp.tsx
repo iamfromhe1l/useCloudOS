@@ -120,7 +120,7 @@ export function StoreApp() {
               <p
                 role="status"
                 data-catalog-count
-                className="ml-auto min-w-0 text-body-small text-on-surface-variant [overflow-wrap:anywhere]"
+                className="ml-auto min-w-0 text-body-small [overflow-wrap:anywhere] text-on-surface-variant"
               >
                 {visibleCount > 0
                   ? describeResultCount(visibleCount, search, installedOnly)
