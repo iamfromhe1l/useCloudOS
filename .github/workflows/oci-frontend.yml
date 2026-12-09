@@ -53,6 +53,12 @@ jobs:
           tests/store-oci-registry-error.spec.ts
           tests/store-discovery.spec.ts tests/store-updates.spec.ts tests/store-update-reconcile.spec.ts
           --project=compact --project=desktop --workers=2
+      - name: Store search UX browser regression (dark and light themes)
+        run: >-
+          USECLOUD_STORE_THEME=dark npm run visual:test -w @usecloud/core-frontend --
+          tests/store-search-ux.spec.ts --project=compact --project=desktop --workers=2 &&
+          USECLOUD_STORE_THEME=light npm run visual:test -w @usecloud/core-frontend --
+          tests/store-search-ux.spec.ts --project=compact --project=desktop --workers=2
       - name: About browser regression (synthetic HTTP fixtures)
         run: >-
           npm run visual:test -w @usecloud/core-frontend --
