@@ -64,9 +64,31 @@ jobs:
           npm run visual:test -w @usecloud/core-frontend --
           --config playwright.recipe.config.ts
           --project=compact --project=desktop --workers=2
-      - name: Home browser regression (synthetic HTTP fixtures)
+      - name: Home functional regression (synthetic HTTP fixtures)
+        id: home-functional
         run: >-
           npm run visual:test -w @usecloud/core-frontend --
-          tests/home-friendly-ux.spec.ts tests/geometry.spec.ts tests/overflow.spec.ts
-          --grep 'Home |workspace never scrolls|very long system strings'
+          tests/home-friendly-ux.spec.ts tests/geometry.spec.ts
+          --grep 'functional.*Home |Home widgets|workspace never scrolls'
           --workers=2
+      - name: Home strict visual regression (synthetic HTTP fixtures)
+        id: home-browser
+        if: success() || steps.home-functional.outcome == 'failure'
+        run: >-
+          npm run visual:test -w @usecloud/core-frontend --
+          tests/home-friendly-ux.spec.ts tests/overflow.spec.ts
+          --grep 'visual.*Home |very long system strings'
+          --workers=2
+      - name: Collect bounded Home visual diagnostics
+        if: failure() && steps.home-browser.outcome == 'failure'
+        env:
+          HOME_PR_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: node core/frontend/scripts/collect-home-visual-diagnostics.mjs
+      - name: Upload Home first-attempt compact diagnostics
+        if: failure() && steps.home-browser.outcome == 'failure'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: home-visual-compact-${{ github.run_id }}-${{ github.run_attempt }}
+          path: core/frontend/artifacts/home-visual-diagnostics/
+          retention-days: 3
+          if-no-files-found: error
