@@ -44,6 +44,25 @@ jobs:
         run: npm run build -w @usecloud/containers
       - name: Install Chromium
         run: ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Record visual reference environment
+        run: |
+          {
+            echo '### Visual reference environment'
+            echo '```'
+            grep '^PRETTY_NAME=' /etc/os-release
+            node --version
+            npm --version
+            node -p 'require("./node_modules/@playwright/test/package.json").version'
+            node -p 'JSON.stringify(require("./node_modules/playwright-core/browsers.json").browsers.filter(b => b.name.startsWith("chromium")))'
+            cd core/frontend
+            for family in roboto-flex jetbrains-mono; do
+              font_css="$(node -p "require.resolve('@fontsource-variable/$family/wght.css')")"
+              font_file="$(dirname "$font_css")/files/$family-latin-wght-normal.woff2"
+              printf '%s Latin WOFF2: ' "$family"
+              sha256sum "$font_file" | cut -d' ' -f1
+            done
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Run Containers browser regression
         run: >-
           npm run visual:test -w @usecloud/core-frontend --

@@ -86,13 +86,73 @@ test.beforeEach(async ({ page }, info) => {
   await mockDiscoveryBackend(page)
 })
 
+// A computed font-family alone does not prove Chromium used the web font.
+test('containers discovery uses canonical shell and shadow fonts', async ({
+  page,
+  browser,
+}, info) => {
+  await openContainers(page)
+  await expect(page.getByRole('heading', { name: 'web-frontend' })).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  const environment = await page.evaluate(() => ({
+    dpr: devicePixelRatio,
+    locale: navigator.language,
+    fonts: [...document.fonts]
+      .filter((font) => font.status === 'loaded')
+      .map((font) => ({ family: font.family, weight: font.weight })),
+  }))
+  expect(environment.dpr).toBe(1)
+  expect(environment.fonts.map(({ family }) => family)).toEqual(
+    expect.arrayContaining(['Roboto Flex Variable', 'JetBrains Mono Variable']),
+  )
+
+  // Chromium's CSS domain identifies the actual fonts used, including within
+  // the app's open Shadow DOM. A platform fallback must not pass this check.
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('DOM.enable')
+  await cdp.send('CSS.enable')
+  await cdp.send('DOM.getDocument', { depth: -1, pierce: true })
+  const shadow = `document.querySelector('[data-app-host="containers"]').firstElementChild.shadowRoot`
+  const nodes = [
+    ["document.querySelector('h1')", 'Roboto Flex'],
+    [shadow + ".querySelector('h2')", 'Roboto Flex'],
+    [shadow + ".querySelector('input')", 'Roboto Flex'],
+    [shadow + ".querySelector('article p')", 'JetBrains Mono'],
+  ] as const
+  const actualFonts = []
+  for (const [expression, familyName] of nodes) {
+    const { result } = await cdp.send('Runtime.evaluate', { expression })
+    expect(result.objectId).toBeTruthy()
+    const { nodeId } = await cdp.send('DOM.requestNode', { objectId: result.objectId! })
+    const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId })
+    expect(fonts.length).toBeGreaterThan(0)
+    expect(fonts.every((font) => font.isCustomFont && font.familyName === familyName)).toBe(true)
+    actualFonts.push({ expression, fonts })
+  }
+  await info.attach('visual-environment', {
+    body: JSON.stringify(
+      {
+        browser: browser.version(),
+        platform: process.platform,
+        arch: process.arch,
+        ...environment,
+        actualFonts,
+      },
+      null,
+      2,
+    ),
+    contentType: 'application/json',
+  })
+})
+
 for (const theme of ['dark', 'light'] as const) {
   const suffix = theme === 'light' ? '-light' : ''
 
   test('containers discovery default state ' + theme, async ({ page }) => {
     await openContainers(page)
-    await captureDiscovery(page, 'containers-discovery' + suffix + '.png')
     await expect(page.getByText('5 containers on Docker Engine')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'web-frontend' })).toBeVisible()
+    await captureDiscovery(page, 'containers-discovery' + suffix + '.png')
   })
 
   test('containers discovery filtered and sorted ' + theme, async ({ page }) => {
