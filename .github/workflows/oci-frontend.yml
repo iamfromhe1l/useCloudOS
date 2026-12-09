@@ -59,3 +59,9 @@ jobs:
           tests/store-search-ux.spec.ts --project=compact --project=desktop --workers=2 &&
           USECLOUD_STORE_THEME=light npm run visual:test -w @usecloud/core-frontend --
           tests/store-search-ux.spec.ts --project=compact --project=desktop --workers=2
+      - name: About browser regression (synthetic HTTP fixtures)
+        run: >-
+          npm run visual:test -w @usecloud/core-frontend --
+          tests/about-build-copy.spec.ts tests/about-stale-build.spec.ts
+          tests/core-build-about.spec.ts
+          --project=compact --project=desktop --workers=2
