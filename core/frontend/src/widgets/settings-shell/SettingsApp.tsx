@@ -4,6 +4,7 @@ import { SessionSecurity } from '@/features/session-security'
 
 import { AppearanceSettings } from './AppearanceSettings'
 import { SettingsShell } from './SettingsShell'
+import { StorageSettings } from './StorageSettings'
 import { AboutSettings, AccessibilitySettings, ComingLater, SystemSettings } from './SystemSettings'
 export function SettingsApp() {
   return (
@@ -11,7 +12,7 @@ export function SettingsApp() {
       sections={{
         appearance: <AppearanceSettings />,
         network: <ComingLater title="Network" />,
-        storage: <ComingLater title="Storage" />,
+        storage: <StorageSettings />,
         apps: <InstalledApplications />,
         users: (
           <div className="space-y-8">

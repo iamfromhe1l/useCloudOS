@@ -22,6 +22,7 @@ not platform boundaries.
 - [Components](components.md), [interaction](interaction.md),
   [loading and feedback](loading-feedback.md).
 - [Files](files.md), [Store](store.md), [Compose preview](compose-preview.md),
+  [Storage overview](storage-overview.md),
   [responsive](responsive.md).
 - [Architecture](architecture.md), [performance](performance.md),
   [quality bar](quality-bar.md), [audit and review evidence](audit-v2.md).
