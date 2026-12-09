@@ -1,0 +1,47 @@
+name: Backup frontend
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/backup-frontend.yml'
+      - 'apps/backup/frontend/**'
+      - 'packages/**'
+      - '.npmrc'
+      - 'package.json'
+      - 'package-lock.json'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup-frontend-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    if: github.event.repository.private == false && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Build shared packages
+        run: npm run build:shared
+      - name: Backup unit and type checks
+        run: |
+          npm run test -w @usecloud/backup
+          npm run typecheck -w @usecloud/backup
+      - name: Build Backup frontend
+        run: npm run build -w @usecloud/backup
+      - name: Install locked Chromium
+        run: ./node_modules/.bin/playwright install chromium
+      - name: Backup Activity browser regression (synthetic GET fixtures)
+        run: node apps/backup/frontend/tests/activity-friendly.mjs

@@ -37,6 +37,7 @@ export function BackupActivity({
 }) {
   const heading = useId()
   const history = useId()
+  const runningUnconfirmed = stateUnavailable || latestOperation?.status === 'unknown'
   return (
     <section aria-labelledby={heading} className={className + ' grid gap-4'}>
       <div className="space-y-1">
@@ -79,7 +80,7 @@ export function BackupActivity({
                   key={job.time}
                   trailing={
                     <span className="capitalize">
-                      {stateUnavailable && job.status === 'running'
+                      {runningUnconfirmed && job.status === 'running'
                         ? 'Last reported: running'
                         : job.status}
                     </span>
@@ -87,8 +88,10 @@ export function BackupActivity({
                   detail={
                     <div className="space-y-1">
                       <p className="text-body-small text-on-surface-variant">
-                        {stateUnavailable ? 'Last reported outcome. ' : ''}
-                        {stateUnavailable && job.status === 'running'
+                        {stateUnavailable || (runningUnconfirmed && job.status === 'running')
+                          ? 'Last reported status. '
+                          : ''}
+                        {runningUnconfirmed && job.status === 'running'
                           ? 'The operation had not finished at the last report.'
                           : explanation(job.status)}
                       </p>

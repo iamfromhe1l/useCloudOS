@@ -10,6 +10,7 @@ const app = 'apps/backup/frontend'
 const fixture = 'http://backup.test'
 const dist = new Set(await readdir(app + '/dist'))
 const browser = await chromium.launch({ executablePath: process.env.USECLOUD_CHROMIUM })
+const longError = 'FixtureError'.repeat(48)
 const states = ['running', 'succeeded', 'failed', 'interrupted', 'cancelled', 'skipped']
 const jobs = states.map((status, index) => ({
   kind: index === 1 ? 'check' : 'backup',
@@ -31,6 +32,7 @@ try {
       const page = await context.newPage()
       let unavailable = false
       let history = []
+      let latestStatus = 'running'
       const unexpected = []
       await page.route('**/*', async (route) => {
         const request = route.request()
@@ -62,7 +64,9 @@ try {
               source: 'fixture-folder',
               sourceKind: 'directory',
               jobs: history,
-              ...(history.length ? { latestOperation: { kind: 'backup', status: 'running' } } : {}),
+              ...(history.length
+                ? { latestOperation: { kind: 'backup', status: latestStatus } }
+                : {}),
             },
           })
         }
@@ -135,6 +139,27 @@ try {
         await expect(activity.getByText(/Showing last known information/)).toHaveCount(0)
         await expect(list.getByText('running', { exact: true })).toBeVisible()
         await expect(tab).toBeFocused()
+        latestStatus = 'unknown'
+        await expect(
+          activity.getByRole('group', { name: 'Latest reported operation' }).getByRole('status'),
+        ).toHaveText('Status unknown')
+        await expect(list.getByText('Last reported: running')).toBeVisible()
+        await expect(list.getByText('running', { exact: true })).toHaveCount(0)
+        await expect(
+          list.getByText('The operation has not finished.', { exact: true }),
+        ).toHaveCount(0)
+        await expect(activity.getByText(/Activity could not be refreshed/)).toHaveCount(0)
+        await expect(tab).toBeFocused()
+        await capture('unknown')
+        if (viewport === 'compact') {
+          history = jobs.map((job, index) => (index === 2 ? { ...job, error: longError } : job))
+          const row = list.getByRole('listitem').nth(2)
+          await expect(row.getByText(longError, { exact: true })).toBeVisible()
+          await row.scrollIntoViewIfNeeded()
+          await expect(row.getByText('failed', { exact: true })).toBeInViewport({ ratio: 1 })
+          assert.equal(await row.evaluate((el) => el.scrollWidth <= el.clientWidth), true)
+          await capture('long-error')
+        }
         assert.deepEqual(unexpected, [])
         passed++
         console.log(viewport, theme, 'passed')

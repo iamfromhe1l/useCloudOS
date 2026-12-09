@@ -39,6 +39,22 @@ describe('Backup Activity presentation', () => {
     expect(markup).toContain('does not by itself')
   })
 
+  it('does not treat saved running history as active when a fresh summary is unknown', () => {
+    const markup = renderToStaticMarkup(
+      <BackupActivity
+        jobs={[{ kind: 'backup', status: 'running', time }]}
+        latestOperation={{ kind: 'backup', status: 'unknown' }}
+        stateUnavailable={false}
+        className=""
+      />,
+    )
+    expect(markup).toContain('Status unknown')
+    expect(markup).toContain('Last reported: running')
+    expect(markup).toContain('The operation had not finished at the last report.')
+    expect(markup).not.toContain('The operation has not finished.')
+    expect(markup).not.toContain('Activity could not be refreshed.')
+  })
+
   it('labels cached rows, keeps the last reported running status and preserves errors', () => {
     const markup = renderToStaticMarkup(
       <BackupActivity
@@ -58,7 +74,7 @@ describe('Backup Activity presentation', () => {
     )
     expect(markup).toContain('Showing last known information')
     expect(markup).toContain('Last reported: running')
-    expect(markup).toContain('Last reported outcome.')
+    expect(markup).toContain('Last reported status.')
     expect(markup).toContain('Integrity check')
     expect(markup).toContain('Fixture error')
     expect(markup).toContain('Status unknown')
