@@ -22,7 +22,7 @@ async function capture(page: Page, info: TestInfo, theme: string, state: string)
   // Compact viewports push the section below the fold; evidence must show the
   // state's key controls: the warning row when stale or unavailable, the copy
   // action otherwise.
-  if (state === 'stale' || state === 'unavailable') {
+  if (state === 'stale' || state === 'unavailable' || state === 'pending') {
     await page.getByRole('heading', { name: 'Running Core build' }).scrollIntoViewIfNeeded()
   } else {
     await page.getByRole('button', { name: 'Copy build info' }).scrollIntoViewIfNeeded()
@@ -45,11 +45,17 @@ for (const theme of ['light', 'dark'] as const) {
 
     let succeed = true
     let currentBuild: unknown = FIRST_BUILD
+    let delayFirstRetry = false
     let requests = 0
-    await page.route('**/api/v1/version', (route) => {
+    await page.route('**/api/v1/version', async (route) => {
       requests++
       if (!succeed) {
         return route.fulfill({ status: 503, json: { error: { message: 'Fixture failure' } } })
+      }
+      if (delayFirstRetry) {
+        delayFirstRetry = false
+        // Hold the Retry read in flight so the pending state stays observable.
+        await new Promise((resolve) => setTimeout(resolve, 1500))
       }
       return route.fulfill({ json: currentBuild })
     })
@@ -91,12 +97,19 @@ for (const theme of ['light', 'dark'] as const) {
 
     succeed = true
     currentBuild = SECOND_BUILD
+    delayFirstRetry = true
     const requestsBeforeRetry = requests
     // Activate Retry with the keyboard so the focus-recovery path is exercised
     // in a real browser, not only in jsdom unit tests.
     const retry = page.getByRole('button', { name: 'Retry' })
     await retry.focus()
     await page.keyboard.press('Enter')
+
+    // While the Retry read is in flight the stale warning stays visible, the
+    // pending state is announced, and Retry cannot start a second read.
+    await expect(page.getByText('Retrying the build read…')).toBeVisible()
+    await expect(retry).toHaveAttribute('aria-disabled', 'true')
+    await capture(page, info, theme, 'pending')
 
     await expect(page.getByText('v0.4.0')).toBeVisible()
     await expect(page.getByText('f6e5d4c3b2a')).toBeVisible()
