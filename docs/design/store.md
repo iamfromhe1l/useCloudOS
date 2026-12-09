@@ -81,11 +81,13 @@ Chromium visual evidence of the stale refresh and retry recovery:
 ## Search and result count
 
 Search matches name, description or author and combines with the Installed
-filter. The result count announces the visible matches; it stays hidden while
-the catalog loads and whenever a refresh fails, so it never presents stale data
-as current. The search field is a plain wrapper rather than a label, keeping the
-clear button an independent control. Clearing restores the full catalog and
-returns keyboard focus to the field.
+filter. The result count announces the visible matches through a live status
+region; it stays hidden while the catalog loads and whenever a refresh fails, so
+it never presents stale data as current. With zero matches the same region
+announces the empty result without moving focus, and a long query wraps inside
+the toolbar instead of widening it. The search field is a plain wrapper rather
+than a label, keeping the clear button an independent control. Clearing restores
+the full catalog and returns keyboard focus to the field.
 
 Chromium visual evidence with a fixture catalog:
 
