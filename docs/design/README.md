@@ -21,7 +21,8 @@ not platform boundaries.
 - [Shell](shell.md), [windows](windows.md), [Home](home.md).
 - [Components](components.md), [interaction](interaction.md),
   [loading and feedback](loading-feedback.md).
-- [Files](files.md), [Store](store.md), [responsive](responsive.md).
+- [Files](files.md), [Store](store.md), [Storage overview](storage-overview.md),
+  [responsive](responsive.md).
 - [Architecture](architecture.md), [performance](performance.md),
   [quality bar](quality-bar.md), [audit and review evidence](audit-v2.md).
 
