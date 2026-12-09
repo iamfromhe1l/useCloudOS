@@ -11,7 +11,15 @@ export function ApplicationsWidget() {
       <WidgetHeader icon="apps" title="Applications" />
       <WidgetContent>
         {query.isPending && <LoadingState />}
-        {query.isError && <ErrorState message="Application registry unavailable." />}
+        {query.isError && (
+          <ErrorState
+            message={
+              query.data
+                ? 'Application registry unavailable. Last known values below.'
+                : 'Application registry unavailable.'
+            }
+          />
+        )}
         {query.data && (
           <div className="space-y-4">
             <div className="flex items-baseline gap-3">

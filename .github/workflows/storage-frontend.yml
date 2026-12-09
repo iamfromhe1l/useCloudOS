@@ -64,3 +64,9 @@ jobs:
           npm run visual:test -w @usecloud/core-frontend --
           --config playwright.recipe.config.ts
           --project=compact --project=desktop --workers=2
+      - name: Home browser regression (synthetic HTTP fixtures)
+        run: >-
+          npm run visual:test -w @usecloud/core-frontend --
+          tests/home-friendly-ux.spec.ts tests/geometry.spec.ts tests/overflow.spec.ts
+          --grep 'Home |workspace never scrolls|very long system strings'
+          --workers=2

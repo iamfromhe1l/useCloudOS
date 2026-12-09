@@ -1,5 +1,7 @@
-import { screen } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { jsonResponse, renderPage } from '@/shared/test/render'
@@ -8,7 +10,10 @@ import { DashboardPage } from './DashboardPage'
 
 afterEach(() => vi.unstubAllGlobals())
 
-function dashboardFetch(registryAvailable = true) {
+function dashboardFetch(
+  registryAvailable = true,
+  data?: { total_bytes: number; available_bytes: number },
+) {
   return vi.fn((input: RequestInfo | URL) => {
     const path = String(input)
     if (path.endsWith('/system/info')) {
@@ -33,6 +38,17 @@ function dashboardFetch(registryAvailable = true) {
     if (path.endsWith('/storage/filesystems')) {
       return jsonResponse({
         filesystems: [
+          ...(data
+            ? [
+                {
+                  mount_point: '/data',
+                  filesystem: 'ext4',
+                  used_bytes: 0,
+                  usage_percent: 0,
+                  ...data,
+                },
+              ]
+            : []),
           {
             mount_point: '/',
             filesystem: 'ext4',
@@ -78,6 +94,62 @@ describe('DashboardPage', () => {
     expect(screen.getByText('Debian GNU/Linux 13')).toBeInTheDocument()
     expect(screen.getByText('12.4%')).toBeInTheDocument()
     expect(screen.getByText('ready to open · 0 installed')).toBeInTheDocument()
+  })
+
+  it.each([
+    { total_bytes: 10, available_bytes: -1 },
+    { total_bytes: 0, available_bytes: 0 },
+    { total_bytes: 10, available_bytes: 11 },
+  ])('does not display invalid data capacity %j', async (disk) => {
+    vi.stubGlobal('fetch', dashboardFetch(true, disk))
+    renderPage(<DashboardPage />)
+    expect(await screen.findByText('Data space unknown')).toBeVisible()
+  })
+
+  it('withholds cached capacity and server status on background errors and restores them after recovery', async () => {
+    let fail = false
+    const healthy = dashboardFetch(true, { total_bytes: 100, available_bytes: 50 })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        if (fail && /system\/info$|storage\/filesystems$/.test(String(input))) {
+          return jsonResponse({ error: { message: 'unavailable' } }, 503)
+        }
+        return healthy(input)
+      }),
+    )
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: Infinity } },
+    })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <DashboardPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(await screen.findByText('50 B available')).toBeVisible()
+    expect(await screen.findByText('Server responding')).toBeVisible()
+    const store = screen.getByRole('link', { name: 'Explore the Store' })
+    store.focus()
+    fail = true
+    await act(async () => {
+      await client.refetchQueries({ queryKey: ['system', 'info'] })
+      await client.refetchQueries({ queryKey: ['storage', 'filesystems'] })
+    })
+    expect(await screen.findByText('Server status unavailable')).toBeVisible()
+    expect(await screen.findByText('Storage unavailable', { exact: true })).toBeVisible()
+    expect(screen.queryByText('50 B available')).not.toBeInTheDocument()
+    expect(store).toHaveFocus()
+    fail = false
+    await act(async () => {
+      await client.refetchQueries({ queryKey: ['system', 'info'] })
+      await client.refetchQueries({ queryKey: ['storage', 'filesystems'] })
+    })
+    expect(await screen.findByText('50 B available')).toBeVisible()
+    expect(await screen.findByText('Server responding')).toBeVisible()
+    expect(store).toHaveFocus()
+    client.clear()
   })
 
   it('keeps system data visible when registry is unavailable', async () => {

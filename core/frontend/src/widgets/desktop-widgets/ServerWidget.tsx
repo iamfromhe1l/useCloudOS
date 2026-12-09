@@ -8,7 +8,9 @@ export function ServerWidget() {
   const query = useSystemInfo()
   const hostname = query.data?.hostname ?? 'useCloudOS'
   const description = query.isError
-    ? 'Server information unavailable'
+    ? query.data
+      ? 'Server information unavailable · last known hostname'
+      : 'Server information unavailable'
     : query.data
       ? 'Responding · ' + formatDuration(query.data.uptime_seconds) + ' uptime'
       : 'Connecting to your cloud…'

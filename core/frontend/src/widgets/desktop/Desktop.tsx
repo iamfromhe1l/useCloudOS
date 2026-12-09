@@ -10,6 +10,7 @@ import { ApplicationMenu } from '@/features/application-menu'
 import { Tooltip } from '@/shared/ui'
 
 import styles from './Desktop.module.css'
+import { QueryRetry } from './QueryRetry'
 export function DesktopGrid({
   server,
   resources,
@@ -43,7 +44,19 @@ export function DesktopApplications() {
             <DesktopAppIcon key={app.id} application={app} />
           ))}
       </nav>
-      {registry.isError && <p>Could not refresh your apps.</p>}
+      {registry.isError && (
+        <p role="status">
+          {registry.data
+            ? 'Showing last known apps. Could not refresh your apps.'
+            : 'Could not refresh your apps.'}
+        </p>
+      )}
+      <QueryRetry
+        label="Retry apps"
+        failed={registry.isError}
+        fetching={registry.isFetching}
+        retry={() => void registry.refetch()}
+      />
       {registry.isPending && <p>Loading apps…</p>}
       {registry.isSuccess && registry.data.applications.length === 0 && (
         <p className={styles.invitation}>

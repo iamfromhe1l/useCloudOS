@@ -26,3 +26,5 @@ real disk measurements. The historical frontend-preview benchmark is evidence
 for its pinned revision and its old Home readiness condition; a new performance
 baseline would need to explicitly opt into the technical disclosure or use the
 new overview readiness criterion.
+
+Failed overview or registry reads offer a local Retry action for the failed query only. Cached launchers remain available with a last-known warning; cached server/storage values are not shown as current after a failed refresh. During retry the button is inert, and it remains focused on recovery until focus moves naturally. Automatic recovery does not move focus. The registry continues its existing automatic refresh; the system and storage queries retain their existing refetch policies. Technical cached system and app values are explicitly labelled last known.
