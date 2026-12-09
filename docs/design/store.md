@@ -99,3 +99,15 @@ Chromium visual evidence with a fixture catalog:
   [desktop dark](evidence/store-search-ux/installed-filter-desktop-dark.png),
   [compact light](evidence/store-search-ux/installed-filter-compact-light.png),
   [desktop light](evidence/store-search-ux/installed-filter-desktop-light.png)
+
+## Local recipes
+
+Recipes is a separate navigation action, not a catalog search filter or an
+installable application. The view reuses the accepted metadata preview and
+bundled first-party declarations. It does not change the active query, Installed
+filter, result count or package trust/installation semantics. Back restores the
+same search/filter and the Recipes button focus; opening again starts without
+a selected recipe. The local view is reachable even when the package catalog
+cannot be read. Package availability remains unknown. See
+[Catalog recipes](catalog-recipes.md#store-integration-uc-063) and
+[UI evidence](evidence/store-recipes/README.md).
