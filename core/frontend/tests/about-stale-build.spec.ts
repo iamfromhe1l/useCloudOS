@@ -20,8 +20,9 @@ async function capture(page: Page, info: TestInfo, theme: string, state: string)
   if (!process.env.USECLOUD_ABOUT_STALE_EVIDENCE) return
   await page.evaluate(() => document.fonts.ready)
   // Compact viewports push the section below the fold; evidence must show the
-  // state's key controls: the warning row when stale, the copy action otherwise.
-  if (state === 'stale') {
+  // state's key controls: the warning row when stale or unavailable, the copy
+  // action otherwise.
+  if (state === 'stale' || state === 'unavailable') {
     await page.getByRole('heading', { name: 'Running Core build' }).scrollIntoViewIfNeeded()
   } else {
     await page.getByRole('button', { name: 'Copy build info' }).scrollIntoViewIfNeeded()
@@ -91,15 +92,70 @@ for (const theme of ['light', 'dark'] as const) {
     succeed = true
     currentBuild = SECOND_BUILD
     const requestsBeforeRetry = requests
-    await page.getByRole('button', { name: 'Retry' }).click()
+    // Activate Retry with the keyboard so the focus-recovery path is exercised
+    // in a real browser, not only in jsdom unit tests.
+    const retry = page.getByRole('button', { name: 'Retry' })
+    await retry.focus()
+    await page.keyboard.press('Enter')
 
     await expect(page.getByText('v0.4.0')).toBeVisible()
     await expect(page.getByText('f6e5d4c3b2a')).toBeVisible()
     await expect(page.getByText('Last confirmed build')).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Copy build info' })).toBeVisible()
+    // Focus lands on the restored copy action so keyboard users keep their place.
+    await expect(page.getByRole('button', { name: 'Copy build info' })).toBeFocused()
     // Retry only reads the version endpoint once more.
     expect(requests).toBe(requestsBeforeRetry + 1)
     await assertShellGeometry(page)
     await capture(page, info, theme, 'retry')
+  })
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`About recovers from an unavailable build read with the keyboard in ${theme}`, async ({
+    page,
+  }, info) => {
+    test.skip(!['desktop', 'compact'].includes(info.project.name))
+    await preparePage(page, theme)
+
+    let succeed = false
+    let requests = 0
+    await page.route('**/api/v1/version', (route) => {
+      requests++
+      if (!succeed) {
+        return route.fulfill({ status: 503, json: { error: { message: 'Fixture failure' } } })
+      }
+      return route.fulfill({ json: SECOND_BUILD })
+    })
+
+    await page.goto('/settings?section=about')
+
+    await expect(page.getByText('Could not read the running Core build.')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible()
+    await expect(page.getByText('Fixture failure')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Copy build info' })).toHaveCount(0)
+    await capture(page, info, theme, 'unavailable')
+
+    const { violations } = await new AxeBuilder({ page })
+      .include('[data-app-window]')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze()
+    expect(
+      violations.filter(({ impact }) => impact === 'critical' || impact === 'serious'),
+    ).toEqual([])
+
+    succeed = true
+    const requestsBeforeRetry = requests
+    const retry = page.getByRole('button', { name: 'Retry' })
+    await retry.focus()
+    await page.keyboard.press('Enter')
+
+    await expect(page.getByText('v0.4.0')).toBeVisible()
+    await expect(page.getByText('f6e5d4c3b2a')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Copy build info' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Copy build info' })).toBeFocused()
+    expect(requests).toBe(requestsBeforeRetry + 1)
+    await assertShellGeometry(page)
+    await capture(page, info, theme, 'focus')
   })
 }

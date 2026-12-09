@@ -14,9 +14,11 @@ re-read fails after a successful read, the last confirmed build stays visible bu
 is marked "Last confirmed build" as not confirmed current, and Copy build info is
 hidden so stale data cannot be copied as current. A successful Retry restores
 Copy build info and moves focus to it, so a keyboard user keeps their place
-instead of losing focus to the page. See
+instead of losing focus to the page. Retry is activated with the keyboard in a
+real browser run and the focus recovery is asserted there. See
 [evidence/about-stale-build](evidence/about-stale-build/README.md) for the
-captured desktop/compact light/dark matrix.
+captured desktop/compact light/dark matrix covering the confirmed, stale,
+recovered, unavailable and focused states.
 
 ## Copy build info
 

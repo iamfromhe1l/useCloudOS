@@ -58,14 +58,16 @@ export function AboutSettings() {
   const wasErrored = useRef(false)
   // When a failed read clears after Retry, the Retry button is removed and
   // focus would fall to the body; move it to the restored copy action instead.
+  // Gate on build.data so the intermediate pending state of a refetch that has
+  // no prior data does not consume the recovery flag before the copy action exists.
   useEffect(() => {
     if (build.isError) {
       wasErrored.current = true
       return
     }
-    if (wasErrored.current) {
+    if (wasErrored.current && build.data) {
       wasErrored.current = false
-      if (build.data) copyButtonRef.current?.focus()
+      copyButtonRef.current?.focus()
     }
   }, [build.data, build.isError])
   const buildRows = build.data && (

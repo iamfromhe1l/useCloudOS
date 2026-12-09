@@ -49,8 +49,9 @@ returns. The rest of About stays usable in both cases.
 
 Retry is a keyboard-focusable control. When a successful Retry replaces a stale
 or errored reading, focus moves to Copy build info so a keyboard user keeps
-their place instead of losing it to the page. If the Clipboard API is
-unavailable, Copy build info is disabled and this focus recovery does not apply.
+their place instead of losing it to the page; this recovery is verified in unit
+tests and in a real browser run. If the Clipboard API is unavailable, Copy build
+info is disabled and this focus recovery does not apply.
 
 ## Operator recovery scenario
 
@@ -109,6 +110,9 @@ described in [System updates](../design/system-updates.md#disposable-host-verifi
   migration.
 - There is no universal schema migration. Recovery from an incompatible schema
   is a manual backup/restore procedure, verified only with synthetic fixtures.
-- Keyboard activation of Retry and Copy build info, and the focus recovery after
-  a successful Retry, are covered by unit tests in jsdom. They are not yet
-  confirmed in a reviewed browser capture.
+- Keyboard activation of Retry and the focus recovery after a successful Retry
+  are covered by unit tests in jsdom and confirmed in a real Chromium run: the
+  browser spec activates Retry with Enter and asserts `toBeFocused` on Copy build
+  info. Chromium does not draw the focus-visible ring for the programmatic
+  recovery focus, so the focused-state capture shows the recovered build with the
+  copy action focused by assertion rather than a drawn ring.
