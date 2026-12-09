@@ -9,6 +9,19 @@ The release or development version comes from the running backend. Unrecorded
 commit and build time remain explicitly unrecorded, not inferred. On a read error
 the rest of About stays usable and Retry only reads that endpoint again.
 
+## Copy build info
+
+The Running Core build section offers one "Copy build info" action. It places
+version, commit and build time on the clipboard only when the user activates it;
+nothing is copied automatically and no data leaves the shell. Unrecorded fields
+are copied as "Not recorded". Outcome is announced in a status region: success, a
+blocked-clipboard message when the browser denies access, or a disabled action
+labelled "Clipboard unavailable" when the Clipboard API is absent. The action
+reuses the Design System PillButton and the same clipboard pattern as Files, so
+it adds no dependency and no API change. See
+[evidence/about-build-copy](evidence/about-build-copy/README.md) for the captured
+desktop/compact light/dark matrix.
+
 Before introducing a Core updater, define supported Debian deployments and
 release verification, and show that a disposable host can update and report its
 health after restarting Core. Keep application updates separate. Recovery
@@ -116,11 +129,11 @@ The check passed on disposable Debian 13.8 amd64 at `c9719f0`. A and B were
 built from the same full source commit with distinct versions, using a
 separate PostgreSQL instance.
 
-| Checkpoint | Installed | Running | Comparison |
-| --- | --- | --- | --- |
-| After starting A | A | A | `same-build` |
-| After installing B | B | A, same process | `different-build` |
-| After explicitly restarting into B | B | B, new process | `same-build` |
+| Checkpoint                         | Installed | Running         | Comparison        |
+| ---------------------------------- | --------- | --------------- | ----------------- |
+| After starting A                   | A         | A               | `same-build`      |
+| After installing B                 | B         | A, same process | `different-build` |
+| After explicitly restarting into B | B         | B, new process  | `same-build`      |
 
 The loopback health and exact version checks passed at each checkpoint, and
 one synthetic PostgreSQL record was unchanged byte for byte. systemd warned

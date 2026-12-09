@@ -4,6 +4,7 @@ import { request } from '@/shared/api'
 
 import { parseCoreBuildVersion } from './build-version'
 import type { SystemInfo, SystemResources } from './types'
+export type { CoreBuildVersion } from './build-version'
 export type { SystemInfo, SystemResources } from './types'
 export const systemKeys = {
   info: ['system', 'info'],

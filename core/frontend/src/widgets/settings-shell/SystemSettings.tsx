@@ -9,6 +9,7 @@ import {
   SettingsSection,
 } from '@/shared/ui'
 
+import { BuildInfoCopy } from './BuildInfoCopy'
 import styles from './Settings.module.css'
 export function ComingLater({ title }: { title: string }) {
   return <EmptyState title={title} message="Coming later. This capability is not enabled yet." />
@@ -59,13 +60,23 @@ export function AboutSettings() {
           <InfoRow label="Runtime" value="Native Linux cloud-core" />
         </dl>
       </SettingsSection>
-      <SettingsSection title="Running Core build">
+      <SettingsSection
+        title="Running Core build"
+        description="The Core process currently serving this shell. Linux host details are in the System section; application versions are in Store."
+      >
         {build.data ? (
-          <dl>
-            <InfoRow label="Version" value={build.data.version} mono />
-            <InfoRow label="Commit" value={build.data.commit ?? 'Not recorded'} mono />
-            <InfoRow label="Build time (UTC)" value={build.data.buildTime ?? 'Not recorded'} mono />
-          </dl>
+          <>
+            <dl>
+              <InfoRow label="Version" value={build.data.version} mono />
+              <InfoRow label="Commit" value={build.data.commit ?? 'Not recorded'} mono />
+              <InfoRow
+                label="Build time (UTC)"
+                value={build.data.buildTime ?? 'Not recorded'}
+                mono
+              />
+            </dl>
+            <BuildInfoCopy build={build.data} />
+          </>
         ) : build.isError ? (
           <div className="space-y-2">
             <ErrorState message="Could not read the running Core build." />
