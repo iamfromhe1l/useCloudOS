@@ -17,7 +17,16 @@ export function SettingsApp() {
         users: (
           <div className="space-y-8">
             <SessionSecurity />
-            <PublisherTrust />
+            <section
+              aria-label="Application publisher trust"
+              className="space-y-3 border-t border-outline-variant pt-5"
+            >
+              <p className="text-body-small text-on-surface-variant">
+                Publisher trust concerns the code that applications may run. It is separate from
+                your sign-in sessions and does not change who can sign in.
+              </p>
+              <PublisherTrust />
+            </section>
           </div>
         ),
         accessibility: <AccessibilitySettings />,

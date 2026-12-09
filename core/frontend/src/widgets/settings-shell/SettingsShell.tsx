@@ -1,5 +1,5 @@
 import * as Tabs from '@radix-ui/react-tabs'
-import type { ReactNode } from 'react'
+import { type ReactNode, useEffect, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 import { AppWindow } from '@/entities/application'
@@ -9,20 +9,28 @@ import { Icon, type IconName } from '@/shared/ui'
 import styles from './SettingsShell.module.css'
 const destinations: { id: string; label: string; icon: IconName }[] = [
   { id: 'appearance', label: 'Appearance', icon: 'palette' },
-  { id: 'network', label: 'Network', icon: 'networkWifi' },
-  { id: 'storage', label: 'Storage', icon: 'hardDrive' },
   { id: 'apps', label: 'Apps', icon: 'apps' },
-  { id: 'users', label: 'Users', icon: 'checkCircle' },
+  { id: 'storage', label: 'Storage', icon: 'hardDrive' },
+  { id: 'users', label: 'Account & trust', icon: 'checkCircle' },
   { id: 'accessibility', label: 'Accessibility', icon: 'tune' },
-  { id: 'system', label: 'System', icon: 'dns' },
+  { id: 'system', label: 'Device info', icon: 'dns' },
   { id: 'about', label: 'About', icon: 'info' },
+  { id: 'network', label: 'Network (later)', icon: 'networkWifi' },
 ]
 export function SettingsShell({ sections }: { sections: Record<string, ReactNode> }) {
   const compact = useMediaQuery('(max-width:599px)')
   const [params, setParams] = useSearchParams()
+  const navigation = useRef<HTMLDivElement>(null)
   const selected = destinations.some((item) => item.id === params.get('section'))
     ? params.get('section')!
     : 'appearance'
+  useEffect(() => {
+    if (!compact) return
+    navigation.current?.querySelector('[data-state="active"]')?.scrollIntoView({
+      block: 'nearest',
+      inline: 'nearest',
+    })
+  }, [compact, selected])
   return (
     <AppWindow appId="settings">
       <Tabs.Root
@@ -31,7 +39,7 @@ export function SettingsShell({ sections }: { sections: Record<string, ReactNode
         className={styles.layout}
         orientation={compact ? 'horizontal' : 'vertical'}
       >
-        <Tabs.List aria-label="Settings sections" className={styles.navigation}>
+        <Tabs.List ref={navigation} aria-label="Settings sections" className={styles.navigation}>
           {destinations.map((item) => (
             <Tabs.Trigger key={item.id} value={item.id} className={styles.navItem}>
               <Icon name={item.icon} className="size-5" />

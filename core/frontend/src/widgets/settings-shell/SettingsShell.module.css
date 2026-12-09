@@ -25,6 +25,10 @@
   background: transparent;
   font: var(--type-label-lg);
   text-align: left;
+  overflow-wrap: anywhere;
+}
+.navItem > svg {
+  flex: none;
 }
 .navItem[data-state='active'] {
   background: var(--uc-secondary-container);
@@ -51,18 +55,11 @@
 }
 @media (min-width: 600px) and (max-width: 839px) {
   .layout {
-    grid-template-columns: 4.5rem minmax(0, 1fr);
+    grid-template-columns: 10rem minmax(0, 1fr);
   }
   .navItem {
-    justify-content: center;
+    gap: 0.5rem;
     padding-inline: 0.5rem;
-  }
-  .navItem > span:last-child {
-    position: absolute;
-    clip-path: inset(50%);
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
   }
 }
 @media (max-width: 599px) {
