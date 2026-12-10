@@ -37,7 +37,19 @@ export function Dock() {
   )
   return (
     <nav aria-label="Primary navigation" className={styles.shell} data-dock>
-      <Toolbar.Root className={styles.surface} aria-label="Application launcher">
+      <Toolbar.Root
+        className={styles.surface}
+        aria-label="Application launcher"
+        onFocus={(event) => {
+          const rail = event.currentTarget
+          if (rail.scrollWidth <= rail.clientWidth) return
+          const focused = event.target.getBoundingClientRect()
+          const left = rail.getBoundingClientRect().left + rail.clientLeft
+          const right = left + rail.clientWidth
+          if (focused.left < left) rail.scrollLeft += Math.floor(focused.left - left)
+          else if (focused.right > right) rail.scrollLeft += Math.ceil(focused.right - right)
+        }}
+      >
         {applications
           .filter((app) => app.dock)
           .map((app) => (

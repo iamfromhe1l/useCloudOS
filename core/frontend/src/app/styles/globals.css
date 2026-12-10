@@ -67,4 +67,9 @@
   a {
     border-color: ButtonText;
   }
+  [role='tooltip'] {
+    background: Canvas;
+    color: CanvasText;
+    border: 1px solid CanvasText;
+  }
 }
