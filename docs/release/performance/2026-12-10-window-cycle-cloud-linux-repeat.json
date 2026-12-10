@@ -1,0 +1,1591 @@
+{
+  "schemaVersion": 2,
+  "complete": true,
+  "successful": true,
+  "failures": [],
+  "startedAt": "2026-12-10T13:47:04.256Z",
+  "recordedAt": "2026-12-10T13:51:09.774Z",
+  "browser": "Chromium",
+  "environment": {
+    "npmVersion": "11.19.1",
+    "requestedRevisionLabel": "ea29fe7557a355872ba4d156b25ec8d655441d8a",
+    "harnessCheckoutRevision": "2eee978ad765851f207a930223dad1875140c074",
+    "measuredAssets": {
+      "core": {
+        "files": 38,
+        "sha256": "45a718887dd13c032657fe13d0fb747402c1eceb34bd050b1f33877923cfcd9b"
+      },
+      "files": {
+        "files": 5,
+        "sha256": "5af1e3323d009252d56143290a3114f4cbad9155ffdab0712b0097bcbf2a68f8"
+      },
+      "backup": {
+        "files": 4,
+        "sha256": "ccdf739292da8b4037e657bbca0f139d96c0b182b668ee088c6d50a82ce8c83e"
+      }
+    },
+    "harnessSha256": "f78004050cadffca2d8cae822cd8e2133d8acae0b3ef37819a9c3f362a04d7c3",
+    "fixtureRouterSha256": "8d9f64cc6190351aa447a0b6161c325d5e4ac0a47e5c2fe235c42e22519b33b6",
+    "runtimeSha256": "5f087145f26ea7ffcafdb5f899b9b4bae05d76d78e2293875d1ace80ac9fef13",
+    "timingSha256": "33feea331878cafca7be5f6c5f02da5060b94cd43f3b36cd402ae02e1f6da3ef",
+    "processMemorySha256": "4d46d538ffac44e8be4188e6b70111957a24217df02fae7d6420ad7cca49f618",
+    "staticServerSha256": "1a74262dc9da02eccd7de265461441c93e87b84a87aa358476dc3d775f4af290",
+    "configSha256": "90bbe2af3d402f37f0779453bc45e4c9c188251fdbdfb57d911992d853461af4",
+    "fixtureManifestSha256": {
+      "files": "bdfee7aad22bad83aabb5b3f088940c788c2a3b84429205624837e477b3eacb8",
+      "backup": "7ff127f6776715c908c9cf74921008bfd15d4c1b0ee3fcf58c2d25e331a5f62c"
+    },
+    "buildManifestSha256": "e96282bd0ed14a0447457b109e327bf72d66b445fc1f6d9910327609ca91ca13",
+    "nodeVersion": "v24.22.3",
+    "architecture": "x64",
+    "kernel": "6.18.64",
+    "availableParallelism": 4,
+    "totalMemoryBytes": 18882637824,
+    "freeMemoryBytes": 17704960000,
+    "platform": "linux",
+    "osType": "Linux",
+    "os": "Debian GNU/Linux 13 (trixie)",
+    "cpuMax": "400000 100000",
+    "memoryMax": "17179869184",
+    "meminfo": [
+      "MemTotal:       18440076 kB",
+      "MemAvailable:   17290000 kB",
+      "SwapTotal:             0 kB"
+    ],
+    "browserVersion": "156.0.8078.79"
+  },
+  "cycles": 20,
+  "timeoutMs": 10000,
+  "idleSeconds": 60,
+  "sampleIntervalSeconds": 5,
+  "samples": 12,
+  "rows": [
+    {
+      "run": "baseline",
+      "cycle": 1,
+      "surface": "store",
+      "status": "success",
+      "openMs": 339.6,
+      "closeMs": 159.2,
+      "totalMs": 498.8,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 130.37109375,
+          "peakRssMiB": 130.37109375,
+          "rootRssMiB": 130.37109375,
+          "rootPeakRssMiB": 130.37109375,
+          "sumPresentProcessPeaksMiB": 130.37109375
+        },
+        "server": {
+          "rssMiB": 40.57421875,
+          "peakRssMiB": 40.57421875
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 2,
+      "surface": "store",
+      "status": "success",
+      "openMs": 102.3,
+      "closeMs": 98,
+      "totalMs": 200.3,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 130.35546875,
+          "peakRssMiB": 130.35546875,
+          "rootRssMiB": 130.35546875,
+          "rootPeakRssMiB": 130.35546875,
+          "sumPresentProcessPeaksMiB": 130.35546875
+        },
+        "server": {
+          "rssMiB": 40.57421875,
+          "peakRssMiB": 40.57421875
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 3,
+      "surface": "store",
+      "status": "success",
+      "openMs": 93.4,
+      "closeMs": 90.7,
+      "totalMs": 184.1,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 130.390625,
+          "peakRssMiB": 130.390625,
+          "rootRssMiB": 130.390625,
+          "rootPeakRssMiB": 130.390625,
+          "sumPresentProcessPeaksMiB": 130.390625
+        },
+        "server": {
+          "rssMiB": 40.57421875,
+          "peakRssMiB": 40.57421875
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 4,
+      "surface": "store",
+      "status": "success",
+      "openMs": 119.9,
+      "closeMs": 64.8,
+      "totalMs": 184.7,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 130.421875,
+          "peakRssMiB": 130.421875,
+          "rootRssMiB": 130.421875,
+          "rootPeakRssMiB": 130.421875,
+          "sumPresentProcessPeaksMiB": 130.421875
+        },
+        "server": {
+          "rssMiB": 40.57421875,
+          "peakRssMiB": 40.57421875
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 5,
+      "surface": "store",
+      "status": "success",
+      "openMs": 70.6,
+      "closeMs": 105.3,
+      "totalMs": 175.9,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 130.4453125,
+          "peakRssMiB": 130.4453125,
+          "rootRssMiB": 130.4453125,
+          "rootPeakRssMiB": 130.4453125,
+          "sumPresentProcessPeaksMiB": 130.4453125
+        },
+        "server": {
+          "rssMiB": 40.57421875,
+          "peakRssMiB": 40.57421875
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 6,
+      "surface": "store",
+      "status": "success",
+      "openMs": 102.7,
+      "closeMs": 90.4,
+      "totalMs": 193.1,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 130.46484375,
+          "peakRssMiB": 130.46484375,
+          "rootRssMiB": 130.46484375,
+          "rootPeakRssMiB": 130.46484375,
+          "sumPresentProcessPeaksMiB": 130.46484375
+        },
+        "server": {
+          "rssMiB": 40.57421875,
+          "peakRssMiB": 40.57421875
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 7,
+      "surface": "store",
+      "status": "success",
+      "openMs": 99.8,
+      "closeMs": 103.5,
+      "totalMs": 203.3,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 130.47265625,
+          "peakRssMiB": 130.47265625,
+          "rootRssMiB": 130.47265625,
+          "rootPeakRssMiB": 130.47265625,
+          "sumPresentProcessPeaksMiB": 130.47265625
+        },
+        "server": {
+          "rssMiB": 40.57421875,
+          "peakRssMiB": 40.57421875
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 8,
+      "surface": "store",
+      "status": "success",
+      "openMs": 100.1,
+      "closeMs": 98.9,
+      "totalMs": 199,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 130.48828125,
+          "peakRssMiB": 130.48828125,
+          "rootRssMiB": 130.48828125,
+          "rootPeakRssMiB": 130.48828125,
+          "sumPresentProcessPeaksMiB": 130.48828125
+        },
+        "server": {
+          "rssMiB": 40.57421875,
+          "peakRssMiB": 40.57421875
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 9,
+      "surface": "store",
+      "status": "success",
+      "openMs": 90.3,
+      "closeMs": 112.6,
+      "totalMs": 202.9,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 130.5078125,
+          "peakRssMiB": 130.5078125,
+          "rootRssMiB": 130.5078125,
+          "rootPeakRssMiB": 130.5078125,
+          "sumPresentProcessPeaksMiB": 130.5078125
+        },
+        "server": {
+          "rssMiB": 40.57421875,
+          "peakRssMiB": 40.57421875
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 10,
+      "surface": "store",
+      "status": "success",
+      "openMs": 116.8,
+      "closeMs": 144,
+      "totalMs": 260.8,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.41796875,
+          "peakRssMiB": 131.41796875,
+          "rootRssMiB": 131.41796875,
+          "rootPeakRssMiB": 131.41796875,
+          "sumPresentProcessPeaksMiB": 131.41796875
+        },
+        "server": {
+          "rssMiB": 40.57421875,
+          "peakRssMiB": 40.57421875
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 11,
+      "surface": "store",
+      "status": "success",
+      "openMs": 126.1,
+      "closeMs": 144.7,
+      "totalMs": 270.8,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.4453125,
+          "peakRssMiB": 131.4453125,
+          "rootRssMiB": 131.4453125,
+          "rootPeakRssMiB": 131.4453125,
+          "sumPresentProcessPeaksMiB": 131.4453125
+        },
+        "server": {
+          "rssMiB": 40.57421875,
+          "peakRssMiB": 40.57421875
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 12,
+      "surface": "store",
+      "status": "success",
+      "openMs": 120.5,
+      "closeMs": 118.9,
+      "totalMs": 239.4,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.484375,
+          "peakRssMiB": 131.484375,
+          "rootRssMiB": 131.484375,
+          "rootPeakRssMiB": 131.484375,
+          "sumPresentProcessPeaksMiB": 131.484375
+        },
+        "server": {
+          "rssMiB": 40.57421875,
+          "peakRssMiB": 40.57421875
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 13,
+      "surface": "store",
+      "status": "success",
+      "openMs": 136.9,
+      "closeMs": 126.8,
+      "totalMs": 263.7,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.38671875,
+          "peakRssMiB": 131.38671875,
+          "rootRssMiB": 131.38671875,
+          "rootPeakRssMiB": 131.38671875,
+          "sumPresentProcessPeaksMiB": 131.38671875
+        },
+        "server": {
+          "rssMiB": 40.57421875,
+          "peakRssMiB": 40.57421875
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 14,
+      "surface": "store",
+      "status": "success",
+      "openMs": 101.8,
+      "closeMs": 169.4,
+      "totalMs": 271.2,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.55859375,
+          "peakRssMiB": 131.55859375,
+          "rootRssMiB": 131.55859375,
+          "rootPeakRssMiB": 131.55859375,
+          "sumPresentProcessPeaksMiB": 131.55859375
+        },
+        "server": {
+          "rssMiB": 40.57421875,
+          "peakRssMiB": 40.57421875
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 15,
+      "surface": "store",
+      "status": "success",
+      "openMs": 105.6,
+      "closeMs": 101.8,
+      "totalMs": 207.4,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.58203125,
+          "peakRssMiB": 131.58203125,
+          "rootRssMiB": 131.58203125,
+          "rootPeakRssMiB": 131.58203125,
+          "sumPresentProcessPeaksMiB": 131.58203125
+        },
+        "server": {
+          "rssMiB": 40.57421875,
+          "peakRssMiB": 40.57421875
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 16,
+      "surface": "store",
+      "status": "success",
+      "openMs": 85.7,
+      "closeMs": 88,
+      "totalMs": 173.7,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.7421875,
+          "peakRssMiB": 131.7421875,
+          "rootRssMiB": 131.7421875,
+          "rootPeakRssMiB": 131.7421875,
+          "sumPresentProcessPeaksMiB": 131.7421875
+        },
+        "server": {
+          "rssMiB": 40.57421875,
+          "peakRssMiB": 40.57421875
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 17,
+      "surface": "store",
+      "status": "success",
+      "openMs": 90.9,
+      "closeMs": 116.2,
+      "totalMs": 207.1,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.76953125,
+          "peakRssMiB": 131.76953125,
+          "rootRssMiB": 131.76953125,
+          "rootPeakRssMiB": 131.76953125,
+          "sumPresentProcessPeaksMiB": 131.76953125
+        },
+        "server": {
+          "rssMiB": 40.57421875,
+          "peakRssMiB": 40.57421875
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 18,
+      "surface": "store",
+      "status": "success",
+      "openMs": 82.8,
+      "closeMs": 100.7,
+      "totalMs": 183.5,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.80859375,
+          "peakRssMiB": 131.80859375,
+          "rootRssMiB": 131.80859375,
+          "rootPeakRssMiB": 131.80859375,
+          "sumPresentProcessPeaksMiB": 131.80859375
+        },
+        "server": {
+          "rssMiB": 40.57421875,
+          "peakRssMiB": 40.57421875
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 19,
+      "surface": "store",
+      "status": "success",
+      "openMs": 85.7,
+      "closeMs": 113.9,
+      "totalMs": 199.6,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.84765625,
+          "peakRssMiB": 131.84765625,
+          "rootRssMiB": 131.84765625,
+          "rootPeakRssMiB": 131.84765625,
+          "sumPresentProcessPeaksMiB": 131.84765625
+        },
+        "server": {
+          "rssMiB": 40.57421875,
+          "peakRssMiB": 40.57421875
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 20,
+      "surface": "store",
+      "status": "success",
+      "openMs": 82.1,
+      "closeMs": 111.3,
+      "totalMs": 193.4,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.84375,
+          "peakRssMiB": 131.84375,
+          "rootRssMiB": 131.84375,
+          "rootPeakRssMiB": 131.84375,
+          "sumPresentProcessPeaksMiB": 131.84375
+        },
+        "server": {
+          "rssMiB": 40.57421875,
+          "peakRssMiB": 40.57421875
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 1,
+      "surface": "files",
+      "status": "success",
+      "openMs": 431.6,
+      "closeMs": 123.2,
+      "totalMs": 554.8,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 130.51953125,
+          "peakRssMiB": 132.0078125,
+          "rootRssMiB": 130.51953125,
+          "rootPeakRssMiB": 132.0078125,
+          "sumPresentProcessPeaksMiB": 132.0078125
+        },
+        "server": {
+          "rssMiB": 40.62109375,
+          "peakRssMiB": 40.62109375
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 2,
+      "surface": "backup",
+      "status": "success",
+      "openMs": 338.1,
+      "closeMs": 103.3,
+      "totalMs": 441.4,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.9296875,
+          "peakRssMiB": 133.4140625,
+          "rootRssMiB": 131.9296875,
+          "rootPeakRssMiB": 133.4140625,
+          "sumPresentProcessPeaksMiB": 133.4140625
+        },
+        "server": {
+          "rssMiB": 40.62109375,
+          "peakRssMiB": 40.62109375
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 3,
+      "surface": "store",
+      "status": "success",
+      "openMs": 211.5,
+      "closeMs": 111.4,
+      "totalMs": 322.9,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.9453125,
+          "peakRssMiB": 133.4140625,
+          "rootRssMiB": 131.9453125,
+          "rootPeakRssMiB": 133.4140625,
+          "sumPresentProcessPeaksMiB": 133.4140625
+        },
+        "server": {
+          "rssMiB": 40.62890625,
+          "peakRssMiB": 40.62890625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 4,
+      "surface": "files",
+      "status": "success",
+      "openMs": 167.3,
+      "closeMs": 99.5,
+      "totalMs": 266.8,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 132.15234375,
+          "peakRssMiB": 133.4140625,
+          "rootRssMiB": 132.15234375,
+          "rootPeakRssMiB": 133.4140625,
+          "sumPresentProcessPeaksMiB": 133.4140625
+        },
+        "server": {
+          "rssMiB": 40.62890625,
+          "peakRssMiB": 40.62890625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 5,
+      "surface": "backup",
+      "status": "success",
+      "openMs": 148.8,
+      "closeMs": 94.3,
+      "totalMs": 243.1,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 132.15234375,
+          "peakRssMiB": 133.4140625,
+          "rootRssMiB": 132.15234375,
+          "rootPeakRssMiB": 133.4140625,
+          "sumPresentProcessPeaksMiB": 133.4140625
+        },
+        "server": {
+          "rssMiB": 40.62890625,
+          "peakRssMiB": 40.62890625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 6,
+      "surface": "store",
+      "status": "success",
+      "openMs": 103.3,
+      "closeMs": 99.1,
+      "totalMs": 202.4,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 132.12890625,
+          "peakRssMiB": 133.4140625,
+          "rootRssMiB": 132.12890625,
+          "rootPeakRssMiB": 133.4140625,
+          "sumPresentProcessPeaksMiB": 133.4140625
+        },
+        "server": {
+          "rssMiB": 40.62890625,
+          "peakRssMiB": 40.62890625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 7,
+      "surface": "files",
+      "status": "success",
+      "openMs": 176.2,
+      "closeMs": 125.9,
+      "totalMs": 302.1,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 132.11328125,
+          "peakRssMiB": 133.4140625,
+          "rootRssMiB": 132.11328125,
+          "rootPeakRssMiB": 133.4140625,
+          "sumPresentProcessPeaksMiB": 133.4140625
+        },
+        "server": {
+          "rssMiB": 40.62890625,
+          "peakRssMiB": 40.62890625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 8,
+      "surface": "backup",
+      "status": "success",
+      "openMs": 125.9,
+      "closeMs": 106.8,
+      "totalMs": 232.7,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 132.1875,
+          "peakRssMiB": 133.4140625,
+          "rootRssMiB": 132.1875,
+          "rootPeakRssMiB": 133.4140625,
+          "sumPresentProcessPeaksMiB": 133.4140625
+        },
+        "server": {
+          "rssMiB": 40.62890625,
+          "peakRssMiB": 40.62890625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 9,
+      "surface": "store",
+      "status": "success",
+      "openMs": 140,
+      "closeMs": 103.8,
+      "totalMs": 243.8,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 132.2734375,
+          "peakRssMiB": 133.4140625,
+          "rootRssMiB": 132.2734375,
+          "rootPeakRssMiB": 133.4140625,
+          "sumPresentProcessPeaksMiB": 133.4140625
+        },
+        "server": {
+          "rssMiB": 40.62890625,
+          "peakRssMiB": 40.62890625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 10,
+      "surface": "files",
+      "status": "success",
+      "openMs": 139.2,
+      "closeMs": 129.3,
+      "totalMs": 268.5,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 132.1484375,
+          "peakRssMiB": 133.4140625,
+          "rootRssMiB": 132.1484375,
+          "rootPeakRssMiB": 133.4140625,
+          "sumPresentProcessPeaksMiB": 133.4140625
+        },
+        "server": {
+          "rssMiB": 40.62890625,
+          "peakRssMiB": 40.62890625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 11,
+      "surface": "backup",
+      "status": "success",
+      "openMs": 200.7,
+      "closeMs": 148.4,
+      "totalMs": 349.1,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 132.2578125,
+          "peakRssMiB": 133.4140625,
+          "rootRssMiB": 132.2578125,
+          "rootPeakRssMiB": 133.4140625,
+          "sumPresentProcessPeaksMiB": 133.4140625
+        },
+        "server": {
+          "rssMiB": 40.62890625,
+          "peakRssMiB": 40.62890625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 12,
+      "surface": "store",
+      "status": "success",
+      "openMs": 95.2,
+      "closeMs": 108.3,
+      "totalMs": 203.5,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 132.3046875,
+          "peakRssMiB": 133.4140625,
+          "rootRssMiB": 132.3046875,
+          "rootPeakRssMiB": 133.4140625,
+          "sumPresentProcessPeaksMiB": 133.4140625
+        },
+        "server": {
+          "rssMiB": 40.62890625,
+          "peakRssMiB": 40.62890625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 13,
+      "surface": "files",
+      "status": "success",
+      "openMs": 164.2,
+      "closeMs": 125.6,
+      "totalMs": 289.8,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 132.5625,
+          "peakRssMiB": 133.4140625,
+          "rootRssMiB": 132.5625,
+          "rootPeakRssMiB": 133.4140625,
+          "sumPresentProcessPeaksMiB": 133.4140625
+        },
+        "server": {
+          "rssMiB": 40.62890625,
+          "peakRssMiB": 40.62890625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 14,
+      "surface": "backup",
+      "status": "success",
+      "openMs": 100.7,
+      "closeMs": 86.6,
+      "totalMs": 187.3,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 132.625,
+          "peakRssMiB": 133.4140625,
+          "rootRssMiB": 132.625,
+          "rootPeakRssMiB": 133.4140625,
+          "sumPresentProcessPeaksMiB": 133.4140625
+        },
+        "server": {
+          "rssMiB": 40.62890625,
+          "peakRssMiB": 40.62890625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 15,
+      "surface": "store",
+      "status": "success",
+      "openMs": 96.6,
+      "closeMs": 94.1,
+      "totalMs": 190.7,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 132.4921875,
+          "peakRssMiB": 133.4140625,
+          "rootRssMiB": 132.4921875,
+          "rootPeakRssMiB": 133.4140625,
+          "sumPresentProcessPeaksMiB": 133.4140625
+        },
+        "server": {
+          "rssMiB": 40.62890625,
+          "peakRssMiB": 40.62890625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 16,
+      "surface": "files",
+      "status": "success",
+      "openMs": 140.5,
+      "closeMs": 97.7,
+      "totalMs": 238.2,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 132.63671875,
+          "peakRssMiB": 133.4140625,
+          "rootRssMiB": 132.63671875,
+          "rootPeakRssMiB": 133.4140625,
+          "sumPresentProcessPeaksMiB": 133.4140625
+        },
+        "server": {
+          "rssMiB": 40.62890625,
+          "peakRssMiB": 40.62890625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 17,
+      "surface": "backup",
+      "status": "success",
+      "openMs": 136.8,
+      "closeMs": 121.5,
+      "totalMs": 258.3,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 132.66015625,
+          "peakRssMiB": 133.4140625,
+          "rootRssMiB": 132.66015625,
+          "rootPeakRssMiB": 133.4140625,
+          "sumPresentProcessPeaksMiB": 133.4140625
+        },
+        "server": {
+          "rssMiB": 40.62890625,
+          "peakRssMiB": 40.62890625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 18,
+      "surface": "store",
+      "status": "success",
+      "openMs": 103.2,
+      "closeMs": 80.2,
+      "totalMs": 183.4,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 132.6875,
+          "peakRssMiB": 133.4140625,
+          "rootRssMiB": 132.6875,
+          "rootPeakRssMiB": 133.4140625,
+          "sumPresentProcessPeaksMiB": 133.4140625
+        },
+        "server": {
+          "rssMiB": 40.62890625,
+          "peakRssMiB": 40.62890625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 19,
+      "surface": "files",
+      "status": "success",
+      "openMs": 105.5,
+      "closeMs": 92.9,
+      "totalMs": 198.4,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 132.7734375,
+          "peakRssMiB": 133.4140625,
+          "rootRssMiB": 132.7734375,
+          "rootPeakRssMiB": 133.4140625,
+          "sumPresentProcessPeaksMiB": 133.4140625
+        },
+        "server": {
+          "rssMiB": 40.640625,
+          "peakRssMiB": 40.640625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 20,
+      "surface": "backup",
+      "status": "success",
+      "openMs": 148.1,
+      "closeMs": 80.7,
+      "totalMs": 228.8,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 132.7109375,
+          "peakRssMiB": 133.4140625,
+          "rootRssMiB": 132.7109375,
+          "rootPeakRssMiB": 133.4140625,
+          "sumPresentProcessPeaksMiB": 133.4140625
+        },
+        "server": {
+          "rssMiB": 40.640625,
+          "peakRssMiB": 40.640625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    }
+  ],
+  "idle": [
+    {
+      "run": "baseline",
+      "sample": 1,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 130.46875,
+          "peakRssMiB": 133,
+          "rootRssMiB": 130.46875,
+          "rootPeakRssMiB": 133,
+          "sumPresentProcessPeaksMiB": 133
+        },
+        "server": {
+          "rssMiB": 40.6015625,
+          "peakRssMiB": 40.6015625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "baseline",
+      "sample": 2,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 130.94921875,
+          "peakRssMiB": 133,
+          "rootRssMiB": 130.94921875,
+          "rootPeakRssMiB": 133,
+          "sumPresentProcessPeaksMiB": 133
+        },
+        "server": {
+          "rssMiB": 40.6015625,
+          "peakRssMiB": 40.6015625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "baseline",
+      "sample": 3,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 130.609375,
+          "peakRssMiB": 133,
+          "rootRssMiB": 130.609375,
+          "rootPeakRssMiB": 133,
+          "sumPresentProcessPeaksMiB": 133
+        },
+        "server": {
+          "rssMiB": 40.6015625,
+          "peakRssMiB": 40.6015625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "baseline",
+      "sample": 4,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 130.609375,
+          "peakRssMiB": 133,
+          "rootRssMiB": 130.609375,
+          "rootPeakRssMiB": 133,
+          "sumPresentProcessPeaksMiB": 133
+        },
+        "server": {
+          "rssMiB": 40.6015625,
+          "peakRssMiB": 40.6015625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "baseline",
+      "sample": 5,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 130.59765625,
+          "peakRssMiB": 133,
+          "rootRssMiB": 130.59765625,
+          "rootPeakRssMiB": 133,
+          "sumPresentProcessPeaksMiB": 133
+        },
+        "server": {
+          "rssMiB": 40.6015625,
+          "peakRssMiB": 40.6015625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "baseline",
+      "sample": 6,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 130.63671875,
+          "peakRssMiB": 133,
+          "rootRssMiB": 130.63671875,
+          "rootPeakRssMiB": 133,
+          "sumPresentProcessPeaksMiB": 133
+        },
+        "server": {
+          "rssMiB": 40.6015625,
+          "peakRssMiB": 40.6015625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "baseline",
+      "sample": 7,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 130.51953125,
+          "peakRssMiB": 133,
+          "rootRssMiB": 130.51953125,
+          "rootPeakRssMiB": 133,
+          "sumPresentProcessPeaksMiB": 133
+        },
+        "server": {
+          "rssMiB": 40.6015625,
+          "peakRssMiB": 40.6015625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "baseline",
+      "sample": 8,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 130.51953125,
+          "peakRssMiB": 133,
+          "rootRssMiB": 130.51953125,
+          "rootPeakRssMiB": 133,
+          "sumPresentProcessPeaksMiB": 133
+        },
+        "server": {
+          "rssMiB": 40.6015625,
+          "peakRssMiB": 40.6015625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "baseline",
+      "sample": 9,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 130.51953125,
+          "peakRssMiB": 133,
+          "rootRssMiB": 130.51953125,
+          "rootPeakRssMiB": 133,
+          "sumPresentProcessPeaksMiB": 133
+        },
+        "server": {
+          "rssMiB": 40.6015625,
+          "peakRssMiB": 40.6015625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "baseline",
+      "sample": 10,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 130.51953125,
+          "peakRssMiB": 133,
+          "rootRssMiB": 130.51953125,
+          "rootPeakRssMiB": 133,
+          "sumPresentProcessPeaksMiB": 133
+        },
+        "server": {
+          "rssMiB": 40.6015625,
+          "peakRssMiB": 40.6015625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "baseline",
+      "sample": 11,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 130.52734375,
+          "peakRssMiB": 133,
+          "rootRssMiB": 130.52734375,
+          "rootPeakRssMiB": 133,
+          "sumPresentProcessPeaksMiB": 133
+        },
+        "server": {
+          "rssMiB": 40.6015625,
+          "peakRssMiB": 40.6015625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "baseline",
+      "sample": 12,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 130.7890625,
+          "peakRssMiB": 133,
+          "rootRssMiB": 130.7890625,
+          "rootPeakRssMiB": 133,
+          "sumPresentProcessPeaksMiB": 133
+        },
+        "server": {
+          "rssMiB": 40.6015625,
+          "peakRssMiB": 40.6015625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "sample": 1,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.1953125,
+          "peakRssMiB": 133.70703125,
+          "rootRssMiB": 131.1953125,
+          "rootPeakRssMiB": 133.70703125,
+          "sumPresentProcessPeaksMiB": 133.70703125
+        },
+        "server": {
+          "rssMiB": 40.66015625,
+          "peakRssMiB": 40.66015625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "sample": 2,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.23828125,
+          "peakRssMiB": 133.70703125,
+          "rootRssMiB": 131.23828125,
+          "rootPeakRssMiB": 133.70703125,
+          "sumPresentProcessPeaksMiB": 133.70703125
+        },
+        "server": {
+          "rssMiB": 40.66015625,
+          "peakRssMiB": 40.66015625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "sample": 3,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.23828125,
+          "peakRssMiB": 133.70703125,
+          "rootRssMiB": 131.23828125,
+          "rootPeakRssMiB": 133.70703125,
+          "sumPresentProcessPeaksMiB": 133.70703125
+        },
+        "server": {
+          "rssMiB": 40.66015625,
+          "peakRssMiB": 40.66015625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "sample": 4,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.2421875,
+          "peakRssMiB": 133.70703125,
+          "rootRssMiB": 131.2421875,
+          "rootPeakRssMiB": 133.70703125,
+          "sumPresentProcessPeaksMiB": 133.70703125
+        },
+        "server": {
+          "rssMiB": 40.66015625,
+          "peakRssMiB": 40.66015625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "sample": 5,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.23828125,
+          "peakRssMiB": 133.70703125,
+          "rootRssMiB": 131.23828125,
+          "rootPeakRssMiB": 133.70703125,
+          "sumPresentProcessPeaksMiB": 133.70703125
+        },
+        "server": {
+          "rssMiB": 40.66015625,
+          "peakRssMiB": 40.66015625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "sample": 6,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.1640625,
+          "peakRssMiB": 133.70703125,
+          "rootRssMiB": 131.1640625,
+          "rootPeakRssMiB": 133.70703125,
+          "sumPresentProcessPeaksMiB": 133.70703125
+        },
+        "server": {
+          "rssMiB": 40.66015625,
+          "peakRssMiB": 40.66015625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "sample": 7,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.1640625,
+          "peakRssMiB": 133.70703125,
+          "rootRssMiB": 131.1640625,
+          "rootPeakRssMiB": 133.70703125,
+          "sumPresentProcessPeaksMiB": 133.70703125
+        },
+        "server": {
+          "rssMiB": 40.66015625,
+          "peakRssMiB": 40.66015625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "sample": 8,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.16796875,
+          "peakRssMiB": 133.70703125,
+          "rootRssMiB": 131.16796875,
+          "rootPeakRssMiB": 133.70703125,
+          "sumPresentProcessPeaksMiB": 133.70703125
+        },
+        "server": {
+          "rssMiB": 40.66015625,
+          "peakRssMiB": 40.66015625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "sample": 9,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.1640625,
+          "peakRssMiB": 133.70703125,
+          "rootRssMiB": 131.1640625,
+          "rootPeakRssMiB": 133.70703125,
+          "sumPresentProcessPeaksMiB": 133.70703125
+        },
+        "server": {
+          "rssMiB": 40.66015625,
+          "peakRssMiB": 40.66015625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "sample": 10,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.1640625,
+          "peakRssMiB": 133.70703125,
+          "rootRssMiB": 131.1640625,
+          "rootPeakRssMiB": 133.70703125,
+          "sumPresentProcessPeaksMiB": 133.70703125
+        },
+        "server": {
+          "rssMiB": 40.66015625,
+          "peakRssMiB": 40.66015625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "sample": 11,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.1796875,
+          "peakRssMiB": 133.70703125,
+          "rootRssMiB": 131.1796875,
+          "rootPeakRssMiB": 133.70703125,
+          "sumPresentProcessPeaksMiB": 133.70703125
+        },
+        "server": {
+          "rssMiB": 40.66015625,
+          "peakRssMiB": 40.66015625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "sample": 12,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.3984375,
+          "peakRssMiB": 133.70703125,
+          "rootRssMiB": 131.3984375,
+          "rootPeakRssMiB": 133.70703125,
+          "sumPresentProcessPeaksMiB": 133.70703125
+        },
+        "server": {
+          "rssMiB": 40.66015625,
+          "peakRssMiB": 40.66015625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+      }
+    }
+  ],
+  "finalSample": {
+    "baseline": {
+      "method": "proc",
+      "browser": {
+        "processes": 1,
+        "rssMiB": 130.7890625,
+        "peakRssMiB": 133,
+        "rootRssMiB": 130.7890625,
+        "rootPeakRssMiB": 133,
+        "sumPresentProcessPeaksMiB": 133
+      },
+      "server": {
+        "rssMiB": 40.6015625,
+        "peakRssMiB": 40.6015625
+      },
+      "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+    },
+    "window-cycle": {
+      "method": "proc",
+      "browser": {
+        "processes": 1,
+        "rssMiB": 131.3984375,
+        "peakRssMiB": 133.70703125,
+        "rootRssMiB": 131.3984375,
+        "rootPeakRssMiB": 133.70703125,
+        "sumPresentProcessPeaksMiB": 133.70703125
+      },
+      "server": {
+        "rssMiB": 40.66015625,
+        "peakRssMiB": 40.66015625
+      },
+      "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic."
+    }
+  },
+  "maximumObservedSampledTreeRssMiB": {
+    "baseline": 131.84765625,
+    "window-cycle": 132.7734375
+  },
+  "requestCounts": {
+    "static": 32,
+    "fixture": 75,
+    "appAsset": 21
+  },
+  "unexpectedRequestCount": 0,
+  "unexpectedRequests": []
+}

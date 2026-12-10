@@ -1,0 +1,1554 @@
+{
+  "schemaVersion": 1,
+  "complete": true,
+  "startedAt": "2026-12-10T13:13:14.548Z",
+  "recordedAt": "2026-12-10T13:17:34.321Z",
+  "browser": "Chromium",
+  "environment": {
+    "npmVersion": "11.21.3",
+    "measuredApplicationRevision": "dc742f953a2c0f334abebf84bca58d2d129203e5",
+    "harnessSha256": "b967fabc9eabbae74bdf36496963c0c931018e58186a7e87bdfecbb64657ba43",
+    "fixtureRouterSha256": "133123d116cb03bdc5a6d56c0bb2f91d42764b3180110c24f8b6656b56474199",
+    "buildManifestSha256": "18f022f38ac9f528078cfdb151c2a4ea74d0fb7cf037119b4c9ae1273be58f5d",
+    "nodeVersion": "v26.14.0",
+    "architecture": "x64",
+    "kernel": "10.0.26200",
+    "availableParallelism": 12,
+    "totalMemoryBytes": 34205921280,
+    "freeMemoryBytes": 4926754816,
+    "platform": "win32",
+    "osType": "Windows_NT",
+    "os": "Майкрософт Windows 11 Pro",
+    "browserVersion": "156.0.8078.4"
+  },
+  "cycles": 20,
+  "timeoutMs": 10000,
+  "idleSeconds": 60,
+  "sampleIntervalSeconds": 5,
+  "samples": 12,
+  "rows": [
+    {
+      "run": "baseline",
+      "cycle": 1,
+      "surface": "store",
+      "status": "success",
+      "openMs": 151.2,
+      "closeMs": 62.8,
+      "totalMs": 214,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 282.02734375,
+          "peakRssMiB": 54.609375,
+          "rootRssMiB": 54.609375,
+          "rootPeakRssMiB": 54.609375,
+          "treePeakRssMiB": 282.17578125
+        },
+        "server": {
+          "rssMiB": 65.90234375,
+          "peakRssMiB": 66.734375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 2,
+      "surface": "store",
+      "status": "success",
+      "openMs": 64,
+      "closeMs": 68.3,
+      "totalMs": 132.3,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 292.8515625,
+          "peakRssMiB": 54.625,
+          "rootRssMiB": 54.625,
+          "rootPeakRssMiB": 54.625,
+          "treePeakRssMiB": 293
+        },
+        "server": {
+          "rssMiB": 65.90234375,
+          "peakRssMiB": 66.734375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 3,
+      "surface": "store",
+      "status": "success",
+      "openMs": 58,
+      "closeMs": 84.4,
+      "totalMs": 142.4,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 295.046875,
+          "peakRssMiB": 54.65234375,
+          "rootRssMiB": 54.65234375,
+          "rootPeakRssMiB": 54.65234375,
+          "treePeakRssMiB": 295.1953125
+        },
+        "server": {
+          "rssMiB": 65.90234375,
+          "peakRssMiB": 66.734375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 4,
+      "surface": "store",
+      "status": "success",
+      "openMs": 63.6,
+      "closeMs": 67.1,
+      "totalMs": 130.7,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 296.88671875,
+          "peakRssMiB": 54.6875,
+          "rootRssMiB": 54.6875,
+          "rootPeakRssMiB": 54.6875,
+          "treePeakRssMiB": 297.03515625
+        },
+        "server": {
+          "rssMiB": 65.90234375,
+          "peakRssMiB": 66.734375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 5,
+      "surface": "store",
+      "status": "success",
+      "openMs": 54.5,
+      "closeMs": 65.9,
+      "totalMs": 120.4,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 298.63671875,
+          "peakRssMiB": 54.72265625,
+          "rootRssMiB": 54.72265625,
+          "rootPeakRssMiB": 54.72265625,
+          "treePeakRssMiB": 298.84375
+        },
+        "server": {
+          "rssMiB": 65.90234375,
+          "peakRssMiB": 66.734375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 6,
+      "surface": "store",
+      "status": "success",
+      "openMs": 54.6,
+      "closeMs": 68.7,
+      "totalMs": 123.3,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 299.8828125,
+          "peakRssMiB": 54.75390625,
+          "rootRssMiB": 54.75390625,
+          "rootPeakRssMiB": 54.75390625,
+          "treePeakRssMiB": 300.03125
+        },
+        "server": {
+          "rssMiB": 65.90234375,
+          "peakRssMiB": 66.734375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 7,
+      "surface": "store",
+      "status": "success",
+      "openMs": 61.7,
+      "closeMs": 69.7,
+      "totalMs": 131.4,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 303.078125,
+          "peakRssMiB": 54.77734375,
+          "rootRssMiB": 54.77734375,
+          "rootPeakRssMiB": 54.77734375,
+          "treePeakRssMiB": 303.2265625
+        },
+        "server": {
+          "rssMiB": 65.90234375,
+          "peakRssMiB": 66.734375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 8,
+      "surface": "store",
+      "status": "success",
+      "openMs": 45.4,
+      "closeMs": 73.7,
+      "totalMs": 119.1,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 305.890625,
+          "peakRssMiB": 54.8203125,
+          "rootRssMiB": 54.8203125,
+          "rootPeakRssMiB": 54.8203125,
+          "treePeakRssMiB": 306.0390625
+        },
+        "server": {
+          "rssMiB": 65.90234375,
+          "peakRssMiB": 66.734375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 9,
+      "surface": "store",
+      "status": "success",
+      "openMs": 51.5,
+      "closeMs": 67.8,
+      "totalMs": 119.3,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 307.51953125,
+          "peakRssMiB": 54.8515625,
+          "rootRssMiB": 54.8515625,
+          "rootPeakRssMiB": 54.8515625,
+          "treePeakRssMiB": 307.66796875
+        },
+        "server": {
+          "rssMiB": 65.90234375,
+          "peakRssMiB": 66.734375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 10,
+      "surface": "store",
+      "status": "success",
+      "openMs": 49.3,
+      "closeMs": 64.1,
+      "totalMs": 113.4,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 311.6484375,
+          "peakRssMiB": 55.0078125,
+          "rootRssMiB": 55.0078125,
+          "rootPeakRssMiB": 55.0078125,
+          "treePeakRssMiB": 312.01171875
+        },
+        "server": {
+          "rssMiB": 65.90234375,
+          "peakRssMiB": 66.734375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 11,
+      "surface": "store",
+      "status": "success",
+      "openMs": 52.8,
+      "closeMs": 68.1,
+      "totalMs": 120.9,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 313.453125,
+          "peakRssMiB": 55.0390625,
+          "rootRssMiB": 55.0390625,
+          "rootPeakRssMiB": 55.0390625,
+          "treePeakRssMiB": 313.734375
+        },
+        "server": {
+          "rssMiB": 65.90234375,
+          "peakRssMiB": 66.734375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 12,
+      "surface": "store",
+      "status": "success",
+      "openMs": 60.3,
+      "closeMs": 67.9,
+      "totalMs": 128.2,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 308.05859375,
+          "peakRssMiB": 55.05859375,
+          "rootRssMiB": 55.05859375,
+          "rootPeakRssMiB": 55.05859375,
+          "treePeakRssMiB": 313.75390625
+        },
+        "server": {
+          "rssMiB": 65.90234375,
+          "peakRssMiB": 66.734375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 13,
+      "surface": "store",
+      "status": "success",
+      "openMs": 51.8,
+      "closeMs": 70.6,
+      "totalMs": 122.4,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 309.59765625,
+          "peakRssMiB": 55.09375,
+          "rootRssMiB": 55.09375,
+          "rootPeakRssMiB": 55.09375,
+          "treePeakRssMiB": 313.7890625
+        },
+        "server": {
+          "rssMiB": 65.9296875,
+          "peakRssMiB": 66.734375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 14,
+      "surface": "store",
+      "status": "success",
+      "openMs": 51,
+      "closeMs": 67.7,
+      "totalMs": 118.7,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 310.03125,
+          "peakRssMiB": 55.1171875,
+          "rootRssMiB": 55.1171875,
+          "rootPeakRssMiB": 55.1171875,
+          "treePeakRssMiB": 313.8125
+        },
+        "server": {
+          "rssMiB": 65.9296875,
+          "peakRssMiB": 66.734375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 15,
+      "surface": "store",
+      "status": "success",
+      "openMs": 50.2,
+      "closeMs": 64.9,
+      "totalMs": 115.1,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 311.67578125,
+          "peakRssMiB": 55.14453125,
+          "rootRssMiB": 55.14453125,
+          "rootPeakRssMiB": 55.14453125,
+          "treePeakRssMiB": 315.1171875
+        },
+        "server": {
+          "rssMiB": 65.9296875,
+          "peakRssMiB": 66.734375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 16,
+      "surface": "store",
+      "status": "success",
+      "openMs": 53.5,
+      "closeMs": 66.9,
+      "totalMs": 120.4,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 313.8671875,
+          "peakRssMiB": 55.171875,
+          "rootRssMiB": 55.171875,
+          "rootPeakRssMiB": 55.171875,
+          "treePeakRssMiB": 317.30859375
+        },
+        "server": {
+          "rssMiB": 65.9296875,
+          "peakRssMiB": 66.734375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 17,
+      "surface": "store",
+      "status": "success",
+      "openMs": 62.4,
+      "closeMs": 67.4,
+      "totalMs": 129.8,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 315.29296875,
+          "peakRssMiB": 55.2109375,
+          "rootRssMiB": 55.2109375,
+          "rootPeakRssMiB": 55.2109375,
+          "treePeakRssMiB": 318.734375
+        },
+        "server": {
+          "rssMiB": 65.9296875,
+          "peakRssMiB": 66.734375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 18,
+      "surface": "store",
+      "status": "success",
+      "openMs": 48.8,
+      "closeMs": 68.2,
+      "totalMs": 117,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 316.8203125,
+          "peakRssMiB": 55.234375,
+          "rootRssMiB": 55.234375,
+          "rootPeakRssMiB": 55.234375,
+          "treePeakRssMiB": 320.25
+        },
+        "server": {
+          "rssMiB": 65.9296875,
+          "peakRssMiB": 66.734375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 19,
+      "surface": "store",
+      "status": "success",
+      "openMs": 49.3,
+      "closeMs": 66.5,
+      "totalMs": 115.8,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 317.90625,
+          "peakRssMiB": 55.265625,
+          "rootRssMiB": 55.265625,
+          "rootPeakRssMiB": 55.265625,
+          "treePeakRssMiB": 321.33203125
+        },
+        "server": {
+          "rssMiB": 65.9296875,
+          "peakRssMiB": 66.734375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 20,
+      "surface": "store",
+      "status": "success",
+      "openMs": 58.8,
+      "closeMs": 67.1,
+      "totalMs": 125.9,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 319.62890625,
+          "peakRssMiB": 55.28515625,
+          "rootRssMiB": 55.28515625,
+          "rootPeakRssMiB": 55.28515625,
+          "treePeakRssMiB": 323.0546875
+        },
+        "server": {
+          "rssMiB": 65.9296875,
+          "peakRssMiB": 66.734375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 1,
+      "surface": "files",
+      "status": "success",
+      "openMs": 256.2,
+      "closeMs": 70.8,
+      "totalMs": 327,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 290.62890625,
+          "peakRssMiB": 56.53125,
+          "rootRssMiB": 54.78515625,
+          "rootPeakRssMiB": 56.53125,
+          "treePeakRssMiB": 292.4921875
+        },
+        "server": {
+          "rssMiB": 65.7734375,
+          "peakRssMiB": 66.609375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 2,
+      "surface": "backup",
+      "status": "success",
+      "openMs": 97,
+      "closeMs": 67.6,
+      "totalMs": 164.6,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 298.2734375,
+          "peakRssMiB": 56.53125,
+          "rootRssMiB": 54.68359375,
+          "rootPeakRssMiB": 56.53125,
+          "treePeakRssMiB": 300.23828125
+        },
+        "server": {
+          "rssMiB": 65.7734375,
+          "peakRssMiB": 66.609375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 3,
+      "surface": "store",
+      "status": "success",
+      "openMs": 126.1,
+      "closeMs": 69.5,
+      "totalMs": 195.6,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 310.73046875,
+          "peakRssMiB": 56.53125,
+          "rootRssMiB": 54.80078125,
+          "rootPeakRssMiB": 56.53125,
+          "treePeakRssMiB": 312.609375
+        },
+        "server": {
+          "rssMiB": 65.9453125,
+          "peakRssMiB": 66.609375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 4,
+      "surface": "files",
+      "status": "success",
+      "openMs": 107.2,
+      "closeMs": 70.8,
+      "totalMs": 178,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 316.61328125,
+          "peakRssMiB": 56.53125,
+          "rootRssMiB": 55.21875,
+          "rootPeakRssMiB": 56.53125,
+          "treePeakRssMiB": 318.07421875
+        },
+        "server": {
+          "rssMiB": 65.9453125,
+          "peakRssMiB": 66.609375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 5,
+      "surface": "backup",
+      "status": "success",
+      "openMs": 92.1,
+      "closeMs": 72.2,
+      "totalMs": 164.3,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 321.87890625,
+          "peakRssMiB": 56.53125,
+          "rootRssMiB": 55.25,
+          "rootPeakRssMiB": 56.53125,
+          "treePeakRssMiB": 323.30859375
+        },
+        "server": {
+          "rssMiB": 65.9453125,
+          "peakRssMiB": 66.609375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 6,
+      "surface": "store",
+      "status": "success",
+      "openMs": 61.1,
+      "closeMs": 68.3,
+      "totalMs": 129.4,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 324.77734375,
+          "peakRssMiB": 56.53125,
+          "rootRssMiB": 55.2890625,
+          "rootPeakRssMiB": 56.53125,
+          "treePeakRssMiB": 326.28125
+        },
+        "server": {
+          "rssMiB": 65.9453125,
+          "peakRssMiB": 66.609375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 7,
+      "surface": "files",
+      "status": "success",
+      "openMs": 93.9,
+      "closeMs": 71.1,
+      "totalMs": 165,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 330.9453125,
+          "peakRssMiB": 56.53125,
+          "rootRssMiB": 55.3125,
+          "rootPeakRssMiB": 56.53125,
+          "treePeakRssMiB": 332.3125
+        },
+        "server": {
+          "rssMiB": 65.9453125,
+          "peakRssMiB": 66.609375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 8,
+      "surface": "backup",
+      "status": "success",
+      "openMs": 104.1,
+      "closeMs": 58.4,
+      "totalMs": 162.5,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 333.671875,
+          "peakRssMiB": 56.53125,
+          "rootRssMiB": 55.34375,
+          "rootPeakRssMiB": 56.53125,
+          "treePeakRssMiB": 335.0078125
+        },
+        "server": {
+          "rssMiB": 65.9453125,
+          "peakRssMiB": 66.609375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 9,
+      "surface": "store",
+      "status": "success",
+      "openMs": 46,
+      "closeMs": 66.5,
+      "totalMs": 112.5,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 335.59375,
+          "peakRssMiB": 56.53125,
+          "rootRssMiB": 55.375,
+          "rootPeakRssMiB": 56.53125,
+          "treePeakRssMiB": 336.8984375
+        },
+        "server": {
+          "rssMiB": 65.9453125,
+          "peakRssMiB": 66.609375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 10,
+      "surface": "files",
+      "status": "success",
+      "openMs": 103,
+      "closeMs": 71.3,
+      "totalMs": 174.3,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 339.10546875,
+          "peakRssMiB": 56.53125,
+          "rootRssMiB": 55.5078125,
+          "rootPeakRssMiB": 56.53125,
+          "treePeakRssMiB": 341.203125
+        },
+        "server": {
+          "rssMiB": 65.9453125,
+          "peakRssMiB": 66.609375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 11,
+      "surface": "backup",
+      "status": "success",
+      "openMs": 48.6,
+      "closeMs": 77.9,
+      "totalMs": 126.5,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 341.76171875,
+          "peakRssMiB": 56.53125,
+          "rootRssMiB": 55.52734375,
+          "rootPeakRssMiB": 56.53125,
+          "treePeakRssMiB": 343.0234375
+        },
+        "server": {
+          "rssMiB": 65.9453125,
+          "peakRssMiB": 66.609375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 12,
+      "surface": "store",
+      "status": "success",
+      "openMs": 52.5,
+      "closeMs": 66.4,
+      "totalMs": 118.9,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 341.97265625,
+          "peakRssMiB": 56.53125,
+          "rootRssMiB": 55.5703125,
+          "rootPeakRssMiB": 56.53125,
+          "treePeakRssMiB": 346.046875
+        },
+        "server": {
+          "rssMiB": 65.94921875,
+          "peakRssMiB": 66.609375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 13,
+      "surface": "files",
+      "status": "success",
+      "openMs": 95.6,
+      "closeMs": 70.1,
+      "totalMs": 165.7,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 342.69140625,
+          "peakRssMiB": 56.53125,
+          "rootRssMiB": 55.59765625,
+          "rootPeakRssMiB": 56.53125,
+          "treePeakRssMiB": 346.53515625
+        },
+        "server": {
+          "rssMiB": 65.94921875,
+          "peakRssMiB": 66.609375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 14,
+      "surface": "backup",
+      "status": "success",
+      "openMs": 108,
+      "closeMs": 71.6,
+      "totalMs": 179.6,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 345.3984375,
+          "peakRssMiB": 56.53125,
+          "rootRssMiB": 55.62109375,
+          "rootPeakRssMiB": 56.53125,
+          "treePeakRssMiB": 349.21875
+        },
+        "server": {
+          "rssMiB": 65.94921875,
+          "peakRssMiB": 66.609375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 15,
+      "surface": "store",
+      "status": "success",
+      "openMs": 55.7,
+      "closeMs": 69.2,
+      "totalMs": 124.9,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 347.7578125,
+          "peakRssMiB": 56.53125,
+          "rootRssMiB": 55.63671875,
+          "rootPeakRssMiB": 56.53125,
+          "treePeakRssMiB": 351.55859375
+        },
+        "server": {
+          "rssMiB": 65.94921875,
+          "peakRssMiB": 66.609375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 16,
+      "surface": "files",
+      "status": "success",
+      "openMs": 95.2,
+      "closeMs": 70.6,
+      "totalMs": 165.8,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 350.87109375,
+          "peakRssMiB": 56.53125,
+          "rootRssMiB": 55.671875,
+          "rootPeakRssMiB": 56.53125,
+          "treePeakRssMiB": 354.63671875
+        },
+        "server": {
+          "rssMiB": 65.94921875,
+          "peakRssMiB": 66.609375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 17,
+      "surface": "backup",
+      "status": "success",
+      "openMs": 101.9,
+      "closeMs": 71.7,
+      "totalMs": 173.6,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 353.6015625,
+          "peakRssMiB": 56.53125,
+          "rootRssMiB": 55.6953125,
+          "rootPeakRssMiB": 56.53125,
+          "treePeakRssMiB": 357.34375
+        },
+        "server": {
+          "rssMiB": 65.9609375,
+          "peakRssMiB": 66.609375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 18,
+      "surface": "store",
+      "status": "success",
+      "openMs": 49.3,
+      "closeMs": 64.1,
+      "totalMs": 113.4,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 356.6875,
+          "peakRssMiB": 56.53125,
+          "rootRssMiB": 55.7265625,
+          "rootPeakRssMiB": 56.53125,
+          "treePeakRssMiB": 360.3984375
+        },
+        "server": {
+          "rssMiB": 65.9609375,
+          "peakRssMiB": 66.609375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 19,
+      "surface": "files",
+      "status": "success",
+      "openMs": 42.5,
+      "closeMs": 72.9,
+      "totalMs": 115.4,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 354.0625,
+          "peakRssMiB": 56.53125,
+          "rootRssMiB": 55.74609375,
+          "rootPeakRssMiB": 56.53125,
+          "treePeakRssMiB": 360.3984375
+        },
+        "server": {
+          "rssMiB": 65.9609375,
+          "peakRssMiB": 66.609375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 20,
+      "surface": "backup",
+      "status": "success",
+      "openMs": 96.4,
+      "closeMs": 55.9,
+      "totalMs": 152.3,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 354.40625,
+          "peakRssMiB": 56.53125,
+          "rootRssMiB": 55.7734375,
+          "rootPeakRssMiB": 56.53125,
+          "treePeakRssMiB": 360.3984375
+        },
+        "server": {
+          "rssMiB": 65.9609375,
+          "peakRssMiB": 66.609375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    }
+  ],
+  "idle": [
+    {
+      "run": "baseline",
+      "sample": 1,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 280.859375,
+          "peakRssMiB": 55.34765625,
+          "rootRssMiB": 54.63671875,
+          "rootPeakRssMiB": 55.34765625,
+          "treePeakRssMiB": 323.17578125
+        },
+        "server": {
+          "rssMiB": 63.859375,
+          "peakRssMiB": 66.80859375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "baseline",
+      "sample": 2,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 280.86328125,
+          "peakRssMiB": 55.34765625,
+          "rootRssMiB": 54.63671875,
+          "rootPeakRssMiB": 55.34765625,
+          "treePeakRssMiB": 323.17578125
+        },
+        "server": {
+          "rssMiB": 63.859375,
+          "peakRssMiB": 66.80859375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "baseline",
+      "sample": 3,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 280.1328125,
+          "peakRssMiB": 55.34765625,
+          "rootRssMiB": 54.64453125,
+          "rootPeakRssMiB": 55.34765625,
+          "treePeakRssMiB": 323.17578125
+        },
+        "server": {
+          "rssMiB": 63.859375,
+          "peakRssMiB": 66.80859375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "baseline",
+      "sample": 4,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 280.125,
+          "peakRssMiB": 55.34765625,
+          "rootRssMiB": 54.63671875,
+          "rootPeakRssMiB": 55.34765625,
+          "treePeakRssMiB": 323.17578125
+        },
+        "server": {
+          "rssMiB": 63.859375,
+          "peakRssMiB": 66.80859375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "baseline",
+      "sample": 5,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 279.9296875,
+          "peakRssMiB": 55.34765625,
+          "rootRssMiB": 54.67578125,
+          "rootPeakRssMiB": 55.34765625,
+          "treePeakRssMiB": 323.17578125
+        },
+        "server": {
+          "rssMiB": 63.859375,
+          "peakRssMiB": 66.80859375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "baseline",
+      "sample": 6,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 280.07421875,
+          "peakRssMiB": 55.34765625,
+          "rootRssMiB": 54.63671875,
+          "rootPeakRssMiB": 55.34765625,
+          "treePeakRssMiB": 323.17578125
+        },
+        "server": {
+          "rssMiB": 63.859375,
+          "peakRssMiB": 66.80859375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "baseline",
+      "sample": 7,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 280.1328125,
+          "peakRssMiB": 55.34765625,
+          "rootRssMiB": 54.64453125,
+          "rootPeakRssMiB": 55.34765625,
+          "treePeakRssMiB": 323.17578125
+        },
+        "server": {
+          "rssMiB": 63.859375,
+          "peakRssMiB": 66.80859375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "baseline",
+      "sample": 8,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 280.25,
+          "peakRssMiB": 55.34765625,
+          "rootRssMiB": 54.63671875,
+          "rootPeakRssMiB": 55.34765625,
+          "treePeakRssMiB": 323.17578125
+        },
+        "server": {
+          "rssMiB": 63.859375,
+          "peakRssMiB": 66.80859375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "baseline",
+      "sample": 9,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 280.2578125,
+          "peakRssMiB": 55.34765625,
+          "rootRssMiB": 54.63671875,
+          "rootPeakRssMiB": 55.34765625,
+          "treePeakRssMiB": 323.17578125
+        },
+        "server": {
+          "rssMiB": 63.859375,
+          "peakRssMiB": 66.80859375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "baseline",
+      "sample": 10,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 280.28125,
+          "peakRssMiB": 55.34765625,
+          "rootRssMiB": 54.63671875,
+          "rootPeakRssMiB": 55.34765625,
+          "treePeakRssMiB": 323.17578125
+        },
+        "server": {
+          "rssMiB": 63.859375,
+          "peakRssMiB": 66.80859375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "baseline",
+      "sample": 11,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 280.1484375,
+          "peakRssMiB": 55.34765625,
+          "rootRssMiB": 54.765625,
+          "rootPeakRssMiB": 55.34765625,
+          "treePeakRssMiB": 323.17578125
+        },
+        "server": {
+          "rssMiB": 63.859375,
+          "peakRssMiB": 66.80859375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "baseline",
+      "sample": 12,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 279.98828125,
+          "peakRssMiB": 55.34765625,
+          "rootRssMiB": 54.65234375,
+          "rootPeakRssMiB": 55.34765625,
+          "treePeakRssMiB": 323.17578125
+        },
+        "server": {
+          "rssMiB": 63.859375,
+          "peakRssMiB": 66.80859375
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "sample": 1,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 298.328125,
+          "peakRssMiB": 56.53125,
+          "rootRssMiB": 54.6484375,
+          "rootPeakRssMiB": 56.53125,
+          "treePeakRssMiB": 360.3984375
+        },
+        "server": {
+          "rssMiB": 63.74609375,
+          "peakRssMiB": 67.01171875
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "sample": 2,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 298.39453125,
+          "peakRssMiB": 56.53125,
+          "rootRssMiB": 54.6484375,
+          "rootPeakRssMiB": 56.53125,
+          "treePeakRssMiB": 360.3984375
+        },
+        "server": {
+          "rssMiB": 63.74609375,
+          "peakRssMiB": 67.01171875
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "sample": 3,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 298.41015625,
+          "peakRssMiB": 56.53125,
+          "rootRssMiB": 54.65625,
+          "rootPeakRssMiB": 56.53125,
+          "treePeakRssMiB": 360.3984375
+        },
+        "server": {
+          "rssMiB": 63.74609375,
+          "peakRssMiB": 67.01171875
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "sample": 4,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 297.6015625,
+          "peakRssMiB": 56.53125,
+          "rootRssMiB": 54.6484375,
+          "rootPeakRssMiB": 56.53125,
+          "treePeakRssMiB": 360.3984375
+        },
+        "server": {
+          "rssMiB": 63.74609375,
+          "peakRssMiB": 67.01171875
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "sample": 5,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 297.0234375,
+          "peakRssMiB": 56.53125,
+          "rootRssMiB": 54.7109375,
+          "rootPeakRssMiB": 56.53125,
+          "treePeakRssMiB": 360.3984375
+        },
+        "server": {
+          "rssMiB": 63.74609375,
+          "peakRssMiB": 67.01171875
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "sample": 6,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 297.13671875,
+          "peakRssMiB": 56.53125,
+          "rootRssMiB": 54.66796875,
+          "rootPeakRssMiB": 56.53125,
+          "treePeakRssMiB": 360.3984375
+        },
+        "server": {
+          "rssMiB": 63.74609375,
+          "peakRssMiB": 67.01171875
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "sample": 7,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 297.15234375,
+          "peakRssMiB": 56.53125,
+          "rootRssMiB": 54.67578125,
+          "rootPeakRssMiB": 56.53125,
+          "treePeakRssMiB": 360.3984375
+        },
+        "server": {
+          "rssMiB": 63.74609375,
+          "peakRssMiB": 67.01171875
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "sample": 8,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 297.14453125,
+          "peakRssMiB": 56.53125,
+          "rootRssMiB": 54.66796875,
+          "rootPeakRssMiB": 56.53125,
+          "treePeakRssMiB": 360.3984375
+        },
+        "server": {
+          "rssMiB": 63.74609375,
+          "peakRssMiB": 67.01171875
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "sample": 9,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 297.20703125,
+          "peakRssMiB": 56.53125,
+          "rootRssMiB": 54.66796875,
+          "rootPeakRssMiB": 56.53125,
+          "treePeakRssMiB": 360.3984375
+        },
+        "server": {
+          "rssMiB": 63.74609375,
+          "peakRssMiB": 67.01171875
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "sample": 10,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 297.28125,
+          "peakRssMiB": 56.53125,
+          "rootRssMiB": 54.66796875,
+          "rootPeakRssMiB": 56.53125,
+          "treePeakRssMiB": 360.3984375
+        },
+        "server": {
+          "rssMiB": 63.74609375,
+          "peakRssMiB": 67.01171875
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "sample": 11,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 297.546875,
+          "peakRssMiB": 56.53125,
+          "rootRssMiB": 54.8046875,
+          "rootPeakRssMiB": 56.53125,
+          "treePeakRssMiB": 360.3984375
+        },
+        "server": {
+          "rssMiB": 63.74609375,
+          "peakRssMiB": 67.01171875
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "sample": 12,
+      "memory": {
+        "method": "windows-cim",
+        "browser": {
+          "processes": 4,
+          "rssMiB": 297.4921875,
+          "peakRssMiB": 56.53125,
+          "rootRssMiB": 54.67578125,
+          "rootPeakRssMiB": 56.53125,
+          "treePeakRssMiB": 360.3984375
+        },
+        "server": {
+          "rssMiB": 63.74609375,
+          "peakRssMiB": 67.01171875
+        },
+        "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+      }
+    }
+  ],
+  "peak": {
+    "baseline": {
+      "method": "windows-cim",
+      "browser": {
+        "processes": 4,
+        "rssMiB": 279.98828125,
+        "peakRssMiB": 55.34765625,
+        "rootRssMiB": 54.65234375,
+        "rootPeakRssMiB": 55.34765625,
+        "treePeakRssMiB": 323.17578125
+      },
+      "server": {
+        "rssMiB": 63.859375,
+        "peakRssMiB": 66.80859375
+      },
+      "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+    },
+    "window-cycle": {
+      "method": "windows-cim",
+      "browser": {
+        "processes": 4,
+        "rssMiB": 297.4921875,
+        "peakRssMiB": 56.53125,
+        "rootRssMiB": 54.67578125,
+        "rootPeakRssMiB": 56.53125,
+        "treePeakRssMiB": 360.3984375
+      },
+      "server": {
+        "rssMiB": 63.74609375,
+        "peakRssMiB": 67.01171875
+      },
+      "note": "Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound."
+    }
+  },
+  "requestCounts": {
+    "static": 32,
+    "fixture": 76,
+    "appAsset": 21
+  },
+  "unexpectedRequestCount": 0,
+  "unexpectedRequests": []
+}
