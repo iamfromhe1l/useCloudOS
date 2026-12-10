@@ -49,6 +49,18 @@ for (const theme of ['light', 'dark']) {
       }
     }
     await expect(region.getByText(/Synthetic demo only/)).toBeVisible()
+    await expect(region.getByRole('button', { name: 'How much free space?' })).toHaveAttribute(
+      'lang',
+      'en',
+    )
+    await expect(region.getByRole('button', { name: 'Когда последний бэкап?' })).toHaveAttribute(
+      'lang',
+      'ru',
+    )
+    await expect(region.getByRole('button', { name: 'Статус приложений' })).toHaveAttribute(
+      'lang',
+      'ru',
+    )
     await expect(status).toHaveText('Choose an example or enter a search.')
     await capture('initial')
     await input.fill('Сколько места на диске?')

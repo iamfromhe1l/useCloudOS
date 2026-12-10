@@ -4,7 +4,11 @@ import { PillButton, TextField, TonalSurface } from '@/shared/ui'
 
 import { findCards } from './cards'
 
-const examples = ['How much free space?', 'Когда последний бэкап?', 'Статус приложений']
+const examples = [
+  { text: 'How much free space?', lang: 'en' },
+  { text: 'Когда последний бэкап?', lang: 'ru' },
+  { text: 'Статус приложений', lang: 'ru' },
+]
 
 export function HouseholdHelperPreview() {
   const [input, setInput] = useState('')
@@ -59,14 +63,15 @@ export function HouseholdHelperPreview() {
         <div className="flex flex-wrap gap-2">
           {examples.map((example) => (
             <PillButton
-              key={example}
+              key={example.text}
+              lang={example.lang}
               type="button"
               onClick={() => {
-                setInput(example)
-                setSubmitted(example)
+                setInput(example.text)
+                setSubmitted(example.text)
               }}
             >
-              {example}
+              {example.text}
             </PillButton>
           ))}
         </div>
