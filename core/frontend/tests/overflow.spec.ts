@@ -20,6 +20,7 @@ async function mockLongSystemInfo(page: import('@playwright/test').Page) {
 test('very long system strings', async ({ page }) => {
   await mockLongSystemInfo(page)
   await page.goto('/')
+  await page.getByText('Technical details', { exact: true }).click()
   await expect(page.getByText(long, { exact: true }).first()).toBeVisible()
   await assertShellGeometry(page)
   await expect(page).toHaveScreenshot('home-long-values.png', { fullPage: true })
