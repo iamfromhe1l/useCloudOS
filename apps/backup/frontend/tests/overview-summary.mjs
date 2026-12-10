@@ -34,10 +34,22 @@ const runningAttempt = {
   status: 'running',
   time: '2026-12-07T09:00:00Z',
 }
+const runningCheck = {
+  kind: 'check',
+  status: 'running',
+  time: '2026-12-08T09:00:00Z',
+}
+const passedCheck = {
+  kind: 'check',
+  status: 'succeeded',
+  time: '2026-10-20T09:00:00Z',
+}
 
 // The synthetic state served by the route handler; each scenario reassigns it.
 let jobs = [failedAttempt, confirmed]
 let latestOperation = { kind: 'backup', status: 'failed', startedAt: failedAttempt.time }
+// When true the state endpoint answers 503, simulating an unavailable Backup.
+let unavailable = false
 
 async function runAxe(page) {
   const { violations } = await new AxeBuilder({ page })
@@ -87,6 +99,13 @@ try {
           })
         }
         if (url.pathname !== '/api/apps/backup/state') return route.abort()
+        if (unavailable) {
+          return route.fulfill({
+            status: 503,
+            contentType: 'application/json',
+            body: JSON.stringify({ error: 'service unavailable' }),
+          })
+        }
         return route.fulfill({
           json: {
             name: 'Family photos',
@@ -178,6 +197,87 @@ try {
           path: `${screenshots}/overview-first-backup-${layout}-${theme}.png`,
           animations: 'disabled',
         })
+
+      // 503 after a cached empty history: the whole summary is marked last known
+      // and the empty wording is qualified, then recovery restores it.
+      jobs = []
+      latestOperation = undefined
+      unavailable = false
+      await page.reload()
+      await expect(page.getByRole('heading', { name: 'Ready for the first backup' })).toBeVisible()
+      await expect(page.getByText('No backup yet', { exact: true })).toBeVisible()
+      unavailable = true
+      await expect(page.getByText('Backup is unavailable')).toBeVisible()
+      await expect(page.getByText('Last known', { exact: true })).toBeVisible()
+      await expect(page.getByText('Current availability is unconfirmed')).toBeVisible()
+      await expect(page.getByText('No backup yet (last known)')).toBeVisible()
+      await expect(page.getByText('No backup attempts yet (last known)')).toBeVisible()
+      await expect(page.getByText('Never checked (last known)')).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Ready for the first backup' })).toBeVisible()
+      await expect(backup).toBeDisabled()
+      await runAxe(page)
+      if (screenshots)
+        await page.screenshot({
+          path: `${screenshots}/overview-unavailable-empty-${layout}-${theme}.png`,
+          animations: 'disabled',
+        })
+      unavailable = false
+      await expect(page.getByText('No backup yet', { exact: true })).toBeVisible()
+      await expect(page.getByText('No backup attempts yet', { exact: true })).toBeVisible()
+      await expect(page.getByText('Last known', { exact: true })).toHaveCount(0)
+      await expect(page.getByText('Backup is unavailable')).toHaveCount(0)
+      await expect(backup).toBeEnabled()
+
+      // 503 after cached running values: a saved running backup and check are
+      // last-reported, never current, while the read fails; recovery restores.
+      jobs = [runningAttempt, runningCheck, confirmed]
+      latestOperation = { kind: 'backup', status: 'running', startedAt: runningAttempt.time }
+      unavailable = false
+      await page.reload()
+      await expect(page.getByText('In progress')).toBeVisible()
+      unavailable = true
+      await expect(page.getByText('Last reported: running').first()).toBeVisible()
+      await expect(page.getByText('In progress')).toHaveCount(0)
+      await expect(page.getByText('Last known backup attempt')).toBeVisible()
+      await expect(page.getByText('Last known', { exact: true })).toBeVisible()
+      await expect(backup).toBeDisabled()
+      await runAxe(page)
+      if (screenshots)
+        await page.screenshot({
+          path: `${screenshots}/overview-unavailable-running-${layout}-${theme}.png`,
+          animations: 'disabled',
+        })
+      unavailable = false
+      await expect(page.getByText('In progress')).toBeVisible()
+      await expect(page.getByText('Last known', { exact: true })).toHaveCount(0)
+      // Recovery confirms the running operation, so the primary action stays blocked.
+      await expect(backup).toBeDisabled()
+
+      // 503 after cached terminal values: the confirmed date, failed attempt and
+      // integrity outcome stay visible but are qualified as last known.
+      jobs = [failedAttempt, confirmed, passedCheck]
+      latestOperation = { kind: 'backup', status: 'failed', startedAt: failedAttempt.time }
+      unavailable = false
+      await page.reload()
+      await expect(page.getByText('Passed')).toBeVisible()
+      unavailable = true
+      await expect(page.getByText('Passed (last known)')).toBeVisible()
+      await expect(page.getByText('Last known backup attempt')).toBeVisible()
+      await expect(page.getByText('Failed', { exact: true })).toBeVisible()
+      await expect(page.getByText('Last known', { exact: true })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Restore point available' })).toBeVisible()
+      await expect(backup).toBeDisabled()
+      await runAxe(page)
+      if (screenshots)
+        await page.screenshot({
+          path: `${screenshots}/overview-unavailable-terminal-${layout}-${theme}.png`,
+          animations: 'disabled',
+        })
+      unavailable = false
+      await expect(page.getByText('Passed')).toBeVisible()
+      await expect(page.getByText('(last known)')).toHaveCount(0)
+      await expect(page.getByText('Last backup attempt')).toBeVisible()
+      await expect(backup).toBeEnabled()
 
       console.log(layout, theme, 'PASS')
       await page.context().close()

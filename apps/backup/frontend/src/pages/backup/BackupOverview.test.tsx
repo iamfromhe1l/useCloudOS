@@ -149,6 +149,65 @@ describe('Backup overview', () => {
     expect(markup).not.toContain('>Last backup attempt<')
   })
 
+  it('marks a cached empty history as last known instead of confirmed empty', () => {
+    const markup = render({ stateUnavailable: true })
+    expect(markup).toContain('Ready for the first backup')
+    expect(markup).toContain('No backup yet (last known)')
+    expect(markup).toContain('No backup attempts yet (last known)')
+    expect(markup).toContain('Never checked (last known)')
+    expect(markup).toContain('Last known')
+    expect(markup).toContain('Current availability is unconfirmed')
+  })
+
+  it('keeps the confirmed empty wording when the read succeeds', () => {
+    const markup = render({})
+    expect(markup).toContain('No backup yet')
+    expect(markup).not.toContain('(last known)')
+    expect(markup).not.toContain('Last known')
+  })
+
+  it('marks a cached success headline as last known when the read fails', () => {
+    const markup = render({
+      last: succeeded('2026-11-01T09:00:00Z', 'old'),
+      stateUnavailable: true,
+    })
+    expect(markup).toContain('Restore point available')
+    expect(markup).toContain('Last known')
+    expect(markup).toContain('Current availability is unconfirmed')
+  })
+
+  it('qualifies a cached integrity outcome as last known', () => {
+    const check = { kind: 'check', status: 'succeeded', time: '2026-10-20T09:00:00Z' }
+    expect(render({ check, stateUnavailable: true })).toContain('Passed (last known)')
+    expect(render({ check })).toContain('Passed')
+    expect(render({ check })).not.toContain('(last known)')
+  })
+
+  it('does not treat a cached running check as current when the summary is unknown', () => {
+    const markup = render({
+      check: { kind: 'check', status: 'running', time: '2026-12-08T09:00:00Z' },
+      latestOperation: { kind: 'check', status: 'unknown' },
+    })
+    expect(markup).toContain('Last reported: running')
+    expect(markup).not.toContain('In progress')
+  })
+
+  it('shows a running check as in progress while the summary confirms it', () => {
+    const markup = render({
+      check: { kind: 'check', status: 'running', time: '2026-12-08T09:00:00Z' },
+      latestOperation: { kind: 'check', status: 'running' },
+    })
+    expect(markup).toContain('In progress')
+  })
+
+  it('reports a saved running attempt as last reported when the summary is absent', () => {
+    const markup = render({
+      lastAttempt: { kind: 'backup', status: 'running', time: '2026-12-05T09:00:00Z' },
+    })
+    expect(markup).toContain('Last reported: running')
+    expect(markup).not.toContain('In progress')
+  })
+
   it('distinguishes an unavailable confirmed timestamp from no backup', () => {
     const markup = render({ last: succeeded('not-a-date', 'snap-1') })
     expect(markup).toContain('Restore point available')

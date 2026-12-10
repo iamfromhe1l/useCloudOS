@@ -41,6 +41,20 @@ const attemptTones: Partial<
   skipped: 'neutral',
 }
 
+// A read failure must not present a stale last-known state as current, so the
+// integrity outcome is qualified and a saved running check is only "In progress"
+// while the authoritative summary still confirms it.
+function integrityOutcome(
+  check: Job | undefined,
+  stateUnavailable: boolean,
+  runningConfirmed: boolean,
+): string {
+  if (!check) return stateUnavailable ? 'Never checked (last known)' : 'Never checked'
+  if (check.status === 'running') return runningConfirmed ? 'In progress' : 'Last reported: running'
+  const label = repositoryCheckOutcome(check)
+  return stateUnavailable ? `${label} (last known)` : label
+}
+
 export function BackupOverview({
   state,
   last,
@@ -72,6 +86,11 @@ export function BackupOverview({
     !stateUnavailable &&
     state.latestOperation?.kind === 'backup' &&
     state.latestOperation?.status === 'running'
+  const checkRunningConfirmed =
+    !stateUnavailable &&
+    state.latestOperation?.kind === 'check' &&
+    state.latestOperation?.status === 'running'
+  const integrityValue = integrityOutcome(check, stateUnavailable, checkRunningConfirmed)
 
   let attemptChip: {
     tone: 'success' | 'error' | 'warning' | 'info' | 'neutral'
@@ -93,14 +112,22 @@ export function BackupOverview({
   return (
     <section className={surface + ' grid gap-4'} aria-labelledby="backup-overview-title">
       <div className="grid gap-1">
-        <h2 id="backup-overview-title" className="text-xl font-medium">
-          {last ? 'Restore point available' : 'Ready for the first backup'}
-        </h2>
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 id="backup-overview-title" className="text-xl font-medium">
+            {last ? 'Restore point available' : 'Ready for the first backup'}
+          </h2>
+          {stateUnavailable && <StatusChip tone="warning">Last known</StatusChip>}
+        </div>
         <p className="text-body-small text-on-surface-variant">
           {last
             ? 'Your files have a confirmed backup. Here is what was saved and where.'
             : 'Back up your files once to create your first restore point.'}
         </p>
+        {stateUnavailable && (
+          <p className="text-body-small text-on-surface-variant">
+            Current availability is unconfirmed. This overview shows the last known state.
+          </p>
+        )}
       </div>
 
       <TonalSurface className="grid gap-1">
@@ -117,7 +144,9 @@ export function BackupOverview({
         ) : last ? (
           <p className="text-title-large font-medium">Timestamp unavailable</p>
         ) : (
-          <p className="text-title-large font-medium">No backup yet</p>
+          <p className="text-title-large font-medium">
+            {stateUnavailable ? 'No backup yet (last known)' : 'No backup yet'}
+          </p>
         )}
       </TonalSurface>
 
@@ -135,7 +164,9 @@ export function BackupOverview({
             )}
           </>
         ) : (
-          <span className="text-on-surface-variant">No backup attempts yet</span>
+          <span className="text-on-surface-variant">
+            {stateUnavailable ? 'No backup attempts yet (last known)' : 'No backup attempts yet'}
+          </span>
         )}
       </div>
 
@@ -145,7 +176,7 @@ export function BackupOverview({
           label={last ? 'Backed up to' : 'Destination'}
           value={state.destination === 'media' ? 'Configured backup drive' : 'App storage'}
         />
-        <InfoRow label="Repository integrity" value={repositoryCheckOutcome(check)} />
+        <InfoRow label="Repository integrity" value={integrityValue} />
       </dl>
 
       <div>
