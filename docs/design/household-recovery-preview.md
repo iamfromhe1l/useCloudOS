@@ -48,8 +48,9 @@ tokens. The compact layout stacks both choices and scrolls vertically.
 
 The [opt-in browser test](../../core/frontend/acceptance/household-recovery.preview.ts)
 loads the built Storybook locally, asserts the default copy, switches to
-replacement via keyboard, verifies the warning and selected state, returns
-to the copy, and checks axe and horizontal overflow for both examples. It
+replacement via Tab and Enter, verifies the warning and selected state, returns
+to the copy using Shift+Tab and Space, and checks axe and horizontal overflow
+for both examples. Focus and selected state are asserted in both directions. It
 aborts and records non-local, non-GET and API requests. This does not exercise
 any actual Backup or Files operation.
 
@@ -65,3 +66,6 @@ unexpected requests. These full-page PNGs are evidence, not visual baselines.
 | 390 × 844 | Dark | [PNG](evidence/household-recovery-preview/compact-dark-copy.png) | [PNG](evidence/household-recovery-preview/compact-dark-replacement.png) |
 | 1440 × 900 | Light | [PNG](evidence/household-recovery-preview/desktop-light-copy.png) | [PNG](evidence/household-recovery-preview/desktop-light-replacement.png) |
 | 1440 × 900 | Dark | [PNG](evidence/household-recovery-preview/desktop-dark-copy.png) | [PNG](evidence/household-recovery-preview/desktop-dark-replacement.png) |
+
+Review follow-up: all four keyboard-enhanced runs passed; all eight original
+PNGs matched the new captures pixel for pixel.
