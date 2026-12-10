@@ -1,6 +1,6 @@
 import { usePermission } from '@usecloud/app-sdk/react'
 import { ErrorState, PillButton, Skeleton } from '@usecloud/ui'
-import { useReducer, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { formatBytes, useEntries, useStorageRoot } from '@/entities/file-entry'
 import { CreateFolder } from '@/features/create-folder'
@@ -10,15 +10,13 @@ import { FileList } from './FileList'
 import { FileSearch } from './FileSearch'
 import { FileSelectionBar } from './FileSelectionBar'
 import { FileViewMenu } from './FileViewMenu'
-import { initialFolderHistory, reduceFolderHistory } from './folder-history'
 import { FolderEmptyState, type StorageState } from './FolderEmptyState'
 import { FolderNavigation } from './FolderNavigation'
+import { useFolderNavigation } from './use-folder-navigation'
 
 export function FileBrowser({ portal }: { portal: HTMLElement }) {
-  const [history, dispatch] = useReducer(reduceFolderHistory, initialFolderHistory)
-  const path = history.paths[history.index] ?? ''
-  const canGoBack = history.index > 0
-  const canGoForward = history.index < history.paths.length - 1
+  const { path, canGoBack, canGoForward, navigate, navigateFromEntry, stepHistory, locationRef } =
+    useFolderNavigation(resetFolderView)
   const [sort, setSort] = useState('name')
   const [layout, setLayout] = useState<'list' | 'grid'>('list')
   const [hidden, setHidden] = useState(false)
@@ -28,6 +26,7 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
   const [selection, setSelection] = useState<Set<string> | null>(null)
   const dropTarget = useRef<HTMLDivElement>(null)
   const selectionToggle = useRef<HTMLButtonElement>(null)
+  const searchInput = useRef<HTMLInputElement>(null)
   const root = useStorageRoot()
   const entries = useEntries(path, sort, hidden, offset, search)
   const canRead = usePermission('storage.shared.read')
@@ -46,16 +45,6 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
     setSearch('')
     setSelection(null)
   }
-  function navigate(value: string) {
-    if (value === path) return
-    dispatch({ type: 'visit', path: value })
-    resetFolderView()
-  }
-  function stepHistory(type: 'back' | 'forward') {
-    if (type === 'back' ? !canGoBack : !canGoForward) return
-    dispatch({ type })
-    resetFolderView()
-  }
   function submitSearch(query: string) {
     if (query === search && offset === 0) {
       void entries.refetch()
@@ -63,6 +52,11 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
     setSearch(query)
     setOffset(0)
     setSelection(null)
+  }
+  function clearSearch() {
+    setDraft('')
+    submitSearch('')
+    searchInput.current?.focus()
   }
   if (!canRead)
     return (
@@ -97,6 +91,7 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
             canGoForward={canGoForward}
             back={() => stepHistory('back')}
             forward={() => stepHistory('forward')}
+            locationRef={locationRef}
           />
         </div>
         <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
@@ -105,6 +100,8 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
             activeQuery={search}
             onDraftChange={setDraft}
             onSearch={submitSearch}
+            onClear={clearSearch}
+            inputRef={searchInput}
           />
           <CreateFolder path={path} disabled={!writable} portal={portal} />
           <UploadFile
@@ -191,6 +188,7 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
               search={search}
               storageState={storageState}
               onRetry={() => void root.refetch()}
+              onClearSearch={clearSearch}
             />
           </div>
         )}
@@ -203,7 +201,7 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
                 : undefined
             }
             entries={visible}
-            navigate={navigate}
+            navigate={navigateFromEntry}
             writable={writable && !entries.isPlaceholderData}
             portal={portal}
             sort={sort}

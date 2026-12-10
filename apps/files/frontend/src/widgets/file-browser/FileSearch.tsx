@@ -1,24 +1,22 @@
 import { Icon, PillButton } from '@usecloud/ui'
-import { useRef } from 'react'
+import type { RefObject } from 'react'
 
 export function FileSearch({
   draft,
   activeQuery,
   onDraftChange,
   onSearch,
+  onClear,
+  inputRef,
 }: {
   draft: string
   activeQuery: string
   onDraftChange(value: string): void
   onSearch(query: string): void
+  onClear(): void
+  inputRef: RefObject<HTMLInputElement | null>
 }) {
-  const inputRef = useRef<HTMLInputElement>(null)
   const canClear = draft.length > 0 || activeQuery.length > 0
-  function clear() {
-    onDraftChange('')
-    onSearch('')
-    inputRef.current?.focus()
-  }
   return (
     <form
       aria-label="Search this folder"
@@ -52,7 +50,7 @@ export function FileSearch({
           tone="quiet"
           aria-label="Clear search"
           className="shrink-0"
-          onClick={clear}
+          onClick={onClear}
         >
           Clear
         </PillButton>

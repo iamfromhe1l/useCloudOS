@@ -1,4 +1,4 @@
-import { EmptyState, RetryAction } from '@usecloud/ui'
+import { EmptyState, PillButton, RetryAction } from '@usecloud/ui'
 
 export type StorageState = 'writable' | 'read-only' | 'unknown'
 
@@ -7,11 +7,13 @@ export function FolderEmptyState({
   search,
   storageState,
   onRetry,
+  onClearSearch,
 }: {
   offset: number
   search: string
   storageState: StorageState
   onRetry: () => void
+  onClearSearch: () => void
 }) {
   if (offset > 0)
     return (
@@ -24,7 +26,15 @@ export function FolderEmptyState({
     return (
       <EmptyState
         title="No matching items"
-        message="Try another name or clear the search. Subfolders are not searched."
+        message="No names match in this folder. Subfolders are not searched."
+        action={
+          <>
+            <p className="mb-3 text-body-small [overflow-wrap:anywhere] text-on-surface-variant">
+              Searched for “{search}”
+            </p>
+            <PillButton onClick={onClearSearch}>Show all items</PillButton>
+          </>
+        }
       />
     )
   if (storageState === 'unknown')
