@@ -1,10 +1,18 @@
 import { readFile } from 'node:fs/promises'
 
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test } from '@playwright/test'
+import { expect, type Locator, type Page, test } from '@playwright/test'
 import { parse } from 'yaml'
 
 import { assertShellGeometry, preparePage } from './helpers'
+
+async function tabTo(page: Page, target: Locator) {
+  for (let attempt = 0; attempt < 50; attempt++) {
+    await page.keyboard.press('Tab')
+    if (await target.evaluate((element) => element === document.activeElement)) return
+  }
+  throw new Error('Target was not reached with 50 Tab presses')
+}
 
 for (const mode of ['functional', 'visual']) {
   test.describe(mode, () => {
@@ -112,7 +120,7 @@ for (const mode of ['functional', 'visual']) {
             },
           }),
         )
-        await store.focus()
+        await tabTo(page, store)
         await page.keyboard.press('Enter')
         await expect(page).toHaveURL(/\/store$/)
         await expect(page.getByRole('heading', { name: 'Choose your first app' })).toBeVisible()
@@ -131,12 +139,14 @@ for (const mode of ['functional', 'visual']) {
         const storeDock = await page.locator('[data-dock]').boundingBox()
         expect(installBox!.y + installBox!.height).toBeLessThan(storeDock!.y)
         const details = page.locator('[data-catalog-details]').first()
-        await details.focus()
+        await tabTo(page, details)
         await page.keyboard.press('Enter')
         await expect(
           page.getByText('Review and grant requested access before installing.'),
         ).toBeVisible()
-        await page.getByRole('button', { name: 'All applications', exact: true }).click()
+        const back = page.getByRole('button', { name: 'All applications', exact: true })
+        await tabTo(page, back)
+        await page.keyboard.press('Enter')
         await expect(details).toBeFocused()
       })
       test(`Home unavailable ${theme}`, async ({ page }) => {
