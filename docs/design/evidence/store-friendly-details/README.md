@@ -7,10 +7,15 @@ operation was executed for these captures. The declared author and publisher
 names are intentionally distinct. These are documentation examples, not
 replacement visual-regression baselines.
 
-Browser: Chromium 156 on Debian Linux, using the existing Playwright projects
-and an uncommitted local executable override. CI retains the pinned browser and
-unchanged test gates. Each row captures the opening overview, publisher/trust
-section and the requested-access section after scrolling in the application.
+Browser: Chromium 156 (HeadlessChrome/156.0.8078.4) on Windows NT 10.0, captured
+2026-12-10 with the repository's Playwright toolchain (Playwright 1.64.1, pinned
+chromium-1248) and no local executable override. This recapture supersedes the
+earlier set, which mixed Debian Linux desktop captures with Windows compact
+captures. The desktop rows were re-taken after the semantic reading-order fix and
+preserve the established desktop layout and spacing; the recapture reflects the
+Windows rendering environment. CI retains the pinned browser and unchanged test
+gates. Each row captures the opening overview, publisher/trust section and the
+requested-access section after scrolling in the application.
 
 | State     | Viewport | Theme | Overview                                    | Trust                                    | Access                                    |
 | --------- | -------- | ----- | ------------------------------------------- | ---------------------------------------- | ----------------------------------------- |
