@@ -3,6 +3,8 @@ import { readdir, readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { parse } from 'yaml'
 
+import { observeRestore } from './household-restore-observation'
+
 const note = 'Household walkthrough synthetic note.'
 const time = '2026-10-14T12:00:00Z'
 const GiB = 1024 ** 3
@@ -154,6 +156,8 @@ for (const theme of ['light', 'dark']) {
         trials: [],
       },
     }
+    const downloads: string[] = []
+    page.on('download', (download) => downloads.push(download.suggestedFilename()))
     await page.clock.setFixedTime(new Date('2026-10-14T20:43:00Z'))
     await page.addInitScript((mode) => {
       localStorage.setItem('usecloudos-theme-mode', mode)
@@ -240,5 +244,8 @@ for (const theme of ['light', 'dark']) {
     await expect(entry.locator('time')).toHaveAttribute('datetime', time)
     await expect(page.getByText(/does not by itself confirm a tested restore/)).toBeVisible()
     await capture('05-activity')
+    await observeRestore(page, capture, time)
+    expect(unexpected).toEqual([])
+    expect(downloads).toEqual([])
   })
 }

@@ -125,3 +125,13 @@ jobs:
           npm run visual:test -w @usecloud/core-frontend --
           --config playwright.household-helper.config.ts
           --project=compact --project=desktop --workers=2
+
+      - name: Build Files and Backup for household walkthrough
+        run: |
+          npm run build -w @usecloud/files
+          npm run build -w @usecloud/backup
+      - name: Complete household walkthrough (synthetic GET fixtures)
+        run: >-
+          npm run visual:test -w @usecloud/core-frontend --
+          --config playwright.household-walkthrough.config.ts
+          --project=compact --project=desktop --workers=2
