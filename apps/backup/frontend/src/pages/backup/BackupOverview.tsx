@@ -92,6 +92,21 @@ export function BackupOverview({
     state.latestOperation?.status === 'running'
   const integrityValue = integrityOutcome(check, stateUnavailable, checkRunningConfirmed)
 
+  // A confirmed copy is not a tested restore. Only a trial restore that passed
+  // for the latest snapshot counts as verified; every other outcome stays
+  // "not verified yet" so an unknown or failed trial is never shown as success.
+  const latestSnapshotTrial = last?.snapshot
+    ? state.trials?.find((trial) => trial.snapshot === last.snapshot)
+    : undefined
+  const restoreVerified = latestSnapshotTrial?.status === 'succeeded'
+  const trialAt = parseBackupTime(latestSnapshotTrial?.time)
+  const restoreChip = restoreVerified
+    ? { tone: 'success' as const, label: stateUnavailable ? 'Verified (last known)' : 'Verified' }
+    : {
+        tone: 'neutral' as const,
+        label: stateUnavailable ? 'Not verified yet (last known)' : 'Not verified yet',
+      }
+
   let attemptChip: {
     tone: 'success' | 'error' | 'warning' | 'info' | 'neutral'
     label: string
@@ -120,7 +135,7 @@ export function BackupOverview({
         </div>
         <p className="text-body-small text-on-surface-variant">
           {last
-            ? 'Your files have a confirmed backup. Here is what was saved and where.'
+            ? 'Your files have a confirmed backup. A completed backup does not by itself confirm a tested restore.'
             : 'Back up your files once to create your first restore point.'}
         </p>
         {stateUnavailable && (
@@ -130,25 +145,48 @@ export function BackupOverview({
         )}
       </div>
 
-      <TonalSurface className="grid gap-1">
-        <p className="text-label-medium font-medium text-on-surface-variant">
-          Last confirmed backup
-        </p>
-        {confirmedAt ? (
-          <time
-            dateTime={confirmedAt.toISOString()}
-            className="text-title-large font-medium [overflow-wrap:anywhere]"
-          >
-            {confirmedAt.toLocaleString()}
-          </time>
-        ) : last ? (
-          <p className="text-title-large font-medium">Timestamp unavailable</p>
-        ) : (
-          <p className="text-title-large font-medium">
-            {stateUnavailable ? 'No backup yet (last known)' : 'No backup yet'}
+      <div className={'grid gap-3' + (last ? ' medium:grid-cols-2' : '')}>
+        <TonalSurface className="grid gap-1">
+          <p className="text-label-medium font-medium text-on-surface-variant">
+            Last confirmed backup
           </p>
+          {confirmedAt ? (
+            <time
+              dateTime={confirmedAt.toISOString()}
+              className="text-title-large font-medium [overflow-wrap:anywhere]"
+            >
+              {confirmedAt.toLocaleString()}
+            </time>
+          ) : last ? (
+            <p className="text-title-large font-medium">Timestamp unavailable</p>
+          ) : (
+            <p className="text-title-large font-medium">
+              {stateUnavailable ? 'No backup yet (last known)' : 'No backup yet'}
+            </p>
+          )}
+        </TonalSurface>
+        {last && (
+          <TonalSurface className="grid gap-2">
+            <p className="text-label-medium font-medium text-on-surface-variant">Tested restore</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusChip tone={restoreChip.tone}>{restoreChip.label}</StatusChip>
+              {restoreVerified && trialAt && (
+                <time
+                  dateTime={trialAt.toISOString()}
+                  className="text-body-small text-on-surface-variant"
+                >
+                  {trialAt.toLocaleString()}
+                </time>
+              )}
+            </div>
+            {!restoreVerified && (
+              <p className="text-body-small text-on-surface-variant">
+                Run a trial restore in the Restore section to verify this backup can be restored.
+              </p>
+            )}
+          </TonalSurface>
         )}
-      </TonalSurface>
+      </div>
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-outline-variant px-3 py-2 text-body-small">
         <span className="font-medium">
@@ -179,10 +217,13 @@ export function BackupOverview({
         <InfoRow label="Repository integrity" value={integrityValue} />
       </dl>
 
-      <div>
-        <Button tone="primary" className="rounded-xl" disabled={blocked} onClick={onBackup}>
+      <div className="grid gap-1">
+        <Button tone="primary" className="w-fit rounded-xl" disabled={blocked} onClick={onBackup}>
           Back up now
         </Button>
+        <p className="text-body-small text-on-surface-variant">
+          Starts a new backup of this plan. Running backups requires administrator access.
+        </p>
       </div>
     </section>
   )
