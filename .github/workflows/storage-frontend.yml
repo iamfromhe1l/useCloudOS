@@ -14,6 +14,10 @@ on:
     paths:
       - '.github/workflows/storage-frontend.yml'
       - 'core/frontend/**'
+      - 'apps/files/frontend/**'
+      - 'apps/files/manifest/manifest.yaml'
+      - 'apps/backup/frontend/**'
+      - 'apps/backup/manifest/manifest.yaml'
       - 'packages/**'
       - '.npmrc'
       - 'package.json'
