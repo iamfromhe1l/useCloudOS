@@ -4,8 +4,11 @@ Design System 2.0: Compact Home puts application launchers before the widget
 stack so opening an app does not require scrolling past system data. Files uses
 mobile name/size rows and a full-width filter above its action row; expanded
 toolbar aligns path, filter and actions horizontally. Store stacks discovery,
-featured and catalog surfaces; detail is a focused view with Back. Settings keeps
-its responsive rail; Medium retains readable labels in a 10rem navigation rail.
+featured and catalog surfaces; detail is a focused view with Back, and the
+requested-access explanation precedes the application card and its action in the
+DOM so assistive reading order matches the compact visual order, while roomy
+layouts restore the card-first presentation. Settings keeps its responsive rail; Medium retains readable
+labels in a 10rem navigation rail.
 
 | Mode     | Width       | Transformation                                                              |
 | -------- | ----------- | --------------------------------------------------------------------------- |

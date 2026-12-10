@@ -85,6 +85,46 @@ export function registerStoreFriendlyDetailTests() {
             exact: true,
           }),
         ).toBeVisible()
+        const accessHeading = page.getByRole('heading', { name: 'Requested access' })
+        const primaryAction = card.getByRole(scenario.action === 'Open' ? 'link' : 'button', {
+          name: scenario.action,
+          exact: true,
+        })
+        const accessBox = await accessHeading.boundingBox()
+        const actionBox = await primaryAction.boundingBox()
+        expect(accessBox).not.toBeNull()
+        expect(actionBox).not.toBeNull()
+        if (info.project.name === 'compact') {
+          expect(accessBox!.y).toBeLessThan(actionBox!.y)
+        } else {
+          expect(actionBox!.y).toBeLessThan(accessBox!.y)
+        }
+        // Semantic reading order: the requested-access explanation precedes the
+        // primary action in the DOM for every viewport, so assistive technology
+        // meets the explanation before the action (WCAG 1.3.2). Coordinates above
+        // only prove visual order; this proves document order.
+        const accessHandle = await accessHeading.elementHandle()
+        const actionHandle = await primaryAction.elementHandle()
+        expect(accessHandle).not.toBeNull()
+        expect(actionHandle).not.toBeNull()
+        const accessPrecedesAction = await page.evaluate(
+          ([access, action]) =>
+            Boolean(access.compareDocumentPosition(action) & Node.DOCUMENT_POSITION_FOLLOWING),
+          [accessHandle!, actionHandle!],
+        )
+        expect(accessPrecedesAction).toBe(true)
+        // Keyboard: the access explanation is non-interactive, so the primary
+        // action is the first focusable control after Back. Keyboard users reach
+        // it directly without the reorder trapping or skipping focus.
+        await page.getByRole('button', { name: 'All applications' }).focus()
+        await page.keyboard.press('Tab')
+        await expect(primaryAction).toBeFocused()
+        // Reset focus so the evidence captures below show the resting layout,
+        // not a keyboard focus ring on the primary action.
+        await page.evaluate(() => {
+          const active = document.activeElement
+          if (active instanceof HTMLElement) active.blur()
+        })
         const prefix = scenario.state + '-' + info.project.name + '-' + theme
         await assertShellGeometry(page)
         await capture(page, prefix + '-overview')
