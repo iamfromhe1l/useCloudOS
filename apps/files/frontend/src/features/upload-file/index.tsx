@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useAppContext } from '@usecloud/app-sdk/react'
-import { ErrorState, Icon, PillButton, Progress } from '@usecloud/ui'
+import { ErrorState, Icon, PillButton } from '@usecloud/ui'
 import { Dialog } from '@usecloud/ui/overlays'
 import { type RefObject, useEffect, useRef, useState } from 'react'
 
@@ -10,7 +10,7 @@ import { UploadRequestError } from '@/shared/api/upload-request-error'
 
 import { FileDropOverlay } from './FileDropOverlay'
 import { MAX_UPLOAD_SELECTION, planUploads } from './upload-plan'
-import { UploadOutcome } from './UploadOutcome'
+import { UploadDetails } from './UploadDetails'
 import { useFileDrop } from './use-file-drop'
 
 type Report = {
@@ -203,32 +203,15 @@ export function UploadFile({
               trigger.current?.focus()
             }}
           >
-            <Dialog.Title className="text-title-large">Upload files</Dialog.Title>
-            <Dialog.Description className="text-body-medium text-on-surface-variant">
-              Files upload one at a time. Existing files are not replaced.
-            </Dialog.Description>
-            <p className="text-body-medium wrap-anywhere">
-              Destination: Shared storage{path ? ' / ' + path : ''}
-            </p>
-            <p role="status" className="text-body-small">
-              {uploadedCount} of {reports.length} uploaded
-            </p>
-            <ul
-              aria-label="Upload results"
-              className="min-h-0 divide-y divide-outline-variant overflow-auto"
-            >
-              {reports.map(({ name, detail }, index) => (
-                <li key={index} className="space-y-1 py-2 text-body-small wrap-anywhere">
-                  <p>{name}</p>
-                  <p className="text-on-surface-variant">{detail}</p>
-                  {progress?.index === index && (
-                    <Progress label={'Uploading ' + name} value={progress.percent} />
-                  )}
-                </li>
-              ))}
-            </ul>
-            {!running && <UploadOutcome complete={uploadedCount === reports.length} />}
-            <div className="flex justify-end">
+            <Dialog.Title className="shrink-0 text-title-large">Upload files</Dialog.Title>
+            <UploadDetails
+              path={path}
+              reports={reports}
+              uploadedCount={uploadedCount}
+              progress={progress}
+              running={running}
+            />
+            <div className="flex shrink-0 justify-end">
               {running ? (
                 <PillButton
                   ref={close}

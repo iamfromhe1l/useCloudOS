@@ -70,11 +70,14 @@ describe('UploadFile', () => {
     expect(cancel).toHaveBeenCalledOnce()
     expect(await screen.findByText(/Cancelled in browser/)).toBeInTheDocument()
     expect(screen.getByText('Not started')).toBeInTheDocument()
+    expect(screen.getByText(/Close and check the folder/)).toBeVisible()
+    expect(screen.queryByText(/Upload complete/)).not.toBeInTheDocument()
     expect(uploadFile).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(push).not.toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(screen.getByRole('button', { name: 'Upload files' })).toBeEnabled()
+    expect(uploadFile).toHaveBeenCalledTimes(1)
   })
 
   it.each(['permission loss', 'leaving Files'] as const)(
@@ -146,11 +149,15 @@ it('uploads sequentially and continues after a confirmed conflict', async () => 
   complete()
   expect(await screen.findByText('2 of 3 uploaded')).toBeInTheDocument()
   expect(screen.getByText('Name already exists')).toBeInTheDocument()
+  expect(screen.getByText(/Close and check the folder/)).toBeVisible()
+  expect(screen.queryByText(/Upload complete/)).not.toBeInTheDocument()
   expect(uploadFile.mock.calls.map(([path]) => path)).toEqual([
     'docs/first.txt',
     'docs/second.txt',
     'docs/last.txt',
   ])
+  await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+  expect(uploadFile).toHaveBeenCalledTimes(3)
 })
 
 it('rejects duplicate, invalid and oversized selections before uploading them', () => {

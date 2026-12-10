@@ -41,7 +41,9 @@ In confirmed writable empty folders, the empty state explains that Upload files
 saves a document from the user's device in the current folder. Reading a folder
 shows a visible loading label as well as its skeleton. The existing location
 rail identifies the folder and the upload dialog repeats the destination as a
-wrapped relative location. The upload count and per-file result remain
+wrapped relative location. The full path, description, per-file status and
+outcome guidance share a named, keyboard-focusable scroll region; the title
+and Close/Cancel action stay outside that region. The upload count and per-file result remain
 authoritative: all confirmed uploads show completion; mixed, stopped or
 unconfirmed outcomes direct the user to close, check the folder and deliberately
 select only missing files again. There is no automatic resubmission or changed
