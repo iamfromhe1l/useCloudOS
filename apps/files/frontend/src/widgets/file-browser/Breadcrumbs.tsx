@@ -1,11 +1,13 @@
 import { Icon } from '@usecloud/ui'
-import { useEffect, useRef } from 'react'
+import { type RefObject, useEffect, useRef } from 'react'
 export function Breadcrumbs({
   path,
   navigate,
+  locationRef,
 }: {
   path: string
   navigate: (path: string) => void
+  locationRef: RefObject<HTMLButtonElement | null>
 }) {
   const rail = useRef<HTMLElement>(null)
   useEffect(() => {
@@ -19,6 +21,7 @@ export function Breadcrumbs({
       className="flex min-w-0 items-center gap-1 overflow-x-auto text-label-large whitespace-nowrap"
     >
       <button
+        ref={path === '' ? locationRef : undefined}
         aria-current={path === '' ? 'location' : undefined}
         onClick={() => navigate('')}
         className="flex min-h-11 shrink-0 items-center gap-2 rounded-shape-small px-3 hover:bg-secondary-container"
@@ -27,12 +30,17 @@ export function Breadcrumbs({
         Shared storage
       </button>
       {segments.map((segment, index) => (
-        <span key={index} className="flex shrink-0 items-center">
-          <Icon name="chevronRight" className="size-4 text-on-surface-variant" />
+        <span key={index} className="flex max-w-full shrink-0 items-center">
+          <Icon name="chevronRight" className="size-4 shrink-0 text-on-surface-variant" />
           <button
+            ref={index === segments.length - 1 ? locationRef : undefined}
             aria-current={index === segments.length - 1 ? 'location' : undefined}
             onClick={() => navigate(segments.slice(0, index + 1).join('/'))}
-            className="min-h-11 max-w-48 truncate rounded-shape-small px-3 hover:bg-secondary-container aria-[current=location]:text-primary"
+            className={
+              index === segments.length - 1
+                ? 'min-h-11 max-w-64 min-w-0 rounded-shape-small px-3 py-2 text-left [overflow-wrap:anywhere] whitespace-normal text-primary hover:bg-secondary-container focus-visible:outline-offset-[-2px]'
+                : 'min-h-11 max-w-48 truncate rounded-shape-small px-3 hover:bg-secondary-container focus-visible:outline-offset-[-2px]'
+            }
             title={segment}
           >
             {segment}
