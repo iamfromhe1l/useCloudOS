@@ -1,47 +1,8 @@
-import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
-import { type Job, type OperationSummary } from '@/shared/api'
+import { type Job } from '@/shared/api'
 
-import { BackupOverview } from './BackupOverview'
-
-const surface = 'rounded-2xl bg-surface p-4'
-
-function render(overrides: {
-  last?: Job
-  lastAttempt?: Job
-  check?: Job
-  blocked?: boolean
-  source?: string
-  destination?: 'local' | 'media'
-  stateUnavailable?: boolean
-  latestOperation?: OperationSummary
-}) {
-  return renderToStaticMarkup(
-    <BackupOverview
-      state={{
-        source: overrides.source ?? 'documents',
-        destination: overrides.destination,
-        jobs: [],
-        ...(overrides.latestOperation && { latestOperation: overrides.latestOperation }),
-      }}
-      last={overrides.last}
-      lastAttempt={overrides.lastAttempt}
-      check={overrides.check}
-      blocked={overrides.blocked ?? false}
-      onBackup={() => {}}
-      stateUnavailable={overrides.stateUnavailable ?? false}
-      surface={surface}
-    />,
-  )
-}
-
-const succeeded = (time: string, snapshot: string): Job => ({
-  kind: 'backup',
-  status: 'succeeded',
-  time,
-  snapshot,
-})
+import { render, succeeded } from './testHelpers'
 
 describe('Backup overview', () => {
   it('leads with the confirmed backup date and keeps the established heading', () => {
