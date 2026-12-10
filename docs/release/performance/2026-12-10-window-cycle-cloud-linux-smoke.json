@@ -1,0 +1,1591 @@
+{
+  "schemaVersion": 2,
+  "complete": true,
+  "successful": true,
+  "failures": [],
+  "startedAt": "2026-12-10T13:41:54.369Z",
+  "recordedAt": "2026-12-10T13:45:59.983Z",
+  "browser": "Chromium",
+  "environment": {
+    "npmVersion": "11.19.1",
+    "requestedRevisionLabel": "ea29fe7557a355872ba4d156b25ec8d655441d8a",
+    "harnessCheckoutRevision": "8c6d98a3bff6271d7fc1c497a371034c67d1a943",
+    "measuredAssets": {
+      "core": {
+        "files": 38,
+        "sha256": "45a718887dd13c032657fe13d0fb747402c1eceb34bd050b1f33877923cfcd9b"
+      },
+      "files": {
+        "files": 5,
+        "sha256": "5af1e3323d009252d56143290a3114f4cbad9155ffdab0712b0097bcbf2a68f8"
+      },
+      "backup": {
+        "files": 4,
+        "sha256": "ccdf739292da8b4037e657bbca0f139d96c0b182b668ee088c6d50a82ce8c83e"
+      }
+    },
+    "harnessSha256": "f78004050cadffca2d8cae822cd8e2133d8acae0b3ef37819a9c3f362a04d7c3",
+    "fixtureRouterSha256": "8d9f64cc6190351aa447a0b6161c325d5e4ac0a47e5c2fe235c42e22519b33b6",
+    "runtimeSha256": "5f087145f26ea7ffcafdb5f899b9b4bae05d76d78e2293875d1ace80ac9fef13",
+    "timingSha256": "33feea331878cafca7be5f6c5f02da5060b94cd43f3b36cd402ae02e1f6da3ef",
+    "processMemorySha256": "f6e54d9cdac1b5564129f12962ac3c9afa19da1a73b07eceaf9ed953a5cf6877",
+    "staticServerSha256": "1a74262dc9da02eccd7de265461441c93e87b84a87aa358476dc3d775f4af290",
+    "configSha256": "90bbe2af3d402f37f0779453bc45e4c9c188251fdbdfb57d911992d853461af4",
+    "fixtureManifestSha256": {
+      "files": "bdfee7aad22bad83aabb5b3f088940c788c2a3b84429205624837e477b3eacb8",
+      "backup": "7ff127f6776715c908c9cf74921008bfd15d4c1b0ee3fcf58c2d25e331a5f62c"
+    },
+    "buildManifestSha256": "e96282bd0ed14a0447457b109e327bf72d66b445fc1f6d9910327609ca91ca13",
+    "nodeVersion": "v24.22.3",
+    "architecture": "x64",
+    "kernel": "6.18.64",
+    "availableParallelism": 4,
+    "totalMemoryBytes": 18882637824,
+    "freeMemoryBytes": 17724514304,
+    "platform": "linux",
+    "osType": "Linux",
+    "os": "Debian GNU/Linux 13 (trixie)",
+    "cpuMax": "400000 100000",
+    "memoryMax": "17179869184",
+    "meminfo": [
+      "MemTotal:       18440076 kB",
+      "MemAvailable:   17309096 kB",
+      "SwapTotal:             0 kB"
+    ],
+    "browserVersion": "156.0.8078.79"
+  },
+  "cycles": 20,
+  "timeoutMs": 10000,
+  "idleSeconds": 60,
+  "sampleIntervalSeconds": 5,
+  "samples": 12,
+  "rows": [
+    {
+      "run": "baseline",
+      "cycle": 1,
+      "surface": "store",
+      "status": "success",
+      "openMs": 224.5,
+      "closeMs": 109.6,
+      "totalMs": 334.1,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 130.25,
+          "peakRssMiB": 130.25,
+          "rootRssMiB": 130.25,
+          "rootPeakRssMiB": 130.25,
+          "sumPresentProcessPeaksMiB": 130.25
+        },
+        "server": {
+          "rssMiB": 40.77734375,
+          "peakRssMiB": 40.77734375
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 2,
+      "surface": "store",
+      "status": "success",
+      "openMs": 104.4,
+      "closeMs": 90.3,
+      "totalMs": 194.7,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 130.26953125,
+          "peakRssMiB": 130.26953125,
+          "rootRssMiB": 130.26953125,
+          "rootPeakRssMiB": 130.26953125,
+          "sumPresentProcessPeaksMiB": 130.26953125
+        },
+        "server": {
+          "rssMiB": 40.77734375,
+          "peakRssMiB": 40.77734375
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 3,
+      "surface": "store",
+      "status": "success",
+      "openMs": 83.8,
+      "closeMs": 93.7,
+      "totalMs": 177.5,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 130.29296875,
+          "peakRssMiB": 130.29296875,
+          "rootRssMiB": 130.29296875,
+          "rootPeakRssMiB": 130.29296875,
+          "sumPresentProcessPeaksMiB": 130.29296875
+        },
+        "server": {
+          "rssMiB": 40.77734375,
+          "peakRssMiB": 40.77734375
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 4,
+      "surface": "store",
+      "status": "success",
+      "openMs": 89.7,
+      "closeMs": 100.9,
+      "totalMs": 190.6,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 130.32421875,
+          "peakRssMiB": 130.32421875,
+          "rootRssMiB": 130.32421875,
+          "rootPeakRssMiB": 130.32421875,
+          "sumPresentProcessPeaksMiB": 130.32421875
+        },
+        "server": {
+          "rssMiB": 40.77734375,
+          "peakRssMiB": 40.77734375
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 5,
+      "surface": "store",
+      "status": "success",
+      "openMs": 83.2,
+      "closeMs": 80,
+      "totalMs": 163.2,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 130.34375,
+          "peakRssMiB": 130.34375,
+          "rootRssMiB": 130.34375,
+          "rootPeakRssMiB": 130.34375,
+          "sumPresentProcessPeaksMiB": 130.34375
+        },
+        "server": {
+          "rssMiB": 40.77734375,
+          "peakRssMiB": 40.77734375
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 6,
+      "surface": "store",
+      "status": "success",
+      "openMs": 82.9,
+      "closeMs": 98.4,
+      "totalMs": 181.3,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 130.37109375,
+          "peakRssMiB": 130.37109375,
+          "rootRssMiB": 130.37109375,
+          "rootPeakRssMiB": 130.37109375,
+          "sumPresentProcessPeaksMiB": 130.37109375
+        },
+        "server": {
+          "rssMiB": 40.77734375,
+          "peakRssMiB": 40.77734375
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 7,
+      "surface": "store",
+      "status": "success",
+      "openMs": 89.6,
+      "closeMs": 97.7,
+      "totalMs": 187.3,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 130.35546875,
+          "peakRssMiB": 130.35546875,
+          "rootRssMiB": 130.35546875,
+          "rootPeakRssMiB": 130.35546875,
+          "sumPresentProcessPeaksMiB": 130.35546875
+        },
+        "server": {
+          "rssMiB": 40.77734375,
+          "peakRssMiB": 40.77734375
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 8,
+      "surface": "store",
+      "status": "success",
+      "openMs": 87.8,
+      "closeMs": 98,
+      "totalMs": 185.8,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 130.4140625,
+          "peakRssMiB": 130.4140625,
+          "rootRssMiB": 130.4140625,
+          "rootPeakRssMiB": 130.4140625,
+          "sumPresentProcessPeaksMiB": 130.4140625
+        },
+        "server": {
+          "rssMiB": 40.77734375,
+          "peakRssMiB": 40.77734375
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 9,
+      "surface": "store",
+      "status": "success",
+      "openMs": 96.7,
+      "closeMs": 91.8,
+      "totalMs": 188.5,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.32421875,
+          "peakRssMiB": 131.32421875,
+          "rootRssMiB": 131.32421875,
+          "rootPeakRssMiB": 131.32421875,
+          "sumPresentProcessPeaksMiB": 131.32421875
+        },
+        "server": {
+          "rssMiB": 40.77734375,
+          "peakRssMiB": 40.77734375
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 10,
+      "surface": "store",
+      "status": "success",
+      "openMs": 86.6,
+      "closeMs": 109.3,
+      "totalMs": 195.9,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.3515625,
+          "peakRssMiB": 131.3515625,
+          "rootRssMiB": 131.3515625,
+          "rootPeakRssMiB": 131.3515625,
+          "sumPresentProcessPeaksMiB": 131.3515625
+        },
+        "server": {
+          "rssMiB": 40.77734375,
+          "peakRssMiB": 40.77734375
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 11,
+      "surface": "store",
+      "status": "success",
+      "openMs": 80.5,
+      "closeMs": 80.7,
+      "totalMs": 161.2,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.375,
+          "peakRssMiB": 131.375,
+          "rootRssMiB": 131.375,
+          "rootPeakRssMiB": 131.375,
+          "sumPresentProcessPeaksMiB": 131.375
+        },
+        "server": {
+          "rssMiB": 40.77734375,
+          "peakRssMiB": 40.77734375
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 12,
+      "surface": "store",
+      "status": "success",
+      "openMs": 93.1,
+      "closeMs": 96.3,
+      "totalMs": 189.4,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.40625,
+          "peakRssMiB": 131.40625,
+          "rootRssMiB": 131.40625,
+          "rootPeakRssMiB": 131.40625,
+          "sumPresentProcessPeaksMiB": 131.40625
+        },
+        "server": {
+          "rssMiB": 40.77734375,
+          "peakRssMiB": 40.77734375
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 13,
+      "surface": "store",
+      "status": "success",
+      "openMs": 80.9,
+      "closeMs": 88.6,
+      "totalMs": 169.5,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.44921875,
+          "peakRssMiB": 131.44921875,
+          "rootRssMiB": 131.44921875,
+          "rootPeakRssMiB": 131.44921875,
+          "sumPresentProcessPeaksMiB": 131.44921875
+        },
+        "server": {
+          "rssMiB": 40.77734375,
+          "peakRssMiB": 40.77734375
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 14,
+      "surface": "store",
+      "status": "success",
+      "openMs": 93.6,
+      "closeMs": 91.1,
+      "totalMs": 184.7,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.48046875,
+          "peakRssMiB": 131.48046875,
+          "rootRssMiB": 131.48046875,
+          "rootPeakRssMiB": 131.48046875,
+          "sumPresentProcessPeaksMiB": 131.48046875
+        },
+        "server": {
+          "rssMiB": 40.77734375,
+          "peakRssMiB": 40.77734375
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 15,
+      "surface": "store",
+      "status": "success",
+      "openMs": 117.5,
+      "closeMs": 76,
+      "totalMs": 193.5,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.51171875,
+          "peakRssMiB": 131.51171875,
+          "rootRssMiB": 131.51171875,
+          "rootPeakRssMiB": 131.51171875,
+          "sumPresentProcessPeaksMiB": 131.51171875
+        },
+        "server": {
+          "rssMiB": 40.77734375,
+          "peakRssMiB": 40.77734375
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 16,
+      "surface": "store",
+      "status": "success",
+      "openMs": 74.1,
+      "closeMs": 95,
+      "totalMs": 169.1,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.53515625,
+          "peakRssMiB": 131.53515625,
+          "rootRssMiB": 131.53515625,
+          "rootPeakRssMiB": 131.53515625,
+          "sumPresentProcessPeaksMiB": 131.53515625
+        },
+        "server": {
+          "rssMiB": 40.77734375,
+          "peakRssMiB": 40.77734375
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 17,
+      "surface": "store",
+      "status": "success",
+      "openMs": 80.4,
+      "closeMs": 80.8,
+      "totalMs": 161.2,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.5625,
+          "peakRssMiB": 131.5625,
+          "rootRssMiB": 131.5625,
+          "rootPeakRssMiB": 131.5625,
+          "sumPresentProcessPeaksMiB": 131.5625
+        },
+        "server": {
+          "rssMiB": 40.77734375,
+          "peakRssMiB": 40.77734375
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 18,
+      "surface": "store",
+      "status": "success",
+      "openMs": 82.1,
+      "closeMs": 78.3,
+      "totalMs": 160.4,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.71875,
+          "peakRssMiB": 131.71875,
+          "rootRssMiB": 131.71875,
+          "rootPeakRssMiB": 131.71875,
+          "sumPresentProcessPeaksMiB": 131.71875
+        },
+        "server": {
+          "rssMiB": 40.77734375,
+          "peakRssMiB": 40.77734375
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 19,
+      "surface": "store",
+      "status": "success",
+      "openMs": 93.7,
+      "closeMs": 96.9,
+      "totalMs": 190.6,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.75,
+          "peakRssMiB": 131.75,
+          "rootRssMiB": 131.75,
+          "rootPeakRssMiB": 131.75,
+          "sumPresentProcessPeaksMiB": 131.75
+        },
+        "server": {
+          "rssMiB": 40.77734375,
+          "peakRssMiB": 40.77734375
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "baseline",
+      "cycle": 20,
+      "surface": "store",
+      "status": "success",
+      "openMs": 104.4,
+      "closeMs": 150.2,
+      "totalMs": 254.6,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.7734375,
+          "peakRssMiB": 131.7734375,
+          "rootRssMiB": 131.7734375,
+          "rootPeakRssMiB": 131.7734375,
+          "sumPresentProcessPeaksMiB": 131.7734375
+        },
+        "server": {
+          "rssMiB": 40.77734375,
+          "peakRssMiB": 40.77734375
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 1,
+      "surface": "files",
+      "status": "success",
+      "openMs": 477.6,
+      "closeMs": 164.7,
+      "totalMs": 642.3,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.73828125,
+          "peakRssMiB": 133.19140625,
+          "rootRssMiB": 131.73828125,
+          "rootPeakRssMiB": 133.19140625,
+          "sumPresentProcessPeaksMiB": 133.19140625
+        },
+        "server": {
+          "rssMiB": 40.46484375,
+          "peakRssMiB": 40.46484375
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 2,
+      "surface": "backup",
+      "status": "success",
+      "openMs": 473.4,
+      "closeMs": 90.5,
+      "totalMs": 563.9,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 132.20703125,
+          "peakRssMiB": 133.19140625,
+          "rootRssMiB": 132.20703125,
+          "rootPeakRssMiB": 133.19140625,
+          "sumPresentProcessPeaksMiB": 133.19140625
+        },
+        "server": {
+          "rssMiB": 40.46484375,
+          "peakRssMiB": 40.46484375
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 3,
+      "surface": "store",
+      "status": "success",
+      "openMs": 386.6,
+      "closeMs": 117,
+      "totalMs": 503.6,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 132.29296875,
+          "peakRssMiB": 133.19140625,
+          "rootRssMiB": 132.29296875,
+          "rootPeakRssMiB": 133.19140625,
+          "sumPresentProcessPeaksMiB": 133.19140625
+        },
+        "server": {
+          "rssMiB": 40.46484375,
+          "peakRssMiB": 40.46484375
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 4,
+      "surface": "files",
+      "status": "success",
+      "openMs": 167.7,
+      "closeMs": 229.7,
+      "totalMs": 397.4,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 132.58203125,
+          "peakRssMiB": 133.19140625,
+          "rootRssMiB": 132.58203125,
+          "rootPeakRssMiB": 133.19140625,
+          "sumPresentProcessPeaksMiB": 133.19140625
+        },
+        "server": {
+          "rssMiB": 40.46484375,
+          "peakRssMiB": 40.46484375
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 5,
+      "surface": "backup",
+      "status": "success",
+      "openMs": 226.3,
+      "closeMs": 163.7,
+      "totalMs": 390,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 132.34375,
+          "peakRssMiB": 133.19140625,
+          "rootRssMiB": 132.34375,
+          "rootPeakRssMiB": 133.19140625,
+          "sumPresentProcessPeaksMiB": 133.19140625
+        },
+        "server": {
+          "rssMiB": 40.46484375,
+          "peakRssMiB": 40.46484375
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 6,
+      "surface": "store",
+      "status": "success",
+      "openMs": 117.5,
+      "closeMs": 109,
+      "totalMs": 226.5,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 132.421875,
+          "peakRssMiB": 133.19140625,
+          "rootRssMiB": 132.421875,
+          "rootPeakRssMiB": 133.19140625,
+          "sumPresentProcessPeaksMiB": 133.19140625
+        },
+        "server": {
+          "rssMiB": 40.46484375,
+          "peakRssMiB": 40.46484375
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 7,
+      "surface": "files",
+      "status": "success",
+      "openMs": 144,
+      "closeMs": 101.7,
+      "totalMs": 245.7,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 132.5703125,
+          "peakRssMiB": 133.19140625,
+          "rootRssMiB": 132.5703125,
+          "rootPeakRssMiB": 133.19140625,
+          "sumPresentProcessPeaksMiB": 133.19140625
+        },
+        "server": {
+          "rssMiB": 40.46484375,
+          "peakRssMiB": 40.46484375
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 8,
+      "surface": "backup",
+      "status": "success",
+      "openMs": 135.2,
+      "closeMs": 222,
+      "totalMs": 357.2,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 132.578125,
+          "peakRssMiB": 133.19140625,
+          "rootRssMiB": 132.578125,
+          "rootPeakRssMiB": 133.19140625,
+          "sumPresentProcessPeaksMiB": 133.19140625
+        },
+        "server": {
+          "rssMiB": 40.46484375,
+          "peakRssMiB": 40.46484375
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 9,
+      "surface": "store",
+      "status": "success",
+      "openMs": 218,
+      "closeMs": 114.8,
+      "totalMs": 332.8,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 132.56640625,
+          "peakRssMiB": 133.19140625,
+          "rootRssMiB": 132.56640625,
+          "rootPeakRssMiB": 133.19140625,
+          "sumPresentProcessPeaksMiB": 133.19140625
+        },
+        "server": {
+          "rssMiB": 40.46484375,
+          "peakRssMiB": 40.46484375
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 10,
+      "surface": "files",
+      "status": "success",
+      "openMs": 111.4,
+      "closeMs": 105.6,
+      "totalMs": 217,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 132.671875,
+          "peakRssMiB": 133.19140625,
+          "rootRssMiB": 132.671875,
+          "rootPeakRssMiB": 133.19140625,
+          "sumPresentProcessPeaksMiB": 133.19140625
+        },
+        "server": {
+          "rssMiB": 40.46484375,
+          "peakRssMiB": 40.46484375
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 11,
+      "surface": "backup",
+      "status": "success",
+      "openMs": 142.4,
+      "closeMs": 104.6,
+      "totalMs": 247,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 132.7890625,
+          "peakRssMiB": 133.19140625,
+          "rootRssMiB": 132.7890625,
+          "rootPeakRssMiB": 133.19140625,
+          "sumPresentProcessPeaksMiB": 133.19140625
+        },
+        "server": {
+          "rssMiB": 40.46484375,
+          "peakRssMiB": 40.46484375
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 12,
+      "surface": "store",
+      "status": "success",
+      "openMs": 103.1,
+      "closeMs": 106.5,
+      "totalMs": 209.6,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 132.7265625,
+          "peakRssMiB": 133.19140625,
+          "rootRssMiB": 132.7265625,
+          "rootPeakRssMiB": 133.19140625,
+          "sumPresentProcessPeaksMiB": 133.19140625
+        },
+        "server": {
+          "rssMiB": 40.46484375,
+          "peakRssMiB": 40.46484375
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 13,
+      "surface": "files",
+      "status": "success",
+      "openMs": 150.5,
+      "closeMs": 101.1,
+      "totalMs": 251.6,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 132.89453125,
+          "peakRssMiB": 133.19140625,
+          "rootRssMiB": 132.89453125,
+          "rootPeakRssMiB": 133.19140625,
+          "sumPresentProcessPeaksMiB": 133.19140625
+        },
+        "server": {
+          "rssMiB": 40.46484375,
+          "peakRssMiB": 40.46484375
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 14,
+      "surface": "backup",
+      "status": "success",
+      "openMs": 120.2,
+      "closeMs": 96.1,
+      "totalMs": 216.3,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 132.8828125,
+          "peakRssMiB": 133.19140625,
+          "rootRssMiB": 132.8828125,
+          "rootPeakRssMiB": 133.19140625,
+          "sumPresentProcessPeaksMiB": 133.19140625
+        },
+        "server": {
+          "rssMiB": 40.46484375,
+          "peakRssMiB": 40.46484375
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 15,
+      "surface": "store",
+      "status": "success",
+      "openMs": 85.8,
+      "closeMs": 101.6,
+      "totalMs": 187.4,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 132.90234375,
+          "peakRssMiB": 133.19140625,
+          "rootRssMiB": 132.90234375,
+          "rootPeakRssMiB": 133.19140625,
+          "sumPresentProcessPeaksMiB": 133.19140625
+        },
+        "server": {
+          "rssMiB": 40.46484375,
+          "peakRssMiB": 40.46484375
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 16,
+      "surface": "files",
+      "status": "success",
+      "openMs": 153.7,
+      "closeMs": 132.6,
+      "totalMs": 286.3,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 132.9921875,
+          "peakRssMiB": 133.19140625,
+          "rootRssMiB": 132.9921875,
+          "rootPeakRssMiB": 133.19140625,
+          "sumPresentProcessPeaksMiB": 133.19140625
+        },
+        "server": {
+          "rssMiB": 40.46484375,
+          "peakRssMiB": 40.46484375
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 17,
+      "surface": "backup",
+      "status": "success",
+      "openMs": 143.4,
+      "closeMs": 91.1,
+      "totalMs": 234.5,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 132.890625,
+          "peakRssMiB": 133.19140625,
+          "rootRssMiB": 132.890625,
+          "rootPeakRssMiB": 133.19140625,
+          "sumPresentProcessPeaksMiB": 133.19140625
+        },
+        "server": {
+          "rssMiB": 40.46484375,
+          "peakRssMiB": 40.46484375
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 18,
+      "surface": "store",
+      "status": "success",
+      "openMs": 118.5,
+      "closeMs": 113.8,
+      "totalMs": 232.3,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 132.92578125,
+          "peakRssMiB": 133.19140625,
+          "rootRssMiB": 132.92578125,
+          "rootPeakRssMiB": 133.19140625,
+          "sumPresentProcessPeaksMiB": 133.19140625
+        },
+        "server": {
+          "rssMiB": 40.484375,
+          "peakRssMiB": 40.484375
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 19,
+      "surface": "files",
+      "status": "success",
+      "openMs": 97.4,
+      "closeMs": 104.3,
+      "totalMs": 201.7,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 133.00390625,
+          "peakRssMiB": 133.19140625,
+          "rootRssMiB": 133.00390625,
+          "rootPeakRssMiB": 133.19140625,
+          "sumPresentProcessPeaksMiB": 133.19140625
+        },
+        "server": {
+          "rssMiB": 40.484375,
+          "peakRssMiB": 40.484375
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "cycle": 20,
+      "surface": "backup",
+      "status": "success",
+      "openMs": 164.3,
+      "closeMs": 113.7,
+      "totalMs": 278,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 133.05078125,
+          "peakRssMiB": 133.19140625,
+          "rootRssMiB": 133.05078125,
+          "rootPeakRssMiB": 133.19140625,
+          "sumPresentProcessPeaksMiB": 133.19140625
+        },
+        "server": {
+          "rssMiB": 40.48828125,
+          "peakRssMiB": 40.48828125
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    }
+  ],
+  "idle": [
+    {
+      "run": "baseline",
+      "sample": 1,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 130.4765625,
+          "peakRssMiB": 132.76171875,
+          "rootRssMiB": 130.4765625,
+          "rootPeakRssMiB": 132.76171875,
+          "sumPresentProcessPeaksMiB": 132.76171875
+        },
+        "server": {
+          "rssMiB": 40.81640625,
+          "peakRssMiB": 40.81640625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "baseline",
+      "sample": 2,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 130.90234375,
+          "peakRssMiB": 132.76171875,
+          "rootRssMiB": 130.90234375,
+          "rootPeakRssMiB": 132.76171875,
+          "sumPresentProcessPeaksMiB": 132.76171875
+        },
+        "server": {
+          "rssMiB": 40.81640625,
+          "peakRssMiB": 40.81640625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "baseline",
+      "sample": 3,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 130.5546875,
+          "peakRssMiB": 132.76171875,
+          "rootRssMiB": 130.5546875,
+          "rootPeakRssMiB": 132.76171875,
+          "sumPresentProcessPeaksMiB": 132.76171875
+        },
+        "server": {
+          "rssMiB": 40.81640625,
+          "peakRssMiB": 40.81640625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "baseline",
+      "sample": 4,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 130.5546875,
+          "peakRssMiB": 132.76171875,
+          "rootRssMiB": 130.5546875,
+          "rootPeakRssMiB": 132.76171875,
+          "sumPresentProcessPeaksMiB": 132.76171875
+        },
+        "server": {
+          "rssMiB": 40.81640625,
+          "peakRssMiB": 40.81640625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "baseline",
+      "sample": 5,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 130.515625,
+          "peakRssMiB": 132.76171875,
+          "rootRssMiB": 130.515625,
+          "rootPeakRssMiB": 132.76171875,
+          "sumPresentProcessPeaksMiB": 132.76171875
+        },
+        "server": {
+          "rssMiB": 40.81640625,
+          "peakRssMiB": 40.81640625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "baseline",
+      "sample": 6,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 130.51953125,
+          "peakRssMiB": 132.76171875,
+          "rootRssMiB": 130.51953125,
+          "rootPeakRssMiB": 132.76171875,
+          "sumPresentProcessPeaksMiB": 132.76171875
+        },
+        "server": {
+          "rssMiB": 40.81640625,
+          "peakRssMiB": 40.81640625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "baseline",
+      "sample": 7,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 130.48828125,
+          "peakRssMiB": 132.76171875,
+          "rootRssMiB": 130.48828125,
+          "rootPeakRssMiB": 132.76171875,
+          "sumPresentProcessPeaksMiB": 132.76171875
+        },
+        "server": {
+          "rssMiB": 40.81640625,
+          "peakRssMiB": 40.81640625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "baseline",
+      "sample": 8,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 130.48828125,
+          "peakRssMiB": 132.76171875,
+          "rootRssMiB": 130.48828125,
+          "rootPeakRssMiB": 132.76171875,
+          "sumPresentProcessPeaksMiB": 132.76171875
+        },
+        "server": {
+          "rssMiB": 40.81640625,
+          "peakRssMiB": 40.81640625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "baseline",
+      "sample": 9,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 130.4921875,
+          "peakRssMiB": 132.76171875,
+          "rootRssMiB": 130.4921875,
+          "rootPeakRssMiB": 132.76171875,
+          "sumPresentProcessPeaksMiB": 132.76171875
+        },
+        "server": {
+          "rssMiB": 40.81640625,
+          "peakRssMiB": 40.81640625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "baseline",
+      "sample": 10,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 130.48828125,
+          "peakRssMiB": 132.76171875,
+          "rootRssMiB": 130.48828125,
+          "rootPeakRssMiB": 132.76171875,
+          "sumPresentProcessPeaksMiB": 132.76171875
+        },
+        "server": {
+          "rssMiB": 40.81640625,
+          "peakRssMiB": 40.81640625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "baseline",
+      "sample": 11,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 130.4921875,
+          "peakRssMiB": 132.76171875,
+          "rootRssMiB": 130.4921875,
+          "rootPeakRssMiB": 132.76171875,
+          "sumPresentProcessPeaksMiB": 132.76171875
+        },
+        "server": {
+          "rssMiB": 40.81640625,
+          "peakRssMiB": 40.81640625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "baseline",
+      "sample": 12,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 130.7109375,
+          "peakRssMiB": 132.76171875,
+          "rootRssMiB": 130.7109375,
+          "rootPeakRssMiB": 132.76171875,
+          "sumPresentProcessPeaksMiB": 132.76171875
+        },
+        "server": {
+          "rssMiB": 40.81640625,
+          "peakRssMiB": 40.81640625
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "sample": 1,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.50390625,
+          "peakRssMiB": 133.84375,
+          "rootRssMiB": 131.50390625,
+          "rootPeakRssMiB": 133.84375,
+          "sumPresentProcessPeaksMiB": 133.84375
+        },
+        "server": {
+          "rssMiB": 40.4921875,
+          "peakRssMiB": 40.4921875
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "sample": 2,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.6015625,
+          "peakRssMiB": 133.84375,
+          "rootRssMiB": 131.6015625,
+          "rootPeakRssMiB": 133.84375,
+          "sumPresentProcessPeaksMiB": 133.84375
+        },
+        "server": {
+          "rssMiB": 40.4921875,
+          "peakRssMiB": 40.4921875
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "sample": 3,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.6015625,
+          "peakRssMiB": 133.84375,
+          "rootRssMiB": 131.6015625,
+          "rootPeakRssMiB": 133.84375,
+          "sumPresentProcessPeaksMiB": 133.84375
+        },
+        "server": {
+          "rssMiB": 40.4921875,
+          "peakRssMiB": 40.4921875
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "sample": 4,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.60546875,
+          "peakRssMiB": 133.84375,
+          "rootRssMiB": 131.60546875,
+          "rootPeakRssMiB": 133.84375,
+          "sumPresentProcessPeaksMiB": 133.84375
+        },
+        "server": {
+          "rssMiB": 40.4921875,
+          "peakRssMiB": 40.4921875
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "sample": 5,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.58203125,
+          "peakRssMiB": 133.84375,
+          "rootRssMiB": 131.58203125,
+          "rootPeakRssMiB": 133.84375,
+          "sumPresentProcessPeaksMiB": 133.84375
+        },
+        "server": {
+          "rssMiB": 40.4921875,
+          "peakRssMiB": 40.4921875
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "sample": 6,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.53515625,
+          "peakRssMiB": 133.84375,
+          "rootRssMiB": 131.53515625,
+          "rootPeakRssMiB": 133.84375,
+          "sumPresentProcessPeaksMiB": 133.84375
+        },
+        "server": {
+          "rssMiB": 40.4921875,
+          "peakRssMiB": 40.4921875
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "sample": 7,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.53515625,
+          "peakRssMiB": 133.84375,
+          "rootRssMiB": 131.53515625,
+          "rootPeakRssMiB": 133.84375,
+          "sumPresentProcessPeaksMiB": 133.84375
+        },
+        "server": {
+          "rssMiB": 40.4921875,
+          "peakRssMiB": 40.4921875
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "sample": 8,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.5390625,
+          "peakRssMiB": 133.84375,
+          "rootRssMiB": 131.5390625,
+          "rootPeakRssMiB": 133.84375,
+          "sumPresentProcessPeaksMiB": 133.84375
+        },
+        "server": {
+          "rssMiB": 40.4921875,
+          "peakRssMiB": 40.4921875
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "sample": 9,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.53515625,
+          "peakRssMiB": 133.84375,
+          "rootRssMiB": 131.53515625,
+          "rootPeakRssMiB": 133.84375,
+          "sumPresentProcessPeaksMiB": 133.84375
+        },
+        "server": {
+          "rssMiB": 40.4921875,
+          "peakRssMiB": 40.4921875
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "sample": 10,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.5859375,
+          "peakRssMiB": 133.84375,
+          "rootRssMiB": 131.5859375,
+          "rootPeakRssMiB": 133.84375,
+          "sumPresentProcessPeaksMiB": 133.84375
+        },
+        "server": {
+          "rssMiB": 40.4921875,
+          "peakRssMiB": 40.4921875
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "sample": 11,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.5546875,
+          "peakRssMiB": 133.84375,
+          "rootRssMiB": 131.5546875,
+          "rootPeakRssMiB": 133.84375,
+          "sumPresentProcessPeaksMiB": 133.84375
+        },
+        "server": {
+          "rssMiB": 40.4921875,
+          "peakRssMiB": 40.4921875
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    },
+    {
+      "run": "window-cycle",
+      "sample": 12,
+      "memory": {
+        "method": "proc",
+        "browser": {
+          "processes": 1,
+          "rssMiB": 131.7578125,
+          "peakRssMiB": 133.84375,
+          "rootRssMiB": 131.7578125,
+          "rootPeakRssMiB": 133.84375,
+          "sumPresentProcessPeaksMiB": 133.84375
+        },
+        "server": {
+          "rssMiB": 40.4921875,
+          "peakRssMiB": 40.4921875
+        },
+        "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+      }
+    }
+  ],
+  "finalSample": {
+    "baseline": {
+      "method": "proc",
+      "browser": {
+        "processes": 1,
+        "rssMiB": 130.7109375,
+        "peakRssMiB": 132.76171875,
+        "rootRssMiB": 130.7109375,
+        "rootPeakRssMiB": 132.76171875,
+        "sumPresentProcessPeaksMiB": 132.76171875
+      },
+      "server": {
+        "rssMiB": 40.81640625,
+        "peakRssMiB": 40.81640625
+      },
+      "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+    },
+    "window-cycle": {
+      "method": "proc",
+      "browser": {
+        "processes": 1,
+        "rssMiB": 131.7578125,
+        "peakRssMiB": 133.84375,
+        "rootRssMiB": 131.7578125,
+        "rootPeakRssMiB": 133.84375,
+        "sumPresentProcessPeaksMiB": 133.84375
+      },
+      "server": {
+        "rssMiB": 40.4921875,
+        "peakRssMiB": 40.4921875
+      },
+      "note": "RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable."
+    }
+  },
+  "maximumObservedSampledTreeRssMiB": {
+    "baseline": 131.7734375,
+    "window-cycle": 133.05078125
+  },
+  "requestCounts": {
+    "static": 32,
+    "fixture": 73,
+    "appAsset": 21
+  },
+  "unexpectedRequestCount": 0,
+  "unexpectedRequests": []
+}

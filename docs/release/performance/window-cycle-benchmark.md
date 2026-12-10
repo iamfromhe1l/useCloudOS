@@ -73,7 +73,7 @@ Browser memory is the **process-tree** working-set sum rooted at the launched
 Chromium server process. On Windows this is built from
 `Get-CimInstance Win32_Process` (`WorkingSetSize` in bytes, `PeakWorkingSetSize`
 in KB) via `ParentProcessId`; on Linux it would use `/proc/<pid>/status`
-(`VmRSS`/`VmHWM`) and the task children directory. **The Windows tree sum
+(`VmRSS`/`VmHWM`) and each owned process’s thread children directories (`/proc/<pid>/task/*/children`). **The Windows tree sum
 double-counts shared pages and is an upper bound, not exact unique footprint.**
 Server memory is the single static-server process working set. These readings
 came from the benchmark-owned processes, not the synthetic numbers in the UI.
@@ -153,6 +153,37 @@ or release readiness. Background load and browser process reuse may affect the
 results. Do not infer overall platform RAM from these process readings. The
 #56 Linux baseline and this Windows observation are separate measurements on
 different hosts and are not a controlled comparison.
+
+## Separate Cloud Linux validation (schema v2)
+
+These are synthetic harness-validation runs on Debian 13 x64 in Cloud, not
+additional Windows repetitions or hardware comparisons. Built Core, Files and
+Backup from the clean merged checkout `3b3f6e670adfe0db7e49924ea2dc8535dbec579c`;
+source label `ea29fe7557a355872ba4d156b25ec8d655441d8a`. Both runs recorded
+identical built asset tree digests in their raw JSON. Chromium 156.0.8078.79
+(local installed executable), Node v24.22.3, npm 11.19.1, four available
+parallel CPUs, cgroup CPU quota 400000/100000 and memory limit 17179869184
+bytes. These are observed limits, not a configured hardware profile.
+
+| Raw record                                                | Harness checkout | Successful cycles | Idle samples | Unexpected requests | Mean total: baseline / window-cycle (ms) |
+| --------------------------------------------------------- | ---------------- | ----------------: | -----------: | ------------------: | ---------------------------------------: |
+| [Smoke](2026-12-10-window-cycle-cloud-linux-smoke.json)   | `8c6d98a`        |             40/40 |           24 |                   0 |                            191.7 / 311.1 |
+| [Repeat](2026-12-10-window-cycle-cloud-linux-repeat.json) | `2eee978`        |             40/40 |           24 |                   0 |                            225.6 / 270.3 |
+
+Both recorded complete and successful runs. **Only one browser process was
+observed in every sample**, including after traversing the children of all
+threads. The observed sampled RSS maximums (131.77/133.05 MiB and
+131.85/132.77 MiB respectively) therefore describe the sampled root only,
+not a verified complete Chromium process tree. No memory comparison with
+Windows is justified, and these timings do not establish a hardware trend.
+
+A deliberately invalid Chromium executable produced an [incomplete startup
+record](2026-12-10-window-cycle-startup-failure.json) with nonzero test exit,
+`complete: false`, `successful: false`, failure stage
+`launch-browser-server`, and no collected cycles. The subsequent successful
+run on the same loopback port independently exercised ordinary static-server
+cleanup after partial startup. Neither this failure record nor the two Cloud
+records replace the preserved Windows raw files.
 
 ## Reproduce (schema v2 harness)
 
