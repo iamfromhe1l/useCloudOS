@@ -193,7 +193,7 @@ for (const theme of ['dark', 'light'] as const) {
     })
     await openContainers(page)
     await captureDiscovery(page, 'containers-discovery-empty' + suffix + '.png')
-    await expect(page.getByRole('heading', { name: 'No containers found' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'No containers yet' })).toBeVisible()
   })
 
   test('containers discovery background refresh error ' + theme, async ({ page }) => {

@@ -2,6 +2,7 @@ import { OverflowText } from '@usecloud/ui'
 import type { PropsWithChildren, ReactNode } from 'react'
 interface Props extends PropsWithChildren {
   title?: string
+  wrapTitle?: boolean
   subtitle?: string
   /** Announce subtitle changes (e.g. a result counter) via an accessible status. */
   subtitleLive?: boolean
@@ -9,7 +10,15 @@ interface Props extends PropsWithChildren {
   actions?: ReactNode
 }
 /** Interior view only. Core owns outer window identity, bounds and chrome. */
-export function AppContent({ title, subtitle, subtitleLive, leading, actions, children }: Props) {
+export function AppContent({
+  title,
+  wrapTitle,
+  subtitle,
+  subtitleLive,
+  leading,
+  actions,
+  children,
+}: Props) {
   return (
     <div className="min-w-0">
       {(title || subtitle || actions || leading) && (
@@ -17,8 +26,8 @@ export function AppContent({ title, subtitle, subtitleLive, leading, actions, ch
           {leading}
           <div className="min-w-0 flex-1">
             {title && (
-              <h2 className="text-title-medium font-semibold">
-                <OverflowText text={title} />
+              <h2 className="text-title-medium font-semibold [overflow-wrap:anywhere]">
+                {wrapTitle ? title : <OverflowText text={title} />}
               </h2>
             )}
             {subtitle && (

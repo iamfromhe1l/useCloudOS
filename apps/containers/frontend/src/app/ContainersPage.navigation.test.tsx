@@ -202,7 +202,22 @@ describe('ContainersPage discovery navigation', () => {
     expect(searchBox()).toHaveFocus()
   })
 
-  it('returns focus to the search field after Reset filters', async () => {
+  it('presents container identity, activity and technical information once', async () => {
+    stubListAndDetails()
+    renderApp('/containers/abc123')
+    const overview = await screen.findByRole('region', { name: 'Container overview' })
+    expect(screen.getAllByRole('heading', { name: 'jellyfin', exact: true })).toHaveLength(1)
+    expect(screen.getAllByText('jellyfin/jellyfin:latest', { exact: true })).toHaveLength(1)
+    expect(screen.getAllByText('running', { exact: true })).toHaveLength(1)
+    expect(overview).toHaveTextContent('Activity')
+    expect(overview).toHaveTextContent('Last started')
+    expect(overview).toHaveTextContent('Restarts')
+    expect(overview).toHaveTextContent('Technical details')
+    expect(overview).toHaveTextContent('Container ID')
+    expect(overview).toHaveTextContent('abc123')
+  })
+
+  it('returns focus to the search field after Reset all', async () => {
     stubList()
     renderPage(<ContainersPage />, '/containers')
     const user = userEvent.setup()
@@ -210,7 +225,7 @@ describe('ContainersPage discovery navigation', () => {
 
     await user.type(searchBox(), 'missing')
     await screen.findByRole('heading', { name: 'No matches' })
-    await user.click(screen.getByRole('button', { name: 'Reset filters' }))
+    await user.click(screen.getByRole('button', { name: 'Reset all' }))
 
     expect(await screen.findByRole('heading', { name: 'jellyfin' })).toBeInTheDocument()
     expect(searchBox()).toHaveFocus()

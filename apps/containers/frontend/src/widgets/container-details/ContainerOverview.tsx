@@ -6,27 +6,20 @@ import styles from './ContainerDetails.module.css'
 export function ContainerOverview({ container }: { container: ContainerDetails }) {
   return (
     <section aria-label="Container overview">
-      <div className={styles.identity}>
-        <Icon name="deployedCode" className="size-8" />
-        <div>
-          <h2>{container.name}</h2>
-          <p>{container.id}</p>
-        </div>
-      </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <TonalSurface>
-          <h3 className="mb-3 text-title-medium font-semibold">Identity</h3>
+          <h3 className="mb-3 text-title-medium font-semibold">Activity</h3>
           <dl>
-            <InfoRow label="Image" value={container.image} mono />
-            <InfoRow label="State" value={container.state} />
+            <InfoRow label="Created" value={formatTimestamp(container.created_at)} />
+            <InfoRow label="Last started" value={formatTimestamp(container.started_at)} />
+            <InfoRow label="Restarts" value={container.restart_count} />
           </dl>
         </TonalSurface>
         <TonalSurface>
-          <h3 className="mb-3 text-title-medium font-semibold">Lifecycle</h3>
+          <h3 className="mb-3 text-title-medium font-semibold">Technical details</h3>
           <dl>
-            <InfoRow label="Created" value={formatTimestamp(container.created_at)} />
-            <InfoRow label="Started" value={formatTimestamp(container.started_at)} />
-            <InfoRow label="Restart count" value={container.restart_count} />
+            <InfoRow label="Image" value={container.image} mono />
+            <InfoRow label="Container ID" value={container.id} mono />
           </dl>
         </TonalSurface>
       </div>

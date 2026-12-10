@@ -96,7 +96,7 @@ describe('ContainersPage discovery', () => {
   it('distinguishes an empty list from no matches and resets conditions', async () => {
     stubList([])
     renderPage(<ContainersPage />, '/containers')
-    expect(await screen.findByRole('heading', { name: 'No containers found' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'No containers yet' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'No matches' })).not.toBeInTheDocument()
   })
 
@@ -110,7 +110,7 @@ describe('ContainersPage discovery', () => {
     expect(await screen.findByRole('heading', { name: 'No matches' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Reset', exact: true })).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Reset filters' }))
+    await user.click(screen.getByRole('button', { name: 'Reset all' }))
     expect(await screen.findByRole('heading', { name: 'jellyfin' })).toBeInTheDocument()
     expect(searchBox()).toHaveValue('')
     expect(screen.queryByRole('heading', { name: 'No matches' })).not.toBeInTheDocument()
@@ -141,6 +141,35 @@ describe('ContainersPage discovery', () => {
     expect(screen.getByRole('heading', { name: 'jellyfin' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'No matches' })).not.toBeInTheDocument()
   })
+
+  it.each([
+    { initial: [], search: '', title: 'Last loaded list is empty' },
+    { initial: all, search: 'missing', title: 'No matches in the last loaded list' },
+  ])(
+    'qualifies empty cached results on refresh failure: $title',
+    async ({ initial, search, title }) => {
+      let fail = false
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(() =>
+          fail
+            ? jsonResponse(
+                { error: { code: 'DOCKER_OPERATION_FAILED', message: 'refresh failed' } },
+                500,
+              )
+            : jsonResponse({ containers: initial }),
+        ),
+      )
+      renderPage(<ContainersPage />, '/containers')
+      const user = userEvent.setup()
+      if (search) await user.type(searchBox(), search)
+      await screen.findByRole('heading', { name: search ? 'No matches' : 'No containers yet' })
+      fail = true
+      await user.click(screen.getByRole('button', { name: 'Refresh containers' }))
+      expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument()
+      expect(screen.getByRole('alert')).toHaveTextContent('Showing the last loaded container list.')
+    },
+  )
 
   it('recovers from a failed background refresh with Retry', async () => {
     let calls = 0

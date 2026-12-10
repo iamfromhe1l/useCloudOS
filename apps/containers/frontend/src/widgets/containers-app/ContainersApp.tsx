@@ -138,17 +138,17 @@ export function ContainersApp() {
         )}
         {query.data && !total && (
           <EmptyState
-            title="No containers found"
-            message="Containers created in the VM will appear here."
+            title={query.isError ? 'Last loaded list is empty' : 'No containers yet'}
+            message="Containers will appear here when your cloud reports them."
           />
         )}
         {query.data && total > 0 && !visible.length && (
           <EmptyState
-            title="No matches"
-            message="No containers match the current search and filters."
+            title={query.isError ? 'No matches in the last loaded list' : 'No matches'}
+            message="Try a different name or image, change the state filter, or reset all options."
             action={
               <PillButton tone="quiet" onClick={resetAndFocus}>
-                Reset filters
+                Reset all
               </PillButton>
             }
           />

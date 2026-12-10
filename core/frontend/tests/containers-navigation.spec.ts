@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page, test } from '@playwright/test'
 
+import { registerContainersHierarchyTests } from './containers-hierarchy.cases'
 import { preparePage } from './helpers'
 
 // Synthetic discovery set shared with the discovery spec so navigation cases can
@@ -251,3 +252,5 @@ test('containers discovery conditions survive Compose preview and explicit Back'
   await page.getByRole('link', { name: 'Back to containers' }).click()
   await expectConditionsRestored(page)
 })
+
+registerContainersHierarchyTests()
