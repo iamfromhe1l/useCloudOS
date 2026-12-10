@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test } from '@playwright/test'
+import { expect, type Locator, test } from '@playwright/test'
 
 const longFolder = 'Family holiday plans and photographs for the summer reunion'
 const entry = (name: string, kind: 'directory' | 'file', parent = '') => ({
@@ -103,48 +103,31 @@ test('ordinary nested browsing and search recovery', async ({
         element.scrollWidth <= element.clientWidth && element.scrollHeight <= element.clientHeight,
     ),
   ).toBe(true)
-  const locationBounds = await current.boundingBox()
-  const railBounds = await breadcrumb.boundingBox()
-  expect(locationBounds!.x).toBeGreaterThanOrEqual(railBounds!.x - 1)
-  expect(locationBounds!.x + locationBounds!.width).toBeLessThanOrEqual(
-    railBounds!.x + railBounds!.width + 1,
-  )
+  const assertVisibleFocus = async (segment: Locator) => {
+    await expect(segment).toBeFocused()
+    const bounds = await segment.boundingBox()
+    const railBounds = await breadcrumb.boundingBox()
+    expect(bounds!.x).toBeGreaterThanOrEqual(railBounds!.x - 1)
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(railBounds!.x + railBounds!.width + 1)
+  }
+  await assertVisibleFocus(current)
   await capture('long-location')
   const initialScroll = await breadcrumb.evaluate((element) => element.scrollLeft)
   if ((await page.viewportSize())!.width < 600) expect(initialScroll).toBeGreaterThan(0)
   const family = breadcrumb.getByRole('button', { name: 'Family', exact: true })
   const root = breadcrumb.getByRole('button', { name: 'Shared storage' })
   await page.keyboard.press('Shift+Tab')
-  await expect(family).toBeFocused()
+  await assertVisibleFocus(family)
   await page.keyboard.press('Shift+Tab')
-  await expect(root).toBeFocused()
-  if (initialScroll > 0) {
-    // Keyboard-scroll the overflow rail after reaching its ancestor.
-    for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowLeft')
-  }
-  await expect
-    .poll(async () => {
-      const bounds = await root.boundingBox()
-      return (
-        !!bounds &&
-        bounds.x >= railBounds!.x - 1 &&
-        bounds.x + bounds.width <= railBounds!.x + railBounds!.width + 1
-      )
-    })
-    .toBe(true)
+  await assertVisibleFocus(root)
   if (initialScroll > 0) {
     expect(await breadcrumb.evaluate((element) => element.scrollLeft)).toBeLessThan(initialScroll)
   }
+  await capture('ancestor-focus')
   await page.keyboard.press('Tab')
-  await expect(family).toBeFocused()
+  await assertVisibleFocus(family)
   await page.keyboard.press('Tab')
-  await expect(current).toBeFocused()
-  if (initialScroll > 0) {
-    for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight')
-    await expect
-      .poll(() => breadcrumb.evaluate((element) => element.scrollLeft))
-      .toBe(initialScroll)
-  }
+  await assertVisibleFocus(current)
   await input.fill('Garden invitation')
   await input.press('Enter')
   await expect(page.getByText('No matching items')).toBeVisible()

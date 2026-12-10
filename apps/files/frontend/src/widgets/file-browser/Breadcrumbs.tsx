@@ -18,13 +18,21 @@ export function Breadcrumbs({
     <nav
       ref={rail}
       aria-label="Storage path"
+      onFocus={(event) => {
+        // Reveal the focused segment in this rail only, including in a Shadow DOM.
+        const container = event.currentTarget
+        const focused = event.target.getBoundingClientRect()
+        const bounds = container.getBoundingClientRect()
+        if (focused.left < bounds.left) container.scrollLeft += focused.left - bounds.left
+        else if (focused.right > bounds.right) container.scrollLeft += focused.right - bounds.right
+      }}
       className="flex min-w-0 items-center gap-1 overflow-x-auto text-label-large whitespace-nowrap"
     >
       <button
         ref={path === '' ? locationRef : undefined}
         aria-current={path === '' ? 'location' : undefined}
         onClick={() => navigate('')}
-        className="flex min-h-11 shrink-0 items-center gap-2 rounded-shape-small px-3 hover:bg-secondary-container"
+        className="flex min-h-11 shrink-0 items-center gap-2 rounded-shape-small px-3 hover:bg-secondary-container focus-visible:outline-offset-[-2px]"
       >
         <Icon name="folder" className="size-5" />
         Shared storage
