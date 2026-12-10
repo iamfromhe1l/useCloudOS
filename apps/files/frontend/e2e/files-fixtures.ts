@@ -2,13 +2,43 @@ import { expect, type Page } from '@playwright/test'
 
 export const MODIFIED = '2024-01-02T00:00:00Z'
 export const MARKDOWN = '# Notes\nОбновление проекта\nLiteral <b> tag stays text.\n'
-export const ENTRIES = [
+
+export interface FixtureEntry {
+  name: string
+  path: string
+  kind: 'file' | 'directory' | 'symlink'
+  size: number
+  modifiedAt: string
+}
+
+// Synthetic entries with distinct sizes and timestamps so the backend ordering
+// (directories first, then the selected fixed direction) is observable in tests.
+export const ENTRIES: FixtureEntry[] = [
   { name: 'Projects', path: 'Projects', kind: 'directory', size: 0, modifiedAt: MODIFIED },
-  { name: 'Notes.md', path: 'Notes.md', kind: 'file', size: 64, modifiedAt: MODIFIED },
-  { name: 'Image.svg', path: 'Image.svg', kind: 'file', size: 2048, modifiedAt: MODIFIED },
-  { name: 'Shortcut.txt', path: 'Shortcut.txt', kind: 'symlink', size: 32, modifiedAt: MODIFIED },
+  {
+    name: 'Image.svg',
+    path: 'Image.svg',
+    kind: 'file',
+    size: 2048,
+    modifiedAt: '2024-06-15T00:00:00Z',
+  },
+  {
+    name: 'Notes.md',
+    path: 'Notes.md',
+    kind: 'file',
+    size: 4096,
+    modifiedAt: '2023-12-01T00:00:00Z',
+  },
+  {
+    name: 'Shortcut.txt',
+    path: 'Shortcut.txt',
+    kind: 'symlink',
+    size: 64,
+    modifiedAt: '2024-03-20T00:00:00Z',
+  },
 ]
-const NESTED = {
+
+const NESTED: FixtureEntry = {
   name: 'Project.txt',
   path: 'Projects/Project.txt',
   kind: 'file',
@@ -16,16 +46,51 @@ const NESTED = {
   modifiedAt: MODIFIED,
 }
 
+function fileTypeExtension(name: string) {
+  const trimmed = name.startsWith('.') ? name.slice(1) : name
+  const dot = trimmed.lastIndexOf('.')
+  return dot > 0 ? trimmed.slice(dot + 1).toLowerCase() : ''
+}
+
+// Mirrors the Files backend comparator: directories first, then the selected
+// fixed direction (name ascending, size descending, modified newest-first,
+// type kind/extension ascending), with name as the final tie-break.
+export function sortEntries(entries: FixtureEntry[], order: string) {
+  return [...entries].sort((a, b) => {
+    const aDir = a.kind === 'directory'
+    const bDir = b.kind === 'directory'
+    if (aDir !== bDir) return aDir ? -1 : 1
+    if (order === 'size' && a.size !== b.size) return a.size > b.size ? -1 : 1
+    if (order === 'modified' && a.modifiedAt !== b.modifiedAt)
+      return a.modifiedAt > b.modifiedAt ? -1 : 1
+    if (order === 'type') {
+      if (a.kind !== b.kind) return a.kind < b.kind ? -1 : 1
+      if (a.kind === 'file') {
+        const aExt = fileTypeExtension(a.name)
+        const bExt = fileTypeExtension(b.name)
+        if (aExt !== bExt) return aExt !== '' && (bExt === '' || aExt < bExt) ? -1 : 1
+      }
+    }
+    return a.name < b.name ? -1 : a.name > b.name ? 1 : 0
+  })
+}
+
 export async function mockApi(
   page: Page,
   contents: Record<string, string> = { 'Notes.md': MARKDOWN },
 ) {
-  const requests: { method: string; pathname: string; path: string | null }[] = []
+  const requests: {
+    method: string
+    pathname: string
+    path: string | null
+    sort: string | null
+  }[] = []
   await page.route('**/api/apps/files/**', async (route) => {
     const url = new URL(route.request().url())
     const method = route.request().method()
     const path = url.searchParams.get('path')
-    requests.push({ method, pathname: url.pathname, path })
+    const sort = url.searchParams.get('sort')
+    requests.push({ method, pathname: url.pathname, path, sort })
     if (method !== 'GET') {
       await route.fulfill({ status: 405 })
     } else if (url.pathname.endsWith('/root')) {
@@ -39,7 +104,7 @@ export async function mockApi(
         },
       })
     } else if (url.pathname.endsWith('/entries')) {
-      const extra = Object.entries(contents)
+      const extra: FixtureEntry[] = Object.entries(contents)
         .filter(([name]) => name !== 'Notes.md')
         .map(([name, body]) => ({
           name,
@@ -48,7 +113,8 @@ export async function mockApi(
           size: Buffer.byteLength(body),
           modifiedAt: MODIFIED,
         }))
-      const entries = path === 'Projects' ? [NESTED] : [...ENTRIES, ...extra]
+      const entries =
+        path === 'Projects' ? [NESTED] : sortEntries([...ENTRIES, ...extra], sort ?? 'name')
       await route.fulfill({ json: { entries, total: entries.length, offset: 0, limit: 100 } })
     } else if (url.pathname.endsWith('/content') && path && Object.hasOwn(contents, path)) {
       await route.fulfill({

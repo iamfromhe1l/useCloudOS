@@ -1,7 +1,78 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 
 import { type FileEntry, FileIcon, formatBytes } from '@/entities/file-entry'
 import { EntryActions } from '@/features/entry-actions'
+
+type SortDirection = 'asc' | 'desc'
+
+interface SortMeta {
+  column: 'name' | 'size' | 'modified' | null
+  direction: SortDirection
+  description: string
+}
+
+// Mirrors the fixed-direction ordering the Files backend applies per sort key:
+// directories always come first, then the selected key in its fixed direction.
+const SORT_META: Record<string, SortMeta> = {
+  name: {
+    column: 'name',
+    direction: 'asc',
+    description: 'Sorted by name, folders first, then A to Z',
+  },
+  size: {
+    column: 'size',
+    direction: 'desc',
+    description: 'Sorted by size, folders first, then largest first',
+  },
+  modified: {
+    column: 'modified',
+    direction: 'desc',
+    description: 'Sorted by modified, folders first, then newest first',
+  },
+  type: { column: null, direction: 'asc', description: 'Sorted by type, folders first' },
+}
+
+const DEFAULT_SORT_META: SortMeta = {
+  column: 'name',
+  direction: 'asc',
+  description: 'Sorted by name, folders first, then A to Z',
+}
+
+function SortArrow({ direction }: { direction: SortDirection }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={
+        direction === 'asc'
+          ? 'inline-block size-0 border-x-4 border-b-[6px] border-x-transparent border-b-current'
+          : 'inline-block size-0 border-x-4 border-t-[6px] border-x-transparent border-t-current'
+      }
+    />
+  )
+}
+
+function ColumnLabel({
+  label,
+  active,
+  direction,
+}: {
+  label: string
+  active: boolean
+  direction: SortDirection
+}) {
+  return (
+    <span
+      className={
+        active
+          ? 'flex items-center gap-1.5 font-medium text-on-surface'
+          : 'flex items-center gap-1.5'
+      }
+    >
+      {label}
+      {active ? <SortArrow direction={direction} /> : null}
+    </span>
+  )
+}
 
 export function FileList({
   entries,
@@ -10,6 +81,7 @@ export function FileList({
   portal,
   layout = 'list',
   selection,
+  sort = 'name',
 }: {
   entries: FileEntry[]
   navigate: (path: string) => void
@@ -18,8 +90,11 @@ export function FileList({
   layout?: 'list' | 'grid'
   selection?:
     { paths: ReadonlySet<string>; onToggle: (path: string) => void; disabled: boolean } | undefined
+  sort?: string
 }) {
   const [selected, setSelected] = useState<string | null>(null)
+  const sortDescriptionId = useId()
+  const sortMeta = SORT_META[sort] ?? DEFAULT_SORT_META
   function entrySelected(path: string) {
     return selection ? selection.paths.has(path) : selected === path
   }
@@ -38,14 +113,30 @@ export function FileList({
           aria-hidden="true"
           className="hidden grid-cols-[minmax(0,1fr)_7rem_12rem_3rem] gap-4 border-b border-outline-variant px-3 py-3 text-label-medium text-on-surface-variant sm:grid"
         >
-          <span>Name</span>
-          <span>Size</span>
-          <span>Modified</span>
+          <ColumnLabel
+            label="Name"
+            active={sortMeta.column === 'name'}
+            direction={sortMeta.direction}
+          />
+          <ColumnLabel
+            label="Size"
+            active={sortMeta.column === 'size'}
+            direction={sortMeta.direction}
+          />
+          <ColumnLabel
+            label="Modified"
+            active={sortMeta.column === 'modified'}
+            direction={sortMeta.direction}
+          />
           <span />
         </div>
       )}
+      <span id={sortDescriptionId} className="sr-only">
+        {sortMeta.description}
+      </span>
       <ul
         aria-label="Files and folders"
+        aria-describedby={sortDescriptionId}
         className={
           layout === 'grid'
             ? 'grid min-w-0 grid-cols-2 gap-3 py-3 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-7'
