@@ -199,7 +199,15 @@ export function StoreApp() {
               featured
             />
           )}
-          {showResults && !featured && results.length === 0 && (
+          {showResults && !showStatus && visibleCount === 0 && (
+            <EmptyState
+              title={
+                filtered ? 'No matches in last known results' : 'No apps in last known results'
+              }
+              message="Current results are unknown. Retry the unavailable list above before deciding an app is missing."
+            />
+          )}
+          {showStatus && !featured && results.length === 0 && (
             <EmptyState
               title={
                 filtered

@@ -14,7 +14,7 @@ const evidenceDir = fileURLToPath(
   new URL('../../../docs/design/evidence/store-search-ux/', import.meta.url),
 )
 
-async function mockCatalog(page: Page, state: { unavailable?: boolean } = {}) {
+async function mockCatalog(page: Page, state: { unavailable?: boolean; empty?: boolean } = {}) {
   const candidates = await Promise.all(
     ['containers', 'files'].map(async (id) => ({
       manifest: parse(
@@ -33,7 +33,7 @@ async function mockCatalog(page: Page, state: { unavailable?: boolean } = {}) {
           status: 503,
           json: { error: { code: 'UNAVAILABLE', message: 'Catalog unavailable' } },
         })
-      : route.fulfill({ json: { applications: candidates, source: 'local' } }),
+      : route.fulfill({ json: { applications: state.empty ? [] : candidates, source: 'local' } }),
   )
 }
 
@@ -161,4 +161,99 @@ test('Store retry restores the catalog and returns focus to the search field', a
   await captureEvidence(page, 'retry-focus')
   await assertShellGeometry(page)
   await runAxe(page)
+})
+
+async function captureHonestEmpty(page: Page, state: string) {
+  await page.evaluate(() => document.fonts.ready)
+  await page.screenshot({
+    path: test.info().outputPath(state + '.png'),
+    animations: 'disabled',
+  })
+}
+
+test('Store distinguishes last known zero matches and empty catalog from confirmed emptiness', async ({
+  page,
+}) => {
+  await preparePage(page, mode)
+  const state = { unavailable: false, empty: false }
+  await mockCatalog(page, state)
+  await page.goto('/store')
+  const search = page.getByRole('textbox', { name: 'Search applications' })
+  const counter = page.locator('[data-catalog-count]')
+  await expect(counter).toHaveText('2 apps')
+  await search.fill('zzz')
+  await expect(page.getByText('No matching applications')).toBeVisible()
+  await expect(counter).toHaveText('No results for "zzz"')
+
+  state.unavailable = true
+  await page.clock.setFixedTime(new Date('2026-10-14T20:43:10Z'))
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
+  await expect(page.getByText('No matches in last known results')).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByText('No matching applications')).toHaveCount(0)
+  await expect(counter).toHaveCount(0)
+  await expect(search).toBeFocused()
+  await captureHonestEmpty(page, 'stale-search')
+  await assertShellGeometry(page)
+  await runAxe(page)
+
+  state.unavailable = false
+  const retry = page.getByRole('button', { name: 'Retry', exact: true })
+  await retry.focus()
+  await page.keyboard.press('Enter')
+  await expect(counter).toHaveText('No results for "zzz"')
+  await expect(page.getByText('No matching applications')).toBeVisible()
+  await expect(search).toBeFocused()
+  await page.getByRole('button', { name: 'Clear search' }).click()
+  await expect(counter).toHaveText('2 apps')
+
+  state.empty = true
+  await page.clock.setFixedTime(new Date('2026-10-14T20:43:20Z'))
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
+  await expect(page.getByText('Local catalog is empty')).toBeVisible()
+  state.unavailable = true
+  await page.clock.setFixedTime(new Date('2026-10-14T20:43:30Z'))
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
+  await expect(page.getByText('No apps in last known results')).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByText('Local catalog is empty')).toHaveCount(0)
+  await expect(counter).toHaveCount(0)
+  await captureHonestEmpty(page, 'stale-empty-catalog')
+  await assertShellGeometry(page)
+  await runAxe(page)
+})
+
+test('Store does not assert current zero installed matches after registry failure', async ({
+  page,
+}) => {
+  await preparePage(page, mode)
+  await mockCatalog(page)
+  let unavailable = false
+  await page.route('**/api/v1/apps', (route) =>
+    unavailable
+      ? route.fulfill({
+          status: 503,
+          json: { error: { message: 'Synthetic registry unavailable' } },
+        })
+      : route.fallback(),
+  )
+  await page.goto('/store')
+  const search = page.getByRole('textbox', { name: 'Search applications' })
+  const counter = page.locator('[data-catalog-count]')
+  await expect(counter).toHaveText('2 apps')
+  await page.getByRole('button', { name: 'Installed', exact: true }).click()
+  await search.fill('zzz')
+  await expect(counter).toHaveText('No results for "zzz"')
+  unavailable = true
+  await page.clock.setFixedTime(new Date('2026-10-14T20:43:10Z'))
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
+  await expect(page.getByText('No matches in last known results')).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByText('No matching applications')).toHaveCount(0)
+  await expect(counter).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Retry installed apps' })).toBeVisible()
+  await captureHonestEmpty(page, 'stale-installed-search')
+  await assertShellGeometry(page)
+  await runAxe(page)
+  await page.getByRole('button', { name: 'All apps' }).click()
+  await expect(counter).toHaveText('No results for "zzz"')
+  await expect(page.getByText('No matching applications')).toBeVisible()
+  await expect(search).toHaveValue('zzz')
 })
