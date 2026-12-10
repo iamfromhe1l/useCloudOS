@@ -6,6 +6,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, type Locator, type Page, test } from '@playwright/test'
 
 import { preparePage } from './helpers'
+import { registerHomeLauncherReflowTests } from './home-launcher-reflow'
 import {
   assertContentReachable,
   assertOrderedDockControls,
@@ -80,6 +81,7 @@ async function runAxe(page: Page) {
 const auditProjects = new Set(['compact', 'desktop'])
 
 test.describe('Household accessibility', () => {
+  registerHomeLauncherReflowTests()
   for (const theme of ['dark', 'light'] as const) {
     test(`Home long launcher name, keyboard and overflow ${theme}`, async ({ page }) => {
       test.skip(!auditProjects.has(test.info().project.name), 'audit targets compact and desktop')

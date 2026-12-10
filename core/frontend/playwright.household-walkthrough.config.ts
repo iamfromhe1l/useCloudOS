@@ -10,6 +10,7 @@ export default defineConfig({
     ...base.use,
     baseURL: 'http://127.0.0.1:4173',
     serviceWorkers: 'block',
+    acceptDownloads: false,
     launchOptions: { executablePath: process.env.USECLOUD_CHROMIUM },
   },
   webServer: {
