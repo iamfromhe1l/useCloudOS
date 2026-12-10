@@ -1,4 +1,4 @@
-# Control Center: truthful status and recovery
+# Control Center: honest status and recovery – browser evidence
 
 Scope: existing Control Center only. The identity badge reports the system
 information query, not the health of the host or every service. Pending is
@@ -14,15 +14,43 @@ retry prevents duplicate activation and retains focus through recovery until
 the user moves focus. Automatic background recovery does not move focus. The
 existing Theme, Settings, and modal controls keep their behavior.
 
+## Evidence
+
 The [functional browser test](../../../../core/frontend/tests/control-center-honest-status.spec.ts)
 uses synthetic HTTP fixtures, exercises opening from Home, initial failures,
 independent delayed retries, cached registry refresh/recovery, focus, escape,
-and axe. It captures actual screenshots in the ignored Playwright output
-directory at all four viewport profiles and both themes. Unit tests cover
-pending, invalid system capacities, cached zero/empty and stale recovery.
+and axe. It passes on all four viewport profiles and both themes (16 tests).
+The PNGs below are actual captures from that run: local Chromium 156.0.8078.4
+on Windows, fixed clock, existing theme seed. These are local Windows evidence,
+not a claim of exact CI-renderer equivalence.
 
-The existing eight Control Center visual-shell references overlap pending
-PR #58. They must be reviewed and recaptured after its acceptance, on the
-resulting main with the locked canonical Chromium renderer. No existing PNG
-or screenshot tolerance is changed by this code-only stage. No live host,
-actual application lifecycle, disk operations, or permissions were tested.
+| Viewport / theme | Unavailable                                  | Unavailable (scrolled)                             | Recovered                                | Last known                                 |
+| ---------------- | -------------------------------------------- | -------------------------------------------------- | ---------------------------------------- | ------------------------------------------ |
+| compact light    | [unavailable](compact-light-unavailable.png) | [scrolled](compact-light-unavailable-scrolled.png) | [recovered](compact-light-recovered.png) | [last known](compact-light-last-known.png) |
+| compact dark     | [unavailable](compact-dark-unavailable.png)  | [scrolled](compact-dark-unavailable-scrolled.png)  | [recovered](compact-dark-recovered.png)  | [last known](compact-dark-last-known.png)  |
+| desktop light    | [unavailable](desktop-light-unavailable.png) | [scrolled](desktop-light-unavailable-scrolled.png) | [recovered](desktop-light-recovered.png) | [last known](desktop-light-last-known.png) |
+| desktop dark     | [unavailable](desktop-dark-unavailable.png)  | [scrolled](desktop-dark-unavailable-scrolled.png)  | [recovered](desktop-dark-recovered.png)  | [last known](desktop-dark-last-known.png)  |
+
+## Visual references and baseline drift
+
+The eight Control Center visual-shell references were last updated on main at
+a6ded55 (PR #58 Home) with the new Home background and the pre-honest-status
+Control Center content. On this Windows machine all eight comparisons fail even
+with the old content restored (isolation run): compact dark 701 px, compact
+light 312 px, desktop dark 886 px, desktop light 556 px. This is pre-existing
+renderer drift between the canonical Linux CI Chromium and this Windows
+Chromium, not a regression of this branch. With the branch content the reported
+diffs are compact dark 988 px, compact light 624 px, medium dark 2287 px,
+medium light 10380 px, desktop dark 2374 px, desktop light 9780 px, large dark
+2347 px, large light 10008 px (0.01–0.02 of the compared pixels).
+
+Decision: the canonical references are not updated on this machine; a Windows
+recapture would embed the local drift. They must be recaptured on the locked
+canonical Chromium renderer after review. No CI workflow runs these
+control-center comparisons (the OCI frontend workflow greps only the Settings
+visual shell, the storage workflow only Home), so the stale references do not
+affect CI. No screenshot tolerance is changed.
+
+The ordinary OCI frontend CI now runs the standalone honest-status functional
+gate on compact and desktop with synthetic fixtures. No live host, actual
+application lifecycle, disk operations, or permissions were tested.

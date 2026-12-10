@@ -65,6 +65,10 @@ jobs:
           tests/about-build-copy.spec.ts tests/about-stale-build.spec.ts
           tests/core-build-about.spec.ts
           --project=compact --project=desktop --workers=2
+      - name: Control Center honest status browser regression (synthetic HTTP fixtures)
+        run: >-
+          npm run visual:test -w @usecloud/core-frontend --
+          tests/control-center-honest-status.spec.ts --project=compact --project=desktop --workers=2
 
       - name: Setup profile preview browser regression (local Storybook)
         run: >-
