@@ -114,10 +114,13 @@ cannot be read. Package availability remains unknown. See
 
 ## Friendly application details
 
-The detail view presents the application purpose and primary action first on
-roomy layouts. On compact widths the requested-access explanation is presented
-before the application card and its primary action, so the access context is
-readable ahead of Open/Install/Update; the desktop order is unchanged. Declared
+The detail view places the requested-access explanation before the application
+card and its primary action in the DOM, so the access context is readable ahead
+of Open/Install/Update for keyboard and screen-reader users as well as sighted
+compact users (WCAG 1.3.2 meaningful sequence). On compact widths this is also
+the visual order; on roomy layouts the established desktop presentation, with
+purpose and primary action first, is restored through responsive ordering, so
+the desktop order is unchanged. Declared
 author, signing publisher and package verification status are distinct: an
 unsigned package has no signing publisher, and a valid signature alone does
 not establish trusted publisher status or grant application permissions.
