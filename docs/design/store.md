@@ -65,11 +65,13 @@ as current; the result count stays hidden. When a cached catalog or the
 installed-only result has zero matches after its relevant refresh fails, the
 empty state explicitly describes last known results and says that current
 results are unknown. It does not claim that the catalog is empty or an app
-is absent. Retry the failed list to confirm its current contents. Retry is
-disabled and reads "Retrying…" while the request is in flight. A successful retry preserves the
-active query and filter and returns keyboard focus to the search field. When
-the catalog fails with no data at all, the full "Catalog unavailable" state is
-shown instead.
+is absent. Retry the failed list (both when both relevant sources fail) to
+confirm current contents. Retry is disabled and reads "Retrying…" while the
+request is in flight. An explicit successful catalog or installed-app retry
+preserves the active query and filter and restores keyboard focus to search
+only if the user has not moved focus. Background recovery does not move focus.
+When the catalog fails with no data at all, the full "Catalog unavailable"
+state is shown instead.
 
 Chromium visual evidence of the stale refresh and retry recovery:
 

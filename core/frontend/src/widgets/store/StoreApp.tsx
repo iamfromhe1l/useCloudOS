@@ -12,6 +12,7 @@ import { CatalogDetail } from './CatalogDetail'
 import { CatalogFilters } from './CatalogFilters'
 import { CatalogSearch } from './CatalogSearch'
 import { StoreRecipesView } from './StoreRecipesView'
+import { useRetrySearchFocus } from './use-retry-search-focus'
 
 export function StoreApp() {
   const catalog = useCatalog()
@@ -26,7 +27,8 @@ export function StoreApp() {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const searchRef = useRef<HTMLInputElement | null>(null)
   const restoreFocus = useRef<string | null>(null)
-  const retryIntent = useRef<{ origin: Element | null } | null>(null)
+  const catalogRetry = useRetrySearchFocus(catalog.isError, catalog.refetch, searchRef)
+  const registryRetry = useRetrySearchFocus(registry.isError, registry.refetch, searchRef)
   const apps = catalog.data?.applications ?? []
   const installedIds = installedOnly
     ? new Set(registry.data?.applications.map((app) => app.manifest.metadata.id))
@@ -62,23 +64,6 @@ export function StoreApp() {
     restoreRecipesFocus.current = false
     recipesRef.current?.focus()
   }, [recipesOpen])
-  const retryCatalog = () => {
-    retryIntent.current = { origin: document.activeElement }
-    void catalog.refetch().then((result) => {
-      // A failed attempt must not leave the intent armed for a later background success.
-      if (result.isError) retryIntent.current = null
-    })
-  }
-  // A successful retry unmounts the Retry button; return focus to the search field only
-  // when the user has not moved focus since the retry was requested.
-  useEffect(() => {
-    const intent = retryIntent.current
-    if (!intent || catalog.isError) return
-    retryIntent.current = null
-    const active = document.activeElement
-    if (active && active !== document.body && active !== intent.origin) return
-    searchRef.current?.focus()
-  }, [catalog.isError])
   return (
     <AppWindow appId="store">
       {recipesOpen ? (
@@ -122,7 +107,8 @@ export function StoreApp() {
               ref={recipesRef}
               tone="neutral"
               onClick={() => {
-                retryIntent.current = null
+                catalogRetry.cancel()
+                registryRetry.cancel()
                 setRecipesOpen(true)
               }}
             >
@@ -166,7 +152,7 @@ export function StoreApp() {
                   : 'Catalog unavailable. Installed applications remain usable.'
               }
               action={
-                <PillButton disabled={catalog.isFetching} onClick={retryCatalog}>
+                <PillButton disabled={catalog.isFetching} onClick={catalogRetry.retry}>
                   {catalog.isFetching ? 'Retrying…' : 'Retry'}
                 </PillButton>
               }
@@ -186,7 +172,7 @@ export function StoreApp() {
                 registry.data ? 'Showing last known results.' : 'You can still browse all apps.'
               }
               action={
-                <PillButton disabled={registry.isFetching} onClick={() => registry.refetch()}>
+                <PillButton disabled={registry.isFetching} onClick={registryRetry.retry}>
                   {registry.isFetching ? 'Retrying…' : 'Retry installed apps'}
                 </PillButton>
               }
@@ -204,7 +190,11 @@ export function StoreApp() {
               title={
                 filtered ? 'No matches in last known results' : 'No apps in last known results'
               }
-              message="Current results are unknown. Retry the unavailable list above before deciding an app is missing."
+              message={
+                catalog.isError && installedOnly && registry.isError
+                  ? 'Current results are unknown. Retry both unavailable lists above before deciding an app is missing.'
+                  : 'Current results are unknown. Retry the unavailable list above before deciding an app is missing.'
+              }
             />
           )}
           {showStatus && !featured && results.length === 0 && (
