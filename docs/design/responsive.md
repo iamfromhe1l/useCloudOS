@@ -23,6 +23,11 @@ through the application or beside it.
 
 The system bar keeps launcher/current app, clock and Control Center on Compact.
 CPU/RAM/Docker modules hide according to priority before horizontal overflow.
+At enlarged root text sizes, SystemBar also uses available inline width in
+rem units to apply those priorities beyond the pixel viewport breakpoints.
+The clock's two-line compact treatment keeps full text inside the fixed bar,
+and the right-hand essential controls do not shrink out of view. See
+[UC-100 browser evidence](evidence/system-bar-text-reflow/README.md).
 The clock updates at most once a minute. Resource modules share the existing
 10-second Query key with desktop widgets.
 
