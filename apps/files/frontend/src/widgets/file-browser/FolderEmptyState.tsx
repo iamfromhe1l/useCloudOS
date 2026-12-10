@@ -49,7 +49,7 @@ export function FolderEmptyState({
     return (
       <EmptyState
         title="No files here"
-        message="Upload a file or create a folder to get started."
+        message="Choose Upload files to save a document from your device in this folder, or create a folder first."
       />
     )
   return (

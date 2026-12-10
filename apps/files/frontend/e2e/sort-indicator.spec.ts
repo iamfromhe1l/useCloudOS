@@ -121,7 +121,11 @@ test('explains a read-only empty folder without suggesting uploads', async ({
   await expect(
     page.getByText('Shared storage is read-only, so files cannot be added here.'),
   ).toBeVisible()
-  await expect(page.getByText('Upload a file or create a folder to get started.')).toHaveCount(0)
+  await expect(
+    page.getByText(
+      'Choose Upload files to save a document from your device in this folder, or create a folder first.',
+    ),
+  ).toHaveCount(0)
 })
 
 test('keeps empty storage unknown when the root fails and recovers on retry', async ({
@@ -164,12 +168,20 @@ test('keeps empty storage unknown when the root fails and recovers on retry', as
   await expect(
     page.getByText('Shared storage is read-only, so files cannot be added here.'),
   ).toHaveCount(0)
-  await expect(page.getByText('Upload a file or create a folder to get started.')).toHaveCount(0)
+  await expect(
+    page.getByText(
+      'Choose Upload files to save a document from your device in this folder, or create a folder first.',
+    ),
+  ).toHaveCount(0)
 
   // Recovery: the root becomes available and retry re-fetches it.
   rootAvailable = true
   await page.getByRole('button', { name: 'Retry' }).click()
-  await expect(page.getByText('Upload a file or create a folder to get started.')).toBeVisible()
+  await expect(
+    page.getByText(
+      'Choose Upload files to save a document from your device in this folder, or create a folder first.',
+    ),
+  ).toBeVisible()
   await expect(
     page.getByText(
       'Storage status is not available yet, so it is unclear whether files can be added here.',

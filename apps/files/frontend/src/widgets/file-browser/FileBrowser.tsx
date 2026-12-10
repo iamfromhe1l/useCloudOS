@@ -170,6 +170,9 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
             aria-label={search ? 'Searching folder' : 'Reading folder'}
             className="space-y-3 py-5"
           >
+            <p className="text-body-medium text-on-surface-variant">
+              {search ? 'Searching this folder…' : 'Reading this folder…'}
+            </p>
             {[1, 2, 3, 4, 5].map((n) => (
               <Skeleton key={n} className="h-14 w-full" />
             ))}
