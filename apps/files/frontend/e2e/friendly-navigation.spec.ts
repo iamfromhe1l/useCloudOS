@@ -15,8 +15,8 @@ const folders = new Map([
   [
     'Family/' + longFolder,
     [
-      entry('Plans.txt', 'file', 'Family/' + longFolder),
       entry('Empty album', 'directory', 'Family/' + longFolder),
+      entry('Plans.txt', 'file', 'Family/' + longFolder),
     ],
   ],
   ['Family/' + longFolder + '/Empty album', []],
@@ -110,6 +110,41 @@ test('ordinary nested browsing and search recovery', async ({
     railBounds!.x + railBounds!.width + 1,
   )
   await capture('long-location')
+  const initialScroll = await breadcrumb.evaluate((element) => element.scrollLeft)
+  if ((await page.viewportSize())!.width < 600) expect(initialScroll).toBeGreaterThan(0)
+  const family = breadcrumb.getByRole('button', { name: 'Family', exact: true })
+  const root = breadcrumb.getByRole('button', { name: 'Shared storage' })
+  await page.keyboard.press('Shift+Tab')
+  await expect(family).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(root).toBeFocused()
+  if (initialScroll > 0) {
+    // Keyboard-scroll the overflow rail after reaching its ancestor.
+    for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowLeft')
+  }
+  await expect
+    .poll(async () => {
+      const bounds = await root.boundingBox()
+      return (
+        !!bounds &&
+        bounds.x >= railBounds!.x - 1 &&
+        bounds.x + bounds.width <= railBounds!.x + railBounds!.width + 1
+      )
+    })
+    .toBe(true)
+  if (initialScroll > 0) {
+    expect(await breadcrumb.evaluate((element) => element.scrollLeft)).toBeLessThan(initialScroll)
+  }
+  await page.keyboard.press('Tab')
+  await expect(family).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(current).toBeFocused()
+  if (initialScroll > 0) {
+    for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight')
+    await expect
+      .poll(() => breadcrumb.evaluate((element) => element.scrollLeft))
+      .toBe(initialScroll)
+  }
   await input.fill('Garden invitation')
   await input.press('Enter')
   await expect(page.getByText('No matching items')).toBeVisible()
@@ -131,5 +166,16 @@ test('ordinary nested browsing and search recovery', async ({
   await page.getByRole('button', { name: 'Up one folder' }).click()
   await expect(list.getByRole('button', { name: 'Plans.txt', exact: true })).toBeVisible()
   await expect(input).toHaveValue('')
+  const view = page.getByRole('button', { name: 'View', exact: true })
+  await view.click()
+  await page.getByRole('menuitemradio', { name: 'Grid', exact: true }).click()
+  await expect(view).toBeFocused()
+  const gridFolder = list.getByRole('button', { name: 'Empty album', exact: true })
+  await page.keyboard.press('Tab')
+  await expect(gridFolder).toBeFocused()
+  await capture('grid')
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('No files here')).toBeVisible()
+  await expect(breadcrumb.getByRole('button', { name: 'Empty album' })).toBeFocused()
   expect(unexpected).toEqual([])
 })
