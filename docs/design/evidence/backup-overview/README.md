@@ -36,12 +36,15 @@ All 40 captures were reviewed in both themes and both viewport sizes:
 - **Tested restore distinction.** A confirmed copy is not a tested restore. The hero shows a
   separate "Tested restore" surface beside "Last confirmed backup": a green "Trial passed" chip
   with the probe-start timestamp ("Started …") when a trial restore passed for the latest
-  snapshot, or a neutral "Not verified yet" chip with a hint to run a trial restore otherwise. An
-  unknown, running or failed trial is never shown as success. A passed trial is explained as a
-  read/check of the stored version on this server at the time of the test, not a guarantee of a
-  full or future restore or of restoring on another device. The heading subtitle repeats the
-  plain-language distinction, and "Back up now" carries a caption noting it starts a new backup
-  and requires administrator access.
+  snapshot, or a neutral "Not verified yet" chip whose hint matches the current state. The hint
+  offers to run a trial restore only when no trial is running and the state read works; when a
+  trial is already running it asks the user to wait for that trial to finish, and when the state
+  read is unavailable it asks the user to wait for the connection to be restored. It never presents
+  starting a new trial restore as available in those two cases. An unknown, running or failed trial
+  is never shown as success. A passed trial is explained as a read/check of the stored version on
+  this server at the time of the test, not a guarantee of a full or future restore or of restoring
+  on another device. The heading subtitle repeats the plain-language distinction, and "Back up now"
+  carries a caption noting it starts a new backup and requires administrator access.
 - **Saved running job, execution no longer active.** The attempt chip reads "Last reported:
   running" (neutral), never "In progress", because the authoritative `latestOperation` is
   unknown. "Back up now" is disabled while no execution is active.
@@ -59,19 +62,23 @@ All 40 captures were reviewed in both themes and both viewport sizes:
   chip are removed and the button re-enables.
 - **503 after cached running values → recovery.** Under 503 the saved running backup and check
   read "Last reported: running" (never "In progress"), the attempt label becomes "Last known
-  backup attempt", and the "Last known" chip and marker line appear. After recovery the running
-  operation is confirmed again ("In progress") and the primary action stays blocked while it runs.
+  backup attempt", and the "Last known" chip and marker line appear. The tested-restore hint waits
+  for the connection ("Wait for the connection to be restored…") instead of offering a trial
+  restore. After recovery the running operation is confirmed again ("In progress") and the primary
+  action stays blocked while it runs.
 - **503 after cached terminal values → recovery.** Under 503 the confirmed date, the failed
   attempt ("Failed" chip) and the integrity outcome ("Passed (last known)") stay visible but are
-  qualified as last known, with the "Last known" chip and marker line. After recovery the
-  qualifiers are removed and "Back up now" re-enables.
+  qualified as last known, with the "Last known" chip and marker line. The tested-restore hint waits
+  for the connection ("Wait for the connection to be restored…") instead of offering a trial
+  restore. After recovery the qualifiers are removed and "Back up now" re-enables.
 - **503 after a cached passed trial → recovery.** Under 503 the passed trial stays visible but is
   qualified: the chip reads "Trial passed (last known)" beside the warning "Last known" chip and
   the marker line, and "Back up now" is disabled. After recovery the "(last known)" qualifier and
   the chip are removed, "Trial passed" reads plainly, and the button re-enables.
 - **Trial restore running for the latest snapshot.** A trial restore still running for the latest
-  snapshot is not a passed restore: the surface keeps the neutral "Not verified yet" chip and the
-  "Run a trial restore in the Restore section" hint, with no "Trial passed" chip and no timestamp.
+  snapshot is not a passed restore: the surface keeps the neutral "Not verified yet" chip and asks
+  the user to wait for the running trial to finish ("A trial restore is in progress. Wait for it to
+  finish…"), with no "Trial passed" chip, no timestamp, and no offer to start a new trial restore.
 
 In compact views the definition rows stack label above value and the section tabs wrap to a
 two-column grid; labels and timestamps wrap without expanding the layout. The "Last known" chip

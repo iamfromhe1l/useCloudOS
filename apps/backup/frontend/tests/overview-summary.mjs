@@ -252,6 +252,10 @@ try {
       await expect(page.getByText('In progress')).toHaveCount(0)
       await expect(page.getByText('Last known backup attempt')).toBeVisible()
       await expect(page.getByText('Last known', { exact: true })).toBeVisible()
+      // The tested-restore hint waits for the connection instead of offering a
+      // trial restore while the read fails.
+      await expect(page.getByText('Wait for the connection to be restored')).toBeVisible()
+      await expect(page.getByText(/Run a trial restore in the Restore section/)).toHaveCount(0)
       await expect(backup).toBeDisabled()
       await runAxe(page)
       if (screenshots)
@@ -278,6 +282,10 @@ try {
       await expect(page.getByText('Failed', { exact: true })).toBeVisible()
       await expect(page.getByText('Last known', { exact: true })).toBeVisible()
       await expect(page.getByRole('heading', { name: 'Restore point available' })).toBeVisible()
+      // The tested-restore hint waits for the connection instead of offering a
+      // trial restore while the read fails.
+      await expect(page.getByText('Wait for the connection to be restored')).toBeVisible()
+      await expect(page.getByText(/Run a trial restore in the Restore section/)).toHaveCount(0)
       await expect(backup).toBeDisabled()
       await runAxe(page)
       if (screenshots)
@@ -318,7 +326,8 @@ try {
       await expect(backup).toBeEnabled()
 
       // A trial restore still running for the latest snapshot is not a passed
-      // restore; the overview keeps it explicitly unverified.
+      // restore; the overview keeps it explicitly unverified and asks the user to
+      // wait for the running trial instead of offering a new trial restore.
       jobs = [confirmed]
       latestOperation = { kind: 'backup', status: 'succeeded', startedAt: confirmed.time }
       trials = [{ snapshot: 'snap-old', status: 'running', time: '2026-11-02T09:00:00Z' }]
@@ -327,7 +336,9 @@ try {
       await expect(page.getByText('Tested restore', { exact: true })).toBeVisible()
       await expect(page.getByText('Not verified yet')).toBeVisible()
       await expect(page.getByText('Trial passed', { exact: true })).toHaveCount(0)
-      await expect(page.getByText(/Run a trial restore in the Restore section/)).toBeVisible()
+      await expect(page.getByText('A trial restore is in progress')).toBeVisible()
+      await expect(page.getByText('Wait for it to finish')).toBeVisible()
+      await expect(page.getByText(/Run a trial restore in the Restore section/)).toHaveCount(0)
       await runAxe(page)
       if (screenshots)
         await page.screenshot({

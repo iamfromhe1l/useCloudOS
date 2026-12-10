@@ -76,7 +76,20 @@ describe('Backup overview tested restore', () => {
     expect(markup).toContain('Not verified yet')
     expect(markup).not.toContain('Trial passed')
     expect(markup).not.toContain('Verified')
-    expect(markup).toContain('Run a trial restore in the Restore section')
+    expect(markup).toContain('A trial restore is in progress')
+    expect(markup).toContain('Wait for it to finish')
+    expect(markup).not.toContain('Run a trial restore in the Restore section')
+  })
+
+  it('waits for the connection instead of offering a trial restore when the read fails', () => {
+    const markup = render({
+      last: succeeded('2026-12-01T10:00:00Z', 'snap-1'),
+      stateUnavailable: true,
+    })
+    expect(markup).toContain('Not verified yet (last known)')
+    expect(markup).toContain('Current availability is unconfirmed')
+    expect(markup).toContain('Wait for the connection to be restored')
+    expect(markup).not.toContain('Run a trial restore in the Restore section')
   })
 
   it('shows a passed trial without a usable timestamp as passed but undated', () => {

@@ -99,6 +99,7 @@ export function BackupOverview({
     ? state.trials?.find((trial) => trial.snapshot === last.snapshot)
     : undefined
   const restoreVerified = latestSnapshotTrial?.status === 'succeeded'
+  const trialRunning = latestSnapshotTrial?.status === 'running'
   const trialAt = parseBackupTime(latestSnapshotTrial?.time)
   const restoreChip = restoreVerified
     ? {
@@ -184,6 +185,16 @@ export function BackupOverview({
                 A passed trial confirms this stored version could be read on this server at the time
                 of the test. It is not a guarantee of a full or future restore, or of restoring on
                 another device.
+              </p>
+            ) : stateUnavailable ? (
+              <p className="text-body-small text-on-surface-variant">
+                Current availability is unconfirmed. Wait for the connection to be restored to check
+                this stored version on this server.
+              </p>
+            ) : trialRunning ? (
+              <p className="text-body-small text-on-surface-variant">
+                A trial restore is in progress. Wait for it to finish to see whether this stored
+                version can be read on this server.
               </p>
             ) : (
               <p className="text-body-small text-on-surface-variant">
