@@ -46,11 +46,13 @@ medium light 10380 px, desktop dark 2374 px, desktop light 9780 px, large dark
 
 Decision: the canonical references are not updated on this machine; a Windows
 recapture would embed the local drift. They must be recaptured on the locked
-canonical Chromium renderer after review. No CI workflow runs these
-control-center comparisons (the OCI frontend workflow greps only the Settings
-visual shell, the storage workflow only Home), so the stale references do not
-affect CI. No screenshot tolerance is changed.
+canonical Chromium renderer after review. The OCI frontend workflow now runs a
+strict Control Center visual gate over these eight comparisons on the canonical
+Linux Chromium, so the stale references fail this gate until they are
+recaptured; the gate collects bounded expected/actual/diff diagnostics as a CI
+artifact for verification. No screenshot tolerance is changed.
 
 The ordinary OCI frontend CI now runs the standalone honest-status functional
-gate on compact and desktop with synthetic fixtures. No live host, actual
+gate on compact and desktop, plus the strict Control Center visual gate across
+all four viewport profiles, with synthetic fixtures. No live host, actual
 application lifecycle, disk operations, or permissions were tested.

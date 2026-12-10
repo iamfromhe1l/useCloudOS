@@ -114,7 +114,9 @@ describe('Control Center query truthfulness', () => {
     expect(await screen.findByText('Last known: fixture-host')).toBeVisible()
     expect(await screen.findByText('Last known: 0 installed')).toBeVisible()
     expect(await screen.findByText('Last known: 50 B free · 50.0% used')).toBeVisible()
-    expect(await screen.findByText('Last known: no recent system events.')).toBeVisible()
+    expect(
+      await screen.findByText('Notifications unavailable. Last known: no recent system events.'),
+    ).toBeVisible()
     expect(screen.queryByText('0 installed')).not.toBeInTheDocument()
     expect(screen.queryByText('No recent system events')).not.toBeInTheDocument()
     expect(theme).toHaveFocus()

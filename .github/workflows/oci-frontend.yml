@@ -66,9 +66,29 @@ jobs:
           tests/core-build-about.spec.ts
           --project=compact --project=desktop --workers=2
       - name: Control Center honest status browser regression (synthetic HTTP fixtures)
+        id: control-center-functional
         run: >-
           npm run visual:test -w @usecloud/core-frontend --
           tests/control-center-honest-status.spec.ts --project=compact --project=desktop --workers=2
+      - name: Control Center strict visual regression (synthetic HTTP fixtures)
+        id: control-center-visual
+        if: success() || steps.control-center-functional.outcome == 'failure'
+        run: >-
+          npm run visual:test -w @usecloud/core-frontend --
+          tests/visual.spec.ts --grep 'control center visual shell|control center light theme' --workers=2
+      - name: Collect bounded Control Center first-attempt diagnostics
+        if: failure() && steps.control-center-visual.outcome == 'failure'
+        env:
+          CONTROL_CENTER_PR_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: node core/frontend/scripts/collect-control-center-visual-diagnostics.mjs
+      - name: Upload Control Center first-attempt diagnostics
+        if: failure() && steps.control-center-visual.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: control-center-visual-${{ github.run_id }}-${{ github.run_attempt }}
+          path: core/frontend/artifacts/control-center-visual-diagnostics/
+          retention-days: 3
+          if-no-files-found: error
 
       - name: Setup profile preview browser regression (local Storybook)
         run: >-

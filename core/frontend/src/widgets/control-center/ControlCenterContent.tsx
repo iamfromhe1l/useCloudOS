@@ -146,16 +146,15 @@ export function ControlCenterContent({ close = () => {} }: { close?: () => void 
           {notifications.isPending && <p role="status">Loading notifications…</p>}
           {notifications.isError && (
             <p role="status">
-              {notifications.data
+              {notifications.data && notifications.data.notifications.length > 0
                 ? 'Notifications unavailable. Last known events below.'
-                : 'Notifications unavailable.'}
+                : notifications.data
+                  ? 'Notifications unavailable. Last known: no recent system events.'
+                  : 'Notifications unavailable.'}
             </p>
           )}
           {notifications.isSuccess && notifications.data.notifications.length === 0 && (
             <p>No recent system events</p>
-          )}
-          {notifications.isError && notifications.data?.notifications.length === 0 && (
-            <p>Last known: no recent system events.</p>
           )}
           <ul className="space-y-2 [overflow-wrap:anywhere]">
             {notifications.data?.notifications.map((notification) => (
