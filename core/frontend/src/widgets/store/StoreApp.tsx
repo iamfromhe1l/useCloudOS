@@ -11,6 +11,7 @@ import { CatalogCard } from './CatalogCard'
 import { CatalogDetail } from './CatalogDetail'
 import { CatalogFilters } from './CatalogFilters'
 import { CatalogSearch } from './CatalogSearch'
+import { FirstAppGuide } from './FirstAppGuide'
 import { StoreRecipesView } from './StoreRecipesView'
 
 export function StoreApp() {
@@ -39,6 +40,8 @@ export function StoreApp() {
   // A failed refresh leaves stale data on screen; the status must not assert it as current.
   // Zero matches keep the live region mounted so the empty result is announced, not just shown.
   const showStatus = showResults && !catalog.isError && !(installedOnly && registry.isError)
+  const firstApp = registry.isSuccess && registry.data.applications.length === 0
+  const introduceApps = firstApp && catalog.isSuccess && !filtered && !installedOnly
   const detail = apps.find((a) => a.manifest.metadata.id === selected)
   useEffect(() => {
     if (restoreFocus.current === null) return
@@ -192,6 +195,7 @@ export function StoreApp() {
               }
             />
           )}
+          {introduceApps && visibleCount > 0 && <FirstAppGuide />}
           {showResults && featured && (
             <CatalogCard
               candidate={featured}
@@ -212,8 +216,12 @@ export function StoreApp() {
                 filtered
                   ? 'Try another name, description, or author.'
                   : installedOnly
-                    ? 'See Settings for installed apps that are not in the catalog.'
-                    : 'Your installed applications are still available from Home.'
+                    ? firstApp
+                      ? 'No apps are installed yet. Choose All apps to browse the catalog.'
+                      : 'See Settings for installed apps that are not in the catalog.'
+                    : firstApp && catalog.isSuccess
+                      ? 'There are no packages available in the local catalog yet. Home and Settings remain available.'
+                      : 'Your installed applications are still available from Home.'
               }
             />
           )}

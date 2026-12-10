@@ -59,9 +59,16 @@ export function DesktopApplications() {
       />
       {registry.isPending && <p>Loading apps…</p>}
       {registry.isSuccess && registry.data.applications.length === 0 && (
-        <p className={styles.invitation}>
-          No installed apps yet. <Link to="/store">Explore the Store</Link>
-        </p>
+        <div className={styles.invitation}>
+          <h3 className="font-semibold">No installed apps yet</h3>
+          <p className="mt-1 text-body-small">
+            Home and Settings are ready to use. Add apps when you need them, such as file management
+            or backups.
+          </p>
+          <Link className="mt-2 inline-flex min-h-11 items-center font-semibold" to="/store">
+            Explore the Store
+          </Link>
+        </div>
       )}
     </section>
   )

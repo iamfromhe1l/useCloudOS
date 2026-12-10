@@ -1,7 +1,18 @@
+import { readFile } from 'node:fs/promises'
+
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test } from '@playwright/test'
+import { expect, type Locator, type Page, test } from '@playwright/test'
+import { parse } from 'yaml'
 
 import { assertShellGeometry, preparePage } from './helpers'
+
+async function tabTo(page: Page, target: Locator) {
+  for (let attempt = 0; attempt < 50; attempt++) {
+    await page.keyboard.press('Tab')
+    if (await target.evaluate((element) => element === document.activeElement)) return
+  }
+  throw new Error('Target was not reached with 50 Tab presses')
+}
 
 for (const mode of ['functional', 'visual']) {
   test.describe(mode, () => {
@@ -40,7 +51,7 @@ for (const mode of ['functional', 'visual']) {
         await installed.click()
         await expect(page).toHaveURL(/\/apps\/containers$/)
       })
-      test(`Home clean and unknown ${theme}`, async ({ page }) => {
+      test(`Home clean and unknown ${theme}`, async ({ page }, testInfo) => {
         await preparePage(page, theme)
         await page.route('**/api/v1/apps', (route) =>
           route.fulfill({
@@ -93,8 +104,50 @@ for (const mode of ['functional', 'visual']) {
           ),
         ).toEqual([])
         if (mode === 'visual') await expect.soft(page).toHaveScreenshot(`home-clean-${theme}.png`)
-        await store.click()
+        if (mode === 'functional')
+          await page.screenshot({ path: testInfo.outputPath('home-first-app.png') })
+        const manifest = parse(
+          await readFile(
+            new URL('../../../apps/files/manifest/manifest.yaml', import.meta.url),
+            'utf8',
+          ),
+        )
+        await page.route('**/api/v1/catalog', (route) =>
+          route.fulfill({
+            json: {
+              applications: [{ manifest, digest: 'fixture-files', trust: 'unsigned' }],
+              source: 'local',
+            },
+          }),
+        )
+        await tabTo(page, store)
+        await page.keyboard.press('Enter')
         await expect(page).toHaveURL(/\/store$/)
+        await expect(page.getByRole('heading', { name: 'Choose your first app' })).toBeVisible()
+        await assertShellGeometry(page)
+        expect(
+          (await new AxeBuilder({ page }).analyze()).violations.filter((v) =>
+            ['serious', 'critical'].includes(v.impact ?? ''),
+          ),
+        ).toEqual([])
+        await page.evaluate(() => document.fonts.ready)
+        if (mode === 'functional')
+          await page.screenshot({ path: testInfo.outputPath('store-first-app.png') })
+        const install = page.getByRole('button', { name: 'Install', exact: true })
+        await install.scrollIntoViewIfNeeded()
+        const installBox = await install.boundingBox()
+        const storeDock = await page.locator('[data-dock]').boundingBox()
+        expect(installBox!.y + installBox!.height).toBeLessThan(storeDock!.y)
+        const details = page.locator('[data-catalog-details]').first()
+        await tabTo(page, details)
+        await page.keyboard.press('Enter')
+        await expect(
+          page.getByText('Review and grant requested access before installing.'),
+        ).toBeVisible()
+        const back = page.getByRole('button', { name: 'All applications', exact: true })
+        await tabTo(page, back)
+        await page.keyboard.press('Enter')
+        await expect(details).toBeFocused()
       })
       test(`Home unavailable ${theme}`, async ({ page }) => {
         await preparePage(page, theme)
