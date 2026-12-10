@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -47,6 +47,9 @@ describe('Catalog detail read status', () => {
     expect(
       screen.queryByText('Installation and update status are unknown.'),
     ).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'All applications' })).toHaveFocus(),
+    )
   })
 
   it('qualifies cached catalog metadata and verification until a successful retry', async () => {
@@ -86,5 +89,8 @@ describe('Catalog detail read status', () => {
       await screen.findByText('Review and grant requested access before installing.'),
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Install' })).toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'All applications' })).toHaveFocus(),
+    )
   })
 })

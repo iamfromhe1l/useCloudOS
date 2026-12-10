@@ -85,6 +85,20 @@ export function registerStoreFriendlyDetailTests() {
             exact: true,
           }),
         ).toBeVisible()
+        const accessHeading = page.getByRole('heading', { name: 'Requested access' })
+        const primaryAction = card.getByRole(scenario.action === 'Open' ? 'link' : 'button', {
+          name: scenario.action,
+          exact: true,
+        })
+        const accessBox = await accessHeading.boundingBox()
+        const actionBox = await primaryAction.boundingBox()
+        expect(accessBox).not.toBeNull()
+        expect(actionBox).not.toBeNull()
+        if (info.project.name === 'compact') {
+          expect(accessBox!.y).toBeLessThan(actionBox!.y)
+        } else {
+          expect(actionBox!.y).toBeLessThan(accessBox!.y)
+        }
         const prefix = scenario.state + '-' + info.project.name + '-' + theme
         await assertShellGeometry(page)
         await capture(page, prefix + '-overview')

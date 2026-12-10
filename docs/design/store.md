@@ -114,9 +114,12 @@ cannot be read. Package availability remains unknown. See
 
 ## Friendly application details
 
-The detail view presents the application purpose and primary action first.
-Declared author, signing publisher and package verification status are distinct:
-an unsigned package has no signing publisher, and a valid signature alone does
+The detail view presents the application purpose and primary action first on
+roomy layouts. On compact widths the requested-access explanation is presented
+before the application card and its primary action, so the access context is
+readable ahead of Open/Install/Update; the desktop order is unchanged. Declared
+author, signing publisher and package verification status are distinct: an
+unsigned package has no signing publisher, and a valid signature alone does
 not establish trusted publisher status or grant application permissions.
 
 The access section describes the candidate's requested permissions, not the
@@ -135,5 +138,6 @@ from cached data. A failed catalog refresh qualifies package metadata,
 verification, and requested access as last known, even within an open detail.
 The detail shows recovery actions instead of potentially misleading install,
 update, or open labels until the reads succeed; the existing package-review
-and permission logic is unchanged. Identical permission titles and descriptions
-are displayed once, without removing any requested permission.
+and permission logic is unchanged. A successful Retry returns keyboard focus to
+the Back control when focus has not moved elsewhere. Identical permission titles
+and descriptions are displayed once, without removing any requested permission.

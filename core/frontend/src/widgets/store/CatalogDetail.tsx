@@ -1,4 +1,5 @@
 import { type PackageMetadata, permissionMetadata, type TrustLevel } from '@usecloud/manifest'
+import { useEffect, useRef } from 'react'
 
 import { TrustBadge, useApplicationRegistry, useCatalog } from '@/entities/application'
 import { formatBytes } from '@/shared/lib'
@@ -50,9 +51,45 @@ export function CatalogDetail({
       : installed
         ? 'This is the access requested by the package, not your current grants. Manage current permissions in Settings.'
         : 'Review and grant requested access before installing.'
+  const backRef = useRef<HTMLButtonElement>(null)
+  const catalogRetryIntent = useRef<{ origin: Element | null } | null>(null)
+  const registryRetryIntent = useRef<{ origin: Element | null } | null>(null)
+  const retryCatalog = () => {
+    catalogRetryIntent.current = { origin: document.activeElement }
+    void catalog.refetch().then((result) => {
+      if (result.isError) catalogRetryIntent.current = null
+    })
+  }
+  const retryRegistry = () => {
+    registryRetryIntent.current = { origin: document.activeElement }
+    void registry.refetch().then((result) => {
+      if (result.isError) registryRetryIntent.current = null
+    })
+  }
+  useEffect(() => {
+    const intent = catalogRetryIntent.current
+    if (!intent || catalog.isError) return
+    catalogRetryIntent.current = null
+    const active = document.activeElement
+    if (active && active !== document.body && active !== intent.origin) return
+    backRef.current?.focus()
+  }, [catalog.isError])
+  useEffect(() => {
+    const intent = registryRetryIntent.current
+    if (!intent || registry.isError) return
+    registryRetryIntent.current = null
+    const active = document.activeElement
+    if (active && active !== document.body && active !== intent.origin) return
+    backRef.current?.focus()
+  }, [registry.isError])
   return (
-    <div className="mx-auto max-w-4xl space-y-6 p-4 sm:p-8">
-      <PillButton tone="quiet" onClick={back} icon={<Icon name="arrowBack" className="size-5" />}>
+    <div className="mx-auto flex max-w-4xl flex-col space-y-6 p-4 sm:block sm:p-8">
+      <PillButton
+        ref={backRef}
+        tone="quiet"
+        onClick={back}
+        icon={<Icon name="arrowBack" className="size-5" />}
+      >
         All applications
       </PillButton>
       {catalogStale && (
@@ -60,7 +97,7 @@ export function CatalogDetail({
           title="Could not refresh the catalog"
           message="Showing last known package information, including verification status and requested access."
           action={
-            <PillButton disabled={catalog.isFetching} onClick={() => void catalog.refetch()}>
+            <PillButton disabled={catalog.isFetching} onClick={retryCatalog}>
               {catalog.isFetching ? 'Retrying catalog…' : 'Retry catalog'}
             </PillButton>
           }
@@ -84,81 +121,89 @@ export function CatalogDetail({
               : 'Installation and update status are unknown.'
           }
           action={
-            <PillButton disabled={registry.isFetching} onClick={() => void registry.refetch()}>
+            <PillButton disabled={registry.isFetching} onClick={retryRegistry}>
               {registry.isFetching ? 'Retrying installed apps…' : 'Retry installed apps'}
             </PillButton>
           }
         />
       )}
-      <CatalogCard
-        candidate={candidate}
-        featured
-        detail
-        catalogStale={catalogStale}
-        registryStale={registryState === 'stale'}
-        detailUnconfirmed={!confirmed}
-      />
-      <p className="text-body-small text-on-surface-variant">
-        Application data is retained independently of the installed package.
-      </p>
-      <SettingsSection title="Publisher and package trust">
-        <dl>
-          <InfoRow label="Declared author" value={m.metadata.author} />
-          <InfoRow
-            label="Signing publisher"
-            value={candidate.signature?.publisherName ?? 'Not provided in package metadata'}
-          />
-          <InfoRow
-            label={catalogStale ? 'Last known verification status' : 'Verification status'}
-            value={<TrustBadge trust={candidate.trust} />}
-          />
-        </dl>
-        <p className="mt-3 text-body-small [overflow-wrap:anywhere] text-on-surface-variant">
-          {catalogStale ? 'Last known result: ' : ''}
-          {trustExplanation[candidate.trust]} The author is declared in the application metadata;
-          verification is about the signing key, not a grant of access.
+      <div className="max-sm:order-2">
+        <CatalogCard
+          candidate={candidate}
+          featured
+          detail
+          catalogStale={catalogStale}
+          registryStale={registryState === 'stale'}
+          detailUnconfirmed={!confirmed}
+        />
+      </div>
+      <div className="max-sm:order-3">
+        <p className="text-body-small text-on-surface-variant">
+          Application data is retained independently of the installed package.
         </p>
-      </SettingsSection>
-      <SettingsSection
-        title={catalogStale ? 'Last known requested access' : 'Requested access'}
-        description={accessDescription}
-      >
-        {m.permissions.length === 0 ? (
-          <p className="text-body-medium">
-            {catalogStale
-              ? 'No permissions requested in the last known package information.'
-              : 'No permissions requested by this package.'}
-          </p>
-        ) : (
-          <ul className="space-y-4">
-            {m.permissions.map((id) => (
-              <li key={id}>
-                <p className="text-label-large">{permissionMetadata[id].title}</p>
-                {permissionMetadata[id].description !== permissionMetadata[id].title && (
-                  <p className="mt-1 text-body-small text-on-surface-variant">
-                    {permissionMetadata[id].description}
-                  </p>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </SettingsSection>
-      <UpdateHistory id={m.metadata.id} installed={Boolean(installed)} />
-      <SettingsSection title="Technical details">
-        <details>
-          <summary className="cursor-pointer rounded-shape-small text-label-large">
-            Version, runtime and package size
-          </summary>
-          <dl className="mt-3">
-            <InfoRow label="Version" value={m.metadata.version} />
-            <InfoRow label="Runtime" value={runtimeLabels[m.runtime.type]} />
-            {candidate.sizeBytes && (
-              <InfoRow label="Package size" value={formatBytes(candidate.sizeBytes)} />
-            )}
+        <SettingsSection title="Publisher and package trust">
+          <dl>
+            <InfoRow label="Declared author" value={m.metadata.author} />
+            <InfoRow
+              label="Signing publisher"
+              value={candidate.signature?.publisherName ?? 'Not provided in package metadata'}
+            />
+            <InfoRow
+              label={catalogStale ? 'Last known verification status' : 'Verification status'}
+              value={<TrustBadge trust={candidate.trust} />}
+            />
           </dl>
-        </details>
-      </SettingsSection>
+          <p className="mt-3 text-body-small [overflow-wrap:anywhere] text-on-surface-variant">
+            {catalogStale ? 'Last known result: ' : ''}
+            {trustExplanation[candidate.trust]} The author is declared in the application metadata;
+            verification is about the signing key, not a grant of access.
+          </p>
+        </SettingsSection>
+      </div>
+      <div className="max-sm:order-1">
+        <SettingsSection
+          title={catalogStale ? 'Last known requested access' : 'Requested access'}
+          description={accessDescription}
+        >
+          {m.permissions.length === 0 ? (
+            <p className="text-body-medium">
+              {catalogStale
+                ? 'No permissions requested in the last known package information.'
+                : 'No permissions requested by this package.'}
+            </p>
+          ) : (
+            <ul className="space-y-4">
+              {m.permissions.map((id) => (
+                <li key={id}>
+                  <p className="text-label-large">{permissionMetadata[id].title}</p>
+                  {permissionMetadata[id].description !== permissionMetadata[id].title && (
+                    <p className="mt-1 text-body-small text-on-surface-variant">
+                      {permissionMetadata[id].description}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </SettingsSection>
+      </div>
+      <div className="max-sm:order-3">
+        <UpdateHistory id={m.metadata.id} installed={Boolean(installed)} />
+        <SettingsSection title="Technical details">
+          <details>
+            <summary className="cursor-pointer rounded-shape-small text-label-large">
+              Version, runtime and package size
+            </summary>
+            <dl className="mt-3">
+              <InfoRow label="Version" value={m.metadata.version} />
+              <InfoRow label="Runtime" value={runtimeLabels[m.runtime.type]} />
+              {candidate.sizeBytes && (
+                <InfoRow label="Package size" value={formatBytes(candidate.sizeBytes)} />
+              )}
+            </dl>
+          </details>
+        </SettingsSection>
+      </div>
     </div>
   )
 }
