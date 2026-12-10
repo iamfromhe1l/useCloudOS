@@ -23,3 +23,25 @@ inventory of devices. See [backend documentation](../development/backend.md).
 No physical disk or production host was inspected for this change.
 
 See [browser evidence](evidence/storage-overview/README.md).
+
+## Household-friendly locations (UC-093)
+
+Settings → Storage names the reported paths `/` and `/data` as System space
+and Data space. Other reported paths retain their identity under Other space;
+the raw path and filesystem type remain visible and available to assistive
+technology. The names do not assert that the paths are distinct disks.
+A successful nonempty, settled reading without `/data` explicitly says Data
+space not reported. No other capacity substitutes for it; there is no such
+assertion during a pending, paused or failed read. The successful empty reading
+retains its existing separate state. Counts, percentages, order of readings,
+refresh and error behavior are unchanged. No per-app limits or disk health
+are inferred. See [reviewed synthetic screenshots](evidence/settings-storage-friendly-labels/README.md).
+
+When a read is paused, the action says Waiting… and remains focusable but
+inert. First reads explain that storage information is unavailable until the
+read resumes; cached values are explicitly last known and unconfirmed, including
+cached empty lists. A normal in-progress refresh of cached values identifies
+them as last known. Successful empty responses are not labelled missing data
+space, and a later successful `/data` record removes the missing-data notice.
+The query contract and refetch policy are unchanged; fixture-only online/offline
+tests exercise resume and focus.
