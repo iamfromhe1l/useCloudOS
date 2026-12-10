@@ -1,0 +1,189 @@
+import { Button, InfoRow, StatusChip, TonalSurface } from '@usecloud/ui'
+
+import { type BackupState, type Job } from '@/shared/api'
+
+import { repositoryCheckOutcome } from './BackupRepositorySettings'
+
+function parseBackupTime(value: unknown) {
+  if (
+    typeof value !== 'string' ||
+    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?Z$/.test(value)
+  ) {
+    return null
+  }
+  const timestamp = new Date(value)
+  if (
+    Number.isNaN(timestamp.getTime()) ||
+    timestamp.toISOString().slice(0, 19) !== value.slice(0, 19)
+  ) {
+    return null
+  }
+  return timestamp
+}
+
+const attemptLabels: Partial<Record<Job['status'], string>> = {
+  running: 'In progress',
+  succeeded: 'Completed',
+  failed: 'Failed',
+  interrupted: 'Interrupted',
+  cancelled: 'Cancelled',
+  skipped: 'Skipped',
+}
+
+const attemptTones: Partial<
+  Record<Job['status'], 'success' | 'error' | 'warning' | 'info' | 'neutral'>
+> = {
+  running: 'info',
+  succeeded: 'success',
+  failed: 'error',
+  interrupted: 'warning',
+  cancelled: 'neutral',
+  skipped: 'neutral',
+}
+
+// A read failure must not present a stale last-known state as current, so the
+// integrity outcome is qualified and a saved running check is only "In progress"
+// while the authoritative summary still confirms it.
+function integrityOutcome(
+  check: Job | undefined,
+  stateUnavailable: boolean,
+  runningConfirmed: boolean,
+): string {
+  if (!check) return stateUnavailable ? 'Never checked (last known)' : 'Never checked'
+  if (check.status === 'running') return runningConfirmed ? 'In progress' : 'Last reported: running'
+  const label = repositoryCheckOutcome(check)
+  return stateUnavailable ? `${label} (last known)` : label
+}
+
+export function BackupOverview({
+  state,
+  last,
+  lastAttempt,
+  check,
+  blocked,
+  onBackup,
+  stateUnavailable,
+  surface,
+}: {
+  state: BackupState
+  last?: Job
+  lastAttempt?: Job
+  check?: Job
+  blocked: boolean
+  onBackup: () => void
+  stateUnavailable: boolean
+  surface: string
+}) {
+  const confirmedAt = parseBackupTime(last?.time)
+  const attemptedAt = parseBackupTime(lastAttempt?.time)
+
+  // Scheduled failures are delivered only in Activity. The overview keeps the
+  // attempt time but never restates the failure outside Activity.
+  const scheduledFailure = Boolean(lastAttempt?.scheduled && lastAttempt?.status === 'failed')
+  // A saved running job is current only while the authoritative summary still
+  // reports it running; otherwise it is last-reported, not in progress.
+  const attemptRunningConfirmed =
+    !stateUnavailable &&
+    state.latestOperation?.kind === 'backup' &&
+    state.latestOperation?.status === 'running'
+  const checkRunningConfirmed =
+    !stateUnavailable &&
+    state.latestOperation?.kind === 'check' &&
+    state.latestOperation?.status === 'running'
+  const integrityValue = integrityOutcome(check, stateUnavailable, checkRunningConfirmed)
+
+  let attemptChip: {
+    tone: 'success' | 'error' | 'warning' | 'info' | 'neutral'
+    label: string
+  } | null = null
+  if (lastAttempt && !scheduledFailure) {
+    if (lastAttempt.status === 'running') {
+      attemptChip = attemptRunningConfirmed
+        ? { tone: 'info', label: 'In progress' }
+        : { tone: 'neutral', label: 'Last reported: running' }
+    } else {
+      attemptChip = {
+        tone: attemptTones[lastAttempt.status] ?? 'neutral',
+        label: attemptLabels[lastAttempt.status] ?? 'Unknown',
+      }
+    }
+  }
+
+  return (
+    <section className={surface + ' grid gap-4'} aria-labelledby="backup-overview-title">
+      <div className="grid gap-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 id="backup-overview-title" className="text-xl font-medium">
+            {last ? 'Restore point available' : 'Ready for the first backup'}
+          </h2>
+          {stateUnavailable && <StatusChip tone="warning">Last known</StatusChip>}
+        </div>
+        <p className="text-body-small text-on-surface-variant">
+          {last
+            ? 'Your files have a confirmed backup. Here is what was saved and where.'
+            : 'Back up your files once to create your first restore point.'}
+        </p>
+        {stateUnavailable && (
+          <p className="text-body-small text-on-surface-variant">
+            Current availability is unconfirmed. This overview shows the last known state.
+          </p>
+        )}
+      </div>
+
+      <TonalSurface className="grid gap-1">
+        <p className="text-label-medium font-medium text-on-surface-variant">
+          Last confirmed backup
+        </p>
+        {confirmedAt ? (
+          <time
+            dateTime={confirmedAt.toISOString()}
+            className="text-title-large font-medium [overflow-wrap:anywhere]"
+          >
+            {confirmedAt.toLocaleString()}
+          </time>
+        ) : last ? (
+          <p className="text-title-large font-medium">Timestamp unavailable</p>
+        ) : (
+          <p className="text-title-large font-medium">
+            {stateUnavailable ? 'No backup yet (last known)' : 'No backup yet'}
+          </p>
+        )}
+      </TonalSurface>
+
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-outline-variant px-3 py-2 text-body-small">
+        <span className="font-medium">
+          {stateUnavailable ? 'Last known backup attempt' : 'Last backup attempt'}
+        </span>
+        {lastAttempt ? (
+          <>
+            {attemptChip && <StatusChip tone={attemptChip.tone}>{attemptChip.label}</StatusChip>}
+            {attemptedAt && (
+              <time dateTime={attemptedAt.toISOString()} className="text-on-surface-variant">
+                {attemptedAt.toLocaleString()}
+              </time>
+            )}
+          </>
+        ) : (
+          <span className="text-on-surface-variant">
+            {stateUnavailable ? 'No backup attempts yet (last known)' : 'No backup attempts yet'}
+          </span>
+        )}
+      </div>
+
+      <dl className="grid">
+        <InfoRow label={last ? 'Backed up from' : 'Source'} value={state.source} mono />
+        <InfoRow
+          label={last ? 'Backed up to' : 'Destination'}
+          value={state.destination === 'media' ? 'Configured backup drive' : 'App storage'}
+        />
+        <InfoRow label="Repository integrity" value={integrityValue} />
+      </dl>
+
+      <div>
+        <Button tone="primary" className="rounded-xl" disabled={blocked} onClick={onBackup}>
+          Back up now
+        </Button>
+      </div>
+    </section>
+  )
+}
