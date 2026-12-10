@@ -64,7 +64,9 @@ it('renders empty storage and disables write actions for read-only root', async 
     screen.getByText('Shared storage is read-only, so files cannot be added here.'),
   ).toBeVisible()
   expect(
-    screen.queryByText('Upload a file or create a folder to get started.'),
+    screen.queryByText(
+      'Choose Upload files to save a document from your device in this folder, or create a folder first.',
+    ),
   ).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'New folder' })).toBeDisabled()
 })
@@ -110,13 +112,19 @@ it('marks empty storage unknown when the root fails and recovers on retry', asyn
     screen.queryByText('Shared storage is read-only, so files cannot be added here.'),
   ).not.toBeInTheDocument()
   expect(
-    screen.queryByText('Upload a file or create a folder to get started.'),
+    screen.queryByText(
+      'Choose Upload files to save a document from your device in this folder, or create a folder first.',
+    ),
   ).not.toBeInTheDocument()
   const retry = screen.getByRole('button', { name: 'Retry' })
   expect(retry).toBeVisible()
   rootAvailable = true
   fireEvent.click(retry)
-  expect(await screen.findByText('Upload a file or create a folder to get started.')).toBeVisible()
+  expect(
+    await screen.findByText(
+      'Choose Upload files to save a document from your device in this folder, or create a folder first.',
+    ),
+  ).toBeVisible()
   expect(
     screen.queryByText(
       'Storage status is not available yet, so it is unclear whether files can be added here.',

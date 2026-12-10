@@ -94,6 +94,16 @@ describe('UploadFile', () => {
     },
   )
 
+  it('confirms a successful upload and returns focus to the picker', async () => {
+    uploadFile.mockReturnValue({ promise: Promise.resolve(), cancel: vi.fn() })
+    renderUpload()
+    await chooseFiles('note.txt')
+    expect(await screen.findByText('Upload complete. Close to return to the folder.')).toBeVisible()
+    expect(screen.getByRole('status')).toHaveTextContent('1 of 1 uploaded')
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.getByRole('button', { name: 'Upload files' })).toHaveFocus()
+  })
+
   it('real error keeps banner and sends host notification', async () => {
     uploadFile.mockImplementation(() => ({
       promise: Promise.reject(new Error('Upload connection failed')),
@@ -102,6 +112,8 @@ describe('UploadFile', () => {
     renderUpload()
     await chooseFiles('note.txt', 'next.txt')
     expect(await screen.findByText(/could not be confirmed/)).toBeInTheDocument()
+    expect(screen.getByText('Destination: Shared storage / docs')).toBeVisible()
+    expect(screen.getByText(/Close and check the folder/)).toBeVisible()
     expect(uploadFile).toHaveBeenCalledTimes(1)
     await waitFor(() =>
       expect(push).toHaveBeenCalledWith(

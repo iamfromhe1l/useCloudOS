@@ -10,6 +10,7 @@ import { UploadRequestError } from '@/shared/api/upload-request-error'
 
 import { FileDropOverlay } from './FileDropOverlay'
 import { MAX_UPLOAD_SELECTION, planUploads } from './upload-plan'
+import { UploadOutcome } from './UploadOutcome'
 import { useFileDrop } from './use-file-drop'
 
 type Report = {
@@ -49,6 +50,7 @@ export function UploadFile({
   const client = useQueryClient()
   const host = useAppContext()
   const disabled = !writable || startDisabled
+  const uploadedCount = reports.filter(({ state }) => state === 'uploaded').length
   const hovering = useFileDrop(
     dropTarget,
     disabled,
@@ -205,9 +207,11 @@ export function UploadFile({
             <Dialog.Description className="text-body-medium text-on-surface-variant">
               Files upload one at a time. Existing files are not replaced.
             </Dialog.Description>
+            <p className="text-body-medium wrap-anywhere">
+              Destination: Shared storage{path ? ' / ' + path : ''}
+            </p>
             <p role="status" className="text-body-small">
-              {reports.filter(({ state }) => state === 'uploaded').length} of {reports.length}{' '}
-              uploaded
+              {uploadedCount} of {reports.length} uploaded
             </p>
             <ul
               aria-label="Upload results"
@@ -223,6 +227,7 @@ export function UploadFile({
                 </li>
               ))}
             </ul>
+            {!running && <UploadOutcome complete={uploadedCount === reports.length} />}
             <div className="flex justify-end">
               {running ? (
                 <PillButton
