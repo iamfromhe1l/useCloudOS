@@ -19,27 +19,68 @@ export function ComingLater({ title }: { title: string }) {
 }
 export function SystemSettings() {
   const query = useSystemInfo()
-  if (query.isPending) return <LoadingState />
-  if (query.isError) return <ErrorState message="Failed to load system information." />
   const system = query.data
+  const paused = query.fetchStatus === 'paused'
+  const busy = query.isFetching || query.isPending || paused
   return (
     <div>
-      <h2 className={styles.heading}>Device information</h2>
-      <SettingsSection title="Your cloud device">
-        <dl>
-          <InfoRow label="Hostname" value={system.hostname} mono />
-          <InfoRow label="Operating system" value={system.os.name + ' ' + system.os.version} />
-        </dl>
-        <details className="mt-3">
-          <summary className="cursor-pointer rounded-shape-medium bg-surface-container-highest p-3 text-label-large">
-            Technical details
-          </summary>
-          <dl className="mt-2">
-            <InfoRow label="Architecture" value={system.kernel.architecture} mono />
-            <InfoRow label="Kernel" value={system.kernel.release} mono />
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <h2 className="text-title-large">Device information</h2>
+        <PillButton
+          aria-disabled={busy || undefined}
+          onClick={() => {
+            if (!busy) void query.refetch()
+          }}
+        >
+          {paused ? 'Waiting…' : busy ? 'Reading…' : query.isError ? 'Retry' : 'Refresh'}
+        </PillButton>
+      </header>
+      {query.isError && !paused && (
+        <div className="mt-4">
+          <ErrorState
+            title={
+              system ? 'Could not refresh device information' : 'Device information unavailable'
+            }
+            message={
+              system
+                ? 'Showing last known details. Current values could not be confirmed.'
+                : 'Device information could not be read. Select Retry to try again.'
+            }
+          />
+        </div>
+      )}
+      {busy && (
+        <div className="mt-4">
+          <LoadingState
+            message={
+              paused
+                ? system
+                  ? 'Waiting for connection. Showing last known details; current values are unconfirmed.'
+                  : 'Waiting for connection. Device information is unavailable until the read resumes.'
+                : system
+                  ? 'Checking current device information. Showing last known details.'
+                  : 'Reading device information…'
+            }
+          />
+        </div>
+      )}
+      {system && (
+        <SettingsSection title="Your cloud device">
+          <dl>
+            <InfoRow label="Hostname" value={system.hostname} mono />
+            <InfoRow label="Operating system" value={system.os.name + ' ' + system.os.version} />
           </dl>
-        </details>
-      </SettingsSection>
+          <details className="mt-3">
+            <summary className="cursor-pointer rounded-shape-medium bg-surface-container-highest p-3 text-label-large">
+              Technical details
+            </summary>
+            <dl className="mt-2">
+              <InfoRow label="Architecture" value={system.kernel.architecture} mono />
+              <InfoRow label="Kernel" value={system.kernel.release} mono />
+            </dl>
+          </details>
+        </SettingsSection>
+      )}
     </div>
   )
 }

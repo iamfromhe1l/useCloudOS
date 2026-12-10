@@ -4,6 +4,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page, test } from '@playwright/test'
 
 import { assertShellGeometry, preparePage } from './helpers'
+import { registerPausedDeviceTests } from './settings-device-paused'
 
 async function evidence(page: Page, project: string, theme: string, state: string) {
   await assertShellGeometry(page)
@@ -121,3 +122,110 @@ for (const theme of ['light', 'dark']) {
     await expect(page.getByRole('heading', { name: 'About useCloudOS' })).toBeVisible()
   })
 }
+
+const firstDevice = {
+  hostname: 'family-cloud-fixture',
+  os: { name: 'Debian GNU/Linux', version: '13' },
+  kernel: { release: '6.12-synthetic-fixture', architecture: 'x86_64' },
+  uptime_seconds: 123,
+}
+
+for (const theme of ['light', 'dark']) {
+  test(`Device information availability and retry ${theme}`, async ({ page }, info) => {
+    await preparePage(page, theme)
+    let outcome: 'unavailable' | 'available' = 'unavailable'
+    let device = firstDevice
+    let requests = 0
+    let pendingRead: Promise<void> | undefined
+    await page.route('**/api/v1/system/info', async (route) => {
+      expect(route.request().method()).toBe('GET')
+      requests++
+      await pendingRead
+      if (outcome === 'unavailable') {
+        return route.fulfill({ status: 503, json: { error: { message: 'Fixture unavailable' } } })
+      }
+      return route.fulfill({ json: device })
+    })
+    await page.goto('/settings?section=system')
+    const pane = page.getByRole('tabpanel')
+    await expect(pane.getByRole('heading', { name: 'Device information' })).toBeVisible()
+    await expect(pane.getByText('Device information unavailable')).toBeVisible()
+    await expect(pane.getByText('Technical details')).toHaveCount(0)
+    await evidence(page, info.project.name, theme, 'device-unavailable')
+
+    outcome = 'available'
+    let releaseRead!: () => void
+    pendingRead = new Promise<void>((resolve) => {
+      releaseRead = resolve
+    })
+    const previousRequests = requests
+    const retry = pane.getByRole('button', { name: 'Retry', exact: true })
+    await retry.focus()
+    await page.keyboard.press('Enter')
+    const reading = pane.getByRole('button', { name: 'Reading…', exact: true })
+    try {
+      await expect(reading).toBeFocused()
+      await expect(reading).toHaveAttribute('aria-disabled', 'true')
+      await expect(pane.getByText('Reading device information…')).toBeVisible()
+      await expect.poll(() => requests).toBe(previousRequests + 1)
+      await page.keyboard.press('Enter')
+      expect(requests).toBe(previousRequests + 1)
+      await evidence(page, info.project.name, theme, 'device-reading')
+    } finally {
+      releaseRead()
+      pendingRead = undefined
+    }
+    const refresh = pane.getByRole('button', { name: 'Refresh', exact: true })
+    await expect(refresh).toBeFocused()
+    await expect(pane.getByText(firstDevice.hostname)).toBeVisible()
+    await expect(pane.getByText('Kernel', { exact: true })).toBeHidden()
+    await evidence(page, info.project.name, theme, 'device-available')
+
+    const details = pane.getByText('Technical details', { exact: true })
+    await details.focus()
+    await page.keyboard.press('Enter')
+    await expect(pane.getByText(firstDevice.kernel.release)).toBeVisible()
+    await evidence(page, info.project.name, theme, 'device-expanded')
+    outcome = 'unavailable'
+    pendingRead = new Promise<void>((resolve) => {
+      releaseRead = resolve
+    })
+    await refresh.focus()
+    await page.keyboard.press('Enter')
+    try {
+      await expect(
+        pane.getByText('Checking current device information. Showing last known details.'),
+      ).toBeVisible()
+      await expect(pane.getByText(firstDevice.hostname)).toBeVisible()
+      await expect(pane.getByText(firstDevice.kernel.release)).toBeVisible()
+      await expect(reading).toBeFocused()
+      await evidence(page, info.project.name, theme, 'device-reading-cached')
+    } finally {
+      releaseRead()
+      pendingRead = undefined
+    }
+    await expect(pane.getByText('Could not refresh device information')).toBeVisible()
+    await expect(
+      pane.getByText('Showing last known details. Current values could not be confirmed.'),
+    ).toBeVisible()
+    await expect(pane.getByText(firstDevice.hostname)).toBeVisible()
+    await expect(pane.getByText(firstDevice.kernel.release)).toBeVisible()
+    await expect(retry).toBeFocused()
+    await evidence(page, info.project.name, theme, 'device-stale')
+
+    outcome = 'available'
+    device = {
+      ...firstDevice,
+      hostname: 'family-cloud-recovered-fixture',
+      kernel: { ...firstDevice.kernel, release: '6.13-synthetic-fixture' },
+    }
+    await page.keyboard.press('Enter')
+    await expect(pane.getByText(device.hostname)).toBeVisible()
+    await expect(pane.getByText(device.kernel.release)).toBeVisible()
+    await expect(pane.getByText('Could not refresh device information')).toHaveCount(0)
+    await expect(refresh).toBeFocused()
+    await evidence(page, info.project.name, theme, 'device-recovered')
+  })
+}
+
+registerPausedDeviceTests(evidence)
