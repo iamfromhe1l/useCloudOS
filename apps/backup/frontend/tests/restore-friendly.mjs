@@ -1,0 +1,226 @@
+// Local synthetic browser test for the Restore tab wording. Run from the
+// repository root after building @usecloud/backup. Only synthetic fixtures are
+// served; no real restore, download or file operation is performed.
+import assert from 'node:assert/strict'
+import { readdir } from 'node:fs/promises'
+
+import AxeBuilder from '@axe-core/playwright'
+import { chromium, expect } from '@playwright/test'
+
+const app = 'apps/backup/frontend'
+const fixture = 'http://backup.test'
+const dist = new Set(await readdir(app + '/dist'))
+const browser = await chromium.launch({ executablePath: process.env.USECLOUD_CHROMIUM })
+
+// Sources are paths relative to shared storage, matching the Backup plan contract.
+const source = 'photos'
+const confirmed = {
+  kind: 'backup',
+  status: 'succeeded',
+  time: '2026-11-01T09:00:00Z',
+  snapshot: 'snap-old',
+}
+// A trial restore that passed for the confirmed snapshot; trials[0] is the latest.
+const passedTrial = {
+  snapshot: 'snap-old',
+  status: 'succeeded',
+  time: '2026-11-02T09:00:00Z',
+  result: { bytes: 3072, folder: true, files: 1, directories: 2 },
+}
+
+// The synthetic state served by the route handler; each scenario reassigns it.
+let jobs = []
+let latestOperation
+let trials
+
+async function runAxe(page) {
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze()
+  expect(violations.filter(({ impact }) => impact === 'critical' || impact === 'serious')).toEqual(
+    [],
+  )
+}
+
+// The section tabs animate background-color/color for duration-motion-short
+// (150ms) when the active tab changes. An axe snapshot taken mid-transition
+// would measure interpolated colors rather than the settled state a user sees,
+// so motion is frozen to make the a11y check deterministic. The app renders in
+// an open shadow root, so the override must be injected there, not on the
+// document.
+async function freezeMotion(page) {
+  await page.waitForFunction(() =>
+    Boolean(globalThis.document.querySelector('usecloud-backup-v0-15-0')?.shadowRoot),
+  )
+  await page.evaluate(() => {
+    const host = globalThis.document.querySelector('usecloud-backup-v0-15-0')
+    const style = globalThis.document.createElement('style')
+    style.textContent = '*,*::before,*::after{transition:none!important;animation:none!important}'
+    host.shadowRoot.append(style)
+  })
+}
+
+try {
+  for (const [layout, width, height] of [
+    ['desktop', 1440, 900],
+    ['compact', 390, 844],
+  ]) {
+    for (const theme of ['light', 'dark']) {
+      const context = await browser.newContext({
+        viewport: { width, height },
+        colorScheme: theme,
+        // The trial result formats byte and entry counts with toLocaleString();
+        // pin en-US so the separator matches the locked wording in the specs.
+        locale: 'en-US',
+      })
+      const page = await context.newPage()
+      const unexpected = []
+      await page.route('**/*', async (route) => {
+        const request = route.request()
+        const url = new URL(request.url())
+        if (url.origin !== fixture || request.method() !== 'GET') {
+          unexpected.push(request.method() + ' ' + url.pathname)
+          return route.abort()
+        }
+        if (url.pathname === '/')
+          return route.fulfill({
+            contentType: 'text/html',
+            body: `<!doctype html><html lang="en" data-theme="${theme}"><title>Backup fixture</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="data:,"><link rel="stylesheet" href="/theme.css"><body style="margin:0;height:100vh;background:var(--uc-surface);color:var(--uc-on-surface);font-family:system-ui"><usecloud-backup-v0-15-0></usecloud-backup-v0-15-0><script type="module">import '/dist/index.js'; document.querySelector('usecloud-backup-v0-15-0').host = {version:1,styles:['/dist/style.css'],permissions:[]};</script>`,
+          })
+        if (url.pathname === '/theme.css')
+          return route.fulfill({ path: 'packages/theme/styles/theme.css' })
+        if (url.pathname.startsWith('/dist/') && dist.has(url.pathname.slice(6)))
+          return route.fulfill({ path: app + url.pathname })
+        if (url.pathname === '/api/apps/backup/state' && url.searchParams.has('plans'))
+          return route.fulfill({
+            json: {
+              plans: [{ id: 'fixture-plan', name: 'Family photos', source }],
+              mediaConfigured: true,
+            },
+          })
+        if (url.pathname === '/api/apps/backup/restore' && url.searchParams.has('browse'))
+          return route.fulfill({
+            json: {
+              entries: [
+                { name: 'notes.txt', directory: false, size: 12 },
+                { name: 'scans', directory: true, size: 0 },
+              ],
+            },
+          })
+        if (url.pathname === '/api/apps/backup/state')
+          return route.fulfill({
+            json: {
+              name: 'Family photos',
+              source,
+              sourceKind: 'directory',
+              destination: 'media',
+              mediaConfigured: true,
+              jobs,
+              ...(jobs.length > 0 && latestOperation && { latestOperation }),
+              ...(trials && { trials }),
+            },
+          })
+        unexpected.push(request.method() + ' ' + url.pathname)
+        return route.abort()
+      })
+
+      const screenshots = process.env.USECLOUD_BACKUP_SCREENSHOTS
+      const sections = page.getByRole('navigation', { name: 'Backup sections' })
+
+      // Empty Restore tab: the empty state explains what a restore point is and
+      // where to create one, instead of leaving a dead end.
+      jobs = []
+      latestOperation = undefined
+      trials = undefined
+      await page.goto(fixture)
+      await freezeMotion(page)
+      await sections.getByRole('button', { name: 'Restore', exact: true }).click()
+      await expect(page.getByText('Run a backup to create your first restore point.')).toBeVisible()
+      await expect(
+        page.getByText(
+          'A restore point is a saved version of your files that you can restore later.',
+        ),
+      ).toBeVisible()
+      await expect(page.getByText('Create one from the Overview tab.')).toBeVisible()
+      await expect(
+        page.getByText('Create a backup before exporting recovery instructions.'),
+      ).toBeVisible()
+      await expect(page.getByLabel('Backup date')).toHaveCount(0)
+      await runAxe(page)
+      if (screenshots)
+        await page.screenshot({
+          path: `${screenshots}/restore-empty-${layout}-${theme}.png`,
+          animations: 'disabled',
+        })
+
+      // A selected restore point that has not been tested: the trial is explained
+      // as optional and the download stays available without one.
+      jobs = [confirmed]
+      latestOperation = { kind: 'backup', status: 'succeeded', startedAt: confirmed.time }
+      trials = undefined
+      await page.reload()
+      await freezeMotion(page)
+      await sections.getByRole('button', { name: 'Restore', exact: true }).click()
+      const select = page.getByLabel('Backup date')
+      await select.selectOption('snap-old')
+      await expect(page.getByText('This version has not been tested.')).toBeVisible()
+      await expect(
+        page.getByText(
+          'A trial restore is an optional check. Downloading a copy does not require one.',
+        ),
+      ).toBeVisible()
+      await expect(page.getByText('Reads and checks the folder archive')).toBeVisible()
+      await expect(page.getByText('The source stays in place.')).toBeVisible()
+      await expect(page.getByRole('region', { name: 'Snapshot contents' })).toBeVisible()
+      await expect(page.getByRole('link', { name: 'Download notes.txt' })).toBeVisible()
+      await expect(page.getByRole('link', { name: 'Download folder archive' })).toBeVisible()
+      await expect(
+        page.getByText(
+          'keep a copy of the repository and the recovery password from Settings → Backup repository.',
+        ),
+      ).toBeVisible()
+      await expect(page.getByRole('link', { name: 'Download recovery instructions' })).toBeVisible()
+      await runAxe(page)
+      if (screenshots)
+        await page.screenshot({
+          path: `${screenshots}/restore-untested-${layout}-${theme}.png`,
+          animations: 'disabled',
+        })
+
+      // A selected restore point with a passed trial: the timestamp is labelled as
+      // the attempt start and the result is scoped to this server.
+      jobs = [confirmed]
+      latestOperation = { kind: 'backup', status: 'succeeded', startedAt: confirmed.time }
+      trials = [passedTrial]
+      await page.reload()
+      await freezeMotion(page)
+      await sections.getByRole('button', { name: 'Restore', exact: true }).click()
+      await page.getByLabel('Backup date').selectOption('snap-old')
+      await expect(page.getByText(/Latest trial for this version: Passed · Started/)).toBeVisible()
+      await expect(page.locator('time[datetime="2026-11-02T09:00:00Z"]')).toBeVisible()
+      await expect(
+        page.getByText(
+          /^Trial restore passed. Read 3,072 bytes and checked the archive structure: 1 file, 2 folders\./,
+        ),
+      ).toBeVisible()
+      await expect(page.getByText('Results apply to this server.')).toBeVisible()
+      await expect(
+        page.getByText(
+          'A trial restore is an optional check. Downloading a copy does not require one.',
+        ),
+      ).toBeVisible()
+      await runAxe(page)
+      if (screenshots)
+        await page.screenshot({
+          path: `${screenshots}/restore-trial-passed-${layout}-${theme}.png`,
+          animations: 'disabled',
+        })
+
+      assert.deepEqual(unexpected, [], 'unexpected requests were made')
+      console.log(layout, theme, 'PASS')
+      await context.close()
+    }
+  }
+} finally {
+  await browser.close()
+}

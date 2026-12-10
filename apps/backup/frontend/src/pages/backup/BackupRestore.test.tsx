@@ -1,0 +1,109 @@
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it } from 'vitest'
+
+import { type BackupState, type Job, type TrialAttempt } from '@/shared/api'
+
+import { BackupRestore } from './BackupRestore'
+import { succeeded } from './testHelpers'
+
+const surface = 'rounded-2xl bg-surface p-4'
+
+function render(overrides: {
+  state?: BackupState
+  snapshots?: Job[]
+  blocked?: string
+  selected?: string
+}) {
+  return renderToStaticMarkup(
+    <BackupRestore
+      planId="plan-1"
+      state={overrides.state ?? { source: 'documents', sourceKind: 'file', jobs: [] }}
+      snapshots={overrides.snapshots ?? []}
+      repositoryBlockedReason={overrides.blocked ?? ''}
+      selected={overrides.selected ?? ''}
+      setSelected={() => {}}
+      surface={surface}
+    />,
+  )
+}
+
+const point = succeeded('2026-12-01T10:00:00Z', 'snap-1')
+
+describe('Backup restore tab', () => {
+  it('explains the empty restore state and where to create the first restore point', () => {
+    const markup = render({})
+    expect(markup).toContain('Run a backup to create your first restore point.')
+    expect(markup).toContain(
+      'A restore point is a saved version of your files that you can restore later.',
+    )
+    expect(markup).toContain('Create one from the Overview tab.')
+    expect(markup).toContain('Create a backup before exporting recovery instructions.')
+    expect(markup).not.toContain('Choose a restore point')
+  })
+
+  it('explains that a trial restore is optional and does not gate downloads', () => {
+    const markup = render({ snapshots: [point], selected: 'snap-1' })
+    expect(markup).toContain('This version has not been tested.')
+    expect(markup).toContain(
+      'A trial restore is an optional check. Downloading a copy does not require one.',
+    )
+    expect(markup).toContain('Reads the selected file')
+    expect(markup).toContain('The source stays in place.')
+    expect(markup).toContain('Download restored file')
+  })
+
+  it('labels the trial timestamp as the attempt start', () => {
+    const trials: TrialAttempt[] = [
+      {
+        snapshot: 'snap-1',
+        status: 'succeeded',
+        time: '2026-12-02T10:00:00Z',
+        result: { bytes: 13, folder: false, files: 0, directories: 0 },
+      },
+    ]
+    const markup = render({
+      state: { source: 'documents', sourceKind: 'file', jobs: [], trials },
+      snapshots: [point],
+      selected: 'snap-1',
+    })
+    const text = markup.replace(/<!-- -->/g, '')
+    expect(text).toContain('Latest trial for this version: Passed · Started')
+    expect(text).toContain('dateTime="2026-12-02T10:00:00Z"')
+    expect(text).toContain('Trial restore passed. Read 13 bytes')
+    expect(text).toContain('Results apply to this server.')
+  })
+
+  it('keeps the blocked warning and hides download actions while blocked', () => {
+    const markup = render({
+      snapshots: [point],
+      blocked: 'Wait for the current operation to finish.',
+      selected: 'snap-1',
+    })
+    expect(markup).toContain('Wait for the current operation to finish.')
+    expect(markup).not.toContain('Download restored file')
+    expect(markup).not.toContain('Download folder archive')
+    expect(markup).toMatch(/<button[^>]*disabled=""[^>]*>Run trial restore<\/button>/)
+    expect(markup).toContain('Download recovery instructions')
+  })
+
+  it('points the recovery kit at the repository settings location', () => {
+    const markup = render({ snapshots: [point], selected: 'snap-1' })
+    expect(markup).toContain('from Settings → Backup repository')
+    expect(markup).toContain('Download recovery instructions')
+    expect(markup).toContain('Store them separately from this guide.')
+  })
+
+  it('explains the folder trial and keeps the snapshot browser', () => {
+    const markup = render({
+      state: { source: 'folder', sourceKind: 'directory', jobs: [] },
+      snapshots: [point],
+      selected: 'snap-1',
+    })
+    expect(markup).toContain('Reads and checks the folder archive')
+    expect(markup).toContain(
+      'A trial restore is an optional check. Downloading a copy does not require one.',
+    )
+    expect(markup).toContain('Snapshot contents')
+    expect(markup).toContain('Download folder archive')
+  })
+})
