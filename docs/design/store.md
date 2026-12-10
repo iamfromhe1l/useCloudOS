@@ -144,3 +144,11 @@ update, or open labels until the reads succeed; the existing package-review
 and permission logic is unchanged. A successful Retry returns keyboard focus to
 the Back control when focus has not moved elsewhere. Identical permission titles
 and descriptions are displayed once, without removing any requested permission.
+
+## First app (UC-088)
+
+With a confirmed empty installed registry and a successful nonempty catalog,
+the unfiltered All apps view explains modularity and encourages reviewing
+application details. Empty catalog and empty Installed filter use distinct
+messages. Search, Recipes, package trust and installation confirmation are
+unchanged; browsing does not install apps. See [first-app evidence](evidence/household-first-app/README.md).
