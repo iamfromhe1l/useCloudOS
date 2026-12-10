@@ -22,6 +22,8 @@ function CapacityValue({ label, bytes }: { label: string; bytes: number }) {
 }
 
 function FilesystemCard({ filesystem }: { filesystem: Filesystem }) {
+  const path = filesystem.mount_point
+  const title = path === '/' ? 'System space' : path === '/data' ? 'Data space' : 'Other space'
   const percent = filesystem.usage_percent
   const showUsage =
     Number.isFinite(percent) &&
@@ -33,16 +35,16 @@ function FilesystemCard({ filesystem }: { filesystem: Filesystem }) {
     <TonalSurface
       className="space-y-4"
       role="group"
-      aria-label={'Filesystem ' + filesystem.mount_point}
+      aria-label={title + ' (filesystem ' + path + ')'}
     >
       <div className="flex min-w-0 items-start gap-3">
         <span className="grid size-11 shrink-0 place-items-center rounded-shape-medium bg-tertiary-container text-on-tertiary-container">
           <Icon name="hardDrive" className="size-6" />
         </span>
         <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-          <h4 className="text-title-medium font-semibold">{filesystem.mount_point}</h4>
+          <h4 className="text-title-medium font-semibold">{title}</h4>
           <p className="text-body-small text-on-surface-variant">
-            {filesystem.filesystem} · Filesystem
+            Path {path} · {filesystem.filesystem}
           </p>
         </div>
       </div>
@@ -77,7 +79,7 @@ export function StorageSettings() {
         <div className="min-w-0 flex-1">
           <h2 className="text-title-large font-semibold">Storage</h2>
           <p className="mt-1 text-body-small text-on-surface-variant">
-            Read-only filesystem usage reported by Core.
+            See reported space without changing storage.
           </p>
         </div>
         <PillButton
@@ -107,13 +109,24 @@ export function StorageSettings() {
           className="space-y-3"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-title-medium font-semibold">Reported filesystems</h3>
+            <h3 className="text-title-medium font-semibold">Storage by location</h3>
             {query.isFetching && (
               <p role="status" className="text-body-small text-on-surface-variant">
                 Refreshing readings…
               </p>
             )}
           </div>
+          {query.isSuccess &&
+            query.fetchStatus === 'idle' &&
+            filesystems.length > 0 &&
+            !filesystems.some((filesystem) => filesystem.mount_point === '/data') && (
+              <div className="rounded-shape-medium bg-surface-container-low p-3">
+                <p className="text-label-large font-semibold">Data space not reported</p>
+                <p className="mt-1 text-body-small text-on-surface-variant">
+                  No reading for /data. Other readings do not confirm free data space.
+                </p>
+              </div>
+            )}
           {filesystems.length === 0 ? (
             <EmptyState
               title={unavailable ? 'No filesystems in last reading' : 'No filesystems reported'}
@@ -125,8 +138,8 @@ export function StorageSettings() {
             ))
           )}
           <p className="text-body-small text-on-surface-variant">
-            Available space may exclude reserved blocks. Mount points can share a filesystem, so
-            capacities are not added together. This view does not report physical disk health.
+            Locations can share a filesystem, so capacities are not added together. Some space may
+            be reserved by the system. These readings are not per-app limits or a disk health check.
           </p>
         </section>
       )}

@@ -70,7 +70,11 @@ for (const theme of ['light', 'dark'] as const) {
         return route.fulfill({ status: 503, json: { error: { message: 'Synthetic unavailable' } } })
       return route.fulfill({ json: { filesystems: readings } })
     })
-    await page.goto('/settings')
+    await page.goto('/')
+    await page
+      .getByRole('navigation', { name: 'Desktop applications' })
+      .getByRole('link', { name: 'Settings' })
+      .click()
     const tab = page.getByRole('tab', { name: 'Storage', exact: true })
     await tab.click()
     await expect(page.getByText('Reading storage…')).toBeVisible()
@@ -79,10 +83,13 @@ for (const theme of ['light', 'dark'] as const) {
     await capture(page, 'loading', info.project.name, theme)
     waiting = false
     hold.release()
-    const system = page.getByRole('group', { name: 'Filesystem /', exact: true })
-    const disk = page.getByRole('group', { name: 'Filesystem /data' })
+    const system = page.getByRole('group', { name: 'System space (filesystem /)', exact: true })
+    const disk = page.getByRole('group', { name: 'Data space (filesystem /data)' })
     await expect(system.getByText('42 GB')).toBeVisible()
     await expect(disk.getByText('30 GB')).toBeVisible()
+    await expect(system.getByText('Path / · ext4')).toBeVisible()
+    await expect(disk.getByText('Path /data · ext4')).toBeVisible()
+    await expect(page.getByText('Data space not reported')).toHaveCount(0)
     await expect(system.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '28.1')
     await expect(disk.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '75')
     await expect(page.getByText('192 GB', { exact: true })).toHaveCount(0)
@@ -105,6 +112,9 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByRole('alert')).toContainText('Showing last known readings')
     await expect(system.getByText('42 GB')).toBeVisible()
     await expect(disk.getByText('30 GB')).toBeVisible()
+    await expect(system.getByText('Path / · ext4')).toBeVisible()
+    await expect(disk.getByText('Path /data · ext4')).toBeVisible()
+    await expect(page.getByText('Data space not reported')).toHaveCount(0)
     await accessible(page)
     await capture(page, 'stale', info.project.name, theme)
 
@@ -121,6 +131,30 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByRole('alert')).toHaveCount(0)
     await accessible(page)
     await capture(page, 'recovered', info.project.name, theme)
+
+    readings = [root]
+    await refresh.click()
+    await expect(page.getByText('Data space not reported')).toBeVisible()
+    await expect(disk).toHaveCount(0)
+    await expect(system.getByText('42 GB')).toBeVisible()
+    await accessible(page)
+    await capture(page, 'data-not-reported', info.project.name, theme)
+
+    hold = gate()
+    waiting = true
+    await refresh.click()
+    await expect(page.getByText('Refreshing readings…')).toBeVisible()
+    await expect(page.getByText('Data space not reported')).toHaveCount(0)
+    const otherPath = '/other/' + 'fictional-location-'.repeat(8)
+    readings = [root, { ...data, mount_point: otherPath }]
+    waiting = false
+    hold.release()
+    const other = page.getByRole('group', { name: 'Other space (filesystem ' + otherPath + ')' })
+    await expect(other.getByText('Path ' + otherPath + ' · ext4')).toBeVisible()
+    await accessible(page)
+    await other.scrollIntoViewIfNeeded()
+    await capture(page, 'long-location', info.project.name, theme)
+    await refresh.scrollIntoViewIfNeeded()
 
     readings = []
     await refresh.click()
@@ -145,12 +179,15 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByRole('alert')).toContainText('Storage unavailable')
     await expect(page.getByText('No filesystems reported')).toHaveCount(0)
     await expect(page.getByRole('progressbar')).toHaveCount(0)
+    await expect(page.getByText('Data space not reported')).toHaveCount(0)
     await accessible(page)
     await capture(page, 'unavailable', info.project.name, theme)
     fail = false
     await page.getByRole('button', { name: 'Retry', exact: true }).click()
     await expect(
-      page.getByRole('group', { name: 'Filesystem /', exact: true }).getByText('42 GB'),
+      page
+        .getByRole('group', { name: 'System space (filesystem /)', exact: true })
+        .getByText('42 GB'),
     ).toBeVisible()
     await expect(page.getByRole('alert')).toHaveCount(0)
   })

@@ -33,8 +33,13 @@ describe('Storage overview', () => {
       vi.fn(() => jsonResponse({ filesystems: [root, data] })),
     )
     renderPage(<StorageSettings />)
-    const system = within(await screen.findByRole('group', { name: 'Filesystem /' }))
-    const storage = within(screen.getByRole('group', { name: 'Filesystem /data' }))
+    const system = within(await screen.findByRole('group', { name: 'System space (filesystem /)' }))
+    const storage = within(screen.getByRole('group', { name: 'Data space (filesystem /data)' }))
+    expect(system.getByRole('heading', { name: 'System space' })).toBeVisible()
+    expect(system.getByText('Path / · ext4')).toBeVisible()
+    expect(storage.getByRole('heading', { name: 'Data space' })).toBeVisible()
+    expect(storage.getByText('Path /data · ext4')).toBeVisible()
+    expect(screen.queryByText('Data space not reported')).not.toBeInTheDocument()
     for (const value of ['64 GB', '18 GB', '42 GB', '28.1%'])
       expect(system.getByText(value)).toBeInTheDocument()
     for (const value of ['128 GB', '96 GB', '30 GB', '75.0%'])
@@ -44,6 +49,24 @@ describe('Storage overview', () => {
       '28.1',
     )
     expect(screen.queryByText('192 GB')).not.toBeInTheDocument()
+  })
+
+  it('does not infer data space from system or unfamiliar locations', async () => {
+    const other = { ...root, mount_point: '/another/location', filesystem: 'xfs' }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => jsonResponse({ filesystems: [root, other] })),
+    )
+    renderPage(<StorageSettings />)
+    expect(await screen.findByText('Data space not reported')).toBeVisible()
+    expect(
+      screen.queryByRole('group', { name: 'Data space (filesystem /data)' }),
+    ).not.toBeInTheDocument()
+    const extra = within(
+      screen.getByRole('group', { name: 'Other space (filesystem /another/location)' }),
+    )
+    expect(extra.getByText('Path /another/location · xfs')).toBeVisible()
+    expect(extra.getByText('42 GB')).toBeVisible()
   })
 
   it('distinguishes an empty reading from an unavailable reading and supports retry', async () => {
@@ -78,15 +101,18 @@ describe('Storage overview', () => {
     vi.stubGlobal('fetch', fetch)
     renderPage(<StorageSettings />)
     expect(await screen.findByText('42 GB')).toBeInTheDocument()
+    expect(screen.getByText('Data space not reported')).toBeVisible()
     fail = true
     await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Showing last known readings')
     expect(screen.getByText('42 GB')).toBeInTheDocument()
+    expect(screen.queryByText('Data space not reported')).not.toBeInTheDocument()
     fail = false
     next = { ...root, available_bytes: 40 * GB, used_bytes: 20 * GB, usage_percent: 31.3 }
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
     expect(await screen.findByText('40 GB')).toBeInTheDocument()
     expect(screen.queryByText('42 GB')).not.toBeInTheDocument()
+    expect(screen.getByText('Data space not reported')).toBeVisible()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
