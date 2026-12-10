@@ -28,9 +28,13 @@ ordinary layout and functions, but:
 ## Test scope and reproduction
 
 Use the PR branch `feat/household-accessibility`, existing dependencies and
-Chromium. The test is locally runnable; it is **not selected** by the
-currently scoped CI commands. Existing strict CI checks and reference
-baselines have not been changed.
+Chromium. The test is locally runnable and included once in the existing Storage
+frontend Home functional gate, using its existing job, Chromium and workers.
+The audit executes compact/desktop cases and skips medium/large; all existing
+Home and geometry tests remain selected. The separate strict visual gate and
+reference baselines are unchanged. The combined test discovery selects 64
+cases: 40 existing Home/geometry cases, 12 applicable household cases, and
+12 household cases skipped by the existing compact/desktop restriction.
 
 ```sh
 npm run build:shared

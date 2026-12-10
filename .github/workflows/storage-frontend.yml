@@ -64,12 +64,12 @@ jobs:
           npm run visual:test -w @usecloud/core-frontend --
           --config playwright.recipe.config.ts
           --project=compact --project=desktop --workers=2
-      - name: Home functional regression (synthetic HTTP fixtures)
+      - name: Home and household accessibility functional regression (synthetic HTTP fixtures)
         id: home-functional
         run: >-
           npm run visual:test -w @usecloud/core-frontend --
-          tests/home-friendly-ux.spec.ts tests/geometry.spec.ts
-          --grep 'functional.*Home |Home widgets|workspace never scrolls'
+          tests/home-friendly-ux.spec.ts tests/geometry.spec.ts tests/household-accessibility.spec.ts
+          --grep 'functional.*Home |Home widgets|workspace never scrolls|Household accessibility'
           --workers=2
       - name: Home strict visual regression (synthetic HTTP fixtures)
         id: home-browser
