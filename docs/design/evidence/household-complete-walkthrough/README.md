@@ -1,6 +1,6 @@
 # UC-092 — complete household walkthrough (synthetic)
 
-Base: accepted main `35cb9b2` (merge of #82). This extends the actual #69
+Base: accepted main `1d95dff` (merge of #83 after #82). This extends the actual #69
 walkthrough from Core Home through Store, installed Files, Backup Overview and
 Activity to Restore without initiating any operation. The original evidence
 and household pilot documentation are unchanged.
@@ -18,10 +18,13 @@ none proves real publisher trust, storage state, backup or recovered contents.
 
 - Home shows Files and Backup and the fixture's 30 GB available.
 - Store searches Files, distinguishes publisher/package trust and requested
-  access from current grants, and opens the installed app.
-- Files shows read-only state and previews the synthetic note; Escape closes
-  the preview. No real filesystem or upload is involved.
-- Backup Overview confirms the fixture's last backup date; Activity shows
+  access from current grants, and opens the installed app. Compact asserts
+  that the Requested access section precedes Open both in DOM order and geometry.
+- Files shows read-only state, opens Documents then Family, checks the current
+  breadcrumb at each level, previews the synthetic note, closes with Escape,
+  and returns to Documents using the breadcrumb. No real filesystem or upload is involved.
+- Backup Overview confirms the fixture's last backup date and the Tested restore
+  card explicitly shows Not verified yet. Activity shows
   exactly one Succeeded entry, without claiming a tested restore.
 - Restore initially asks to choose a date. Selecting the same recorded date
   displays the copy/source-stays wording, not-tested status, optional-trial
@@ -29,7 +32,7 @@ none proves real publisher trust, storage state, backup or recovered contents.
   observed only, never activated. No actual restore, trial, download, export,
   installation or backend interaction was attempted.
 
-## Actual Chromium PNG (four profiles × ten views)
+## Actual Chromium PNG (four profiles × thirteen views)
 
 | State                   | Desktop light                                    | Desktop dark                                    | Compact light                                    | Compact dark                                    |
 | ----------------------- | ------------------------------------------------ | ----------------------------------------------- | ------------------------------------------------ | ----------------------------------------------- |
@@ -37,7 +40,10 @@ none proves real publisher trust, storage state, backup or recovered contents.
 | Store                   | [PNG](desktop-light/02-store.png)                | [PNG](desktop-dark/02-store.png)                | [PNG](compact-light/02-store.png)                | [PNG](compact-dark/02-store.png)                |
 | Requested access        | [PNG](desktop-light/02b-requested-access.png)    | [PNG](desktop-dark/02b-requested-access.png)    | [PNG](compact-light/02b-requested-access.png)    | [PNG](compact-dark/02b-requested-access.png)    |
 | Files list              | [PNG](desktop-light/03a-files-list.png)          | [PNG](desktop-dark/03a-files-list.png)          | [PNG](compact-light/03a-files-list.png)          | [PNG](compact-dark/03a-files-list.png)          |
+| Files parent folder     | [PNG](desktop-light/03b-files-folder.png)        | [PNG](desktop-dark/03b-files-folder.png)        | [PNG](compact-light/03b-files-folder.png)        | [PNG](compact-dark/03b-files-folder.png)        |
+| Files nested folder     | [PNG](desktop-light/03c-files-nested.png)        | [PNG](desktop-dark/03c-files-nested.png)        | [PNG](compact-light/03c-files-nested.png)        | [PNG](compact-dark/03c-files-nested.png)        |
 | Files preview           | [PNG](desktop-light/03-files.png)                | [PNG](desktop-dark/03-files.png)                | [PNG](compact-light/03-files.png)                | [PNG](compact-dark/03-files.png)                |
+| Files breadcrumb return | [PNG](desktop-light/03d-files-return.png)        | [PNG](desktop-dark/03d-files-return.png)        | [PNG](compact-light/03d-files-return.png)        | [PNG](compact-dark/03d-files-return.png)        |
 | Backup Overview         | [PNG](desktop-light/04-backup.png)               | [PNG](desktop-dark/04-backup.png)               | [PNG](compact-light/04-backup.png)               | [PNG](compact-dark/04-backup.png)               |
 | Activity                | [PNG](desktop-light/05-activity.png)             | [PNG](desktop-dark/05-activity.png)             | [PNG](compact-light/05-activity.png)             | [PNG](compact-dark/05-activity.png)             |
 | Restore — choose        | [PNG](desktop-light/06-restore-choose.png)       | [PNG](desktop-dark/06-restore-choose.png)       | [PNG](compact-light/06-restore-choose.png)       | [PNG](compact-dark/06-restore-choose.png)       |
@@ -64,5 +70,10 @@ USECLOUD_CHROMIUM=/usr/bin/chromium npm run visual:test -w @usecloud/core-fronte
 
 The existing Storage frontend workflow runs the same four scenarios with
 its locked Chromium after building Files and Backup, without removing or
-relaxing any existing checks. This is a bounded synthetic acceptance path,
+relaxing any existing checks. Its existing path filters are intentionally
+unchanged: Core frontend, packages, workflow or root dependency changes
+trigger the integration run, but Files/Backup-only changes do not necessarily
+trigger it. Their separate frontend workflows still run their own
+regressions. Thus this is not a mandatory cross-app gate for every future
+app-only PR; broadening triggers is a separate owner decision. This is a bounded synthetic acceptance path,
 not a real household pilot or proof of actual recovery.
