@@ -41,13 +41,13 @@ Follow the same sequence in the fixture-backed browser, using the UI rather
 than typing routes. A reproducible automated run performs these steps through
 the real app windows. English UI labels are given verbatim.
 
-| Step | Action and expected observation |
-| --- | --- |
-| 1. Home | Start at the Home page. Locate the installed Files and Backup launchers, and separate data-storage availability of **30 GB available**. Neither the free space nor the server status describes a real device. |
-| 2. Store | Open Store from the dock, enter `Files` in Search applications, and select the Files card's name for details. See Publisher and package trust and Requested access. Scroll down: requested package access is not the user's current grants. The signing publisher shown is a fixture. Use **Open**, not an install action. |
-| 3. Files | Read the Read-only storage notice. Locate `pilot-note.txt`, open its Actions menu, choose **Preview text**, and read the synthetic sentence. Dismiss the dialog with Escape, close Files to return to Home, then open Backup. |
-| 4. Backup | For Household fixture plan, read **Restore point available**, Last confirmed backup (2026-10-14), and Repository integrity: Never checked. Leave Back up now, Add plan and Restore untouched. |
-| 5. Activity | Switch to Activity and see Recorded history with a successful synthetic backup. Read the distinction: a completed backup does not by itself confirm a tested restore. Stop here. |
+| Step        | Action and expected observation                                                                                                                                                                                                                                                                                            |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Home     | Start at the Home page. Locate the installed Files and Backup launchers, and separate data-storage availability of **30 GB available**. Neither the free space nor the server status describes a real device.                                                                                                              |
+| 2. Store    | Open Store from the dock, enter `Files` in Search applications, and select the Files card's name for details. See Publisher and package trust and Requested access. Scroll down: requested package access is not the user's current grants. The signing publisher shown is a fixture. Use **Open**, not an install action. |
+| 3. Files    | Read the Read-only storage notice. Locate `pilot-note.txt`, open its Actions menu, choose **Preview text**, and read the synthetic sentence. Dismiss the dialog with Escape, close Files to return to Home, then open Backup.                                                                                              |
+| 4. Backup   | For Household fixture plan, read **Restore point available**, Last confirmed backup (2026-10-14), and Repository integrity: Never checked. Leave Back up now, Add plan and Restore untouched.                                                                                                                              |
+| 5. Activity | Switch to Activity and see Recorded history with a successful synthetic backup. Read the distinction: a completed backup does not by itself confirm a tested restore. Stop here.                                                                                                                                           |
 
 ## Observed UX and follow-up questions
 
@@ -67,11 +67,22 @@ the real app windows. English UI labels are given verbatim.
   neither was clicked. This is an observation about UI cues, not a security
   finding.
 
-These are follow-up design questions, not changes to the production UI.
-The script does not assess real backups, installation, network availability,
-permissions, recovery from errors, other viewport sizes, assistive technology,
-or actual novice users. See the [release evidence](../release/evidence.md) for
-the broader evidence and provenance conventions.
+Follow-up (2026-12-10): the Store and Backup observations above were addressed
+in merged PRs [#72](https://github.com/iamfromhe1l/useCloudOS/pull/72) and
+[#73](https://github.com/iamfromhe1l/useCloudOS/pull/73), and compact Files
+navigation in [#74](https://github.com/iamfromhe1l/useCloudOS/pull/74). The
+production UI now presents requested access before Open on compact,
+distinguishes a confirmed backup from a tested restore in the Backup overview,
+and clarifies folder location and empty-search recovery in Files. These
+rehearsal observations remain a record of the pinned baseline above, not of the
+current UI.
+
+These were follow-up design questions, not changes to the production UI at the
+rehearsal baseline. The script does not assess real backups, installation,
+network availability, permissions, recovery from errors, other viewport sizes,
+assistive technology, or actual novice users. See the
+[release evidence](../release/evidence.md) for the broader evidence and
+provenance conventions.
 
 ## Recorded rehearsal
 
