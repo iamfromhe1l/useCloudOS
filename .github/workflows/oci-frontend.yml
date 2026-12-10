@@ -71,3 +71,28 @@ jobs:
           USECLOUD_PROFILE_STORYBOOK=1 npm run visual:test -w @usecloud/core-frontend --
           --config playwright.profile-preview.config.ts
           --project=compact --project=desktop --workers=2
+
+      - name: Settings functional regression (synthetic HTTP fixtures)
+        id: settings-functional
+        run: >-
+          npm run visual:test -w @usecloud/core-frontend --
+          tests/settings-friendly-ux.spec.ts --workers=2
+      - name: Settings strict visual regression (synthetic HTTP fixtures)
+        id: settings-visual
+        if: success() || steps.settings-functional.outcome == 'failure'
+        run: >-
+          npm run visual:test -w @usecloud/core-frontend --
+          tests/visual.spec.ts --grep 'settings visual shell|settings light theme' --workers=2
+      - name: Collect bounded Settings first-attempt diagnostics
+        if: failure() && steps.settings-visual.outcome == 'failure'
+        env:
+          SETTINGS_PR_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: node core/frontend/scripts/collect-settings-visual-diagnostics.mjs
+      - name: Upload Settings first-attempt diagnostics
+        if: failure() && steps.settings-visual.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: settings-visual-${{ github.run_id }}-${{ github.run_attempt }}
+          path: core/frontend/artifacts/settings-visual-diagnostics/
+          retention-days: 3
+          if-no-files-found: error
