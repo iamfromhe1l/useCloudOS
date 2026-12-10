@@ -32,6 +32,7 @@ const passedTrial = {
 let jobs = []
 let latestOperation
 let trials
+let unavailable = false
 
 async function runAxe(page) {
   const { violations } = await new AxeBuilder({ page })
@@ -72,6 +73,7 @@ try {
         // The trial result formats byte and entry counts with toLocaleString();
         // pin en-US so the separator matches the locked wording in the specs.
         locale: 'en-US',
+        timezoneId: 'UTC',
       })
       const page = await context.newPage()
       const unexpected = []
@@ -107,6 +109,11 @@ try {
               ],
             },
           })
+        if (url.pathname === '/api/apps/backup/state' && unavailable)
+          return route.fulfill({
+            status: 503,
+            json: { error: { message: 'Fixture state unavailable' } },
+          })
         if (url.pathname === '/api/apps/backup/state')
           return route.fulfill({
             json: {
@@ -116,7 +123,7 @@ try {
               destination: 'media',
               mediaConfigured: true,
               jobs,
-              ...(jobs.length > 0 && latestOperation && { latestOperation }),
+              ...(latestOperation && { latestOperation }),
               ...(trials && { trials }),
             },
           })
@@ -129,6 +136,7 @@ try {
 
       // Empty Restore tab: the empty state explains what a restore point is and
       // where to create one, instead of leaving a dead end.
+      unavailable = false
       jobs = []
       latestOperation = undefined
       trials = undefined
@@ -153,6 +161,47 @@ try {
           animations: 'disabled',
         })
 
+      const firstPoint = page.getByText('Run a backup to create your first restore point.')
+      const lastKnown = page.getByText('No restore points are listed in the last known history.')
+      const assertBlockedEmpty = async (reason, state) => {
+        await expect(lastKnown).toBeVisible()
+        await expect(page.getByText(reason)).toBeVisible()
+        await expect(firstPoint).toHaveCount(0)
+        await expect(page.getByText('Create one from the Overview tab.')).toHaveCount(0)
+        await expect(
+          page.getByText(
+            'Recovery instructions will be available after a restore point is confirmed.',
+          ),
+        ).toBeVisible()
+        await expect(page.getByLabel('Backup date')).toHaveCount(0)
+        await runAxe(page)
+        if (screenshots)
+          await page.screenshot({
+            path: `${screenshots}/restore-empty-${state}-${layout}-${theme}.png`,
+            animations: 'disabled',
+          })
+      }
+
+      // Keep the same open Restore tab across failed/cached, unknown, busy and recovered reads.
+      unavailable = true
+      await expect(page.getByRole('alert')).toContainText('Backup is unavailable')
+      await assertBlockedEmpty(
+        'Wait for Backup to confirm the repository is available.',
+        'unavailable',
+      )
+      unavailable = false
+      latestOperation = { kind: 'backup', status: 'unknown' }
+      await expect(page.getByRole('alert')).toHaveCount(0)
+      await assertBlockedEmpty('Wait for Backup to confirm the repository is available.', 'unknown')
+      latestOperation = { kind: 'backup', status: 'running' }
+      await assertBlockedEmpty('Wait for the current operation to finish.', 'running')
+      latestOperation = undefined
+      await expect(firstPoint).toBeVisible()
+      await expect(lastKnown).toHaveCount(0)
+      await expect(
+        page.getByText('Create a backup before exporting recovery instructions.'),
+      ).toBeVisible()
+
       // A selected restore point that has not been tested: the trial is explained
       // as optional and the download stays available without one.
       jobs = [confirmed]
@@ -174,18 +223,21 @@ try {
       await expect(page.getByRole('region', { name: 'Snapshot contents' })).toBeVisible()
       await expect(page.getByRole('link', { name: 'Download notes.txt' })).toBeVisible()
       await expect(page.getByRole('link', { name: 'Download folder archive' })).toBeVisible()
+      await expect(page.getByText('prepare a complete repository copy separately.')).toBeVisible()
       await expect(
-        page.getByText(
-          'keep a copy of the repository and the recovery password from Settings → Backup repository.',
-        ),
+        page.getByText('it does not export the repository.', { exact: false }),
       ).toBeVisible()
-      await expect(page.getByRole('link', { name: 'Download recovery instructions' })).toBeVisible()
+      const instructions = page.getByRole('link', { name: 'Download recovery instructions' })
+      await expect(instructions).toBeVisible()
       await runAxe(page)
       if (screenshots)
         await page.screenshot({
           path: `${screenshots}/restore-untested-${layout}-${theme}.png`,
           animations: 'disabled',
         })
+
+      await instructions.scrollIntoViewIfNeeded()
+      await expect(instructions).toBeInViewport({ ratio: 1 })
 
       // A selected restore point with a passed trial: the timestamp is labelled as
       // the attempt start and the result is scoped to this server.
@@ -216,6 +268,8 @@ try {
           animations: 'disabled',
         })
 
+      await instructions.scrollIntoViewIfNeeded()
+      await expect(instructions).toBeInViewport({ ratio: 1 })
       assert.deepEqual(unexpected, [], 'unexpected requests were made')
       console.log(layout, theme, 'PASS')
       await context.close()

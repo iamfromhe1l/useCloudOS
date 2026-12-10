@@ -41,6 +41,23 @@ describe('Backup restore tab', () => {
     expect(markup).not.toContain('Choose a restore point')
   })
 
+  it.each([
+    'Wait for Backup to confirm the repository is available.',
+    'Wait for the current operation to finish.',
+    'Wait for the current request to finish.',
+  ])('does not suggest creating a backup when the empty history is blocked: %s', (reason) => {
+    const markup = render({ blocked: reason })
+    expect(markup).toContain('No restore points are listed in the last known history.')
+    expect(markup).toContain(reason)
+    expect(markup).toContain(
+      'Recovery instructions will be available after a restore point is confirmed.',
+    )
+    expect(markup).not.toContain('Run a backup to create your first restore point.')
+    expect(markup).not.toContain('Create one from the Overview tab.')
+    expect(markup).not.toContain('Create a backup before exporting recovery instructions.')
+    expect(markup).not.toContain('Choose a restore point')
+  })
+
   it('explains that a trial restore is optional and does not gate downloads', () => {
     const markup = render({ snapshots: [point], selected: 'snap-1' })
     expect(markup).toContain('This version has not been tested.')
@@ -88,7 +105,9 @@ describe('Backup restore tab', () => {
 
   it('points the recovery kit at the repository settings location', () => {
     const markup = render({ snapshots: [point], selected: 'snap-1' })
-    expect(markup).toContain('from Settings → Backup repository')
+    expect(markup).toContain('prepare a complete repository copy separately.')
+    expect(markup).toContain('Backup repository explains where the repository is stored')
+    expect(markup).toContain('it does not export the repository.')
     expect(markup).toContain('Download recovery instructions')
     expect(markup).toContain('Store them separately from this guide.')
   })
