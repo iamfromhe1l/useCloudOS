@@ -7,6 +7,11 @@ import { expect, type Locator, type Page, test } from '@playwright/test'
 
 import { preparePage } from './helpers'
 import {
+  assertContentReachable,
+  assertOrderedDockControls,
+  assertTextFits,
+} from './household-accessibility-geometry'
+import {
   LONG_DESCRIPTION,
   LONG_HOSTNAME,
   LONG_NAME,
@@ -47,6 +52,9 @@ async function assertNoHorizontalOverflow(page: Page) {
     const wsOverflow = await workspace.evaluate((el) => el.scrollWidth - el.clientWidth)
     expect(wsOverflow).toBeLessThanOrEqual(1)
   }
+  const panel = page.locator('[data-app-window] > div')
+  if (await panel.count())
+    expect(await panel.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
 }
 
 // Chromium does not draw the :focus-visible ring for programmatic focus, so
@@ -97,11 +105,13 @@ test.describe('Household accessibility', () => {
 
       // Keyboard: Technical details is a native disclosure operable with Enter.
       const details = page.getByText('Technical details', { exact: true })
-      await details.focus()
+      await tabTo(page, details)
+      await expect(details).toBeFocused()
       await page.keyboard.press('Enter')
       await expect(page.getByRole('region', { name: 'System widgets' })).toBeVisible()
       await expect(page.getByText(LONG_HOSTNAME)).toBeVisible()
       await assertNoHorizontalOverflow(page)
+      await runAxe(page)
       await captureEvidence(page, `home-details-${theme}`)
       await page.keyboard.press('Enter')
       await expect(page.getByRole('region', { name: 'System widgets' })).toBeHidden()
@@ -122,41 +132,107 @@ test.describe('Household accessibility', () => {
 
       // Keyboard: open the detail view and return with Back.
       const detailsButton = card.getByRole('button', { name: new RegExp(LONG_NAME) })
-      await detailsButton.focus()
+      await tabTo(page, detailsButton)
+      await expect(detailsButton).toBeFocused()
       await page.keyboard.press('Enter')
       await expect(page.getByRole('heading', { name: LONG_NAME })).toBeVisible()
       await expect(page.getByText('Requested access')).toBeVisible()
       await assertNoHorizontalOverflow(page)
+      await runAxe(page)
       await captureEvidence(page, `store-detail-${theme}`)
       const back = page.getByRole('button', { name: 'All applications' })
-      await back.focus()
+      await tabTo(page, back)
+      await expect(back).toBeFocused()
       await page.keyboard.press('Enter')
       await expect(card).toBeVisible()
       await expect(detailsButton).toBeFocused()
     })
   }
 
-  test('Home and Store survive 200% text zoom without horizontal overflow', async ({ page }) => {
+  test('Home and Store enlarged text keeps essential controls reachable', async ({ page }) => {
     test.skip(!auditProjects.has(test.info().project.name), 'audit targets compact and desktop')
     await prepareHouseholdPage(page, 'dark')
     await page.goto('/')
-    // Emulate 200% text zoom: the design is rem-based, so doubling the root font size scales type.
+    // Root font-size emulation, not full browser zoom.
     await page.evaluate(() => {
       document.documentElement.style.fontSize = '200%'
     })
+    const launcher = page
+      .getByRole('navigation', { name: 'Desktop applications' })
+      .getByRole('link', { name: LONG_NAME })
     await expect(page.getByText('30 GB available', { exact: true })).toBeVisible()
     await assertNoHorizontalOverflow(page)
-    await page.evaluate(() => document.fonts.ready)
+    await runAxe(page)
     await captureEvidence(page, 'home-zoom-200')
+    await tabTo(page, launcher)
+    await expect(launcher).toBeFocused()
+    await expect(launcher).toBeInViewport({ ratio: 1 })
+    await assertTextFits(launcher.locator(':scope > span').last())
+    await assertTextFits(page.getByRole('banner').getByText('Home', { exact: true }))
+    await assertContentReachable(page.getByText('30 GB available', { exact: true }))
+    const details = page.getByText('Technical details', { exact: true })
+    await tabTo(page, details)
+    await expect(details).toBeInViewport({ ratio: 1 })
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('region', { name: 'System widgets' })).toBeVisible()
+    await runAxe(page)
+    await assertContentReachable(page.getByText(LONG_HOSTNAME))
+    await captureEvidence(page, 'home-zoom-200-details')
+    await page.keyboard.press('Enter')
+    const dock = page.getByRole('toolbar', { name: 'Application launcher' })
+    await assertOrderedDockControls(dock)
+    const home = dock.getByRole('link', { name: 'Home', exact: true })
+    await tabTo(page, home)
+    await expect(home).toBeInViewport({ ratio: 1 })
+    for (const name of ['Settings', 'Store', LONG_NAME]) {
+      await page.keyboard.press('ArrowRight')
+      const item = dock.getByRole('link', { name, exact: true })
+      await expect(item).toBeFocused()
+      await expect(item).toBeInViewport({ ratio: 1 })
+      if (name !== LONG_NAME && test.info().project.name === 'compact')
+        await assertTextFits(item.getByText(name, { exact: true }))
+    }
+    await page.keyboard.press('ArrowRight')
+    const actions = dock.getByRole('button', { name: 'Application actions' })
+    await expect(actions).toBeFocused()
+    await expect(actions).toBeInViewport({ ratio: 1 })
+    await captureEvidence(page, 'home-zoom-200-dock')
 
     await page.goto('/store')
     await page.evaluate(() => {
       document.documentElement.style.fontSize = '200%'
     })
-    await expect(page.locator('[data-catalog-app="family-hub"]')).toBeVisible()
+    const card = page.locator('[data-catalog-app="family-hub"]')
+    await expect(card).toBeVisible()
     await assertNoHorizontalOverflow(page)
-    await page.evaluate(() => document.fonts.ready)
+    const search = page.getByRole('textbox', { name: 'Search applications' })
+    await tabTo(page, search)
+    await expect(search).toBeInViewport({ ratio: 1 })
+    await assertTextFits(page.getByRole('banner').getByText('Store', { exact: true }))
+    if (test.info().project.name === 'compact')
+      await expect(page.getByText('Search applications', { exact: true })).toBeInViewport({
+        ratio: 1,
+      })
+    await runAxe(page)
     await captureEvidence(page, 'store-zoom-200')
+    const detailsButton = card.getByRole('button', { name: new RegExp(LONG_NAME) })
+    await tabTo(page, detailsButton)
+    await expect(detailsButton).toBeFocused()
+    await expect(detailsButton).toBeInViewport()
+    await captureEvidence(page, 'store-zoom-200-catalog')
+    await page.keyboard.press('Enter')
+    await expect(page.getByText('Requested access')).toBeVisible()
+    await assertNoHorizontalOverflow(page)
+    await runAxe(page)
+    const open = page.getByRole('link', { name: 'Open', exact: true })
+    await tabTo(page, open)
+    await expect(open).toBeInViewport({ ratio: 1 })
+    await captureEvidence(page, 'store-zoom-200-actions')
+    const back = page.getByRole('button', { name: 'All applications' })
+    await tabTo(page, back)
+    await expect(back).toBeInViewport({ ratio: 1 })
+    await page.keyboard.press('Enter')
+    await expect(detailsButton).toBeFocused()
   })
 
   test('Home and Store keep a visible focus indicator in forced colors', async ({ page }) => {
@@ -175,6 +251,7 @@ test.describe('Household accessibility', () => {
     expect(outline.style).not.toBe('none')
     expect(parseFloat(outline.width)).toBeGreaterThanOrEqual(2)
     await page.evaluate(() => document.fonts.ready)
+    await runAxe(page)
     await captureEvidence(page, 'home-forced-colors')
 
     await page.goto('/store')
@@ -185,7 +262,9 @@ test.describe('Household accessibility', () => {
       return { width: style.outlineWidth, style: style.outlineStyle }
     })
     expect(searchOutline.style).not.toBe('none')
+    expect(parseFloat(searchOutline.width)).toBeGreaterThanOrEqual(2)
     await page.evaluate(() => document.fonts.ready)
+    await runAxe(page)
     await captureEvidence(page, 'store-forced-colors')
   })
 })

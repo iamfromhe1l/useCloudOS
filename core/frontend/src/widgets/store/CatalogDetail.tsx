@@ -88,7 +88,7 @@ export function CatalogDetail({
     backRef.current?.focus()
   }, [registry.isError])
   return (
-    <div className="mx-auto flex max-w-4xl flex-col space-y-6 p-4 sm:p-8">
+    <div className="@container/catalog mx-auto flex max-w-4xl flex-col space-y-6 p-4 sm:p-8">
       <PillButton
         ref={backRef}
         tone="quiet"

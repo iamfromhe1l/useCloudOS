@@ -1,46 +1,83 @@
-# Household accessibility audit evidence (UC-081)
+# Household accessibility audit and follow-up (UC-081)
 
-Read-only accessibility audit of the existing Home and Store surfaces against the
-roadmap A1 household milestone. Synthetic fixtures only (no live installations, no
-real disk measurements, no network or security testing). The audit checks compact
-390×844 and desktop 1440×900 in light and dark for: long app names/descriptions,
-keyboard reachability and activation, 200% text zoom, and forced colors.
+Baseline for the initial evidence was PR #77 at
+`cbd4efc76c78925e13cf455fe5e0dfd58c64c943`; the follow-up integrates
+main `ea29fe7557a355872ba4d156b25ec8d655441d8a`. Synthetic fixtures only
+(no actual installations, device measurements, user data or operations).
 
-Method: Playwright (`core/frontend/tests/household-accessibility.spec.ts`) with a
-self-contained synthetic backend (`tests/household-fixtures.ts`). Each run asserts
-no horizontal overflow (document and workspace), an axe WCAG 2.1 A/AA scan filtered
-to serious/critical, keyboard Tab reachability plus Enter activation, and a visible
-focus outline under `forcedColors: active`. 200% zoom is emulated by doubling the
-root font size (the design is rem-based).
+The review correctly identified that the initial compact enlarged-text
+captures did not demonstrate usable controls: the long launcher broke short
+words, dock controls overlapped, short system-bar labels were clipped, and
+the Store placeholder was truncated. The follow-up keeps the existing
+ordinary layout and functions, but:
 
-## Honest result
+- The compact desktop launcher grid reduces its column count when the
+  available width in rem cannot accommodate readable labels.
+- The compact dock scrolls horizontally rather than squeezing icons and
+  short labels at constrained text widths; roving keyboard focus reveals
+  each control within the rail. Long dock names still use the existing
+  ellipsis, accessible full name and tooltip, not an assertion that the
+  entire dock fits in one screen. The system bar allows the clock to wrap
+  while retaining short app labels.
+- Store shows a complete visible search label on narrow containers, and its
+  card identity stacks, wraps long titles and uses a responsive title scale.
+  The existing actions, filtering, search and Back behavior remain intact.
+- Forced-color focus uses nonzero outlines; the launcher tooltip, Store
+  selected filter and Open link use system colors for readable contrast.
 
-No concrete accessibility or layout defect was found that required a UI change:
+## Test scope and reproduction
 
-- axe reported no serious/critical violations on Home and Store in either theme.
-- No horizontal overflow at 390px or 1440px, including with the long fixture name.
-- The launcher and search field are reachable by keyboard Tab and activate with
-  Enter; the Technical details disclosure and Store Back button work by keyboard.
-- Forced colors renders a visible focus outline (≥2px) and ButtonText borders.
+Use the PR branch `feat/household-accessibility`, existing dependencies and
+Chromium. The test is locally runnable; it is **not selected** by the
+currently scoped CI commands. Existing strict CI checks and reference
+baselines have not been changed.
 
-Two cosmetic artifacts were observed at 200% zoom on compact and are documented
-rather than "fixed", because they are inherent to the fixed compact launcher grid
-and fixed search width and cause no overflow or functional loss:
+```sh
+npm run build:shared
+npm run build:budget -w @usecloud/core-frontend
+USECLOUD_CHROMIUM=/usr/bin/chromium USECLOUD_HOUSEHOLD_ACCESSIBILITY_EVIDENCE=1 npm run visual:test -w @usecloud/core-frontend -- --config playwright.household-accessibility.config.ts --project compact --project desktop --workers=2
+```
 
-- A very long launcher name breaks mid-word inside the narrow 4-column compact grid.
-- The Store search placeholder is clipped by the fixed-width input at 200% zoom.
+The [audit](../../../../core/frontend/tests/household-accessibility.spec.ts)
+uses built UI with the existing synthetic fixtures. Normal-size Home/Store
+overview and expanded/detail flows exercise actual Tab/Enter traversal,
+including Technical details, catalog Details and Back. Enlarged-text checks
+emulate 200% by doubling the root font size; **this is not full browser zoom**.
+They assert document, workspace and Store panel horizontal geometry, unclipped
+specified short labels and the main launcher text, non-overlapping dock
+controls, keyboard reachability and viewport visibility of the disclosure,
+dock actions, search and catalog actions. The enlarged Store identity can
+exceed the visible panel height and is vertically scrollable; the evidence
+captures the reachable focused title and Open action separately.
 
-Fixing either would require redesigning the frozen compact layout, which is out of
-scope for this audit. Desktop 1440px renders both cleanly at 200% zoom.
+Axe is run on normal Home overview/expanded and Store overview/detail; on
+enlarged-text Home overview/expanded and Store search/detail; and on the
+forced-color Home launcher-focus and Store search-focus states. The test
+filters WCAG 2.0/2.1 A/AA violations to serious/critical; this is a bounded
+automated scan, **not WCAG conformance or a real assistive-technology test**.
+Forced-color checks also assert outline style and width ≥2px on the actual
+keyboard-focused launcher and search field.
 
-`visual_review=done` — captured screenshots were reviewed in this session (agent),
-dark and light, compact and desktop.
+Actual local Chromium 156 on Debian 13: 12/12 audit cases passed (compact
+390×844 and desktop 1440×900; normal size both themes, enlarged and forced
+colors dark only). The images below are real viewport captures, not strict
+CI pixel baselines. Vertical scrolling and horizontal dock scrolling are
+expected for enlarged text. The technical hostname retains its pre-existing
+ellipsis and full underlying text; the test verifies that the widget is
+reachable, not that the whole hostname is visible at once. No claims are made
+for other zoom methods,
+custom OS text settings, other browsers, or user research. On the same build,
+37 Home/Store unit tests, 40 existing Home/geometry functional browser tests
+and 16 existing Store-search browser tests (both themes) also passed.
 
-| Scenario                              | Compact light              | Compact dark               | Desktop light              | Desktop dark               |
-| ------------------------------------- | -------------------------- | -------------------------- | -------------------------- | -------------------------- |
-| Home, long launcher name              | [PNG](home-light-compact.png)   | [PNG](home-dark-compact.png)   | [PNG](home-light-desktop.png)   | [PNG](home-dark-desktop.png)   |
-| Home, Technical details expanded      | [PNG](home-details-light-compact.png) | [PNG](home-details-dark-compact.png) | [PNG](home-details-light-desktop.png) | [PNG](home-details-dark-desktop.png) |
-| Store, long catalog card              | [PNG](store-light-compact.png)   | [PNG](store-dark-compact.png)   | [PNG](store-light-desktop.png)   | [PNG](store-dark-desktop.png)   |
-| Store, detail view                    | [PNG](store-detail-light-compact.png) | [PNG](store-detail-dark-compact.png) | [PNG](store-detail-light-desktop.png) | [PNG](store-detail-dark-desktop.png) |
-| Home + Store, 200% text zoom (dark)   | [PNG](home-zoom-200-compact.png) / [PNG](store-zoom-200-compact.png) | — | [PNG](home-zoom-200-desktop.png) / [PNG](store-zoom-200-desktop.png) | — |
-| Home + Store, forced colors (dark)    | [PNG](home-forced-colors-compact.png) / [PNG](store-forced-colors-compact.png) | — | [PNG](home-forced-colors-desktop.png) / [PNG](store-forced-colors-desktop.png) | — |
+## Evidence matrix
+
+| Scenario | Compact light | Compact dark | Desktop light | Desktop dark |
+| --- | --- | --- | --- | --- |
+| Home, long launcher name | [PNG](home-light-compact.png) | [PNG](home-dark-compact.png) | [PNG](home-light-desktop.png) | [PNG](home-dark-desktop.png) |
+| Home, Technical details expanded | [PNG](home-details-light-compact.png) | [PNG](home-details-dark-compact.png) | [PNG](home-details-light-desktop.png) | [PNG](home-details-dark-desktop.png) |
+| Store, long catalog card | [PNG](store-light-compact.png) | [PNG](store-dark-compact.png) | [PNG](store-light-desktop.png) | [PNG](store-dark-desktop.png) |
+| Store, detail view | [PNG](store-detail-light-compact.png) | [PNG](store-detail-dark-compact.png) | [PNG](store-detail-light-desktop.png) | [PNG](store-detail-dark-desktop.png) |
+| Home, 200% root font size | — | [Overview](home-zoom-200-compact.png) / [details](home-zoom-200-details-compact.png) / [dock](home-zoom-200-dock-compact.png) | — | [Overview](home-zoom-200-desktop.png) / [details](home-zoom-200-details-desktop.png) / [dock](home-zoom-200-dock-desktop.png) |
+| Store, 200% root font size | — | [Search](store-zoom-200-compact.png) / [catalog title](store-zoom-200-catalog-compact.png) / [Open](store-zoom-200-actions-compact.png) | — | [Search](store-zoom-200-desktop.png) / [catalog title](store-zoom-200-catalog-desktop.png) / [Open](store-zoom-200-actions-desktop.png) |
+| Home + Store, forced colors (dark) | — | [Home](home-forced-colors-compact.png) / [Store](store-forced-colors-compact.png) | — | [Home](home-forced-colors-desktop.png) / [Store](store-forced-colors-desktop.png) |

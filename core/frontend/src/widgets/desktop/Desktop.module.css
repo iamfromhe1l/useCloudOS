@@ -90,7 +90,7 @@
   }
   .launchers {
     margin-top: 0.5rem;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 5rem), 1fr));
     gap: 0.5rem;
   }
   .launcher {

@@ -1,0 +1,34 @@
+.wrapper {
+  display: contents;
+}
+.visibleLabel {
+  display: none;
+}
+/* Container width in rem reflects available space after enlarged text, unlike
+   a viewport breakpoint alone. Keep the ordinary toolbar layout unchanged. */
+@container catalog (max-width: 20rem) {
+  .wrapper {
+    display: block;
+    flex-basis: 100%;
+    min-width: 0;
+  }
+  .visibleLabel {
+    display: block;
+    margin-bottom: 0.35rem;
+    font: var(--type-label-lg);
+    overflow-wrap: anywhere;
+  }
+  .wrapper input {
+    width: 100%;
+  }
+  .wrapper input::placeholder {
+    color: transparent;
+  }
+}
+
+@media (forced-colors: active) {
+  .wrapper input:focus-visible {
+    outline: 2px solid CanvasText;
+    outline-offset: 2px;
+  }
+}

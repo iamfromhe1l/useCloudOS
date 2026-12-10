@@ -9,6 +9,7 @@ import { describeNoResults, describeResultCount } from './catalog-count'
 import { selectCatalog } from './catalog-discovery'
 import { CatalogCard } from './CatalogCard'
 import { CatalogDetail } from './CatalogDetail'
+import { CatalogFilters } from './CatalogFilters'
 import { CatalogSearch } from './CatalogSearch'
 import { StoreRecipesView } from './StoreRecipesView'
 
@@ -90,7 +91,7 @@ export function StoreApp() {
       ) : detail ? (
         <CatalogDetail candidate={detail} back={backToCatalog} />
       ) : (
-        <div ref={rootRef} className="mx-auto max-w-6xl space-y-6 p-4 sm:p-8">
+        <div ref={rootRef} className="@container/catalog mx-auto max-w-6xl space-y-6 p-4 sm:p-8">
           <header className="flex flex-wrap items-center gap-3">
             <div className="mr-auto">
               <h2 className="text-title-large font-semibold">Discover your cloud</h2>
@@ -116,22 +117,7 @@ export function StoreApp() {
             </DropdownMenu.Root>
           </header>
           <div className="flex flex-wrap items-center gap-2">
-            <div role="group" aria-label="Filter catalog" className="flex flex-wrap gap-2">
-              <PillButton
-                tone={installedOnly ? 'quiet' : 'primary'}
-                aria-pressed={!installedOnly}
-                onClick={() => setInstalledOnly(false)}
-              >
-                All apps
-              </PillButton>
-              <PillButton
-                tone={installedOnly ? 'primary' : 'quiet'}
-                aria-pressed={installedOnly}
-                onClick={() => setInstalledOnly(true)}
-              >
-                Installed
-              </PillButton>
-            </div>
+            <CatalogFilters installedOnly={installedOnly} onChange={setInstalledOnly} />
             <PillButton
               ref={recipesRef}
               tone="neutral"
