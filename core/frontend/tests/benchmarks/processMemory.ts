@@ -14,7 +14,7 @@ export interface TreeMemory extends ProcessMemory {
   processes: number
   rootRssMiB: number | null
   rootPeakRssMiB: number | null
-  treePeakRssMiB: number | null
+  sumPresentProcessPeaksMiB: number | null
 }
 
 export interface MemorySample {
@@ -29,7 +29,6 @@ interface WinProcess {
   ParentProcessId: number
   WorkingSetSize: number
   PeakWorkingSetSize: number
-  Name: string
 }
 
 async function windowsProcesses(): Promise<WinProcess[]> {
@@ -39,7 +38,7 @@ async function windowsProcesses(): Promise<WinProcess[]> {
       '-NoProfile',
       '-NonInteractive',
       '-Command',
-      'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,WorkingSetSize,PeakWorkingSetSize,Name | ConvertTo-Json -Compress',
+      'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,WorkingSetSize,PeakWorkingSetSize | ConvertTo-Json -Compress',
     ],
     { maxBuffer: 64 * 1024 * 1024, timeout: 20_000 },
   )
@@ -75,7 +74,7 @@ function windowsTree(list: WinProcess[], rootPid: number): TreeMemory | null {
     peakRssMiB: (root.PeakWorkingSetSize * 1024) / MiB,
     rootRssMiB: root.WorkingSetSize / MiB,
     rootPeakRssMiB: (root.PeakWorkingSetSize * 1024) / MiB,
-    treePeakRssMiB: peakBytes / MiB,
+    sumPresentProcessPeaksMiB: peakBytes / MiB,
   }
 }
 
@@ -113,24 +112,24 @@ async function procTree(rootPid: number): Promise<TreeMemory | null> {
     const pid = queue.pop()
     if (pid === undefined || seen.has(pid)) continue
     seen.add(pid)
-    processes++
     const children = await readFile('/proc/' + pid + '/task/' + pid + '/children', 'utf8').catch(
       () => '',
     )
     for (const child of children.split(/\s+/).filter(Boolean)) queue.push(Number(child))
     const memory = await procStatus(pid)
-    if (memory) {
-      rssMiB += memory.rssMiB ?? 0
-      peakMiB += memory.peakRssMiB ?? 0
+    if (memory?.rssMiB != null && memory.peakRssMiB != null) {
+      processes++
+      rssMiB += memory.rssMiB
+      peakMiB += memory.peakRssMiB
     }
   }
   return {
     processes,
-    rssMiB,
+    rssMiB: processes > 0 ? rssMiB : null,
     peakRssMiB: root.peakRssMiB,
     rootRssMiB: root.rssMiB,
     rootPeakRssMiB: root.peakRssMiB,
-    treePeakRssMiB: peakMiB,
+    sumPresentProcessPeaksMiB: processes > 0 ? peakMiB : null,
   }
 }
 
@@ -143,7 +142,7 @@ export async function sampleMemory(
       method: 'proc',
       browser: await procTree(browserRootPid),
       server: await procStatus(serverPid),
-      note: 'Tree sums include shared pages; treat as an upper bound.',
+      note: 'RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable.',
     }
   }
   if (process.platform === 'win32') {
@@ -152,7 +151,7 @@ export async function sampleMemory(
       method: 'windows-cim',
       browser: windowsTree(list, browserRootPid),
       server: windowsSingle(list, serverPid),
-      note: 'Win32_Process WorkingSetSize tree sums double-count shared pages; upper bound.',
+      note: 'Win32_Process working-set sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for present processes, not a simultaneous peak. Exited children are unavailable.',
     }
   }
   return {
@@ -161,4 +160,12 @@ export async function sampleMemory(
     server: null,
     note: 'Process-tree memory sampling is implemented for Linux /proc and Windows Win32_Process only.',
   }
+}
+
+/** Maximum observed RSS sum at sample times, not a continuous or unique-memory peak. */
+export function maximumObservedTreeRss(samples: readonly (MemorySample | undefined)[]) {
+  const observed = samples.flatMap((sample) =>
+    sample?.browser?.rssMiB == null ? [] : [sample.browser.rssMiB],
+  )
+  return observed.length > 0 ? Math.max(...observed) : null
 }

@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test'
 
 export default defineConfig({
   testDir: './tests/benchmarks',
-  testMatch: 'window-cycle.benchmark.ts',
+  testMatch: ['window-cycle.benchmark.ts', 'benchmark-runtime.check.ts'],
   outputDir: 'test-results/window-cycle',
   workers: 1,
   retries: 0,

@@ -195,7 +195,7 @@ export async function createWindowCycleFixtureRouter(baseURL: string) {
       }
       unexpected.push(
         url.origin === baseURL
-          ? request.method() + ' ' + url.pathname + url.search
+          ? request.method() + ' unexpected loopback request'
           : 'non-local request',
       )
       return route.abort()
