@@ -1,9 +1,51 @@
+import { mkdir } from 'node:fs/promises'
+import { join } from 'node:path'
+
 import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page, test } from '@playwright/test'
 
 const MODIFIED = '2024-01-02T00:00:00Z'
+const PNG_SAMPLE =
+  'iVBORw0KGgoAAAANSUhEUgAAAMAAAAB4CAIAAAArJ2pIAAABmElEQVR42u3dQQ3CQBRF0W8FE5XCGg9IwgUmWOMACewgQUADpE3735zkKng5i1l0OjUdTtLflQkEkAASQAJIAkgACSABJAEkgASQAJIAEkACSABJAAkgASSABJAEkADautv1+X3mAuhnNDABtDCdkRkVOmsEEDoYAbSpnkEMFT0MAbRTOiMwKnoYAqiBnlRDRQ9DAAEE0Bh68gwVPQwB1ExPkiGAAAKooZ4YQwABBFBPPRmGAAIIoLZ6AgwBBBBAAAEEEED0jGgIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACyPdAAAEEEEAAAQQQQO6FAQQQQAy5Gw8QQAC1MpQxNUAAAdTQUMzOsYAmf2kFKNJQ2MIAAQRQH0N58+YDmrzWA1CAodRhRwG0IaPsSZcHdD5etOcAEkACCCCAAAIIIAEkgAACCCCAABJAAmi2x/2l9QJIAAEEkDOQMxBAAkgACSCAAAJIACkfkIYKIAEkgASQAJIAEkACSABJAAkgASSAJIAEkAASQNKnN5zQdvNWc72PAAAAAElFTkSuQmCC'
 const item = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const actions = (page: Page, name: string) => item(page, 'Actions for ' + name)
+
+type StubEntry = { name: string; path: string; kind: string; size: number; modifiedAt: string }
+
+async function stubFilesApi(
+  page: Page,
+  entries: StubEntry[],
+  content: (path: string) => Buffer | string | null,
+) {
+  await page.route('**/api/apps/files/**', async (route) => {
+    const url = new URL(route.request().url())
+    if (route.request().method() !== 'GET') return route.fulfill({ status: 405 })
+    if (url.pathname.endsWith('/root'))
+      return route.fulfill({
+        json: {
+          name: 'Shared storage',
+          writable: false,
+          availableBytes: 2 ** 20,
+          totalBytes: 2 ** 21,
+          maxUploadBytes: 2 ** 20,
+        },
+      })
+    if (url.pathname.endsWith('/entries'))
+      return route.fulfill({ json: { entries, total: entries.length, offset: 0, limit: 100 } })
+    if (url.pathname.endsWith('/content')) {
+      const body = content(url.searchParams.get('path') ?? '')
+      if (body)
+        return route.fulfill({
+          body,
+          headers: {
+            'content-type': 'application/octet-stream',
+            'content-disposition': 'attachment',
+          },
+        })
+    }
+    return route.fulfill({ status: 404 })
+  })
+}
 
 test('previews a small static PNG and releases its temporary URL when closed', async ({
   page,
@@ -25,36 +67,10 @@ test('previews a small static PNG and releases its temporary URL when closed', a
     { name: 'Vector.svg', path: 'Vector.svg', kind: 'file', size: 15, modifiedAt: MODIFIED },
   ]
   const fetched: string[] = []
-  await page.route('**/api/apps/files/**', async (route) => {
-    const url = new URL(route.request().url())
-    if (route.request().method() !== 'GET') return route.fulfill({ status: 405 })
-    if (url.pathname.endsWith('/root'))
-      return route.fulfill({
-        json: {
-          name: 'Shared storage',
-          writable: false,
-          availableBytes: 2 ** 20,
-          totalBytes: 2 ** 21,
-          maxUploadBytes: 2 ** 20,
-        },
-      })
-    if (url.pathname.endsWith('/entries'))
-      return route.fulfill({ json: { entries, total: entries.length, offset: 0, limit: 100 } })
-    const requested = url.searchParams.get('path')
-    if (
-      url.pathname.endsWith('/content') &&
-      (requested === 'Landscape.png' || requested === 'Invalid.png')
-    ) {
-      fetched.push(requested)
-      return route.fulfill({
-        body: requested === 'Landscape.png' ? png : 'not a PNG image',
-        headers: {
-          'content-type': 'application/octet-stream',
-          'content-disposition': 'attachment',
-        },
-      })
-    }
-    return route.fulfill({ status: 404 })
+  await stubFilesApi(page, entries, (requested) => {
+    if (requested !== 'Landscape.png' && requested !== 'Invalid.png') return null
+    fetched.push(requested)
+    return requested === 'Landscape.png' ? png : 'not a PNG image'
   })
   await page.goto(
     '/e2e/fixture.html?readonly=1&theme=' + (colorScheme === 'light' ? 'light' : 'dark'),
@@ -122,40 +138,14 @@ test('decodes baseline and progressive JPEG from the gateway and rejects mismatc
     ],
     ['Wrong.jpg', Buffer.from('not a JPEG', 'utf8')],
   ])
-  await page.route('**/api/apps/files/**', async (route) => {
-    const url = new URL(route.request().url())
-    if (route.request().method() !== 'GET') return route.fulfill({ status: 405 })
-    if (url.pathname.endsWith('/root'))
-      return route.fulfill({
-        json: {
-          name: 'Shared storage',
-          writable: false,
-          availableBytes: 2 ** 20,
-          totalBytes: 2 ** 21,
-          maxUploadBytes: 2 ** 20,
-        },
-      })
-    if (url.pathname.endsWith('/entries')) {
-      const entries = Array.from(fixtures, ([name, buffer]) => ({
-        name,
-        path: name,
-        kind: 'file',
-        size: buffer.length,
-        modifiedAt: MODIFIED,
-      }))
-      return route.fulfill({ json: { entries, total: entries.length, offset: 0, limit: 100 } })
-    }
-    const body = fixtures.get(url.searchParams.get('path') ?? '')
-    if (url.pathname.endsWith('/content') && body)
-      return route.fulfill({
-        body,
-        headers: {
-          'content-type': 'application/octet-stream',
-          'content-disposition': 'attachment',
-        },
-      })
-    return route.fulfill({ status: 404 })
-  })
+  const entries = Array.from(fixtures, ([name, buffer]) => ({
+    name,
+    path: name,
+    kind: 'file',
+    size: buffer.length,
+    modifiedAt: MODIFIED,
+  }))
+  await stubFilesApi(page, entries, (path) => fixtures.get(path) ?? null)
   await page.goto(
     '/e2e/fixture.html?readonly=1&theme=' + (colorScheme === 'light' ? 'light' : 'dark'),
   )
@@ -174,4 +164,59 @@ test('decodes baseline and progressive JPEG from the gateway and rejects mismatc
   await preview.click()
   await expect(dialog.getByRole('alert')).toHaveText(/Unable to preview image/)
   await expect(dialog.getByRole('img')).toHaveCount(0)
+})
+
+test('zooms the image preview with toolbar controls and keyboard shortcuts', async ({
+  page,
+  colorScheme,
+}, testInfo) => {
+  const png = Buffer.from(PNG_SAMPLE, 'base64')
+  const entries = [
+    {
+      name: 'Landscape.png',
+      path: 'Landscape.png',
+      kind: 'file',
+      size: png.length,
+      modifiedAt: MODIFIED,
+    },
+  ]
+  await stubFilesApi(page, entries, (path) => (path === 'Landscape.png' ? png : null))
+  await page.goto(
+    '/e2e/fixture.html?readonly=1&theme=' + (colorScheme === 'light' ? 'light' : 'dark'),
+  )
+  const previewItem = page.getByRole('menuitem', { name: 'Preview image', exact: true })
+  await actions(page, 'Landscape.png').click()
+  await previewItem.click()
+  const dialog = page.getByRole('dialog', { name: 'Image preview', exact: true })
+  const image = dialog.getByRole('img', { name: 'Landscape.png', exact: true })
+  await expect(image).toHaveJSProperty('naturalWidth', 192)
+  const viewport = dialog.getByRole('region', { name: 'Image view area' })
+  await expect(viewport).toBeVisible()
+  const fit = dialog.getByRole('button', { name: 'Fit' })
+  const full = dialog.getByRole('button', { name: '100%' })
+  const percentage = dialog.locator('span[aria-live="polite"]')
+  await expect(fit).toHaveAttribute('aria-pressed', 'true')
+  const initial = (await percentage.textContent()) ?? ''
+  await dialog.getByRole('button', { name: 'Zoom in' }).click()
+  await expect(percentage).not.toHaveText(initial)
+  await expect(fit).toHaveAttribute('aria-pressed', 'false')
+  await full.click()
+  await expect(full).toHaveAttribute('aria-pressed', 'true')
+  await fit.click()
+  await expect(fit).toHaveAttribute('aria-pressed', 'true')
+  await viewport.focus()
+  await page.keyboard.press('=')
+  await expect(fit).toHaveAttribute('aria-pressed', 'false')
+  await page.keyboard.press('0')
+  await expect(fit).toHaveAttribute('aria-pressed', 'true')
+  const screenshots = process.env.USECLOUD_FILES_PREVIEW_SCREENSHOTS
+  if (screenshots) {
+    await mkdir(screenshots, { recursive: true })
+    await dialog.screenshot({
+      path: join(screenshots, 'image-preview-zoom-' + testInfo.project.name + '.png'),
+      animations: 'disabled',
+    })
+  }
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
 })
