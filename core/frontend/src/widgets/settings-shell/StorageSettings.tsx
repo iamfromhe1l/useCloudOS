@@ -73,6 +73,8 @@ export function StorageSettings() {
   const filesystems = Array.isArray(query.data?.filesystems) ? query.data.filesystems : undefined
   const hasReadings = filesystems !== undefined
   const unavailable = query.isError || (query.isSuccess && !hasReadings)
+  const paused = query.fetchStatus === 'paused'
+  const busy = query.isFetching || query.isPending || paused
   return (
     <div className="min-w-0 space-y-4">
       <header className="flex flex-wrap items-start justify-between gap-3">
@@ -84,15 +86,26 @@ export function StorageSettings() {
         </div>
         <PillButton
           tone="neutral"
-          disabled={query.isFetching}
-          onClick={() => void query.refetch()}
+          aria-disabled={busy || undefined}
+          onClick={() => {
+            if (!busy) void query.refetch()
+          }}
           icon={<Icon name="refresh" className="size-4 shrink-0" />}
         >
-          {query.isFetching ? 'Reading…' : unavailable ? 'Retry' : 'Refresh'}
+          {paused ? 'Waiting…' : busy ? 'Reading…' : unavailable ? 'Retry' : 'Refresh'}
         </PillButton>
       </header>
-      {query.isPending && <LoadingState message="Reading storage…" />}
-      {unavailable && (
+      {paused && (
+        <LoadingState
+          message={
+            hasReadings
+              ? 'Waiting for connection. Showing last known readings; current usage is unconfirmed.'
+              : 'Waiting for connection. Storage information is unavailable until the read resumes.'
+          }
+        />
+      )}
+      {!paused && query.isPending && <LoadingState message="Reading storage…" />}
+      {!paused && unavailable && (
         <ErrorState
           title={hasReadings ? 'Could not refresh storage' : 'Storage unavailable'}
           message={
@@ -103,16 +116,12 @@ export function StorageSettings() {
         />
       )}
       {hasReadings && (
-        <section
-          aria-label="Filesystem readings"
-          aria-busy={query.isFetching}
-          className="space-y-3"
-        >
+        <section aria-label="Filesystem readings" aria-busy={busy} className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-title-medium font-semibold">Storage by location</h3>
             {query.isFetching && (
               <p role="status" className="text-body-small text-on-surface-variant">
-                Refreshing readings…
+                Refreshing readings… Showing last known readings.
               </p>
             )}
           </div>
@@ -129,8 +138,14 @@ export function StorageSettings() {
             )}
           {filesystems.length === 0 ? (
             <EmptyState
-              title={unavailable ? 'No filesystems in last reading' : 'No filesystems reported'}
-              message="No capacity readings were returned by Core."
+              title={
+                busy || unavailable ? 'No filesystems in last reading' : 'No filesystems reported'
+              }
+              message={
+                busy || unavailable
+                  ? 'No capacity readings were returned in the last reading.'
+                  : 'No capacity readings were returned by Core.'
+              }
             />
           ) : (
             filesystems.map((filesystem) => (

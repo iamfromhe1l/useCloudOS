@@ -4,6 +4,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page, test } from '@playwright/test'
 
 import { assertShellGeometry, preparePage } from './helpers'
+import { registerPausedStorageTest } from './storage-paused'
 
 const GB = 1024 ** 3
 const root = {
@@ -78,7 +79,10 @@ for (const theme of ['light', 'dark'] as const) {
     const tab = page.getByRole('tab', { name: 'Storage', exact: true })
     await tab.click()
     await expect(page.getByText('Reading storage…')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Reading…' })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Reading…' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
     await accessible(page)
     await capture(page, 'loading', info.project.name, theme)
     waiting = false
@@ -101,7 +105,10 @@ for (const theme of ['light', 'dark'] as const) {
     const refresh = page.getByRole('button', { name: 'Refresh', exact: true })
     await refresh.focus()
     await refresh.press('Enter')
-    await expect(page.getByRole('button', { name: 'Reading…' })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Reading…' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
     await expect(system.getByText('42 GB')).toBeVisible()
     await expect(page.getByText('Refreshing readings…')).toBeVisible()
     await accessible(page)
@@ -156,13 +163,21 @@ for (const theme of ['light', 'dark'] as const) {
     await capture(page, 'long-location', info.project.name, theme)
     await refresh.scrollIntoViewIfNeeded()
 
+    readings = [root, data]
+    await refresh.click()
+    await expect(disk.getByText('30 GB')).toBeVisible()
+    await expect(other).toHaveCount(0)
+    await expect(page.getByText('Data space not reported')).toHaveCount(0)
     readings = []
     await refresh.click()
     await expect(page.getByRole('heading', { name: 'No filesystems reported' })).toBeVisible()
+    await expect(page.getByText('Data space not reported')).toHaveCount(0)
     await expect(page.getByRole('progressbar')).toHaveCount(0)
     await accessible(page)
     await capture(page, 'empty', info.project.name, theme)
   })
+
+  registerPausedStorageTest(theme, root, data, accessible, capture)
 
   test('Storage unavailable before first reading in ' + theme, async ({ page }, info) => {
     test.skip(!['compact', 'desktop'].includes(info.project.name))

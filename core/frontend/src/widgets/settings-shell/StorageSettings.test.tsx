@@ -1,4 +1,5 @@
-import { screen, within } from '@testing-library/react'
+import { onlineManager } from '@tanstack/react-query'
+import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -6,7 +7,10 @@ import { jsonResponse, renderPage } from '@/shared/test/render'
 
 import { StorageSettings } from './StorageSettings'
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  onlineManager.setOnline(true)
+  vi.unstubAllGlobals()
+})
 
 const GB = 1024 ** 3
 const root = {
@@ -86,6 +90,90 @@ describe('Storage overview', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
     expect(await screen.findByText('No filesystems reported')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByText('Data space not reported')).not.toBeInTheDocument()
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+  })
+
+  it('reports missing data space only until a successful read returns /data', async () => {
+    let readings = [root]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => jsonResponse({ filesystems: readings })),
+    )
+    renderPage(<StorageSettings />)
+    expect(await screen.findByText('Data space not reported')).toBeVisible()
+    readings = [root, data]
+    await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+    expect(
+      await screen.findByRole('group', { name: 'Data space (filesystem /data)' }),
+    ).toBeVisible()
+    expect(screen.queryByText('Data space not reported')).not.toBeInTheDocument()
+  })
+
+  it('explains a paused first read and resumes without duplicate reads or lost focus', async () => {
+    onlineManager.setOnline(false)
+    const fetch = vi.fn(() => jsonResponse({ filesystems: [root] }))
+    vi.stubGlobal('fetch', fetch)
+    renderPage(<StorageSettings />)
+    expect(
+      await screen.findByText(
+        'Waiting for connection. Storage information is unavailable until the read resumes.',
+      ),
+    ).toBeVisible()
+    const waiting = screen.getByRole('button', { name: 'Waiting…' })
+    expect(waiting).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.queryByText('Reading storage…')).not.toBeInTheDocument()
+    expect(screen.queryByText('Data space not reported')).not.toBeInTheDocument()
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+    await userEvent.click(waiting)
+    await userEvent.keyboard('{Enter}')
+    expect(fetch).not.toHaveBeenCalled()
+    act(() => onlineManager.setOnline(true))
+    expect(await screen.findByText('42 GB')).toBeVisible()
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('button', { name: 'Refresh' })).toHaveFocus()
+  })
+
+  it('retains cached readings with an honest waiting indication and resumes', async () => {
+    let readings = [root]
+    const fetch = vi.fn(() => jsonResponse({ filesystems: readings }))
+    vi.stubGlobal('fetch', fetch)
+    renderPage(<StorageSettings />)
+    expect(await screen.findByText('Data space not reported')).toBeVisible()
+    act(() => onlineManager.setOnline(false))
+    await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+    expect(
+      await screen.findByText(
+        'Waiting for connection. Showing last known readings; current usage is unconfirmed.',
+      ),
+    ).toBeVisible()
+    expect(screen.getByText('42 GB')).toBeVisible()
+    expect(screen.queryByText('Data space not reported')).not.toBeInTheDocument()
+    const waiting = screen.getByRole('button', { name: 'Waiting…' })
+    expect(waiting).toHaveAttribute('aria-disabled', 'true')
+    expect(waiting).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    expect(fetch).toHaveBeenCalledTimes(1)
+    readings = [root, data]
+    act(() => onlineManager.setOnline(true))
+    expect(await screen.findByText('30 GB')).toBeVisible()
+    expect(screen.queryByText('Data space not reported')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Refresh' })).toHaveFocus()
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not present cached empty readings as current while paused', async () => {
+    const fetch = vi.fn(() => jsonResponse({ filesystems: [] }))
+    vi.stubGlobal('fetch', fetch)
+    renderPage(<StorageSettings />)
+    expect(await screen.findByText('No filesystems reported')).toBeVisible()
+    act(() => onlineManager.setOnline(false))
+    await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+    expect(await screen.findByText('No filesystems in last reading')).toBeVisible()
+    expect(screen.queryByText('No filesystems reported')).not.toBeInTheDocument()
+    expect(screen.queryByText('Data space not reported')).not.toBeInTheDocument()
+    act(() => onlineManager.setOnline(true))
+    expect(await screen.findByText('No filesystems reported')).toBeVisible()
   })
 
   it('preserves last known values when refresh fails and replaces them on recovery', async () => {

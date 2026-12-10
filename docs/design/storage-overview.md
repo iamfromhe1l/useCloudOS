@@ -36,3 +36,12 @@ assertion during a pending, paused or failed read. The successful empty reading
 retains its existing separate state. Counts, percentages, order of readings,
 refresh and error behavior are unchanged. No per-app limits or disk health
 are inferred. See [reviewed synthetic screenshots](evidence/settings-storage-friendly-labels/README.md).
+
+When a read is paused, the action says Waiting… and remains focusable but
+inert. First reads explain that storage information is unavailable until the
+read resumes; cached values are explicitly last known and unconfirmed, including
+cached empty lists. A normal in-progress refresh of cached values identifies
+them as last known. Successful empty responses are not labelled missing data
+space, and a later successful `/data` record removes the missing-data notice.
+The query contract and refetch policy are unchanged; fixture-only online/offline
+tests exercise resume and focus.

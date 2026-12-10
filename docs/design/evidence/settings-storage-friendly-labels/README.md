@@ -25,3 +25,24 @@ remain active, with axe serious/critical 0. The missing-data message is
 suppressed during an in-progress/failed read; other paths never imply data
 space. All eight scoped browser tests passed. These are review evidence,
 not replacement pixel baselines or physical storage validation.
+
+## Review follow-up: paused and resumed readings
+
+The same Cloud Chromium and synthetic GET fixtures, with online/offline events
+sent only to the browser's query manager. The initial Settings shell is fully
+loaded before dispatching offline; no real network or disk settings change.
+The test reaches the waiting action using Tab, verifies no duplicate request
+after Enter, resumes once, then pauses a refresh of the cached root reading
+and resumes with data space present. The focus remains on the same action
+through both transitions.
+
+| View                      | Compact light                           | Compact dark                           | Desktop light                           | Desktop dark                           |
+| ------------------------- | --------------------------------------- | -------------------------------------- | --------------------------------------- | -------------------------------------- |
+| Paused before first read  | [PNG](paused-initial-compact-light.png) | [PNG](paused-initial-compact-dark.png) | [PNG](paused-initial-desktop-light.png) | [PNG](paused-initial-desktop-dark.png) |
+| Paused with cached values | [PNG](paused-cached-compact-light.png)  | [PNG](paused-cached-compact-dark.png)  | [PNG](paused-cached-desktop-light.png)  | [PNG](paused-cached-desktop-dark.png)  |
+| Resumed and /data appears | [PNG](paused-resumed-compact-light.png) | [PNG](paused-resumed-compact-dark.png) | [PNG](paused-resumed-desktop-light.png) | [PNG](paused-resumed-desktop-dark.png) |
+
+All twelve scoped browser cases passed; the four paused cases were repeated
+with the final Tab and shell-readiness assertions, producing the original
+PNG evidence above. All profiles were visually reviewed. Axe serious/critical 0. Cached-empty waiting and confirmed-empty recovery are also covered by unit
+tests. No real connection interruption or storage validation was performed.
