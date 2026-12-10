@@ -119,3 +119,9 @@ jobs:
           path: core/frontend/artifacts/home-visual-diagnostics/large/
           retention-days: 3
           if-no-files-found: error
+
+      - name: Household helper prototype (local Storybook cards)
+        run: >-
+          npm run visual:test -w @usecloud/core-frontend --
+          --config playwright.household-helper.config.ts
+          --project=compact --project=desktop --workers=2
