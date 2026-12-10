@@ -135,6 +135,24 @@ export function registerSystemBarReflowTests() {
         expect(violations.filter((v) => ['serious', 'critical'].includes(v.impact ?? ''))).toEqual(
           [],
         )
+
+        // Returning to ordinary text size restores optional indicators where
+        // the original viewport supports them, without moving keyboard focus.
+        await page.evaluate(() => {
+          document.documentElement.style.fontSize = ''
+        })
+        if (profile === 'compact') {
+          await expect(resources).toBeHidden()
+          await expect(status).toBeHidden()
+        } else {
+          await expect(resources).toBeVisible()
+          await expect(status).toBeVisible()
+        }
+        await expect(center).toBeFocused()
+        await expect(bar.getByText('Home', { exact: true })).toBeVisible()
+        await expect(clock).toBeInViewport({ ratio: 1 })
+        await assertBarFits(bar)
+        await capture(page, profile, theme, 'restored')
       })
     }
   }

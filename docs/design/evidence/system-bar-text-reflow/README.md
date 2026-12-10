@@ -46,3 +46,24 @@ or other app surfaces. Full native browser zoom, real assistive technology,
 different locale clock formats, touch hardware and live NAS were not tested.
 This is not a claim about all shared-shell geometry. No canonical screenshot
 baselines or thresholds were changed.
+
+## Combined regression after main synchronization
+
+Main `2d6d9ac0424ed68a76a9d79ff3206ef336e56575` was integrated
+in merge `bbb7b2063bd7a5ac31b95f6c80fa7e4fb11c560e`. In the same local
+Chromium environment, the combined SystemBar and Home enlarged-text tests
+passed 14 cases (13 skips from project-specific test selection). All six
+enlarged SystemBar PNGs matched the original after-fix PNGs byte-for-byte.
+The recovery test now explicitly resets the root text scale, checks restored
+CPU/RAM and registry indicators at medium and desktop widths (still hidden at
+compact), retained Control Center focus, and complete Home and clock bounds.
+
+| Profile | Reset light                            | Reset dark                            | Home launcher focus at 200% light              | Home launcher focus at 200% dark              |
+| ------- | -------------------------------------- | ------------------------------------- | ---------------------------------------------- | --------------------------------------------- |
+| Compact | [PNG](sync/restored-compact-light.png) | [PNG](sync/restored-compact-dark.png) | [PNG](sync/focused-launcher-compact-light.png) | [PNG](sync/focused-launcher-compact-dark.png) |
+| Medium  | [PNG](sync/restored-medium-light.png)  | [PNG](sync/restored-medium-dark.png)  | [PNG](sync/focused-launcher-medium-light.png)  | [PNG](sync/focused-launcher-medium-dark.png)  |
+| Desktop | [PNG](sync/restored-desktop-light.png) | [PNG](sync/restored-desktop-dark.png) | [PNG](sync/focused-launcher-desktop-light.png) | [PNG](sync/focused-launcher-desktop-dark.png) |
+
+These are separately captured, visually reviewed local synthetic regression
+screenshots, not replacement canonical baselines. The accepted Home grid
+implementation, test and evidence from #88 remain unchanged.
