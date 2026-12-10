@@ -59,7 +59,8 @@ for (const theme of ['light', 'dark']) {
     await expect(region.getByText(/does not confirm that the copy is current/)).toBeVisible()
     await capture('recorded')
 
-    await calendar.focus()
+    await page.keyboard.press('Tab')
+    await expect(calendar).toBeFocused()
     await page.keyboard.press('ArrowRight')
     await expect(recipes).toBeFocused()
     await page.keyboard.press('Space')

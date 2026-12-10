@@ -45,6 +45,8 @@ npm run storybook:build -w @usecloud/core-frontend
 npm run visual:test -w @usecloud/core-frontend -- --config playwright.household-file-location.config.ts --project=compact --project=desktop
 ```
 
+The acceptance spec is isolated at `core/frontend/acceptance/household-file-location.storybook.ts`; default Playwright discovery under `tests` does not include it. The dedicated config blocks service workers and the test enters the segmented control with Tab.
+
 The standalone browser config uses the existing pinned Playwright browser by
 default. `USECLOUD_CHROMIUM` is an optional local executable path, and
 `USECLOUD_FILE_LOCATION_EVIDENCE` is an optional output directory for evidence.

@@ -4,10 +4,12 @@ import config from './playwright.config'
 
 export default defineConfig({
   ...config,
-  testMatch: ['household-file-location.spec.ts'],
+  testDir: './acceptance',
+  testMatch: 'household-file-location.storybook.ts',
   use: {
     ...config.use,
     baseURL: 'http://127.0.0.1:6006',
+    serviceWorkers: 'block',
     launchOptions: { executablePath: process.env.USECLOUD_CHROMIUM },
   },
   webServer: {
