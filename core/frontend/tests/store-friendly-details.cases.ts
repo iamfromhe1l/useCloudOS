@@ -1,12 +1,12 @@
 import { readFile } from 'node:fs/promises'
-import { resolve } from 'node:path'
 
 import AxeBuilder from '@axe-core/playwright'
-import { expect, type Page, test } from '@playwright/test'
-import type { AppManifest, PackageMetadata } from '@usecloud/manifest'
+import { expect, test } from '@playwright/test'
+import { type AppManifest, type PackageMetadata, permissionMetadata } from '@usecloud/manifest'
 import { parse } from 'yaml'
 
 import { assertShellGeometry, preparePage } from './helpers'
+import { capture, registerUnconfirmedDetails } from './store-detail-status.cases'
 
 const scenarios = [
   { trust: 'unsigned', id: 'files', action: 'Install', state: 'install' },
@@ -14,17 +14,9 @@ const scenarios = [
   { trust: 'verified', id: 'containers', action: 'Open', state: 'installed' },
 ] as const
 
-async function capture(page: Page, name: string) {
-  if (!process.env.USECLOUD_STORE_FRIENDLY_EVIDENCE) return
-  await page.evaluate(() => document.fonts.ready)
-  await page.screenshot({
-    path: resolve(process.env.USECLOUD_STORE_FRIENDLY_EVIDENCE, name + '.png'),
-    animations: 'disabled',
-  })
-}
-
 export function registerStoreFriendlyDetailTests() {
   for (const theme of ['light', 'dark'] as const) {
+    registerUnconfirmedDetails(theme)
     for (const scenario of scenarios) {
       test('Store friendly details ' + scenario.state + ' in ' + theme, async ({ page }, info) => {
         await preparePage(page, theme)
@@ -139,6 +131,12 @@ export function registerStoreFriendlyDetailTests() {
           await expect(
             page.getByText('Review and grant requested access before installing.'),
           ).toBeVisible()
+        }
+        for (const id of manifest.permissions) {
+          const { title, description } = permissionMetadata[id]
+          await expect(page.getByText(title, { exact: true })).toHaveCount(1)
+          if (description !== title)
+            await expect(page.getByText(description, { exact: true })).toBeVisible()
         }
         await page
           .getByRole('heading', { name: 'Requested access' })

@@ -10,11 +10,17 @@ export function CatalogCard({
   showDetails,
   featured = false,
   detail = false,
+  catalogStale = false,
+  registryStale = false,
+  detailUnconfirmed = false,
 }: {
   candidate: PackageMetadata
   showDetails?: () => void
   featured?: boolean
   detail?: boolean
+  catalogStale?: boolean
+  registryStale?: boolean
+  detailUnconfirmed?: boolean
 }) {
   const m = candidate.manifest
   const installed = useApplication(m.metadata.id)
@@ -76,13 +82,17 @@ export function CatalogCard({
           {m.metadata.description}
         </p>
         <div className="mt-4">
+          {catalogStale && <p className="mb-1 text-body-small">Last known verification status</p>}
           <TrustBadge
             trust={candidate.trust}
             publisher={detail ? undefined : candidate.signature?.publisherName}
           />
           {oci && (
             <div className="mt-2 space-y-1">
-              <StatusChip tone={failed ? 'error' : 'neutral'}>{runtime.status}</StatusChip>
+              <StatusChip tone={failed ? 'error' : 'neutral'}>
+                {registryStale ? 'Last known: ' : ''}
+                {runtime.status}
+              </StatusChip>
               {failed && (
                 <p className="text-body-small [overflow-wrap:anywhere]">
                   {runtime.lastError || 'Application service failed to start.'}
@@ -92,18 +102,26 @@ export function CatalogCard({
           )}
           {currentVersion && currentVersion !== m.metadata.version && (
             <p className="mt-2 text-body-small">
-              Installed {currentVersion} · Update available {m.metadata.version}
+              {registryStale ? 'Last known installed ' : 'Installed '}
+              {currentVersion} · {detailUnconfirmed ? 'Catalog version ' : 'Update available '}
+              {m.metadata.version}
             </p>
           )}
         </div>
       </div>
+      {detailUnconfirmed && (
+        <p className="self-end text-body-small">Actions available after status is confirmed.</p>
+      )}
       <div
+        hidden={detailUnconfirmed}
         className={
-          featured
-            ? detail
-              ? 'mt-5 flex flex-wrap items-end gap-2 sm:mt-0'
-              : 'mt-5 flex items-end gap-2 sm:mt-0'
-            : 'mt-5 flex items-end gap-2'
+          detailUnconfirmed
+            ? 'hidden'
+            : featured
+              ? detail
+                ? 'mt-5 flex flex-wrap items-end gap-2 sm:mt-0'
+                : 'mt-5 flex items-end gap-2 sm:mt-0'
+              : 'mt-5 flex items-end gap-2'
         }
       >
         {manage || currentVersion === m.metadata.version ? (

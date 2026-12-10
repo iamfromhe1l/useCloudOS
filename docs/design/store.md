@@ -128,3 +128,12 @@ remain unchanged.
 
 See [synthetic browser evidence](evidence/store-friendly-details/README.md) for
 the install, update and already-installed detail states.
+
+When installed-app data has not loaded, installation and update status are
+unconfirmed rather than assumed absent. A failed read distinguishes no data
+from cached data. A failed catalog refresh qualifies package metadata,
+verification, and requested access as last known, even within an open detail.
+The detail shows recovery actions instead of potentially misleading install,
+update, or open labels until the reads succeed; the existing package-review
+and permission logic is unchanged. Identical permission titles and descriptions
+are displayed once, without removing any requested permission.

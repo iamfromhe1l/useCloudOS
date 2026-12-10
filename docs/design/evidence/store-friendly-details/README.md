@@ -26,3 +26,20 @@ section and the requested-access section after scrolling in the application.
 | installed | compact  | dark  | [PNG](installed-compact-dark-overview.png)  | [PNG](installed-compact-dark-trust.png)  | [PNG](installed-compact-dark-access.png)  |
 | installed | desktop  | light | [PNG](installed-desktop-light-overview.png) | [PNG](installed-desktop-light-trust.png) | [PNG](installed-desktop-light-access.png) |
 | installed | desktop  | dark  | [PNG](installed-desktop-dark-overview.png)  | [PNG](installed-desktop-dark-trust.png)  | [PNG](installed-desktop-dark-access.png)  |
+
+## Read failures and recovery
+
+A separate local read-only fixture opens the detail of an actually installed
+application while its registry request is pending, returns 503 without a
+cache, recovers, then simulates a cached registry 503 and a cached catalog 503
+while the detail remains open. Retry restores confirmed status. The initial
+shell has no registered applications until the registry recovers; this is
+existing behavior, not a change to shell navigation. Both the warning banner
+and the last-known verification/access details are captured.
+
+| Viewport | Theme | Pending                                      | Unavailable                                      | Cached registry                                      | Cached catalog                                      | Last-known trust/access                                   | Recovered                                      |
+| -------- | ----- | -------------------------------------------- | ------------------------------------------------ | ---------------------------------------------------- | --------------------------------------------------- | --------------------------------------------------------- | ---------------------------------------------- |
+| compact  | light | [PNG](unconfirmed-compact-light-pending.png) | [PNG](unconfirmed-compact-light-unavailable.png) | [PNG](unconfirmed-compact-light-cached-registry.png) | [PNG](unconfirmed-compact-light-cached-catalog.png) | [PNG](unconfirmed-compact-light-cached-catalog-trust.png) | [PNG](unconfirmed-compact-light-recovered.png) |
+| compact  | dark  | [PNG](unconfirmed-compact-dark-pending.png)  | [PNG](unconfirmed-compact-dark-unavailable.png)  | [PNG](unconfirmed-compact-dark-cached-registry.png)  | [PNG](unconfirmed-compact-dark-cached-catalog.png)  | [PNG](unconfirmed-compact-dark-cached-catalog-trust.png)  | [PNG](unconfirmed-compact-dark-recovered.png)  |
+| desktop  | light | [PNG](unconfirmed-desktop-light-pending.png) | [PNG](unconfirmed-desktop-light-unavailable.png) | [PNG](unconfirmed-desktop-light-cached-registry.png) | [PNG](unconfirmed-desktop-light-cached-catalog.png) | [PNG](unconfirmed-desktop-light-cached-catalog-trust.png) | [PNG](unconfirmed-desktop-light-recovered.png) |
+| desktop  | dark  | [PNG](unconfirmed-desktop-dark-pending.png)  | [PNG](unconfirmed-desktop-dark-unavailable.png)  | [PNG](unconfirmed-desktop-dark-cached-registry.png)  | [PNG](unconfirmed-desktop-dark-cached-catalog.png)  | [PNG](unconfirmed-desktop-dark-cached-catalog-trust.png)  | [PNG](unconfirmed-desktop-dark-recovered.png)  |
