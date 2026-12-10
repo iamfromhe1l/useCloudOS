@@ -32,5 +32,8 @@ on every row, oversized sort selector, hover-only action or CSS leak into Core.
 The server applies the search before pagination, with matching counts and a distinct empty state. Preview
 text opens supported UTF-8 files up to 64 KiB as plain text in a dialog. It
 cancels reading on close and never interprets markup. Small comma-separated CSV files with 2–20 columns and up to 100 rows open as a table with a plain-text toggle. Unsupported CSV stays plain text. Cells are never interpreted as markup or formulas. Preview image opens a
-size-limited static PNG or JPEG without changing the existing download behavior.
-No recursive copy, other media previews or trash are implied.
+size-limited static PNG or JPEG in a zoom viewer without changing the existing
+download behavior. The viewer reports native dimensions, zoom out/in steps with a
+live percentage readout and Fit/100% presets; the image area is a focusable
+region with +, − and 0 shortcuts and mouse drag panning. No recursive copy, other
+media previews or trash are implied.
