@@ -8,7 +8,12 @@ is part of this rehearsal.
 
 ## Reproduce
 
-Reviewed source: main `d4218de109f3399d293819ea8f6250fbbbbece91`.
+Reviewed application source baseline: main `d4218de109f3399d293819ea8f6250fbbbbece91`.
+That baseline does not contain the walkthrough test or its config. To reproduce,
+use a checkout of the documentation PR branch `feat/household-walkthrough-docs`
+([PR #69](https://github.com/iamfromhe1l/useCloudOS/pull/69)), at the PR commit
+containing this guide and the test. For the original recorded captures, the
+first walkthrough commit is `f9482479cf0e7e2fa60e37c47982e2d284c4caab`.
 Use an existing development checkout with dependencies and Chromium already
 available. From its root:
 
@@ -94,3 +99,8 @@ inspection, append `--debug` and select a single project and theme (for
 example, `--project compact --grep 'light'` instead of both project flags),
 then step through the test using Playwright Inspector. Do not use a real
 deployment for this synthetic checklist.
+
+Review follow-up: the stricter assertions also passed all four profiles,
+including the confirmed backup timestamp and the Succeeded history entry.
+The ten committed screenshots matched the new captures pixel for pixel;
+the original evidence remains unchanged.
