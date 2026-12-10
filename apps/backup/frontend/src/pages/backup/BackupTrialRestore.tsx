@@ -62,14 +62,15 @@ export function BackupTrialRestore({
       </Button>
       <p className="text-sm text-on-surface-variant">
         {folder ? 'Reads and checks the folder archive' : 'Reads the selected file'} in temporary
-        storage on this server. The source and repository stay unchanged.
+        storage on this server. The source and repository stay unchanged. A trial restore is an
+        optional check. Downloading a copy does not require one.
       </p>
       {running && <p role="status">Checking the stored {folder ? 'folder archive' : 'file'}…</p>}
       {!running && (
         <p role="status">
           {attempt ? (
             <>
-              Latest trial for this version: {trialOutcome[attempt.status]} ·{' '}
+              Latest trial for this version: {trialOutcome[attempt.status]} · Started{' '}
               <time dateTime={attempt.time}>{new Date(attempt.time).toLocaleString()}</time>
             </>
           ) : (
