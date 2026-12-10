@@ -4,6 +4,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page, test } from '@playwright/test'
 
 import { assertShellGeometry, preparePage } from './helpers'
+import { registerPausedDeviceTests } from './settings-device-paused'
 
 async function evidence(page: Page, project: string, theme: string, state: string) {
   await assertShellGeometry(page)
@@ -139,10 +140,10 @@ for (const theme of ['light', 'dark']) {
     await page.route('**/api/v1/system/info', async (route) => {
       expect(route.request().method()).toBe('GET')
       requests++
+      await pendingRead
       if (outcome === 'unavailable') {
         return route.fulfill({ status: 503, json: { error: { message: 'Fixture unavailable' } } })
       }
-      await pendingRead
       return route.fulfill({ json: device })
     })
     await page.goto('/settings?section=system')
@@ -186,8 +187,23 @@ for (const theme of ['light', 'dark']) {
     await expect(pane.getByText(firstDevice.kernel.release)).toBeVisible()
     await evidence(page, info.project.name, theme, 'device-expanded')
     outcome = 'unavailable'
+    pendingRead = new Promise<void>((resolve) => {
+      releaseRead = resolve
+    })
     await refresh.focus()
     await page.keyboard.press('Enter')
+    try {
+      await expect(
+        pane.getByText('Checking current device information. Showing last known details.'),
+      ).toBeVisible()
+      await expect(pane.getByText(firstDevice.hostname)).toBeVisible()
+      await expect(pane.getByText(firstDevice.kernel.release)).toBeVisible()
+      await expect(reading).toBeFocused()
+      await evidence(page, info.project.name, theme, 'device-reading-cached')
+    } finally {
+      releaseRead()
+      pendingRead = undefined
+    }
     await expect(pane.getByText('Could not refresh device information')).toBeVisible()
     await expect(
       pane.getByText('Showing last known details. Current values could not be confirmed.'),
@@ -211,3 +227,5 @@ for (const theme of ['light', 'dark']) {
     await evidence(page, info.project.name, theme, 'device-recovered')
   })
 }
+
+registerPausedDeviceTests(evidence)

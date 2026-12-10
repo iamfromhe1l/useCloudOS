@@ -20,20 +20,22 @@ export function ComingLater({ title }: { title: string }) {
 export function SystemSettings() {
   const query = useSystemInfo()
   const system = query.data
+  const paused = query.fetchStatus === 'paused'
+  const busy = query.isFetching || query.isPending || paused
   return (
     <div>
       <header className="flex flex-wrap items-start justify-between gap-3">
         <h2 className="text-title-large">Device information</h2>
         <PillButton
-          aria-disabled={query.isFetching || undefined}
+          aria-disabled={busy || undefined}
           onClick={() => {
-            if (!query.isFetching) void query.refetch()
+            if (!busy) void query.refetch()
           }}
         >
-          {query.isFetching ? 'Reading…' : query.isError ? 'Retry' : 'Refresh'}
+          {paused ? 'Waiting…' : busy ? 'Reading…' : query.isError ? 'Retry' : 'Refresh'}
         </PillButton>
       </header>
-      {query.isError && (
+      {query.isError && !paused && (
         <div className="mt-4">
           <ErrorState
             title={
@@ -47,13 +49,17 @@ export function SystemSettings() {
           />
         </div>
       )}
-      {query.isFetching && (
+      {busy && (
         <div className="mt-4">
           <LoadingState
             message={
-              system
-                ? 'Checking current device information. Showing last known details.'
-                : 'Reading device information…'
+              paused
+                ? system
+                  ? 'Waiting for connection. Showing last known details; current values are unconfirmed.'
+                  : 'Waiting for connection. Device information is unavailable until the read resumes.'
+                : system
+                  ? 'Checking current device information. Showing last known details.'
+                  : 'Reading device information…'
             }
           />
         </div>
