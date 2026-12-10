@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import { promisify } from 'node:util'
 
 const execFileAsync = promisify(execFile)
@@ -100,6 +100,20 @@ async function procStatus(pid: number): Promise<ProcessMemory | null> {
   }
 }
 
+async function procChildren(pid: number): Promise<number[]> {
+  // Linux may create children from non-leader threads. Only traverse task
+  // directories of the benchmark-owned process and its observed descendants.
+  const tasks = await readdir('/proc/' + pid + '/task').catch(() => [])
+  const children = new Set<number>()
+  for (const task of tasks.filter((name) => /^\d+$/.test(name))) {
+    const text = await readFile('/proc/' + pid + '/task/' + task + '/children', 'utf8').catch(
+      () => '',
+    )
+    for (const child of text.split(/\s+/).filter(Boolean)) children.add(Number(child))
+  }
+  return [...children]
+}
+
 async function procTree(rootPid: number): Promise<TreeMemory | null> {
   const root = await procStatus(rootPid)
   if (!root) return null
@@ -112,10 +126,7 @@ async function procTree(rootPid: number): Promise<TreeMemory | null> {
     const pid = queue.pop()
     if (pid === undefined || seen.has(pid)) continue
     seen.add(pid)
-    const children = await readFile('/proc/' + pid + '/task/' + pid + '/children', 'utf8').catch(
-      () => '',
-    )
-    for (const child of children.split(/\s+/).filter(Boolean)) queue.push(Number(child))
+    queue.push(...(await procChildren(pid)))
     const memory = await procStatus(pid)
     if (memory?.rssMiB != null && memory.peakRssMiB != null) {
       processes++
@@ -142,7 +153,7 @@ export async function sampleMemory(
       method: 'proc',
       browser: await procTree(browserRootPid),
       server: await procStatus(serverPid),
-      note: 'RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited children are unavailable.',
+      note: 'RSS sums may double-count shared pages; sumPresentProcessPeaksMiB sums individual lifetime high-water marks for sampled processes, not a simultaneous peak. Exited or unreadable children are unavailable; /proc reads are sequential, not atomic.',
     }
   }
   if (process.platform === 'win32') {
