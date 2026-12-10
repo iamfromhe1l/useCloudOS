@@ -172,6 +172,7 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
               check={check}
               blocked={Boolean(repositoryBlockedReason)}
               onBackup={() => void act('backup')}
+              stateUnavailable={Boolean(loadError)}
               surface={surface}
             />
           )}

@@ -8,6 +8,8 @@ const browser = await chromium.launch({
   executablePath: process.env.USECLOUD_CHROMIUM,
 })
 
+// Sources are paths relative to shared storage, matching the Backup plan contract.
+const source = 'photos'
 const confirmed = {
   kind: 'backup',
   status: 'succeeded',
@@ -20,8 +22,22 @@ const failedAttempt = {
   time: '2026-12-05T09:00:00Z',
   error: 'The backup drive is full.',
 }
+const scheduledFailure = {
+  kind: 'backup',
+  status: 'failed',
+  scheduled: true,
+  time: '2026-12-06T09:00:00Z',
+  error: 'Scheduled backup failed. Check the source and destination, then retry manually.',
+}
+const runningAttempt = {
+  kind: 'backup',
+  status: 'running',
+  time: '2026-12-07T09:00:00Z',
+}
 
+// The synthetic state served by the route handler; each scenario reassigns it.
 let jobs = [failedAttempt, confirmed]
+let latestOperation = { kind: 'backup', status: 'failed', startedAt: failedAttempt.time }
 
 async function runAxe(page) {
   const { violations } = await new AxeBuilder({ page })
@@ -65,7 +81,7 @@ try {
         if (url.searchParams.has('plans')) {
           return route.fulfill({
             json: {
-              plans: [{ id: 'a', name: 'Family photos', source: '/home/user/photos' }],
+              plans: [{ id: 'a', name: 'Family photos', source }],
               mediaConfigured: true,
             },
           })
@@ -74,22 +90,24 @@ try {
         return route.fulfill({
           json: {
             name: 'Family photos',
-            source: '/home/user/photos',
+            source,
             sourceKind: 'directory',
             destination: 'media',
             mediaConfigured: true,
             jobs,
-            ...(jobs.length > 0 && {
-              latestOperation: { kind: 'backup', status: 'failed', startedAt: failedAttempt.time },
-            }),
+            ...(jobs.length > 0 && latestOperation && { latestOperation }),
           },
         })
       })
 
-      jobs = [failedAttempt, confirmed]
-      await page.goto(fixture)
+      const screenshots = process.env.USECLOUD_BACKUP_SCREENSHOTS
+      const sections = page.getByRole('navigation', { name: 'Backup sections' })
+      const backup = page.getByRole('button', { name: 'Back up now' })
 
-      // Confirmed backup with a newer failed attempt: the date and the attempt stay separate.
+      // Confirmed backup with a newer failed manual attempt: the date and the attempt stay separate.
+      jobs = [failedAttempt, confirmed]
+      latestOperation = { kind: 'backup', status: 'failed', startedAt: failedAttempt.time }
+      await page.goto(fixture)
       await expect(page.getByRole('heading', { name: 'Restore point available' })).toBeVisible()
       await expect(page.getByText('Last confirmed backup')).toBeVisible()
       await expect(page.locator('time[datetime="2026-11-01T09:00:00.000Z"]')).toBeVisible()
@@ -97,27 +115,62 @@ try {
       await expect(page.getByText('Failed', { exact: true })).toBeVisible()
       await expect(page.locator('time[datetime="2026-12-05T09:00:00.000Z"]')).toBeVisible()
       await expect(page.getByText('Backed up from')).toBeVisible()
-      await expect(page.getByText('/home/user/photos')).toBeVisible()
+      await expect(page.getByText(source, { exact: true })).toBeVisible()
       await expect(page.getByText('Backed up to')).toBeVisible()
       await expect(page.getByText('Configured backup drive')).toBeVisible()
-      const backup = page.getByRole('button', { name: 'Back up now' })
       await expect(backup).toBeVisible()
       await expect(backup).toBeEnabled()
+      // Keyboard reachability of the primary action.
+      await backup.focus()
+      await expect(backup).toBeFocused()
       await runAxe(page)
-      const screenshots = process.env.USECLOUD_BACKUP_SCREENSHOTS
       if (screenshots)
         await page.screenshot({
           path: `${screenshots}/overview-confirmed-failed-${layout}-${theme}.png`,
           animations: 'disabled',
         })
 
+      // A saved running job whose execution is no longer active is last-reported, not in progress.
+      jobs = [runningAttempt, confirmed]
+      latestOperation = { kind: 'backup', status: 'unknown', startedAt: runningAttempt.time }
+      await page.reload()
+      await expect(page.getByText('Last reported: running')).toBeVisible()
+      await expect(page.getByText('In progress')).toHaveCount(0)
+      await expect(backup).toBeDisabled()
+      await runAxe(page)
+      if (screenshots)
+        await page.screenshot({
+          path: `${screenshots}/overview-unconfirmed-running-${layout}-${theme}.png`,
+          animations: 'disabled',
+        })
+
+      // A scheduled failure is delivered only in Activity, including after reopening.
+      jobs = [scheduledFailure, confirmed]
+      latestOperation = { kind: 'backup', status: 'failed', startedAt: scheduledFailure.time }
+      await page.reload()
+      await expect(page.getByText('Last backup attempt')).toBeVisible()
+      await expect(page.getByText('Failed', { exact: true })).toHaveCount(0)
+      await expect(page.getByText(scheduledFailure.error)).toHaveCount(0)
+      await expect(page.locator('time[datetime="2026-12-06T09:00:00.000Z"]')).toBeVisible()
+      await runAxe(page)
+      if (screenshots)
+        await page.screenshot({
+          path: `${screenshots}/overview-scheduled-failed-${layout}-${theme}.png`,
+          animations: 'disabled',
+        })
+      await sections.getByRole('button', { name: 'Activity', exact: true }).click()
+      await expect(page.getByText(scheduledFailure.error, { exact: true })).toBeVisible()
+
       // First backup: an explicit unknown instead of an assumed success.
       jobs = []
+      latestOperation = undefined
       await page.reload()
       await expect(page.getByRole('heading', { name: 'Ready for the first backup' })).toBeVisible()
       await expect(page.getByText('No backup yet')).toBeVisible()
       await expect(page.getByText('No backup attempts yet')).toBeVisible()
       await expect(page.locator('time')).toHaveCount(0)
+      await expect(page.getByText('Source')).toBeVisible()
+      await expect(page.getByText('Destination')).toBeVisible()
       await expect(backup).toBeVisible()
       await runAxe(page)
       if (screenshots)

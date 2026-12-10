@@ -48,6 +48,7 @@ export function BackupOverview({
   check,
   blocked,
   onBackup,
+  stateUnavailable,
   surface,
 }: {
   state: BackupState
@@ -56,12 +57,38 @@ export function BackupOverview({
   check?: Job
   blocked: boolean
   onBackup: () => void
+  stateUnavailable: boolean
   surface: string
 }) {
   const confirmedAt = parseBackupTime(last?.time)
   const attemptedAt = parseBackupTime(lastAttempt?.time)
-  const attemptLabel = lastAttempt ? (attemptLabels[lastAttempt.status] ?? 'Unknown') : null
-  const attemptTone = lastAttempt ? (attemptTones[lastAttempt.status] ?? 'neutral') : 'neutral'
+
+  // Scheduled failures are delivered only in Activity. The overview keeps the
+  // attempt time but never restates the failure outside Activity.
+  const scheduledFailure = Boolean(lastAttempt?.scheduled && lastAttempt?.status === 'failed')
+  // A saved running job is current only while the authoritative summary still
+  // reports it running; otherwise it is last-reported, not in progress.
+  const attemptRunningConfirmed =
+    !stateUnavailable &&
+    state.latestOperation?.kind === 'backup' &&
+    state.latestOperation?.status === 'running'
+
+  let attemptChip: {
+    tone: 'success' | 'error' | 'warning' | 'info' | 'neutral'
+    label: string
+  } | null = null
+  if (lastAttempt && !scheduledFailure) {
+    if (lastAttempt.status === 'running') {
+      attemptChip = attemptRunningConfirmed
+        ? { tone: 'info', label: 'In progress' }
+        : { tone: 'neutral', label: 'Last reported: running' }
+    } else {
+      attemptChip = {
+        tone: attemptTones[lastAttempt.status] ?? 'neutral',
+        label: attemptLabels[lastAttempt.status] ?? 'Unknown',
+      }
+    }
+  }
 
   return (
     <section className={surface + ' grid gap-4'} aria-labelledby="backup-overview-title">
@@ -87,16 +114,20 @@ export function BackupOverview({
           >
             {confirmedAt.toLocaleString()}
           </time>
+        ) : last ? (
+          <p className="text-title-large font-medium">Timestamp unavailable</p>
         ) : (
           <p className="text-title-large font-medium">No backup yet</p>
         )}
       </TonalSurface>
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-outline-variant px-3 py-2 text-body-small">
-        <span className="font-medium">Last backup attempt</span>
+        <span className="font-medium">
+          {stateUnavailable ? 'Last known backup attempt' : 'Last backup attempt'}
+        </span>
         {lastAttempt ? (
           <>
-            <StatusChip tone={attemptTone}>{attemptLabel}</StatusChip>
+            {attemptChip && <StatusChip tone={attemptChip.tone}>{attemptChip.label}</StatusChip>}
             {attemptedAt && (
               <time dateTime={attemptedAt.toISOString()} className="text-on-surface-variant">
                 {attemptedAt.toLocaleString()}
@@ -109,9 +140,9 @@ export function BackupOverview({
       </div>
 
       <dl className="grid">
-        <InfoRow label="Backed up from" value={state.source} mono />
+        <InfoRow label={last ? 'Backed up from' : 'Source'} value={state.source} mono />
         <InfoRow
-          label="Backed up to"
+          label={last ? 'Backed up to' : 'Destination'}
           value={state.destination === 'media' ? 'Configured backup drive' : 'App storage'}
         />
         <InfoRow label="Repository integrity" value={repositoryCheckOutcome(check)} />
