@@ -3,6 +3,13 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 
 import { containerStatusTone, useContainer } from '@/entities/container'
+import {
+  defaultDiscovery,
+  discoveryFromSearchParams,
+  discoveryToSearchParams,
+  hasDiscoveryParams,
+  readContainerNavigationState,
+} from '@/features/container-discovery'
 import { ContainerActions } from '@/features/container-lifecycle'
 import { ErrorState, Icon, LoadingState, RetryAction, StatusChip } from '@/shared/ui'
 import { AppContent } from '@/shared/ui/AppContent'
@@ -14,14 +21,34 @@ import { ContainerStatsView } from './ContainerStatsView'
 const tabs = ['Overview', 'Stats', 'Ports', 'Logs'] as const
 export function ContainerDetailsApp({ id }: { id: string }) {
   const query = useContainer(id)
-  const { search } = useLocation()
-  const requestedTab = new URLSearchParams(search).get('tab') === 'logs' ? 'logs' : 'overview'
+  const { search, state } = useLocation()
+  const searchParams = new URLSearchParams(search)
+  const requestedTab = searchParams.get('tab') === 'logs' ? 'logs' : 'overview'
   const [tab, setTab] = useState(requestedTab)
   useEffect(() => setTab(requestedTab), [requestedTab])
+  // The list passes its discovery conditions and the activated container id so
+  // the Back control can restore both the conditions and the focus. Conditions
+  // also travel in the details URL, which the host preserves across browser
+  // Back/Forward; history state alone is dropped when the shell replays those
+  // navigations, so prefer the URL and fall back to the carried state.
+  const navState = readContainerNavigationState(state)
+  const discovery = hasDiscoveryParams(searchParams)
+    ? discoveryFromSearchParams(searchParams)
+    : (navState?.discovery ?? defaultDiscovery)
+  const back = (
+    <Link
+      to={{ pathname: '/containers', search: discoveryToSearchParams(discovery).toString() }}
+      state={navState?.focus ? { focus: navState.focus } : undefined}
+      aria-label="Back to containers"
+      className={styles.back}
+    >
+      <Icon name="arrowBack" className="size-5" />
+    </Link>
+  )
   const container = query.data
   if (!container)
     return (
-      <AppContent title="Container">
+      <AppContent title="Container" leading={back}>
         {query.isPending ? (
           <LoadingState message="Loading container..." />
         ) : (
@@ -33,11 +60,6 @@ export function ContainerDetailsApp({ id }: { id: string }) {
       </AppContent>
     )
   const name = container.name || container.id.slice(0, 12)
-  const back = (
-    <Link to="/containers" aria-label="Back to containers" className={styles.back}>
-      <Icon name="arrowBack" className="size-5" />
-    </Link>
-  )
   return (
     <AppContent
       title={name}
@@ -56,7 +78,12 @@ export function ContainerDetailsApp({ id }: { id: string }) {
               </Tabs.Trigger>
             ))}
           </Tabs.List>
-          <ContainerActions id={id} name={name} state={container.state} />
+          <ContainerActions
+            id={id}
+            name={name}
+            state={container.state}
+            navigationState={navState ?? undefined}
+          />
         </div>
         <div className={styles.content}>
           <Tabs.Content value="overview">

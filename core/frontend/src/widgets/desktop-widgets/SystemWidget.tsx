@@ -9,7 +9,15 @@ export function SystemWidget() {
       <WidgetHeader icon="dns" title="System" />
       <WidgetContent>
         {query.isPending && <LoadingState />}
-        {query.isError && <ErrorState message="Failed to load system information." />}
+        {query.isError && (
+          <ErrorState
+            message={
+              query.data
+                ? 'Failed to refresh system information. Last known values below.'
+                : 'Failed to load system information.'
+            }
+          />
+        )}
         {query.data && (
           <dl>
             <InfoRow label="OS" value={query.data.os.name + ' ' + query.data.os.version} />
