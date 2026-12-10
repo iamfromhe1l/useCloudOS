@@ -5,6 +5,7 @@ import { expect, type Page, test } from '@playwright/test'
 import { parse } from 'yaml'
 
 import { assertShellGeometry, preparePage } from './helpers'
+import { registerStoreFriendlyDetailTests } from './store-friendly-details.cases'
 
 const mode = process.env.USECLOUD_STORE_THEME === 'light' ? 'light' : 'dark'
 
@@ -154,3 +155,5 @@ test('Store keeps cached Installed cards and reports a background refresh error'
   await expect(retry).toHaveCount(0)
   await expect(card.getByRole('link', { name: 'Open' })).toBeVisible()
 })
+
+registerStoreFriendlyDetailTests()
