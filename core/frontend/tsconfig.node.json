@@ -19,6 +19,7 @@
     ".storybook/**/*.tsx",
     "stories/**/*.tsx",
     "tests/**/*.ts",
+    "acceptance/household-file-location.storybook.ts",
     "src/**/*.test.ts",
     "src/**/*.test.tsx"
   ]
