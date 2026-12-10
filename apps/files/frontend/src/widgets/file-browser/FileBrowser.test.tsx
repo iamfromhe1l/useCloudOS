@@ -60,7 +60,68 @@ it('renders empty storage and disables write actions for read-only root', async 
   )
   view()
   expect(await screen.findByText('No files here')).toBeVisible()
+  expect(
+    screen.getByText('Shared storage is read-only, so files cannot be added here.'),
+  ).toBeVisible()
+  expect(
+    screen.queryByText('Upload a file or create a folder to get started.'),
+  ).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'New folder' })).toBeDisabled()
+})
+it('marks empty storage unknown when the root fails and recovers on retry', async () => {
+  let rootAvailable = false
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      if (url.includes('/root')) {
+        if (!rootAvailable) {
+          return new Response(
+            JSON.stringify({ error: { code: 'UNAVAILABLE', message: 'Storage is not available' } }),
+            { status: 503 },
+          )
+        }
+        return new Response(
+          JSON.stringify({
+            name: 'Shared storage',
+            writable: true,
+            availableBytes: 1024,
+            totalBytes: 2048,
+            maxUploadBytes: 4096,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )
+      }
+      return new Response(JSON.stringify({ entries: [], total: 0, offset: 0, limit: 100 }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    }),
+  )
+  // Writable grant: the empty listing must not be described as read-only while
+  // the root is unavailable, and must offer retry instead of an upload call.
+  view()
+  expect(await screen.findByText('No files here')).toBeVisible()
+  expect(
+    screen.getByText(
+      'Storage status is not available yet, so it is unclear whether files can be added here.',
+    ),
+  ).toBeVisible()
+  expect(
+    screen.queryByText('Shared storage is read-only, so files cannot be added here.'),
+  ).not.toBeInTheDocument()
+  expect(
+    screen.queryByText('Upload a file or create a folder to get started.'),
+  ).not.toBeInTheDocument()
+  const retry = screen.getByRole('button', { name: 'Retry' })
+  expect(retry).toBeVisible()
+  rootAvailable = true
+  fireEvent.click(retry)
+  expect(await screen.findByText('Upload a file or create a folder to get started.')).toBeVisible()
+  expect(
+    screen.queryByText(
+      'Storage status is not available yet, so it is unclear whether files can be added here.',
+    ),
+  ).not.toBeInTheDocument()
 })
 it('handles storage errors and permission revocation without a blank screen', async () => {
   vi.stubGlobal(

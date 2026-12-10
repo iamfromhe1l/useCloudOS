@@ -5,12 +5,12 @@ stack so opening an app does not require scrolling past system data. Files uses
 mobile name/size rows and a full-width filter above its action row; expanded
 toolbar aligns path, filter and actions horizontally. Store stacks discovery,
 featured and catalog surfaces; detail is a focused view with Back. Settings keeps
-its responsive rail; icon labels hide on Medium without hiding the icons.
+its responsive rail; Medium retains readable labels in a 10rem navigation rail.
 
 | Mode     | Width       | Transformation                                                              |
 | -------- | ----------- | --------------------------------------------------------------------------- |
 | Compact  | <600 px     | Simplified bar, single-column widgets, fullscreen app below bar, bottom nav |
-| Medium   | 600–839 px  | Two-column desktop, near-full app, icon Settings rail, centered dock        |
+| Medium   | 600–839 px  | Two-column desktop, near-full app, labelled Settings rail, centered dock    |
 | Expanded | 840–1439 px | Twelve-column desktop, maximized bounded app, labelled Settings rail        |
 | Large    | ≥1440 px    | Same system, increased workspace inset, window max-width 1664 px            |
 
@@ -28,7 +28,7 @@ internally; final buttons and logs never sit under dock. Compact removes fake
 floating margins and radii while preserving bar/dock offsets.
 
 Settings adapts its Tabs orientation and rail to layout: horizontal on Compact,
-vertical otherwise. Controls wrap into stacked rows as needed. Accent seeds
+vertical otherwise (10rem labelled rail on Medium). Controls wrap into stacked rows as needed. Accent seeds
 use four columns below Expanded and six on larger windows. Wallpaper preview
 fits its pane.
 

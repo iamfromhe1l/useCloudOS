@@ -5,7 +5,6 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  justify-content: space-between;
   gap: 0.75rem;
   padding: 0.75rem 1rem;
   border-bottom: 1px solid var(--uc-outline-variant);
@@ -17,6 +16,8 @@
 }
 .list {
   display: grid;
+  /* The context-menu wrapper must not size the track from unbroken row text. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.65rem;
 }
 .actions {

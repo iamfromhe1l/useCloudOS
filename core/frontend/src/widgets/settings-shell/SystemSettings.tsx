@@ -24,14 +24,21 @@ export function SystemSettings() {
   const system = query.data
   return (
     <div>
-      <h2 className={styles.heading}>System</h2>
-      <SettingsSection title="Linux host">
+      <h2 className={styles.heading}>Device information</h2>
+      <SettingsSection title="Your cloud device">
         <dl>
           <InfoRow label="Hostname" value={system.hostname} mono />
           <InfoRow label="Operating system" value={system.os.name + ' ' + system.os.version} />
-          <InfoRow label="Architecture" value={system.kernel.architecture} mono />
-          <InfoRow label="Kernel" value={system.kernel.release} mono />
         </dl>
+        <details className="mt-3">
+          <summary className="cursor-pointer rounded-shape-medium bg-surface-container-highest p-3 text-label-large">
+            Technical details
+          </summary>
+          <dl className="mt-2">
+            <InfoRow label="Architecture" value={system.kernel.architecture} mono />
+            <InfoRow label="Kernel" value={system.kernel.release} mono />
+          </dl>
+        </details>
       </SettingsSection>
     </div>
   )
@@ -106,7 +113,7 @@ export function AboutSettings() {
       </SettingsSection>
       <SettingsSection
         title="Running Core build"
-        description="The Core process currently serving this shell. Linux host details are in the System section; application versions are in Store."
+        description="The Core process currently serving this shell. Linux host details are in the Device info section; application versions are in Store."
       >
         {build.data ? (
           // A pending Retry keeps the stale warning visible: react-query

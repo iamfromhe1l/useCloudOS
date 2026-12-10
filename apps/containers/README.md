@@ -6,6 +6,17 @@ Frontend: independent React/Vite/Tailwind module registering the manifest's
 version-qualified Custom Element. It imports only public SDK/UI/theme packages,
 uses Shadow styles and owns list/details/stats/logs/lifecycle content.
 
+The list screen offers client-side discovery over the full container set:
+search by name or image (case-insensitive), a state filter (All / Running /
+Stopped / Other), and sort (Default / Name / Status) with deterministic
+tie-breaks. Conditions combine, show a visible count, and reset together.
+Discovery conditions travel in the route query, so browser history and returning
+from details or Compose preview restore the search, filter and sort. Returning
+from details restores focus to the activated row when it is still visible,
+otherwise to search. Empty, no-match,
+loading and background-refresh-error states are distinct; a failed refresh keeps
+the last loaded list visible behind an inline banner.
+
 Backend: independent Linux Go module producing containers-service. Moby talks to
 Docker Engine through /var/run/docker.sock. Unix HTTP service endpoints:
 /health, /docker/info, /containers, /containers/<id>, /stats, /logs and POST

@@ -14,7 +14,7 @@ export function StorageWidget() {
       <WidgetContent>
         {query.isPending && <LoadingState />}
         {query.isError && <ErrorState message="Storage unavailable." />}
-        {disk && (
+        {!query.isError && disk && (
           <MetricWidget
             label={disk.mount_point + ' · available'}
             value={formatBytes(disk.available_bytes)}
@@ -25,10 +25,12 @@ export function StorageWidget() {
         )}
       </WidgetContent>
       <WidgetFooter>
-        {dataDisk && (
+        {!query.isError && dataDisk && (
           <p className="font-mono">/data · {formatBytes(dataDisk.available_bytes)} available</p>
         )}
-        {query.data ? query.data.filesystems.length + ' mounted filesystems' : 'Linux storage'}
+        {!query.isError && query.data
+          ? query.data.filesystems.length + ' reported filesystems'
+          : 'Linux storage'}
       </WidgetFooter>
     </DesktopWidget>
   )

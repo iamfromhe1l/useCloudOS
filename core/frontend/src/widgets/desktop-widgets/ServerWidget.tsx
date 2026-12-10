@@ -7,9 +7,13 @@ import styles from './DesktopWidget.module.css'
 export function ServerWidget() {
   const query = useSystemInfo()
   const hostname = query.data?.hostname ?? 'useCloudOS'
-  const description = query.data
-    ? 'Online · ' + formatDuration(query.data.uptime_seconds) + ' uptime'
-    : 'Connecting to your cloud…'
+  const description = query.isError
+    ? query.data
+      ? 'Server information unavailable · last known hostname'
+      : 'Server information unavailable'
+    : query.data
+      ? 'Responding · ' + formatDuration(query.data.uptime_seconds) + ' uptime'
+      : 'Connecting to your cloud…'
   return (
     <DesktopWidget className={styles.hero}>
       <div className={styles.server}>

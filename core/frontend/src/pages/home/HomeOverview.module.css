@@ -1,0 +1,51 @@
+.overview {
+  margin-block: 1.25rem;
+}
+.overview h2 {
+  font: var(--type-title-lg);
+  margin-bottom: 0.75rem;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+.card {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-radius: var(--shape-large);
+  background: var(--uc-surface-container-low);
+  color: var(--uc-on-surface);
+}
+.card h3 {
+  font: var(--type-label-lg);
+  color: var(--uc-on-surface-variant);
+}
+.card p {
+  font: var(--type-title-md);
+  overflow-wrap: anywhere;
+}
+.card small {
+  font: var(--type-body-sm);
+  color: var(--uc-on-surface-variant);
+}
+.details {
+  margin-bottom: 1rem;
+}
+.details summary {
+  cursor: pointer;
+  padding: 1rem;
+  font: var(--type-title-md);
+  border-radius: var(--shape-large);
+  background: var(--uc-surface-container-low);
+}
+.details[open] summary {
+  margin-bottom: 1rem;
+}
+@media (max-width: 599px) {
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
