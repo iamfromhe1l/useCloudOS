@@ -15,6 +15,25 @@ digest so multiple local package versions cannot silently select a different
 artifact. This is a narrow correctness fix, not a platform redesign.
 Signed, verified, unsigned and revoked semantics remain server authoritative.
 
+OCI installations retain their registered runtime status in the catalog. If the
+runtime failed, the card shows the service diagnostic and links to Settings → Apps
+for existing lifecycle and removal controls. Headless OCI applications also
+link to their management page. The Settings Apps card applies the same rule:
+headless or failed container applications offer lifecycle and removal controls
+without an Open link, because their application window has no interface to open.
+A successful registration alone does not indicate that the service started.
+The current screenshots and browser regression scenarios use synthetic HTTP
+responses with the generic failed-service diagnostic; a platform incompatibility
+can also be presented as ordinary diagnostic text.
+
+Store and Settings Apps expose the registered runtime state, not a guarantee
+of service health. Failed may also reflect publisher trust policy. Administrators
+authorize install/update, lifecycle, permission and removal actions; ordinary
+users can read management information but cannot perform those mutations.
+Removal retains application data by default; deletion is a separate explicit
+choice. See the [user guide](../users/oci-apps.md) and the
+[fixture evidence and provenance](evidence/oci-store/README.md).
+
 ## Catalog discovery milestone
 
 - All apps stays usable independently of the installed-app registry. Search by
@@ -38,3 +57,57 @@ keyboard focus to its card or to search if the card is no longer present.
 Registry refresh error with fixture API in Chromium:
 [desktop dark](evidence/store-discovery/refresh-error-desktop-dark.png) and
 [compact light](evidence/store-discovery/refresh-error-compact-light.png).
+
+When a catalog refresh fails while last known results are on screen, Store
+keeps those results visible and labels the banner "Could not refresh the
+catalog" with "Showing last known results.", so stale data is never presented
+as current; the result count stays hidden. Retry is disabled and reads
+"Retrying…" while the request is in flight. A successful retry preserves the
+active query and filter and returns keyboard focus to the search field. When
+the catalog fails with no data at all, the full "Catalog unavailable" state is
+shown instead.
+
+Chromium visual evidence of the stale refresh and retry recovery:
+
+- Stale refresh: [compact dark](evidence/store-search-ux/stale-refresh-compact-dark.png),
+  [desktop dark](evidence/store-search-ux/stale-refresh-desktop-dark.png),
+  [compact light](evidence/store-search-ux/stale-refresh-compact-light.png),
+  [desktop light](evidence/store-search-ux/stale-refresh-desktop-light.png)
+- Retry focus: [compact dark](evidence/store-search-ux/retry-focus-compact-dark.png),
+  [desktop dark](evidence/store-search-ux/retry-focus-desktop-dark.png),
+  [compact light](evidence/store-search-ux/retry-focus-compact-light.png),
+  [desktop light](evidence/store-search-ux/retry-focus-desktop-light.png)
+
+## Search and result count
+
+Search matches name, description or author and combines with the Installed
+filter. The result count announces the visible matches through a live status
+region; it stays hidden while the catalog loads and whenever a refresh fails, so
+it never presents stale data as current. With zero matches the same region
+announces the empty result without moving focus, and a long query wraps inside
+the toolbar instead of widening it. The search field is a plain wrapper rather
+than a label, keeping the clear button an independent control. Clearing restores
+the full catalog and returns keyboard focus to the field.
+
+Chromium visual evidence with a fixture catalog:
+
+- Clear search: [compact dark](evidence/store-search-ux/clear-search-compact-dark.png),
+  [desktop dark](evidence/store-search-ux/clear-search-desktop-dark.png),
+  [compact light](evidence/store-search-ux/clear-search-compact-light.png),
+  [desktop light](evidence/store-search-ux/clear-search-desktop-light.png)
+- Installed filter: [compact dark](evidence/store-search-ux/installed-filter-compact-dark.png),
+  [desktop dark](evidence/store-search-ux/installed-filter-desktop-dark.png),
+  [compact light](evidence/store-search-ux/installed-filter-compact-light.png),
+  [desktop light](evidence/store-search-ux/installed-filter-desktop-light.png)
+
+## Local recipes
+
+Recipes is a separate navigation action, not a catalog search filter or an
+installable application. The view reuses the accepted metadata preview and
+bundled first-party declarations. It does not change the active query, Installed
+filter, result count or package trust/installation semantics. Back restores the
+same search/filter and the Recipes button focus; opening again starts without
+a selected recipe. The local view is reachable even when the package catalog
+cannot be read. Package availability remains unknown. See
+[Catalog recipes](catalog-recipes.md#store-integration-uc-063) and
+[UI evidence](evidence/store-recipes/README.md).

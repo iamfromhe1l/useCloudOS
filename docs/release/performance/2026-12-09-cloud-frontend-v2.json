@@ -1,0 +1,585 @@
+{
+  "schemaVersion": 2,
+  "complete": true,
+  "startedAt": "2026-12-09T18:27:07.278Z",
+  "recordedAt": "2026-12-09T18:29:53.584Z",
+  "browser": "Chromium",
+  "environment": {
+    "os": "Debian GNU/Linux 13 (trixie)",
+    "npmVersion": "11.19.1",
+    "measuredApplicationRevision": "50d981bbfe8b4b11863d5a588c8f7811929abd35",
+    "harnessSha256": "10fbd23a0de143cb3f99e1ece74d821c8bdf6308ffcb12628ea81146787e99ef",
+    "fixtureRouterSha256": "d8231990b5091ad62f3f0460abd7dce47d034986e6c4f889e4a79f5e3330d375",
+    "buildManifestSha256": "6f7b22f8b94b40ad59bd798ddf95cf032ee4eb4b5bcccdcd4693966dddec137a",
+    "browserVersion": "156.0.8078.79",
+    "nodeVersion": "v24.22.3",
+    "architecture": "x64",
+    "kernel": "6.18.64",
+    "availableParallelism": 4,
+    "cpuMax": "400000 100000",
+    "memoryMax": "17179869184",
+    "meminfo": [
+      "MemTotal:       18440076 kB",
+      "MemAvailable:   17050988 kB",
+      "SwapTotal:             0 kB"
+    ]
+  },
+  "attempts": 20,
+  "timeoutMs": 10000,
+  "idleSeconds": 60,
+  "sampleIntervalSeconds": 5,
+  "rows": [
+    {
+      "task": "home-cold",
+      "attempt": 1,
+      "status": "success",
+      "elapsedMs": 614.3
+    },
+    {
+      "task": "store-warm",
+      "attempt": 1,
+      "status": "success",
+      "elapsedMs": 255.3
+    },
+    {
+      "task": "store-cold",
+      "attempt": 1,
+      "status": "success",
+      "elapsedMs": 602.5
+    },
+    {
+      "task": "home-warm",
+      "attempt": 1,
+      "status": "success",
+      "elapsedMs": 152.6
+    },
+    {
+      "task": "home-cold",
+      "attempt": 2,
+      "status": "success",
+      "elapsedMs": 1007.6
+    },
+    {
+      "task": "store-warm",
+      "attempt": 2,
+      "status": "success",
+      "elapsedMs": 162.4
+    },
+    {
+      "task": "store-cold",
+      "attempt": 2,
+      "status": "success",
+      "elapsedMs": 1072.2
+    },
+    {
+      "task": "home-warm",
+      "attempt": 2,
+      "status": "success",
+      "elapsedMs": 170.9
+    },
+    {
+      "task": "home-cold",
+      "attempt": 3,
+      "status": "success",
+      "elapsedMs": 1038.7
+    },
+    {
+      "task": "store-warm",
+      "attempt": 3,
+      "status": "success",
+      "elapsedMs": 164.1
+    },
+    {
+      "task": "store-cold",
+      "attempt": 3,
+      "status": "success",
+      "elapsedMs": 568.9
+    },
+    {
+      "task": "home-warm",
+      "attempt": 3,
+      "status": "success",
+      "elapsedMs": 165.3
+    },
+    {
+      "task": "home-cold",
+      "attempt": 4,
+      "status": "success",
+      "elapsedMs": 1008.7
+    },
+    {
+      "task": "store-warm",
+      "attempt": 4,
+      "status": "success",
+      "elapsedMs": 167.4
+    },
+    {
+      "task": "store-cold",
+      "attempt": 4,
+      "status": "success",
+      "elapsedMs": 1038.5
+    },
+    {
+      "task": "home-warm",
+      "attempt": 4,
+      "status": "success",
+      "elapsedMs": 142.2
+    },
+    {
+      "task": "home-cold",
+      "attempt": 5,
+      "status": "success",
+      "elapsedMs": 1035.7
+    },
+    {
+      "task": "store-warm",
+      "attempt": 5,
+      "status": "success",
+      "elapsedMs": 156.2
+    },
+    {
+      "task": "store-cold",
+      "attempt": 5,
+      "status": "success",
+      "elapsedMs": 1031.1
+    },
+    {
+      "task": "home-warm",
+      "attempt": 5,
+      "status": "success",
+      "elapsedMs": 170.3
+    },
+    {
+      "task": "home-cold",
+      "attempt": 6,
+      "status": "success",
+      "elapsedMs": 1064.3
+    },
+    {
+      "task": "store-warm",
+      "attempt": 6,
+      "status": "success",
+      "elapsedMs": 189.6
+    },
+    {
+      "task": "store-cold",
+      "attempt": 6,
+      "status": "success",
+      "elapsedMs": 567.4
+    },
+    {
+      "task": "home-warm",
+      "attempt": 6,
+      "status": "success",
+      "elapsedMs": 155.2
+    },
+    {
+      "task": "home-cold",
+      "attempt": 7,
+      "status": "success",
+      "elapsedMs": 1021.5
+    },
+    {
+      "task": "store-warm",
+      "attempt": 7,
+      "status": "success",
+      "elapsedMs": 168.7
+    },
+    {
+      "task": "store-cold",
+      "attempt": 7,
+      "status": "success",
+      "elapsedMs": 545.8
+    },
+    {
+      "task": "home-warm",
+      "attempt": 7,
+      "status": "success",
+      "elapsedMs": 144.3
+    },
+    {
+      "task": "home-cold",
+      "attempt": 8,
+      "status": "success",
+      "elapsedMs": 1033.3
+    },
+    {
+      "task": "store-warm",
+      "attempt": 8,
+      "status": "success",
+      "elapsedMs": 158.4
+    },
+    {
+      "task": "store-cold",
+      "attempt": 8,
+      "status": "success",
+      "elapsedMs": 1051.7
+    },
+    {
+      "task": "home-warm",
+      "attempt": 8,
+      "status": "success",
+      "elapsedMs": 138.8
+    },
+    {
+      "task": "home-cold",
+      "attempt": 9,
+      "status": "success",
+      "elapsedMs": 1013.6
+    },
+    {
+      "task": "store-warm",
+      "attempt": 9,
+      "status": "success",
+      "elapsedMs": 154.2
+    },
+    {
+      "task": "store-cold",
+      "attempt": 9,
+      "status": "success",
+      "elapsedMs": 1010.3
+    },
+    {
+      "task": "home-warm",
+      "attempt": 9,
+      "status": "success",
+      "elapsedMs": 163.2
+    },
+    {
+      "task": "home-cold",
+      "attempt": 10,
+      "status": "success",
+      "elapsedMs": 1010
+    },
+    {
+      "task": "store-warm",
+      "attempt": 10,
+      "status": "success",
+      "elapsedMs": 198.6
+    },
+    {
+      "task": "store-cold",
+      "attempt": 10,
+      "status": "success",
+      "elapsedMs": 564.4
+    },
+    {
+      "task": "home-warm",
+      "attempt": 10,
+      "status": "success",
+      "elapsedMs": 153.5
+    },
+    {
+      "task": "home-cold",
+      "attempt": 11,
+      "status": "success",
+      "elapsedMs": 1050.8
+    },
+    {
+      "task": "store-warm",
+      "attempt": 11,
+      "status": "success",
+      "elapsedMs": 157.6
+    },
+    {
+      "task": "store-cold",
+      "attempt": 11,
+      "status": "success",
+      "elapsedMs": 1036.7
+    },
+    {
+      "task": "home-warm",
+      "attempt": 11,
+      "status": "success",
+      "elapsedMs": 153.5
+    },
+    {
+      "task": "home-cold",
+      "attempt": 12,
+      "status": "success",
+      "elapsedMs": 1011.9
+    },
+    {
+      "task": "store-warm",
+      "attempt": 12,
+      "status": "success",
+      "elapsedMs": 167.2
+    },
+    {
+      "task": "store-cold",
+      "attempt": 12,
+      "status": "success",
+      "elapsedMs": 590.9
+    },
+    {
+      "task": "home-warm",
+      "attempt": 12,
+      "status": "success",
+      "elapsedMs": 181.2
+    },
+    {
+      "task": "home-cold",
+      "attempt": 13,
+      "status": "success",
+      "elapsedMs": 1077.5
+    },
+    {
+      "task": "store-warm",
+      "attempt": 13,
+      "status": "success",
+      "elapsedMs": 155.7
+    },
+    {
+      "task": "store-cold",
+      "attempt": 13,
+      "status": "success",
+      "elapsedMs": 571.9
+    },
+    {
+      "task": "home-warm",
+      "attempt": 13,
+      "status": "success",
+      "elapsedMs": 146.8
+    },
+    {
+      "task": "home-cold",
+      "attempt": 14,
+      "status": "success",
+      "elapsedMs": 1056.1
+    },
+    {
+      "task": "store-warm",
+      "attempt": 14,
+      "status": "success",
+      "elapsedMs": 145.8
+    },
+    {
+      "task": "store-cold",
+      "attempt": 14,
+      "status": "success",
+      "elapsedMs": 1109.1
+    },
+    {
+      "task": "home-warm",
+      "attempt": 14,
+      "status": "success",
+      "elapsedMs": 142.4
+    },
+    {
+      "task": "home-cold",
+      "attempt": 15,
+      "status": "success",
+      "elapsedMs": 1032.6
+    },
+    {
+      "task": "store-warm",
+      "attempt": 15,
+      "status": "success",
+      "elapsedMs": 161.6
+    },
+    {
+      "task": "store-cold",
+      "attempt": 15,
+      "status": "success",
+      "elapsedMs": 575.1
+    },
+    {
+      "task": "home-warm",
+      "attempt": 15,
+      "status": "success",
+      "elapsedMs": 146.9
+    },
+    {
+      "task": "home-cold",
+      "attempt": 16,
+      "status": "success",
+      "elapsedMs": 1061.5
+    },
+    {
+      "task": "store-warm",
+      "attempt": 16,
+      "status": "success",
+      "elapsedMs": 178.4
+    },
+    {
+      "task": "store-cold",
+      "attempt": 16,
+      "status": "success",
+      "elapsedMs": 601.9
+    },
+    {
+      "task": "home-warm",
+      "attempt": 16,
+      "status": "success",
+      "elapsedMs": 159.6
+    },
+    {
+      "task": "home-cold",
+      "attempt": 17,
+      "status": "success",
+      "elapsedMs": 1036.8
+    },
+    {
+      "task": "store-warm",
+      "attempt": 17,
+      "status": "success",
+      "elapsedMs": 151.5
+    },
+    {
+      "task": "store-cold",
+      "attempt": 17,
+      "status": "success",
+      "elapsedMs": 1038.8
+    },
+    {
+      "task": "home-warm",
+      "attempt": 17,
+      "status": "success",
+      "elapsedMs": 143.5
+    },
+    {
+      "task": "home-cold",
+      "attempt": 18,
+      "status": "success",
+      "elapsedMs": 1075.4
+    },
+    {
+      "task": "store-warm",
+      "attempt": 18,
+      "status": "success",
+      "elapsedMs": 136.5
+    },
+    {
+      "task": "store-cold",
+      "attempt": 18,
+      "status": "success",
+      "elapsedMs": 1016.9
+    },
+    {
+      "task": "home-warm",
+      "attempt": 18,
+      "status": "success",
+      "elapsedMs": 147.6
+    },
+    {
+      "task": "home-cold",
+      "attempt": 19,
+      "status": "success",
+      "elapsedMs": 1020
+    },
+    {
+      "task": "store-warm",
+      "attempt": 19,
+      "status": "success",
+      "elapsedMs": 166.2
+    },
+    {
+      "task": "store-cold",
+      "attempt": 19,
+      "status": "success",
+      "elapsedMs": 1068.2
+    },
+    {
+      "task": "home-warm",
+      "attempt": 19,
+      "status": "success",
+      "elapsedMs": 158.6
+    },
+    {
+      "task": "home-cold",
+      "attempt": 20,
+      "status": "success",
+      "elapsedMs": 1043.2
+    },
+    {
+      "task": "store-warm",
+      "attempt": 20,
+      "status": "success",
+      "elapsedMs": 152
+    },
+    {
+      "task": "store-cold",
+      "attempt": 20,
+      "status": "success",
+      "elapsedMs": 581.3
+    },
+    {
+      "task": "home-warm",
+      "attempt": 20,
+      "status": "success",
+      "elapsedMs": 158
+    }
+  ],
+  "idle": [
+    {
+      "sample": 1,
+      "rssMiB": 133.94921875,
+      "peakRssMiB": 139.859375
+    },
+    {
+      "sample": 2,
+      "rssMiB": 134.0859375,
+      "peakRssMiB": 139.859375
+    },
+    {
+      "sample": 3,
+      "rssMiB": 134.67578125,
+      "peakRssMiB": 139.859375
+    },
+    {
+      "sample": 4,
+      "rssMiB": 134.12109375,
+      "peakRssMiB": 139.859375
+    },
+    {
+      "sample": 5,
+      "rssMiB": 134.1015625,
+      "peakRssMiB": 139.859375
+    },
+    {
+      "sample": 6,
+      "rssMiB": 134.09765625,
+      "peakRssMiB": 139.859375
+    },
+    {
+      "sample": 7,
+      "rssMiB": 134.1015625,
+      "peakRssMiB": 139.859375
+    },
+    {
+      "sample": 8,
+      "rssMiB": 134.09765625,
+      "peakRssMiB": 139.859375
+    },
+    {
+      "sample": 9,
+      "rssMiB": 134.1015625,
+      "peakRssMiB": 139.859375
+    },
+    {
+      "sample": 10,
+      "rssMiB": 134.09765625,
+      "peakRssMiB": 139.859375
+    },
+    {
+      "sample": 11,
+      "rssMiB": 134.1015625,
+      "peakRssMiB": 139.859375
+    },
+    {
+      "sample": 12,
+      "rssMiB": 134.09765625,
+      "peakRssMiB": 139.859375
+    }
+  ],
+  "finalBrowserProcessMemory": {
+    "rssMiB": 134.109375,
+    "peakRssMiB": 139.859375
+  },
+  "requestCounts": {
+    "static": 613,
+    "fixture": 260
+  },
+  "unexpectedRequestCount": 0,
+  "unexpectedRequests": []
+}

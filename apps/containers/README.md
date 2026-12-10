@@ -6,6 +6,17 @@ Frontend: independent React/Vite/Tailwind module registering the manifest's
 version-qualified Custom Element. It imports only public SDK/UI/theme packages,
 uses Shadow styles and owns list/details/stats/logs/lifecycle content.
 
+The list screen offers client-side discovery over the full container set:
+search by name or image (case-insensitive), a state filter (All / Running /
+Stopped / Other), and sort (Default / Name / Status) with deterministic
+tie-breaks. Conditions combine, show a visible count, and reset together.
+Discovery conditions travel in the route query, so browser history and returning
+from details or Compose preview restore the search, filter and sort. Returning
+from details restores focus to the activated row when it is still visible,
+otherwise to search. Empty, no-match,
+loading and background-refresh-error states are distinct; a failed refresh keeps
+the last loaded list visible behind an inline banner.
+
 Backend: independent Linux Go module producing containers-service. Moby talks to
 Docker Engine through /var/run/docker.sock. Unix HTTP service endpoints:
 /health, /docker/info, /containers, /containers/<id>, /stats, /logs and POST
@@ -23,3 +34,15 @@ Docker metrics/errors/log limits and provider/handler tests are retained.
 
 Direct Docker group access is privileged and explicitly documented in
 docs/apps/security.md; it is not a general-purpose root grant for other apps.
+
+## Preview a Compose declaration locally
+
+In Containers, select **Compose preview**, paste YAML or choose a local
+`.yaml` / `.yml` file, and select **Preview**. The view lists declared services,
+image references, ports and volumes and warns about unsupported fields.
+Clear or leave the view to discard the input. Do not paste secrets.
+
+This is a read-only preview, not full Compose validation, installation or
+execution. No declaration is sent to the application backend or saved.
+See the [preview contract](../../docs/design/compose-preview.md) for supported
+fields, bounds and test evidence.

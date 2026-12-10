@@ -1,0 +1,73 @@
+name: OCI frontend
+
+on:
+  push:
+    branches: [feat/oci-installation]
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/oci-frontend.yml'
+      - 'core/frontend/**'
+      - 'packages/**'
+      - '.npmrc'
+      - 'package.json'
+      - 'package-lock.json'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oci-frontend-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    if: >-
+      github.event.repository.private == false &&
+      ((github.event_name == 'push' && github.ref == 'refs/heads/feat/oci-installation') ||
+       (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Build shared packages
+        run: npm run build:shared
+      - name: Core frontend checks
+        run: npm run check -w @usecloud/core-frontend
+      - name: Build Storybook
+        run: npm run storybook:build -w @usecloud/core-frontend
+      - name: Install Chromium
+        run: ./node_modules/.bin/playwright install chromium
+      - name: OCI and Store browser regression (synthetic HTTP fixtures)
+        run: >-
+          npm run visual:test -w @usecloud/core-frontend --
+          tests/store-oci-install.spec.ts tests/store-oci-management.spec.ts
+          tests/store-oci-registry-error.spec.ts
+          tests/store-discovery.spec.ts tests/store-updates.spec.ts tests/store-update-reconcile.spec.ts
+          --project=compact --project=desktop --workers=2
+      - name: Store search UX browser regression (dark and light themes)
+        run: >-
+          USECLOUD_STORE_THEME=dark npm run visual:test -w @usecloud/core-frontend --
+          tests/store-search-ux.spec.ts --project=compact --project=desktop --workers=2 &&
+          USECLOUD_STORE_THEME=light npm run visual:test -w @usecloud/core-frontend --
+          tests/store-search-ux.spec.ts --project=compact --project=desktop --workers=2
+      - name: About browser regression (synthetic HTTP fixtures)
+        run: >-
+          npm run visual:test -w @usecloud/core-frontend --
+          tests/about-build-copy.spec.ts tests/about-stale-build.spec.ts
+          tests/core-build-about.spec.ts
+          --project=compact --project=desktop --workers=2
+
+      - name: Setup profile preview browser regression (local Storybook)
+        run: >-
+          USECLOUD_PROFILE_STORYBOOK=1 npm run visual:test -w @usecloud/core-frontend --
+          --config playwright.profile-preview.config.ts
+          --project=compact --project=desktop --workers=2

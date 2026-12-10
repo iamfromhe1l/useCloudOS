@@ -1,7 +1,15 @@
-import { Link } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 
 import { ContainerItem, useContainers } from '@/entities/container'
-import { ContainerFilters, useContainerFilter } from '@/features/container-filter'
+import {
+  ContainerFilters,
+  ContainerSearch,
+  ContainerSort,
+  discoveryToSearchParams,
+  readContainerNavigationState,
+  useContainerDiscovery,
+} from '@/features/container-discovery'
 import { ContainerActions } from '@/features/container-lifecycle'
 import { ApiError } from '@/shared/api'
 import { EmptyState, ErrorState, Icon, LoadingState, PillButton, RetryAction } from '@/shared/ui'
@@ -11,47 +19,143 @@ import styles from './ContainersApp.module.css'
 const emptyContainers: never[] = []
 export function ContainersApp() {
   const query = useContainers()
-  const { filter, setFilter, visible } = useContainerFilter(
-    query.data?.containers ?? emptyContainers,
-  )
+  const location = useLocation()
+  // Capture the route state once at mount: returning from details carries the
+  // activated container id so focus can be restored to it. Conditions live in
+  // the route's search, so they are restored by the router, not from state.
+  const [navState] = useState(() => readContainerNavigationState(location.state))
+  const containers = query.data?.containers ?? emptyContainers
+  const { conditions, visible, hasConditions, setQuery, setFilter, setSort, reset } =
+    useContainerDiscovery(containers)
+  const searchRef = useRef<HTMLInputElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
+  const focusRestored = useRef(false)
+
+  // Clear search and both reset controls unmount as soon as the conditions are
+  // gone, so keyboard activation would drop focus to the body. Return it to the
+  // search field instead.
+  const resetAndFocus = () => {
+    reset()
+    searchRef.current?.focus()
+  }
+  const handleSearchChange = (value: string) => {
+    setQuery(value)
+    if (value === '') searchRef.current?.focus()
+  }
+
+  // Restore focus when returning from details: the activated container if it is
+  // still visible, otherwise the search field. Runs once per mount. The shell
+  // focuses <main> on every route change and that effect can run after this one,
+  // stealing focus. A focusin listener re-asserts focus if it lands on the
+  // shell's main or the body, then removes itself so later focus changes are
+  // untouched. The listener is a no-op in isolated renders without the shell.
+  useEffect(() => {
+    if (focusRestored.current || !navState?.focus || query.isPending) return
+    focusRestored.current = true
+    const target = navState.focus
+    const restore = () => {
+      const link = listRef.current?.querySelector<HTMLElement>(
+        '[data-container-id="' + CSS.escape(target) + '"]',
+      )
+      const element = link ?? searchRef.current
+      element?.focus()
+    }
+    restore()
+    const onFocusIn = (event: FocusEvent) => {
+      const active = event.target as HTMLElement | null
+      if (!active || (active.id !== 'main-content' && active !== document.body)) return
+      restore()
+      document.removeEventListener('focusin', onFocusIn)
+    }
+    document.addEventListener('focusin', onFocusIn)
+    const stop = window.setTimeout(() => document.removeEventListener('focusin', onFocusIn), 2000)
+    return () => {
+      document.removeEventListener('focusin', onFocusIn)
+      window.clearTimeout(stop)
+    }
+  }, [navState, visible, query.isPending])
+
   const unavailable = query.error instanceof ApiError && query.error.code === 'DOCKER_UNAVAILABLE'
   const errorTitle = unavailable ? 'Docker is unavailable' : 'Unable to load containers'
   const errorMessage = unavailable ? 'Docker is unavailable.' : 'Failed to load containers.'
-  const emptyTitle = filter === 'all' ? 'No containers found' : 'No ' + filter + ' containers'
+  const total = containers.length
+  const subtitle = query.data
+    ? hasConditions
+      ? 'Showing ' + visible.length + ' of ' + total + ' containers'
+      : total + (total === 1 ? ' container' : ' containers') + ' on Docker Engine'
+    : 'Docker Engine'
   const refresh = (
     <PillButton
       iconOnly
       tone="quiet"
       aria-label="Refresh containers"
+      aria-busy={query.isFetching}
       onClick={() => void query.refetch()}
       icon={<Icon name="refresh" className="size-5" />}
     />
   )
   return (
-    <AppContent
-      subtitle={
-        query.data ? query.data.containers.length + ' services on Docker Engine' : 'Docker Engine'
-      }
-      actions={refresh}
-    >
+    <AppContent subtitle={subtitle} subtitleLive actions={refresh}>
       <div className={styles.toolbar}>
-        <ContainerFilters value={filter} onChange={setFilter} />
+        <ContainerSearch
+          value={conditions.query}
+          onChange={handleSearchChange}
+          inputRef={searchRef}
+        />
+        <ContainerFilters value={conditions.filter} onChange={setFilter} />
+        <ContainerSort value={conditions.sort} onChange={setSort} />
+        {hasConditions && (
+          <PillButton tone="quiet" onClick={resetAndFocus}>
+            Reset
+          </PillButton>
+        )}
+        <Link
+          to={{ pathname: '/containers/compose-preview', search: location.search }}
+          className="inline-flex min-h-11 items-center justify-center rounded-shape-medium bg-primary px-4 text-label-large font-semibold text-on-primary focus-visible:outline-2 focus-visible:outline-primary"
+        >
+          Compose preview
+        </Link>
       </div>
       <div className={styles.content}>
         {query.isPending && <LoadingState />}
-        {query.isError && (
+        {query.isError && !query.data && (
           <ErrorState
             title={errorTitle}
             message={errorMessage}
             action={<RetryAction onRetry={() => void query.refetch()} />}
           />
         )}
-        {query.data && !visible.length && (
-          <EmptyState title={emptyTitle} message="Containers created in the VM will appear here." />
+        {query.isError && query.data && (
+          <ErrorState
+            title={unavailable ? 'Docker is unavailable' : 'Refresh failed'}
+            message={
+              unavailable
+                ? 'Docker is unavailable. Showing the last loaded list.'
+                : 'Showing the last loaded container list.'
+            }
+            action={<RetryAction onRetry={() => void query.refetch()} />}
+          />
         )}
-        <div className={styles.list}>
+        {query.data && !total && (
+          <EmptyState
+            title="No containers found"
+            message="Containers created in the VM will appear here."
+          />
+        )}
+        {query.data && total > 0 && !visible.length && (
+          <EmptyState
+            title="No matches"
+            message="No containers match the current search and filters."
+            action={
+              <PillButton tone="quiet" onClick={resetAndFocus}>
+                Reset filters
+              </PillButton>
+            }
+          />
+        )}
+        <div className={styles.list} ref={listRef} aria-busy={query.isFetching}>
           {visible.map((container) => (
-            <ContainerListItem key={container.id} container={container} />
+            <ContainerListItem key={container.id} container={container} conditions={conditions} />
           ))}
         </div>
       </div>
@@ -60,14 +164,28 @@ export function ContainersApp() {
 }
 function ContainerListItem({
   container,
+  conditions,
 }: {
   container: import('@/entities/container').ContainerSummary
+  conditions: import('@/features/container-discovery').ContainerDiscovery
 }) {
   const name = container.name || container.id.slice(0, 12)
+  // The activated container id and the current discovery conditions travel with
+  // the navigation so returning from details can restore focus and conditions.
+  // Conditions also live in the route search for browser Back/Forward, and are
+  // carried in the details URL so the Back control can rebuild the list URL from
+  // the URL alone; history state is lost when the shell replays Back/Forward.
+  const navigationState = { focus: container.id, discovery: conditions }
+  const detailsSearch = discoveryToSearchParams(conditions).toString()
   const actions = (
     <div className={styles.actions}>
       <Link
-        to={'/containers/' + encodeURIComponent(container.id)}
+        to={
+          '/containers/' +
+          encodeURIComponent(container.id) +
+          (detailsSearch ? '?' + detailsSearch : '')
+        }
+        state={navigationState}
         aria-label={'View details for ' + name}
         className={styles.details}
       >
@@ -76,7 +194,12 @@ function ContainerListItem({
     </div>
   )
   return (
-    <ContainerActions id={container.id} name={name} state={container.state}>
+    <ContainerActions
+      id={container.id}
+      name={name}
+      state={container.state}
+      navigationState={navigationState}
+    >
       {(controls) => (
         <ContainerItem
           container={container}

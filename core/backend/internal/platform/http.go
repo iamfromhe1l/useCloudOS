@@ -234,6 +234,7 @@ func (h HTTP) action(w http.ResponseWriter, r *http.Request) {
 		gateway.Error(w, 404, "NOT_FOUND", "Unknown application action")
 		return
 	}
+	setAppRestartResponseDeadline(w, action, time.Now())
 	if err := h.Manager.Action(r.Context(), r.PathValue("id"), action); err != nil {
 		status := 503
 		if errors.Is(err, registry.ErrNotFound) {

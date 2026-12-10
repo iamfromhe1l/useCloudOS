@@ -15,3 +15,6 @@ sockets and a local database, not an enterprise service mesh.
 
 Implemented proof: Containers is independently built, packaged, installed,
 loaded and removed. It is absent from a clean registry and Core bundle.
+
+For the accepted baseline, evidence classification, demonstration scenarios and
+proposed resource measurement protocol, see [thesis and release evidence](../release/evidence.md).

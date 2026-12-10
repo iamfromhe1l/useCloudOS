@@ -18,14 +18,19 @@ interface Props {
   name: string
   state: string
   children?: (controls: ReactNode) => ReactElement
+  navigationState?: unknown
 }
-export function ContainerActions({ id, name, state, children }: Props) {
+export function ContainerActions({ id, name, state, children, navigationState }: Props) {
   const mutation = useContainerAction(id)
   const navigate = useNavigate()
   const running = state === 'running'
   const primary = running ? 'stop' : 'start'
   const run = (action: ContainerAction) => mutation.mutate(action)
-  const view = (segment = '') => navigate('/containers/' + encodeURIComponent(id) + segment)
+  const view = (segment = '') =>
+    navigate(
+      '/containers/' + encodeURIComponent(id) + segment,
+      navigationState === undefined ? undefined : { state: navigationState },
+    )
   const items = (context: boolean) => {
     const Menu = context ? ContextMenu : DropdownMenu
     return (

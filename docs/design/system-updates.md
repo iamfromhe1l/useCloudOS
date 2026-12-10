@@ -1,0 +1,158 @@
+# System Updates
+
+Settings → About identifies the running Core build. This is separate from the
+Linux host version in Settings → System and from application versions in Store.
+It reads the existing `GET /api/v1/version` endpoint when About is opened; no
+update lookup, installation or background polling is performed. User and
+operator guidance for this surface is in
+[About build info](../operations/about-build-info.md).
+
+The release or development version comes from the running backend. Unrecorded
+commit and build time remain explicitly unrecorded, not inferred. On a read error
+the rest of About stays usable and Retry only reads that endpoint again. If a
+re-read fails after a successful read, the last confirmed build stays visible but
+is marked "Last confirmed build" as not confirmed current, and Copy build info is
+hidden so stale data cannot be copied as current. A successful Retry restores
+Copy build info and moves focus to it, so a keyboard user keeps their place
+instead of losing focus to the page. Retry is activated with the keyboard in a
+real browser run and the focus recovery is asserted there. See
+[evidence/about-stale-build](evidence/about-stale-build/README.md) for the
+captured desktop/compact light/dark matrix covering the confirmed, stale,
+recovered, unavailable and focused states.
+
+## Copy build info
+
+The Running Core build section offers one "Copy build info" action. It places
+version, commit and build time on the clipboard only when the user activates it;
+nothing is copied automatically and no data leaves the shell. Unrecorded fields
+are copied as "Not recorded". Outcome is announced in a status region: success, a
+blocked-clipboard message when the browser denies access, or a disabled action
+labelled "Clipboard unavailable" when the Clipboard API is absent. The action
+reuses the Design System PillButton and the same clipboard pattern as Files, so
+it adds no dependency and no API change. See
+[evidence/about-build-copy](evidence/about-build-copy/README.md) for the captured
+desktop/compact light/dark matrix.
+
+Before introducing a Core updater, define supported Debian deployments and
+release verification, and show that a disposable host can update and report its
+health after restarting Core. Keep application updates separate. Recovery
+claims must match what the supported deployment layout and data migrations
+actually allow. No test should update the owner's server.
+
+## Disposable host verification
+
+Use a Debian test guest with its own PostgreSQL database and test data. After a
+separately executed service restart, check that the loopback Core listener is
+healthy and serving the requested build, not merely that any build responded:
+
+```sh
+python3 scripts/core-build-check.py v0.4.0-rc.1 299a433e11d5
+```
+
+The version and commit above are examples; obtain both expected values from the
+test build metadata before starting the service. An optional third argument
+selects a different loopback port. A nonzero exit means the probe did not
+confirm the expected build; it does not restart the service or retry.
+
+This read-only check is neither artifact verification nor proof that schema
+migrations can be rolled back. A real update test must also verify persistent
+test data, the application registry and the appropriate recovery path. Exercise
+the probe without a service install using the loopback fixture:
+
+```sh
+python3 scripts/core-build-check-test.py
+```
+
+## Verified runtime baseline
+
+On a disposable Debian 13.8 amd64 guest (systemd 257, PostgreSQL 17.12), two
+Core binaries built from the same commit, `0c5d4da`, with different version
+labels demonstrated the restart boundary: replacing the file alone still
+served A; restart and a second restart both served B. Comparing against B
+while A was running failed the version check. With the test database
+unavailable Core exited and the probe failed. Restoring database connectivity
+brought B back. A synthetic notification read via API matched before and
+after; the three migration records were unchanged, and the registry was empty.
+
+This test did not install a Debian package, change schemas, exercise a
+nonempty app registry, or verify downgrade or crash recovery. It is not a
+production update procedure.
+
+For a separate **synthetic test tree**, inspect known layout conflicts before
+installing anything in the guest:
+
+```sh
+python3 scripts/core-deb-layout-check.py --root /tmp/example-core-fixture
+```
+
+The check does not follow symlinks or read file contents. It does not declare
+a live host safe for installation or authorize taking over a development unit.
+
+## Verified package fixture
+
+Use `scripts/core-deb-stage.py --fixture-service` only inside a dedicated
+Debian test workflow. The fixture package owns only the separate binary under
+`/usr/lib/usecloudos-core-fixture`, an optional build manifest beside it,
+and a static systemd unit. It contains no
+maintainer scripts, defaults to loopback, and needs a separate operator-supplied
+environment file and database. The default staging package is for archive
+inspection only. Neither artifact is a supported production release.
+
+At `a18f72d` on disposable Debian 13.8 amd64 with systemd 257 and PostgreSQL
+17.12, an explicit `dpkg` install left fixture A inactive. Starting it without
+the required environment file failed. After test configuration, the service
+started as an unprivileged user on `127.0.0.1:8080`. Upgrading the package to B
+changed the on-disk binary without replacing the process or its reported version.
+Only an explicit restart advanced the runtime to B; stop/start confirmed B again.
+The two fixture versions were built from the same commit, not a schema upgrade.
+
+A synthetic notification matched byte for byte before and after the package
+update and restart; all three applied migration records were unchanged, and the
+application registry was empty. Archive bytes and local hashes were checked,
+not signatures or repository trust. This does not establish a production update
+channel, rollback after schema changes, or crash recovery.
+
+### Verify installed vs. running package identity
+
+When building the disposable A and B fixtures, embed a Debian-style version
+and the exact full lowercase source commit with the Core build flags. Pass
+the same version and commit to the staging utility using `--version` and
+`--fixture-build-commit` with `--fixture-service`. The latter flag is optional;
+without it the archive does not include `package-build.json`. This manifest
+records the supplied build identity; it is not a signature or verification
+of the binary.
+
+In the disposable guest, from `core/backend`, run the opt-in acceptance test
+against the fixture listener on `127.0.0.1:8080`:
+
+```sh
+USECLOUDOS_DISPOSABLE_CORE_RELATIONSHIP=same-build \
+  go test -mod=readonly -count=1 -run '^TestLiveFixturePackageIdentity$' ./internal/buildinfo
+```
+
+Expect `same-build` after starting A, `different-build` after installing the
+separately built B while A remains running, and `same-build` after an explicit
+restart into B. In every phase use the version and health probe above to
+verify the precise expected running build. The opt-in comparison checks only
+the two identities and does not start, install, restart or prove release trust.
+
+The check passed on disposable Debian 13.8 amd64 at `c9719f0`. A and B were
+built from the same full source commit with distinct versions, using a
+separate PostgreSQL instance.
+
+| Checkpoint                         | Installed | Running         | Comparison        |
+| ---------------------------------- | --------- | --------------- | ----------------- |
+| After starting A                   | A         | A               | `same-build`      |
+| After installing B                 | B         | A, same process | `different-build` |
+| After explicitly restarting into B | B         | B, new process  | `same-build`      |
+
+The loopback health and exact version checks passed at each checkpoint, and
+one synthetic PostgreSQL record was unchanged byte for byte. systemd warned
+that the unit file on disk had changed before the restart. The warning does
+not alter the observed build comparison; it belongs in the follow-up
+operator procedure. This was a local dpkg fixture with no schema transition,
+rollback, or signed APT upgrade. The earlier local APT trust check was a
+separate test. The [subsequent signed APT A→B run](../architecture/core-release-readiness.md#signed-ab-update-in-one-debian-guest)
+combined repository trust and installed/running build checks in one disposable guest.
+
+A [separate disposable Debian run](../architecture/core-release-readiness.md#explicit-downgrade-with-an-unchanged-schema) also verified an explicit A→B→A package downgrade with same-source builds and no schema changes. The running build changed only after an operator restarted Core. This is not a recovery procedure for incompatible migrations or existing installations.
