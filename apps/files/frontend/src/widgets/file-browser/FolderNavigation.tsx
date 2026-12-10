@@ -1,4 +1,5 @@
 import { Icon, IconButton } from '@usecloud/ui'
+import type { RefObject } from 'react'
 
 import { Breadcrumbs } from './Breadcrumbs'
 import { GoToFolder } from './GoToFolder'
@@ -11,6 +12,7 @@ export function FolderNavigation({
   back,
   forward,
   navigate,
+  locationRef,
 }: {
   portal: HTMLElement
   path: string
@@ -19,6 +21,7 @@ export function FolderNavigation({
   back: () => void
   forward: () => void
   navigate: (path: string) => void
+  locationRef: RefObject<HTMLButtonElement | null>
 }) {
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-2">
@@ -46,8 +49,12 @@ export function FolderNavigation({
         />
         <GoToFolder portal={portal} navigate={navigate} />
       </div>
-      <div className="min-w-32 flex-1">
-        <Breadcrumbs path={path} navigate={navigate} />
+      <div
+        className={
+          path ? 'min-w-0 basis-full sm:min-w-32 sm:flex-1 sm:basis-auto' : 'min-w-32 flex-1'
+        }
+      >
+        <Breadcrumbs path={path} navigate={navigate} locationRef={locationRef} />
       </div>
     </div>
   )
