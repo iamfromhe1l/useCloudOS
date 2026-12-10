@@ -60,7 +60,10 @@ export function CatalogCard({
             >
               {m.metadata.name}
             </h2>
-            <span className="mt-1 block text-body-small opacity-85">By {m.metadata.author}</span>
+            <span className="mt-1 block text-body-small [overflow-wrap:anywhere] opacity-85">
+              {detail ? 'Declared author: ' : 'By '}
+              {m.metadata.author}
+            </span>
           </span>
           {showDetails && (
             <Icon
@@ -73,7 +76,10 @@ export function CatalogCard({
           {m.metadata.description}
         </p>
         <div className="mt-4">
-          <TrustBadge trust={candidate.trust} publisher={candidate.signature?.publisherName} />
+          <TrustBadge
+            trust={candidate.trust}
+            publisher={detail ? undefined : candidate.signature?.publisherName}
+          />
           {oci && (
             <div className="mt-2 space-y-1">
               <StatusChip tone={failed ? 'error' : 'neutral'}>{runtime.status}</StatusChip>
@@ -91,11 +97,23 @@ export function CatalogCard({
           )}
         </div>
       </div>
-      <div className={featured ? 'mt-5 flex items-end gap-2 sm:mt-0' : 'mt-5 flex items-end gap-2'}>
+      <div
+        className={
+          featured
+            ? detail
+              ? 'mt-5 flex flex-wrap items-end gap-2 sm:mt-0'
+              : 'mt-5 flex items-end gap-2 sm:mt-0'
+            : 'mt-5 flex items-end gap-2'
+        }
+      >
         {manage || currentVersion === m.metadata.version ? (
           <Link
             to={manage ? '/settings?section=apps' : '/apps/' + m.metadata.id}
-            className="inline-flex min-h-11 items-center justify-center rounded-shape-medium bg-primary px-5 text-label-large font-semibold text-on-primary"
+            className={
+              detail && manage && currentVersion !== m.metadata.version
+                ? 'inline-flex min-h-11 items-center justify-center rounded-shape-medium bg-secondary-container px-5 text-label-large font-semibold text-on-secondary-container'
+                : 'inline-flex min-h-11 items-center justify-center rounded-shape-medium bg-primary px-5 text-label-large font-semibold text-on-primary'
+            }
           >
             {manage ? 'Manage application' : 'Open'}
           </Link>

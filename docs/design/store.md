@@ -111,3 +111,20 @@ a selected recipe. The local view is reachable even when the package catalog
 cannot be read. Package availability remains unknown. See
 [Catalog recipes](catalog-recipes.md#store-integration-uc-063) and
 [UI evidence](evidence/store-recipes/README.md).
+
+## Friendly application details
+
+The detail view presents the application purpose and primary action first.
+Declared author, signing publisher and package verification status are distinct:
+an unsigned package has no signing publisher, and a valid signature alone does
+not establish trusted publisher status or grant application permissions.
+
+The access section describes the candidate's requested permissions, not the
+installed application's current grants. Install and update instructions differ;
+updates preserve the existing review and revoked-permission behavior. Update
+history remains visible, with version, runtime and size in a keyboard-accessible
+technical disclosure. The existing Store discovery and package-review flow
+remain unchanged.
+
+See [synthetic browser evidence](evidence/store-friendly-details/README.md) for
+the install, update and already-installed detail states.
