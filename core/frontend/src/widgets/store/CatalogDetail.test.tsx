@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { jsonResponse, renderPage } from '@/shared/test/render'
 
-import { entry, installedEntry } from './store.test.fixtures'
+import { entry, installedEntry, refreshFetch } from './store.test.fixtures'
 import { StoreApp } from './StoreApp'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -92,5 +92,77 @@ describe('Catalog detail read status', () => {
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'All applications' })).toHaveFocus(),
     )
+  })
+
+  it('preserves keyboard focus through a pending and failed catalog Retry, then restores Back', async () => {
+    const mode: { current: 'ok' | 'fail' | 'hold' } = { current: 'ok' }
+    const hold: { release?: (response: Response) => void } = {}
+    vi.stubGlobal('fetch', refreshFetch({ mode, hold }))
+    renderPage(<StoreApp />)
+    const user = userEvent.setup()
+    await screen.findByText('2 apps')
+    await user.click(screen.getByRole('button', { name: /Containers/ }))
+
+    mode.current = 'fail'
+    window.dispatchEvent(new Event('visibilitychange'))
+    const retry = await screen.findByRole('button', { name: 'Retry catalog' })
+
+    // A keyboard-driven Retry stays focusable while pending, then fails.
+    mode.current = 'hold'
+    retry.focus()
+    await user.keyboard('{Enter}')
+    const pending = await screen.findByRole('button', { name: 'Retrying catalog…' })
+    expect(pending).toHaveAttribute('aria-disabled', 'true')
+    expect(pending).toHaveFocus()
+    await vi.waitFor(() => expect(hold.release).toBeDefined())
+    hold.release?.(
+      new Response(JSON.stringify({ error: { message: 'unavailable' } }), {
+        status: 503,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+
+    // The failed Retry settles without losing focus; the control is re-enabled.
+    const retryAgain = await screen.findByRole('button', { name: 'Retry catalog' })
+    expect(retryAgain).toHaveFocus()
+    expect(retryAgain).not.toHaveAttribute('aria-disabled', 'true')
+
+    // A later keyboard Retry succeeds and returns focus to Back.
+    mode.current = 'ok'
+    await user.keyboard('{Enter}')
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'All applications' })).toHaveFocus(),
+    )
+  })
+
+  it('does not move focus when a background catalog refresh recovers after a failed Retry', async () => {
+    const mode: { current: 'ok' | 'fail' | 'hold' } = { current: 'ok' }
+    vi.stubGlobal('fetch', refreshFetch({ mode }))
+    renderPage(<StoreApp />)
+    const user = userEvent.setup()
+    await screen.findByText('2 apps')
+    await user.click(screen.getByRole('button', { name: /Containers/ }))
+
+    mode.current = 'fail'
+    window.dispatchEvent(new Event('visibilitychange'))
+    const retry = await screen.findByRole('button', { name: 'Retry catalog' })
+
+    // The failed Retry settles and drops its intent.
+    await user.click(retry)
+    await screen.findByRole('button', { name: 'Retry catalog' })
+
+    // The user keeps working elsewhere instead of waiting for the retry.
+    const back = screen.getByRole('button', { name: 'All applications' })
+    back.focus()
+
+    // A later background refresh succeeds on its own.
+    mode.current = 'ok'
+    window.dispatchEvent(new Event('visibilitychange'))
+    expect(
+      await screen.findByText('Review and grant requested access before installing.'),
+    ).toBeInTheDocument()
+
+    // Background recovery must not steal focus from the user's current element.
+    expect(back).toHaveFocus()
   })
 })

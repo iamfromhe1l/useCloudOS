@@ -54,13 +54,18 @@ export function CatalogDetail({
   const backRef = useRef<HTMLButtonElement>(null)
   const catalogRetryIntent = useRef<{ origin: Element | null } | null>(null)
   const registryRetryIntent = useRef<{ origin: Element | null } | null>(null)
+  // A pending Retry stays focusable (aria-disabled + guard instead of native
+  // disabled) so keyboard focus is not lost while the request is in flight or
+  // after it fails; the guard prevents a second refetch from re-arming intent.
   const retryCatalog = () => {
+    if (catalog.isFetching) return
     catalogRetryIntent.current = { origin: document.activeElement }
     void catalog.refetch().then((result) => {
       if (result.isError) catalogRetryIntent.current = null
     })
   }
   const retryRegistry = () => {
+    if (registry.isFetching) return
     registryRetryIntent.current = { origin: document.activeElement }
     void registry.refetch().then((result) => {
       if (result.isError) registryRetryIntent.current = null
@@ -83,7 +88,7 @@ export function CatalogDetail({
     backRef.current?.focus()
   }, [registry.isError])
   return (
-    <div className="mx-auto flex max-w-4xl flex-col space-y-6 p-4 sm:block sm:p-8">
+    <div className="mx-auto flex max-w-4xl flex-col space-y-6 p-4 sm:p-8">
       <PillButton
         ref={backRef}
         tone="quiet"
@@ -97,7 +102,7 @@ export function CatalogDetail({
           title="Could not refresh the catalog"
           message="Showing last known package information, including verification status and requested access."
           action={
-            <PillButton disabled={catalog.isFetching} onClick={retryCatalog}>
+            <PillButton aria-disabled={catalog.isFetching || undefined} onClick={retryCatalog}>
               {catalog.isFetching ? 'Retrying catalog…' : 'Retry catalog'}
             </PillButton>
           }
@@ -121,46 +126,16 @@ export function CatalogDetail({
               : 'Installation and update status are unknown.'
           }
           action={
-            <PillButton disabled={registry.isFetching} onClick={retryRegistry}>
+            <PillButton aria-disabled={registry.isFetching || undefined} onClick={retryRegistry}>
               {registry.isFetching ? 'Retrying installed apps…' : 'Retry installed apps'}
             </PillButton>
           }
         />
       )}
-      <div className="max-sm:order-2">
-        <CatalogCard
-          candidate={candidate}
-          featured
-          detail
-          catalogStale={catalogStale}
-          registryStale={registryState === 'stale'}
-          detailUnconfirmed={!confirmed}
-        />
-      </div>
-      <div className="max-sm:order-3">
-        <p className="text-body-small text-on-surface-variant">
-          Application data is retained independently of the installed package.
-        </p>
-        <SettingsSection title="Publisher and package trust">
-          <dl>
-            <InfoRow label="Declared author" value={m.metadata.author} />
-            <InfoRow
-              label="Signing publisher"
-              value={candidate.signature?.publisherName ?? 'Not provided in package metadata'}
-            />
-            <InfoRow
-              label={catalogStale ? 'Last known verification status' : 'Verification status'}
-              value={<TrustBadge trust={candidate.trust} />}
-            />
-          </dl>
-          <p className="mt-3 text-body-small [overflow-wrap:anywhere] text-on-surface-variant">
-            {catalogStale ? 'Last known result: ' : ''}
-            {trustExplanation[candidate.trust]} The author is declared in the application metadata;
-            verification is about the signing key, not a grant of access.
-          </p>
-        </SettingsSection>
-      </div>
-      <div className="max-sm:order-1">
+      {/* The requested-access explanation precedes the application card in the
+          DOM so assistive reading order matches the compact visual order for
+          every user; sm:order-* restores the established desktop layout. */}
+      <div className="sm:order-3">
         <SettingsSection
           title={catalogStale ? 'Last known requested access' : 'Requested access'}
           description={accessDescription}
@@ -187,7 +162,40 @@ export function CatalogDetail({
           )}
         </SettingsSection>
       </div>
-      <div className="max-sm:order-3">
+      <div className="sm:order-1">
+        <CatalogCard
+          candidate={candidate}
+          featured
+          detail
+          catalogStale={catalogStale}
+          registryStale={registryState === 'stale'}
+          detailUnconfirmed={!confirmed}
+        />
+      </div>
+      <div className="space-y-6 sm:order-2">
+        <p className="text-body-small text-on-surface-variant">
+          Application data is retained independently of the installed package.
+        </p>
+        <SettingsSection title="Publisher and package trust">
+          <dl>
+            <InfoRow label="Declared author" value={m.metadata.author} />
+            <InfoRow
+              label="Signing publisher"
+              value={candidate.signature?.publisherName ?? 'Not provided in package metadata'}
+            />
+            <InfoRow
+              label={catalogStale ? 'Last known verification status' : 'Verification status'}
+              value={<TrustBadge trust={candidate.trust} />}
+            />
+          </dl>
+          <p className="mt-3 text-body-small [overflow-wrap:anywhere] text-on-surface-variant">
+            {catalogStale ? 'Last known result: ' : ''}
+            {trustExplanation[candidate.trust]} The author is declared in the application metadata;
+            verification is about the signing key, not a grant of access.
+          </p>
+        </SettingsSection>
+      </div>
+      <div className="space-y-6 sm:order-4">
         <UpdateHistory id={m.metadata.id} installed={Boolean(installed)} />
         <SettingsSection title="Technical details">
           <details>
