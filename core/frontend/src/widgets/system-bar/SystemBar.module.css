@@ -94,6 +94,9 @@
   }
 }
 @media (max-width: 599px) {
+  .bar {
+    container-type: inline-size;
+  }
   .metrics,
   .docker {
     display: none;
@@ -103,5 +106,27 @@
   }
   .app {
     max-width: 8rem;
+  }
+}
+
+@container (max-width: 20rem) {
+  .section:first-child {
+    flex: 1;
+  }
+  .item {
+    padding-inline: 0;
+    white-space: normal;
+  }
+  .section {
+    gap: 0.15rem;
+  }
+  .app {
+    white-space: nowrap;
+  }
+  .clock {
+    max-width: 2.5rem;
+    white-space: normal;
+    text-align: center;
+    padding-inline: 0.125rem;
   }
 }

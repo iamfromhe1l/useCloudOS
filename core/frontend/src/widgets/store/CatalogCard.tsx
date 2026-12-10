@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom'
 
 import { AppIcon, manifestIdentity, TrustBadge, useApplication } from '@/entities/application'
 import { InstallApp } from '@/features/install-app'
-import { Icon, StatusChip } from '@/shared/ui'
+import { cn, Icon, StatusChip } from '@/shared/ui'
+
+import styles from './CatalogCard.module.css'
 
 export function CatalogCard({
   candidate,
@@ -46,23 +48,25 @@ export function CatalogCard({
         <Identity
           onClick={showDetails}
           data-catalog-details={showDetails ? '' : undefined}
-          className="group flex w-full min-w-0 items-center gap-4 rounded-shape-medium text-left"
+          className="group flex w-full min-w-0 items-center gap-4 rounded-shape-medium text-left @max-[20rem]/catalog:flex-col @max-[20rem]/catalog:items-start"
         >
           <AppIcon
             application={manifestIdentity(m)}
-            className={
+            className={cn(
               featured && !detail
                 ? '!size-20 !rounded-shape-large [&>span]:!size-10'
-                : '!size-14 [&>span]:!size-7'
-            }
+                : '!size-14 [&>span]:!size-7',
+              '@max-[20rem]/catalog:!size-12 @max-[20rem]/catalog:[&>span]:!size-6',
+            )}
           />
-          <span className="min-w-0">
+          <span className="min-w-0 [overflow-wrap:anywhere]">
             <h2
-              className={
+              className={cn(
                 featured && !detail
                   ? 'text-headline-large font-semibold'
-                  : 'text-title-large font-semibold'
-              }
+                  : 'text-title-large font-semibold',
+                '@max-[20rem]/catalog:text-title-large',
+              )}
             >
               {m.metadata.name}
             </h2>
@@ -127,11 +131,12 @@ export function CatalogCard({
         {manage || currentVersion === m.metadata.version ? (
           <Link
             to={manage ? '/settings?section=apps' : '/apps/' + m.metadata.id}
-            className={
+            className={cn(
+              styles.open,
               detail && manage && currentVersion !== m.metadata.version
                 ? 'inline-flex min-h-11 items-center justify-center rounded-shape-medium bg-secondary-container px-5 text-label-large font-semibold text-on-secondary-container'
-                : 'inline-flex min-h-11 items-center justify-center rounded-shape-medium bg-primary px-5 text-label-large font-semibold text-on-primary'
-            }
+                : 'inline-flex min-h-11 items-center justify-center rounded-shape-medium bg-primary px-5 text-label-large font-semibold text-on-primary',
+            )}
           >
             {manage ? 'Manage application' : 'Open'}
           </Link>
