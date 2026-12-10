@@ -13,18 +13,31 @@ describe('Backup overview tested restore', () => {
     expect(markup).toContain('Tested restore')
     expect(markup).toContain('Not verified yet')
     expect(markup).toContain('Run a trial restore in the Restore section')
+    expect(markup).toContain('check this stored version on this server')
+    expect(markup).not.toContain('Trial passed')
     expect(markup).not.toContain('Verified')
   })
 
-  it('reports the tested restore as verified when a trial passed for the latest snapshot', () => {
+  it('reports the tested restore as a passed trial when a trial passed for the latest snapshot', () => {
     const markup = render({
       last: succeeded('2026-12-01T10:00:00Z', 'snap-1'),
       trials: [{ snapshot: 'snap-1', status: 'succeeded', time: '2026-12-02T10:00:00Z' }],
     })
     expect(markup).toContain('Tested restore')
-    expect(markup).toContain('Verified')
+    expect(markup).toContain('Trial passed')
+    expect(markup).toContain('Started')
     expect(markup).toContain('dateTime="2026-12-02T10:00:00.000Z"')
     expect(markup).not.toContain('Not verified yet')
+  })
+
+  it('states the passed-trial boundary instead of promising a full restore', () => {
+    const markup = render({
+      last: succeeded('2026-12-01T10:00:00Z', 'snap-1'),
+      trials: [{ snapshot: 'snap-1', status: 'succeeded', time: '2026-12-02T10:00:00Z' }],
+    })
+    expect(markup).toContain('could be read on this server at the time of the test')
+    expect(markup).toContain('not a guarantee of a full or future restore')
+    expect(markup).toContain('restoring on another device')
   })
 
   it('does not treat a trial for an older snapshot as verifying the latest backup', () => {
@@ -33,15 +46,17 @@ describe('Backup overview tested restore', () => {
       trials: [{ snapshot: 'snap-old', status: 'succeeded', time: '2026-11-02T10:00:00Z' }],
     })
     expect(markup).toContain('Not verified yet')
+    expect(markup).not.toContain('Trial passed')
     expect(markup).not.toContain('Verified')
   })
 
-  it('never shows a failed or interrupted trial as a verified restore', () => {
+  it('never shows a failed or interrupted trial as a passed restore', () => {
     const failed = render({
       last: succeeded('2026-12-01T10:00:00Z', 'snap-1'),
       trials: [{ snapshot: 'snap-1', status: 'failed', time: '2026-12-02T10:00:00Z' }],
     })
     expect(failed).toContain('Not verified yet')
+    expect(failed).not.toContain('Trial passed')
     expect(failed).not.toContain('Verified')
     expect(failed).not.toContain('Failed')
     const interrupted = render({
@@ -49,16 +64,38 @@ describe('Backup overview tested restore', () => {
       trials: [{ snapshot: 'snap-1', status: 'interrupted', time: '2026-12-02T10:00:00Z' }],
     })
     expect(interrupted).toContain('Not verified yet')
+    expect(interrupted).not.toContain('Trial passed')
     expect(interrupted).not.toContain('Verified')
   })
 
-  it('qualifies a cached verified restore as last known when the read fails', () => {
+  it('does not treat a running trial as a passed restore', () => {
+    const markup = render({
+      last: succeeded('2026-12-01T10:00:00Z', 'snap-1'),
+      trials: [{ snapshot: 'snap-1', status: 'running', time: '2026-12-02T10:00:00Z' }],
+    })
+    expect(markup).toContain('Not verified yet')
+    expect(markup).not.toContain('Trial passed')
+    expect(markup).not.toContain('Verified')
+    expect(markup).toContain('Run a trial restore in the Restore section')
+  })
+
+  it('shows a passed trial without a usable timestamp as passed but undated', () => {
+    const markup = render({
+      last: succeeded('2026-12-01T10:00:00Z', 'snap-1'),
+      trials: [{ snapshot: 'snap-1', status: 'succeeded', time: 'not-a-date' }],
+    })
+    expect(markup).toContain('Trial passed')
+    expect(markup).not.toContain('Started')
+    expect(markup).toContain('could be read on this server')
+  })
+
+  it('qualifies a cached passed trial as last known when the read fails', () => {
     const trials = [{ snapshot: 'snap-1', status: 'succeeded', time: '2026-12-02T10:00:00Z' }]
     expect(
       render({ last: succeeded('2026-12-01T10:00:00Z', 'snap-1'), trials, stateUnavailable: true }),
-    ).toContain('Verified (last known)')
+    ).toContain('Trial passed (last known)')
     expect(render({ last: succeeded('2026-12-01T10:00:00Z', 'snap-1'), trials })).toContain(
-      'Verified',
+      'Trial passed',
     )
   })
 
@@ -68,9 +105,11 @@ describe('Backup overview tested restore', () => {
     expect(markup).not.toContain('Not verified yet')
   })
 
-  it('clarifies what the backup action does', () => {
+  it('clarifies what the backup action does and links its caption', () => {
     const markup = render({})
     expect(markup).toContain('Starts a new backup of this plan')
     expect(markup).toContain('requires administrator access')
+    expect(markup).toContain('aria-describedby="backup-now-caption"')
+    expect(markup).toContain('id="backup-now-caption"')
   })
 })

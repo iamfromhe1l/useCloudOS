@@ -93,7 +93,7 @@ export function BackupOverview({
   const integrityValue = integrityOutcome(check, stateUnavailable, checkRunningConfirmed)
 
   // A confirmed copy is not a tested restore. Only a trial restore that passed
-  // for the latest snapshot counts as verified; every other outcome stays
+  // for the latest snapshot counts as a passed trial; every other outcome stays
   // "not verified yet" so an unknown or failed trial is never shown as success.
   const latestSnapshotTrial = last?.snapshot
     ? state.trials?.find((trial) => trial.snapshot === last.snapshot)
@@ -101,7 +101,10 @@ export function BackupOverview({
   const restoreVerified = latestSnapshotTrial?.status === 'succeeded'
   const trialAt = parseBackupTime(latestSnapshotTrial?.time)
   const restoreChip = restoreVerified
-    ? { tone: 'success' as const, label: stateUnavailable ? 'Verified (last known)' : 'Verified' }
+    ? {
+        tone: 'success' as const,
+        label: stateUnavailable ? 'Trial passed (last known)' : 'Trial passed',
+      }
     : {
         tone: 'neutral' as const,
         label: stateUnavailable ? 'Not verified yet (last known)' : 'Not verified yet',
@@ -171,17 +174,21 @@ export function BackupOverview({
             <div className="flex flex-wrap items-center gap-2">
               <StatusChip tone={restoreChip.tone}>{restoreChip.label}</StatusChip>
               {restoreVerified && trialAt && (
-                <time
-                  dateTime={trialAt.toISOString()}
-                  className="text-body-small text-on-surface-variant"
-                >
-                  {trialAt.toLocaleString()}
-                </time>
+                <span className="text-body-small text-on-surface-variant">
+                  Started <time dateTime={trialAt.toISOString()}>{trialAt.toLocaleString()}</time>
+                </span>
               )}
             </div>
-            {!restoreVerified && (
+            {restoreVerified ? (
               <p className="text-body-small text-on-surface-variant">
-                Run a trial restore in the Restore section to verify this backup can be restored.
+                A passed trial confirms this stored version could be read on this server at the time
+                of the test. It is not a guarantee of a full or future restore, or of restoring on
+                another device.
+              </p>
+            ) : (
+              <p className="text-body-small text-on-surface-variant">
+                Run a trial restore in the Restore section to check this stored version on this
+                server.
               </p>
             )}
           </TonalSurface>
@@ -218,10 +225,16 @@ export function BackupOverview({
       </dl>
 
       <div className="grid gap-1">
-        <Button tone="primary" className="w-fit rounded-xl" disabled={blocked} onClick={onBackup}>
+        <Button
+          tone="primary"
+          className="w-fit rounded-xl"
+          disabled={blocked}
+          aria-describedby="backup-now-caption"
+          onClick={onBackup}
+        >
           Back up now
         </Button>
-        <p className="text-body-small text-on-surface-variant">
+        <p id="backup-now-caption" className="text-body-small text-on-surface-variant">
           Starts a new backup of this plan. Running backups requires administrator access.
         </p>
       </div>

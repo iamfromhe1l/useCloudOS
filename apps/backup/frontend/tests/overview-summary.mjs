@@ -147,7 +147,8 @@ try {
       await expect(page.getByText('Tested restore', { exact: true })).toBeVisible()
       await expect(page.getByText('Not verified yet')).toBeVisible()
       await expect(page.getByText(/Run a trial restore in the Restore section/)).toBeVisible()
-      await expect(page.getByText('Verified', { exact: true })).toHaveCount(0)
+      await expect(page.getByText('check this stored version on this server')).toBeVisible()
+      await expect(page.getByText('Trial passed', { exact: true })).toHaveCount(0)
       await expect(backup).toBeVisible()
       await expect(backup).toBeEnabled()
       // Keyboard reachability of the primary action.
@@ -290,8 +291,53 @@ try {
       await expect(page.getByText('Last backup attempt')).toBeVisible()
       await expect(backup).toBeEnabled()
 
+      // A passed trial cached for the latest snapshot: under 503 it stays visible
+      // but qualified as last known; recovery restores the current wording.
+      jobs = [confirmed]
+      latestOperation = { kind: 'backup', status: 'succeeded', startedAt: confirmed.time }
+      trials = [passedTrial]
+      unavailable = false
+      await page.reload()
+      await expect(page.getByText('Trial passed', { exact: true })).toBeVisible()
+      await expect(page.getByText('Last known', { exact: true })).toHaveCount(0)
+      unavailable = true
+      await expect(page.getByText('Trial passed (last known)')).toBeVisible()
+      await expect(page.getByText('Last known', { exact: true })).toBeVisible()
+      await expect(page.getByText('Current availability is unconfirmed')).toBeVisible()
+      await expect(backup).toBeDisabled()
+      await runAxe(page)
+      if (screenshots)
+        await page.screenshot({
+          path: `${screenshots}/overview-unavailable-verified-${layout}-${theme}.png`,
+          animations: 'disabled',
+        })
+      unavailable = false
+      await expect(page.getByText('Trial passed', { exact: true })).toBeVisible()
+      await expect(page.getByText('(last known)')).toHaveCount(0)
+      await expect(page.getByText('Last known', { exact: true })).toHaveCount(0)
+      await expect(backup).toBeEnabled()
+
+      // A trial restore still running for the latest snapshot is not a passed
+      // restore; the overview keeps it explicitly unverified.
+      jobs = [confirmed]
+      latestOperation = { kind: 'backup', status: 'succeeded', startedAt: confirmed.time }
+      trials = [{ snapshot: 'snap-old', status: 'running', time: '2026-11-02T09:00:00Z' }]
+      unavailable = false
+      await page.reload()
+      await expect(page.getByText('Tested restore', { exact: true })).toBeVisible()
+      await expect(page.getByText('Not verified yet')).toBeVisible()
+      await expect(page.getByText('Trial passed', { exact: true })).toHaveCount(0)
+      await expect(page.getByText(/Run a trial restore in the Restore section/)).toBeVisible()
+      await runAxe(page)
+      if (screenshots)
+        await page.screenshot({
+          path: `${screenshots}/overview-restore-running-${layout}-${theme}.png`,
+          animations: 'disabled',
+        })
+
       // A confirmed backup whose latest snapshot has a passed trial restore is
-      // shown as a verified restore, visually distinct from the confirmed copy.
+      // shown as a passed trial, visually distinct from the confirmed copy, with
+      // the boundary that it is a read-check on this server, not a full restore.
       jobs = [confirmed]
       latestOperation = { kind: 'backup', status: 'succeeded', startedAt: confirmed.time }
       trials = [passedTrial]
@@ -299,8 +345,13 @@ try {
       await page.reload()
       await expect(page.getByRole('heading', { name: 'Restore point available' })).toBeVisible()
       await expect(page.getByText('Tested restore', { exact: true })).toBeVisible()
-      await expect(page.getByText('Verified', { exact: true })).toBeVisible()
+      await expect(page.getByText('Trial passed', { exact: true })).toBeVisible()
+      await expect(page.getByText(/^Started/)).toBeVisible()
       await expect(page.locator('time[datetime="2026-11-02T09:00:00.000Z"]')).toBeVisible()
+      await expect(
+        page.getByText('could be read on this server at the time of the test'),
+      ).toBeVisible()
+      await expect(page.getByText('not a guarantee of a full or future restore')).toBeVisible()
       await expect(page.getByText('Not verified yet')).toHaveCount(0)
       await expect(page.getByText(/Run a trial restore in the Restore section/)).toHaveCount(0)
       await runAxe(page)
