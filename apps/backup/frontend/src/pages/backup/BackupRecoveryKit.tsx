@@ -18,7 +18,7 @@ export function BackupRecoveryKit({
         <>
           <p>
             To recover without useCloudOS, keep a copy of the repository and the recovery password
-            from Settings. Store them separately from this guide.
+            from Settings → Backup repository. Store them separately from this guide.
           </p>
           {snapshot ? (
             <a

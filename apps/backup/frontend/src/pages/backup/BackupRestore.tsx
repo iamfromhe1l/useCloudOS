@@ -24,7 +24,15 @@ export function BackupRestore({
   return (
     <section className={surface + ' grid gap-4'}>
       <h2 className="text-xl font-medium">Restore points</h2>
-      {!snapshots.length && <p>Run a backup to create your first restore point.</p>}
+      {!snapshots.length && (
+        <div className="grid gap-1">
+          <p>Run a backup to create your first restore point.</p>
+          <p className="text-sm text-on-surface-variant">
+            A restore point is a saved version of your files that you can restore later. Create one
+            from the Overview tab.
+          </p>
+        </div>
+      )}
       {snapshots.length > 0 && (
         <label className="grid gap-2">
           Backup date
