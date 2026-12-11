@@ -6,6 +6,7 @@ import { expect, type Page, test } from '@playwright/test'
 import { assertShellGeometry, preparePage } from './helpers'
 import { registerDeveloperVisibilityTests } from './settings-developer-visibility'
 import { registerPausedDeviceTests } from './settings-device-paused'
+import { registerMigrationTests } from './settings-migration'
 
 async function evidence(page: Page, project: string, theme: string, state: string) {
   await assertShellGeometry(page)
@@ -232,3 +233,5 @@ for (const theme of ['light', 'dark']) {
 registerPausedDeviceTests(evidence)
 
 registerDeveloperVisibilityTests(evidence)
+
+registerMigrationTests(evidence)

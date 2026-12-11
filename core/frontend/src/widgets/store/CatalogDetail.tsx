@@ -24,9 +24,11 @@ const runtimeLabels = {
 export function CatalogDetail({
   candidate,
   back,
+  backLabel = 'All applications',
 }: {
   candidate: PackageMetadata
   back: () => void
+  backLabel?: string
 }) {
   const m = candidate.manifest
   const catalog = useCatalog()
@@ -52,6 +54,9 @@ export function CatalogDetail({
         ? 'This is the access requested by the package, not your current grants. Manage current permissions in Settings.'
         : 'Review and grant requested access before installing.'
   const backRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (backLabel === 'Back to setup plan') backRef.current?.focus()
+  }, [backLabel])
   const catalogRetryIntent = useRef<{ origin: Element | null } | null>(null)
   const registryRetryIntent = useRef<{ origin: Element | null } | null>(null)
   // A pending Retry stays focusable (aria-disabled + guard instead of native
@@ -95,7 +100,7 @@ export function CatalogDetail({
         onClick={back}
         icon={<Icon name="arrowBack" className="size-5" />}
       >
-        All applications
+        {backLabel}
       </PillButton>
       {catalogStale && (
         <ErrorState
