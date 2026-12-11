@@ -64,14 +64,21 @@ async function registryFixture(page: Page, empty = false) {
     reads++
     return route.fulfill({ json: { applications, systemApplications } })
   })
-  return () => reads
+  return {
+    reads: () => reads,
+    inventory: applications.map(({ manifest }) => ({
+      id: manifest.metadata.id,
+      name: manifest.metadata.name,
+      version: manifest.metadata.version,
+    })),
+  }
 }
 
 export function registerMigrationTests(evidence: Evidence) {
   for (const theme of ['light', 'dark']) {
     test(`Settings migration checklist and inventory ${theme}`, async ({ page }, info) => {
       await preparePage(page, theme)
-      const reads = await registryFixture(page)
+      const { reads, inventory } = await registryFixture(page)
       const unexpected: string[] = []
       page.on('request', (request) => {
         if (request.url().includes('/api/') && request.method() !== 'GET')
@@ -113,10 +120,7 @@ export function registerMigrationTests(evidence: Evidence) {
       expect(file.suggestedFilename()).toBe('usecloudos-app-inventory.json')
       const contents = await readFile(await file.path(), 'utf8')
       expect(JSON.parse(contents)).toEqual({
-        applications: [
-          { id: 'files', name: 'Files', version: '0.4.0' },
-          { id: 'backup', name: 'Backup', version: '0.15.0' },
-        ],
+        applications: inventory,
       })
       expect(contents).not.toContain('synthetic-private')
       await expect(download).toBeFocused()

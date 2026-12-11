@@ -72,7 +72,11 @@ for (const theme of ['light', 'dark']) {
     await evidence(page, info.project.name, theme, 'appearance')
     const appearance = nav.getByRole('tab', { name: 'Appearance', exact: true })
     await appearance.focus()
-    await page.keyboard.press(info.project.name === 'compact' ? 'ArrowRight' : 'ArrowDown')
+    // Settings uses horizontal tabs when the available layout is narrower
+    // than 52.5rem, including the medium viewport.
+    const horizontal = ['compact', 'medium'].includes(info.project.name)
+    await expect(nav).toHaveAttribute('aria-orientation', horizontal ? 'horizontal' : 'vertical')
+    await page.keyboard.press(horizontal ? 'ArrowRight' : 'ArrowDown')
     await expect(nav.getByRole('tab', { name: 'Apps', exact: true })).toBeFocused()
     await expect(page).toHaveURL(/section=apps$/)
     await nav.getByRole('tab', { name: 'Account & trust', exact: true }).click()
