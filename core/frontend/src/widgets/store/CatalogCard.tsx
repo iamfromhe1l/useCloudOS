@@ -108,7 +108,6 @@ export function CatalogCard({
             className={buttonClassName({
               tone: manage && currentVersion !== m.metadata.version ? 'neutral' : 'primary',
               shape: 'pill',
-              className: styles.open,
             })}
           >
             {manage ? 'Manage application' : 'Open'}

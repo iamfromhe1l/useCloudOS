@@ -71,6 +71,59 @@ test('Store filters catalog entries without losing the search on Back', async ({
   )
 })
 
+test('Store Open link uses the shared action recipe in forced colors', async ({ page }, info) => {
+  await preparePage(page, mode)
+  await mockCatalog(page)
+  await page.goto('/store')
+  const containers = page.locator('[data-catalog-app="containers"]')
+  const open = containers.getByRole('link', { name: 'Open', exact: true })
+  const install = page
+    .locator('[data-catalog-app="files"]')
+    .getByRole('button', { name: 'Install', exact: true })
+  await expect(open).toHaveAttribute('href', '/apps/containers')
+  await expect(install).toBeVisible()
+  const read = (target: typeof open) =>
+    target.evaluate((element) => {
+      const css = getComputedStyle(element)
+      const rect = element.getBoundingClientRect()
+      return {
+        color: css.color,
+        background: css.backgroundColor,
+        border: css.borderTopColor,
+        radius: css.borderTopLeftRadius,
+        width: rect.width,
+        height: rect.height,
+        outline: css.outlineStyle,
+        outlineOffset: parseFloat(css.outlineOffset),
+        visibleFocus: element.matches(':focus-visible'),
+      }
+    })
+  const before = await read(open)
+  expect(before.radius).toBe((await read(install)).radius)
+  await page.screenshot({ path: info.outputPath('store-normal.png'), animations: 'disabled' })
+  await page.emulateMedia({ forcedColors: 'active' })
+  await containers.locator('[data-catalog-details]').focus()
+  await page.keyboard.press('Tab')
+  await expect(open).toBeFocused()
+  await expect(open).toBeInViewport()
+  const after = await read(open)
+  const button = await read(install)
+  expect(after.color).toBe(button.color)
+  expect(after.background).toBe(button.background)
+  expect(after.border).toBe(button.border)
+  expect(after.radius).toBe(button.radius)
+  expect(after.width).toBeCloseTo(before.width, 1)
+  expect(after.height).toBeCloseTo(before.height, 1)
+  expect(after.visibleFocus).toBe(true)
+  expect(after.outline).toBe('solid')
+  expect(after.outlineOffset).toBeGreaterThan(0)
+  console.log(
+    'Store Open link action',
+    JSON.stringify({ project: info.project.name, before, after, button }),
+  )
+  await page.screenshot({ path: info.outputPath('store-forced-focus.png'), animations: 'disabled' })
+})
+
 test('Store keeps All usable while the installed registry fails and recovers', async ({ page }) => {
   await preparePage(page, mode)
   await mockCatalog(page)
