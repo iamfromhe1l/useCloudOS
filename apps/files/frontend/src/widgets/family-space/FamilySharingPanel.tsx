@@ -1,0 +1,177 @@
+import { EmptyState, ErrorState, LoadingState, PillButton, TonalSurface } from '@usecloud/ui'
+import { SegmentedControl } from '@usecloud/ui/selection'
+import { useEffect, useRef, useState } from 'react'
+
+import type { FamilyFolderView, SharedAccess } from './types'
+
+const accessChoices = [
+  { value: 'view', label: 'View' },
+  { value: 'edit', label: 'Edit' },
+] as const
+
+export function FamilySharingPanel({
+  state,
+  busy,
+  error,
+  onRetry,
+  onSave,
+  onRevoke,
+}: {
+  state: NonNullable<FamilyFolderView['sharing']>
+  busy: boolean
+  error?: string
+  onRetry: () => void
+  onSave: (memberId: string, access: SharedAccess) => void
+  onRevoke: (memberId: string) => void
+}) {
+  const [member, setMember] = useState('')
+  const [access, setAccess] = useState<SharedAccess>('view')
+  const [remove, setRemove] = useState<string | null>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const chooser = useRef<HTMLSelectElement>(null)
+  const cancel = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (remove) cancel.current?.focus()
+  }, [remove])
+  if (state.status === 'loading') return <LoadingState message="Reading sharing information…" />
+  if (state.status === 'error')
+    return (
+      <ErrorState
+        title="Sharing information unavailable"
+        message={state.message}
+        action={<PillButton onClick={onRetry}>Retry</PillButton>}
+      />
+    )
+  const { members, shares } = state.value
+  const selectedMember = members.find((candidate) => candidate.id === member)
+  const removal = shares.find((share) => share.id === remove)
+  return (
+    <section aria-label="Folder sharing" className="min-w-0 space-y-4">
+      <h3 ref={heading} tabIndex={-1} className="text-title-medium font-semibold">
+        Share this folder
+      </h3>
+      <p className="text-body-small text-on-surface-variant">
+        Only people you explicitly choose can access this folder. No public links. View means
+        reading; Edit also includes adding files, creating folders and supported changes. Recipients
+        cannot share onward. Final deletion of another person's files is owner-only.
+      </p>
+      {busy && <LoadingState message="Waiting for sharing confirmation…" />}
+      {error && <ErrorState title="Sharing change not confirmed" message={error} />}
+      {shares.length === 0 ? (
+        <EmptyState
+          title="No members selected"
+          message="No sharing entries are shown in the confirmed list."
+        />
+      ) : (
+        <ul aria-label="People with access" className="space-y-2">
+          {shares.map((share) => (
+            <li key={share.id}>
+              <TonalSurface className="space-y-2">
+                <p className="text-label-large wrap-anywhere">{share.name}</p>
+                <p className="text-body-small text-on-surface-variant">
+                  {share.access === 'view' ? 'Can view' : 'Can edit'}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <PillButton
+                    aria-label={'Change access for ' + share.name}
+                    disabled={busy}
+                    onClick={() => {
+                      setMember(share.id)
+                      setAccess(share.access)
+                      setRemove(null)
+                      chooser.current?.focus()
+                    }}
+                  >
+                    Change access
+                  </PillButton>
+                  <PillButton
+                    tone="quiet"
+                    aria-label={'Remove access for ' + share.name}
+                    disabled={busy}
+                    onClick={() => {
+                      setRemove(share.id)
+                    }}
+                  >
+                    Remove access
+                  </PillButton>
+                </div>
+              </TonalSurface>
+            </li>
+          ))}
+        </ul>
+      )}
+      {removal && (
+        <TonalSurface className="space-y-2">
+          <h4 className="text-title-medium wrap-anywhere">Remove access for {removal.name}?</h4>
+          <p className="text-body-small">
+            Access to this folder will be removed if the change is confirmed. Files are not deleted.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <PillButton
+              ref={cancel}
+              disabled={busy}
+              onClick={() => {
+                setRemove(null)
+                heading.current?.focus()
+              }}
+            >
+              Cancel
+            </PillButton>
+            <PillButton
+              tone="danger"
+              disabled={busy}
+              onClick={() => {
+                onRevoke(removal.id)
+                setRemove(null)
+                heading.current?.focus()
+              }}
+            >
+              Confirm removal
+            </PillButton>
+          </div>
+        </TonalSurface>
+      )}
+      <TonalSurface className="space-y-3">
+        <h4 className="text-title-medium">Choose a person</h4>
+        <label className="block space-y-1 text-label-large">
+          <span>Existing member</span>
+          <select
+            ref={chooser}
+            className="block min-h-11 w-full min-w-0 rounded-shape-medium border border-outline-variant bg-surface p-2 text-on-surface"
+            value={member}
+            disabled={busy}
+            onChange={(event) => {
+              setMember(event.target.value)
+              setAccess(shares.find((share) => share.id === event.target.value)?.access ?? 'view')
+            }}
+          >
+            <option value="">Choose a member</option>
+            {members.map((candidate) => (
+              <option key={candidate.id} value={candidate.id}>
+                {candidate.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <SegmentedControl
+          label="Access level"
+          options={accessChoices}
+          value={access}
+          disabled={busy}
+          onChange={setAccess}
+        />
+        <PillButton
+          disabled={busy || !selectedMember}
+          onClick={() => {
+            if (selectedMember) {
+              onSave(selectedMember.id, access)
+              heading.current?.focus()
+            }
+          }}
+        >
+          Save choice
+        </PillButton>
+      </TonalSurface>
+    </section>
+  )
+}
