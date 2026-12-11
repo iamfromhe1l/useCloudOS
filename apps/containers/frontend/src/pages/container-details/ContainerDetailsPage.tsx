@@ -14,9 +14,14 @@ export function ContainerDetailsPage() {
     const element = workspace.current
     if (!element || typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(([entry]) => {
-      if (entry) setWide(entry.contentRect.width >= 880)
+      if (!entry) return
+      const split = element.getBoundingClientRect().width >= 880
+      if (!split && element.querySelector('nav:focus-within')) {
+        element.querySelector<HTMLAnchorElement>('[data-inventory-back]')?.focus()
+      }
+      setWide(split)
     })
-    observer.observe(element)
+    observer.observe(element, { box: 'border-box' })
     return () => observer.disconnect()
   }, [])
   return (

@@ -5,6 +5,7 @@ import { containerStatusTone, useContainers } from '@/entities/container'
 import {
   ContainerFilters,
   ContainerSearch,
+  ContainerSort,
   discoveryToSearchParams,
   displayName,
   useContainerDiscovery,
@@ -16,9 +17,8 @@ import styles from './ContainersApp.module.css'
 export function ContainerNavigator({ selected }: { selected: string }) {
   const inventory = useContainers()
   const search = useRef<HTMLInputElement>(null)
-  const { conditions, visible, hasConditions, setQuery, setFilter, reset } = useContainerDiscovery(
-    inventory.data?.containers ?? [],
-  )
+  const { conditions, visible, hasConditions, setQuery, setFilter, setSort, reset } =
+    useContainerDiscovery(inventory.data?.containers ?? [])
   return (
     <nav aria-label="Container inventory" className={styles.navigator}>
       <h2>Containers</h2>
@@ -31,6 +31,7 @@ export function ContainerNavigator({ selected }: { selected: string }) {
         inputRef={search}
       />
       <ContainerFilters value={conditions.filter} onChange={setFilter} />
+      <ContainerSort value={conditions.sort} onChange={setSort} />
       {inventory.isPending && <LoadingState />}
       {inventory.isError && (
         <div role="alert">

@@ -25,8 +25,8 @@
   font: var(--type-label-lg);
 }
 .tab[data-state='active'] {
-  background: var(--uc-secondary-container);
-  color: var(--uc-on-secondary-container);
+  background: var(--uc-primary);
+  color: var(--uc-on-primary);
 }
 .content {
   padding: 1rem;
@@ -36,7 +36,7 @@
   display: grid;
   gap: 0.75rem;
   align-items: start;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
   overflow-wrap: anywhere;
 }
 .disclosure {
@@ -47,7 +47,7 @@
 }
 .metrics {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
   gap: 0.75rem;
 }
 .ports {
@@ -76,17 +76,9 @@
   color: var(--uc-on-surface);
   background: var(--uc-surface-container-high);
 }
-@container (max-width: 839px) {
-  .metrics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
 @container (max-width: 599px) {
   .toolbar {
     padding: 0.6rem;
-  }
-  .metrics {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -98,6 +90,9 @@
 .resources h3 {
   font: var(--type-title-md);
 }
-.resources .metrics {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+@media (forced-colors: active) {
+  .tab[data-state='active'] {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
+  }
 }

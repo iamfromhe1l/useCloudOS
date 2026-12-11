@@ -94,6 +94,7 @@
   background: var(--uc-surface-container-highest);
 }
 .navigator a[aria-current='page'] {
+  border-inline-start: 0.25rem solid currentColor;
   background: var(--uc-selection);
   color: var(--uc-on-selection);
 }

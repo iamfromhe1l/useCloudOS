@@ -40,6 +40,7 @@ export function ContainerDetailsApp({ id, wide = false }: { id: string; wide?: b
       to={{ pathname: '/containers', search: discoveryToSearchParams(discovery).toString() }}
       state={navState?.focus ? { focus: navState.focus } : undefined}
       aria-label="Back to containers"
+      data-inventory-back
       className={styles.back}
     >
       <Icon name="arrowBack" className="size-5" />
@@ -110,10 +111,10 @@ export function ContainerDetailsApp({ id, wide = false }: { id: string; wide?: b
             <ContainerOverview container={container} />
             {wide && (
               <div className={styles.resources}>
-                <h3>Resource usage</h3>
-                <ContainerStatsView id={id} />
                 <h3>Published ports</h3>
                 <ContainerPorts container={container} />
+                <h3>Resource usage</h3>
+                <ContainerStatsView id={id} />
               </div>
             )}
           </Tabs.Content>

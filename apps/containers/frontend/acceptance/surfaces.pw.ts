@@ -27,6 +27,20 @@ for (const theme of ['light', 'dark']) {
         json: { ...services[1], started_at: container.created_at, restart_count: 1, ports: [] },
       }),
     )
+    await page.route('**/api/apps/containers/containers/family-media/stats', (route) =>
+      route.fulfill({
+        json: {
+          cpu_percent: 91.25,
+          memory: {
+            used_bytes: 987654321098765,
+            limit_bytes: 999999999999999,
+            usage_percent: 98.8,
+          },
+          network: { rx_bytes: 987654321098765, tx_bytes: 987654321098765 },
+          block_io: { read_bytes: 987654321098765, write_bytes: 987654321098765 },
+        },
+      }),
+    )
     const capture = async (name: string) => {
       const output = process.env.CONTAINERS_BROWSER_EVIDENCE
       if (!output) return
@@ -60,7 +74,32 @@ for (const theme of ['light', 'dark']) {
     } else await expect(inventory).toHaveCount(0)
     await capture('details')
     if (info.project.name === 'desktop') {
-      await inventory.getByRole('link', { name: /family-media/ }).press('Enter')
+      const neighbor = inventory.getByRole('link', { name: /family-media/ })
+      for (let i = 0; i < 30 && !(await neighbor.evaluate((el) => el.matches(':focus'))); i++) {
+        await page.keyboard.press('Tab')
+      }
+      await expect(neighbor).toBeFocused()
+      await page.keyboard.press('Enter')
+      await expect(neighbor).toBeFocused()
+      const workspace = page.locator('[data-split]')
+      const width = await workspace.evaluate((el) => el.clientWidth)
+      const edge = 1440 - width + 880
+      await page.setViewportSize({ width: edge - 3, height: 900 })
+      await expect(inventory).toHaveCount(0)
+      await expect(page.getByRole('link', { name: 'Back to containers' })).toBeFocused()
+      await page.setViewportSize({ width: edge + 3, height: 900 })
+      await expect(inventory).toBeVisible()
+      await page.getByRole('tab', { name: 'Stats' }).click()
+      await page.addStyleTag({ content: 'html {font-size:200%}' })
+      const stats = page.getByRole('region', { name: 'Container stats' })
+      await expect(stats).toBeVisible()
+      expect(await stats.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+      await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' })
+      await stats.getByText('CPU', { exact: true }).scrollIntoViewIfNeeded()
+      await capture('stats-reflow-forced')
+      await page.emulateMedia({ forcedColors: 'none' })
+      await page.addStyleTag({ content: 'html {font-size:100%}' })
+      await page.setViewportSize({ width: 1440, height: 900 })
       await expect(page).toHaveURL(/family-media$/)
       await page.goBack()
       await expect(inventory.locator('a[aria-current=page]')).toContainText('example-container')
