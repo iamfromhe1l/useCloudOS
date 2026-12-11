@@ -1,21 +1,27 @@
 # Setup profile preview · opt-in application suggestions
 
-Roadmap task A1 explores an opt-in setup profile preview as an isolated,
-read-only Storybook component. A profile is a curated suggestion of which
+Roadmap task A1 originally explored an opt-in setup profile preview as an
+isolated, read-only Storybook component. A profile is a curated suggestion of which
 currently known applications a household or home-server setup might include.
 It is not an installer, a manifest, a permission grant, a preinstalled bundle
 or a live registry result.
 
-The current Store installs signed local packages and Containers manages Docker.
-This slice changes neither surface, the Core backend, package signing or any
-family data. The component is available in Storybook only; **there is no new
-production route and no install, apply or removal action**.
+UC-105 exposes a read-only recommendations mode of that same component from
+Store → Setup profiles. There is no new production route, live lookup,
+installer action, automatic application, permission grant or family data.
+The original Storybook illustration stays available with its synthetic
+availability and selection exercise; those values and switches are not shown
+in the Store mode.
 
 ## Data model
 
-Input is a static, synthetic fixture in the private Core feature
-`features/profile-preview`. Each profile lists suggestions that reference only
-the currently known applications (Files, Backup, Containers) by id. Availability
+The private Core feature `features/profile-preview` has one local curated
+definition of Family and Home Server, referencing only currently known
+applications (Files, Backup, Containers) by id. Store uses their names,
+descriptions, ordering and plain-language guidance; it asserts no package
+version, availability or installed state. The Storybook-only presentation
+adds a static synthetic availability fixture over those same definitions.
+In that illustration, availability
 is one of `available`, `unavailable` or `unknown` and is presented honestly with
 a status chip and an explanatory note. `selectedByDefault` marks a suggested
 starting selection; it is not a preinstalled or bundled application, and nothing
@@ -38,7 +44,7 @@ Only `available` entries can be selected; `unavailable` and `unknown` entries
 are disabled, show the visible “Selection unavailable” cue and state why.
 Switching profiles resets the selection to that profile's defaults. The component renders no buttons and performs no API calls.
 
-## Acceptance
+## Original Storybook acceptance
 
 - Only currently known applications are suggested; unknown ids are skipped and
   never rendered. Family and Home Server are distinct profiles with their own
@@ -57,16 +63,24 @@ Switching profiles resets the selection to that profile's defaults. The componen
   checks cover focus, disabled choices, switching profiles, toggling Files,
   live count and resetting defaults; the normal OCI frontend PR CI runs the suite.
 
-## Future integration handoff
+## Store acceptance (UC-105)
 
-A future setup or onboarding surface could supply profiles from a deliberate,
-versioned catalog source and embed this private feature on its own route. That
-work must decide how suggested availability is bound to real registry state and
-how an explicit user choice becomes an actual, separately approved install; the
-preview cannot be forwarded to an installer or turned into automatic permission
-grants. Permission preview and any production integration are explicitly
-outside this isolated prototype. No integration with Store, Containers, About/System or any
-family data is included here.
+- The optional Setup profiles button opens the local preview from the
+  ordinary Store list, including when the current catalog is empty or unavailable.
+  No profile is selected on entry. Family and Home Server show their own
+  curated ordering and purpose without availability badges or inclusion switches.
+- The disclosure precedes selecting a profile: nothing is installed, applied
+  or removed; package availability and installed status are unknown.
+  Recommendations are not a mandatory bundle or a dependency promise.
+- The existing Store search query and Installed/All filter remain intact.
+  Back restores focus to Setup profiles; reopening starts unselected.
+  Existing Recipes navigation is retained.
+- Browser tests use the normal Store entry point with synthetic fixtures,
+  both themes and compact/desktop, keyboard and scoped axe. No mutation or
+  external request is permitted. [Actual Chromium evidence](evidence/store-preset-preview/README.md)
+  records the changed view and reproduction command.
 
-See the [browser matrix](evidence/profile-preview/README.md) for provenance
-and reproduction.
+Actual package discovery and review remain in Store. Binding suggestions to
+the real registry or applying any group would require a separate decision;
+this mode has no such behavior. The original [Storybook browser matrix](evidence/profile-preview/README.md)
+continues to document the historical synthetic illustration.

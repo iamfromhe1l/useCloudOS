@@ -9,6 +9,7 @@ import { SystemSettings } from './SystemSettings'
 
 afterEach(() => {
   onlineManager.setOnline(true)
+  window.localStorage.removeItem('usecloudos-settings-developer-visibility')
   vi.unstubAllGlobals()
 })
 
@@ -24,18 +25,23 @@ it('keeps basic device identity visible and exposes technical values on request'
       }),
     ),
   )
-  renderPage(<SystemSettings />)
+  const { unmount } = renderPage(<SystemSettings />)
   expect(await screen.findByText('fixture-host')).toBeVisible()
   expect(screen.getByText('Debian 13')).toBeVisible()
-  const summary = screen.getByText('Technical details')
-  const disclosure = summary.closest('details')
-  expect(disclosure).not.toHaveAttribute('open')
+  const summary = screen.getByRole('switch', { name: 'Developer mode' })
+  expect(summary).not.toBeChecked()
   await userEvent.click(summary)
-  expect(disclosure).toHaveAttribute('open')
+  expect(summary).toBeChecked()
   expect(screen.getByText('aarch64')).toBeVisible()
   expect(screen.getByText('6.12-fixture')).toBeVisible()
-  await userEvent.click(summary)
-  expect(disclosure).not.toHaveAttribute('open')
+  unmount()
+  renderPage(<SystemSettings />)
+  const restored = await screen.findByRole('switch', { name: 'Developer mode' })
+  expect(restored).toBeChecked()
+  expect(screen.getByText('6.12-fixture')).toBeVisible()
+  await userEvent.click(restored)
+  expect(restored).not.toBeChecked()
+  expect(screen.queryByText('6.12-fixture')).not.toBeInTheDocument()
 })
 
 it('preserves unavailable system information feedback', async () => {
@@ -47,7 +53,7 @@ it('preserves unavailable system information feedback', async () => {
   expect(await screen.findByText('Device information unavailable')).toBeVisible()
   expect(screen.getByRole('heading', { name: 'Device information' })).toBeVisible()
   expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled()
-  expect(screen.queryByText('Technical details')).not.toBeInTheDocument()
+  expect(screen.queryByRole('switch', { name: 'Developer mode' })).not.toBeInTheDocument()
 })
 
 it('retains the last known device values and disclosure when refreshing fails, then recovers', async () => {
@@ -68,7 +74,7 @@ it('retains the last known device values and disclosure when refreshing fails, t
   )
   renderPage(<SystemSettings />)
   expect(await screen.findByText(hostname)).toBeVisible()
-  const disclosure = screen.getByText('Technical details')
+  const disclosure = screen.getByRole('switch', { name: 'Developer mode' })
   await userEvent.click(disclosure)
   unavailable = true
   await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
@@ -81,7 +87,7 @@ it('retains the last known device values and disclosure when refreshing fails, t
   await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
   expect(await screen.findByText(hostname)).toBeVisible()
   expect(screen.queryByText('Could not refresh device information')).not.toBeInTheDocument()
-  expect(disclosure.closest('details')).toHaveAttribute('open')
+  expect(disclosure).toBeChecked()
   expect(screen.getByRole('button', { name: 'Refresh' })).toHaveFocus()
 })
 
@@ -104,7 +110,7 @@ it('explains a paused first read and resumes without duplicate requests', async 
   ).toBeVisible()
   const waiting = screen.getByRole('button', { name: 'Waiting…' })
   expect(waiting).toHaveAttribute('aria-disabled', 'true')
-  expect(screen.queryByText('Technical details')).not.toBeInTheDocument()
+  expect(screen.queryByRole('switch', { name: 'Developer mode' })).not.toBeInTheDocument()
   await userEvent.click(waiting)
   expect(fetch).not.toHaveBeenCalled()
   act(() => onlineManager.setOnline(true))
@@ -119,7 +125,7 @@ it('keeps cached device details honest during a paused read and preserves disclo
   vi.stubGlobal('fetch', fetch)
   renderPage(<SystemSettings />)
   expect(await screen.findByText(hostname)).toBeVisible()
-  const details = screen.getByText('Technical details')
+  const details = screen.getByRole('switch', { name: 'Developer mode' })
   await userEvent.click(details)
   act(() => onlineManager.setOnline(false))
   await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
@@ -138,5 +144,5 @@ it('keeps cached device details honest during a paused read and preserves disclo
   act(() => onlineManager.setOnline(true))
   expect(await screen.findByText(hostname)).toBeVisible()
   expect(details).toHaveFocus()
-  expect(details.closest('details')).toHaveAttribute('open')
+  expect(details).toBeChecked()
 })

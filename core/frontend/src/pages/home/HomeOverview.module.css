@@ -36,6 +36,7 @@
 }
 .details summary {
   cursor: pointer;
+  scroll-margin-block: 0.5rem;
   padding: 1rem;
   font: var(--type-title-md);
   border-radius: var(--shape-large);

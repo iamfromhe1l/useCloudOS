@@ -61,11 +61,17 @@ Registry refresh error with fixture API in Chromium:
 When a catalog refresh fails while last known results are on screen, Store
 keeps those results visible and labels the banner "Could not refresh the
 catalog" with "Showing last known results.", so stale data is never presented
-as current; the result count stays hidden. Retry is disabled and reads
-"Retrying…" while the request is in flight. A successful retry preserves the
-active query and filter and returns keyboard focus to the search field. When
-the catalog fails with no data at all, the full "Catalog unavailable" state is
-shown instead.
+as current; the result count stays hidden. When a cached catalog or the
+installed-only result has zero matches after its relevant refresh fails, the
+empty state explicitly describes last known results and says that current
+results are unknown. It does not claim that the catalog is empty or an app
+is absent. Retry the failed list (both when both relevant sources fail) to
+confirm current contents. Retry is disabled and reads "Retrying…" while the
+request is in flight. An explicit successful catalog or installed-app retry
+preserves the active query and filter and restores keyboard focus to search
+only if the user has not moved focus. Background recovery does not move focus.
+When the catalog fails with no data at all, the full "Catalog unavailable"
+state is shown instead.
 
 Chromium visual evidence of the stale refresh and retry recovery:
 
@@ -144,3 +150,12 @@ update, or open labels until the reads succeed; the existing package-review
 and permission logic is unchanged. A successful Retry returns keyboard focus to
 the Back control when focus has not moved elsewhere. Identical permission titles
 and descriptions are displayed once, without removing any requested permission.
+
+## Optional setup profiles (UC-105)
+
+Store → Setup profiles reuses the [setup profile preview](profile-preview.md)
+in a local recommendations mode, without the Storybook fixture's availability
+badges or switches. Nothing is selected on entry, and no app is installed or
+applied. Back restores the previous query, filter and focus. The view remains
+available when the catalog is empty or unavailable because its curated content
+introduces no catalog lookup. Existing Store background reads remain unchanged. [Actual browser evidence](evidence/store-preset-preview/README.md).

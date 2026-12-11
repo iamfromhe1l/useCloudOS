@@ -8,6 +8,12 @@ navigation and the existing keyboard/touch/context menu. A successful empty
 installed registry offers Explore the Store; an unavailable registry does not
 imply there are no apps.
 
+The launcher grid retains five columns when space permits but reflows to
+fewer columns when the available width or enlarged rem sizes require it.
+Compact flexible columns remain unchanged. Home keyboard targets keep
+scroll margins so labels and focus outlines can clear the workspace edges.
+See [UC-097 reflow evidence](evidence/home-launcher-reflow/README.md).
+
 The server summary reflects the existing system-information query, not a
 whole-system health or connectivity guarantee. Data space is shown only for a
 valid reported /data capacity; absence, errors and invalid values never substitute
