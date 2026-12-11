@@ -1,10 +1,10 @@
-import { expect, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
 
 import { assertShellGeometry, container, preparePage } from './helpers'
 test.beforeEach(async ({ page }, info) => preparePage(page, info.title))
 const long = 'very-long-unbroken-value-'.repeat(18)
 
-async function mockLongSystemInfo(page: import('@playwright/test').Page) {
+async function mockLongSystemInfo(page: Page) {
   await page.route('**/api/v1/system/info', (route) =>
     route.fulfill({
       json: {
@@ -26,7 +26,7 @@ test('very long system strings', async ({ page }) => {
   await expect(page).toHaveScreenshot('home-long-values.png', { fullPage: true })
 })
 
-test('very long container strings', async ({ page }) => {
+async function openLongContainerList(page: Page) {
   await mockLongSystemInfo(page)
   await page.route('**/api/apps/containers/containers', (route) =>
     route.fulfill({
@@ -36,7 +36,15 @@ test('very long container strings', async ({ page }) => {
   await page.goto('/apps/containers')
   await expect(page.getByRole('heading', { level: 2, name: long }).first()).toBeVisible()
   await assertShellGeometry(page)
+}
+
+test('very long container strings visual inventory', async ({ page }) => {
+  await openLongContainerList(page)
   await expect(page).toHaveScreenshot('containers-long-values.png')
+})
+
+test('very long container strings', async ({ page }) => {
+  await openLongContainerList(page)
   await page.route('**/api/apps/containers/containers/container-123', (route) =>
     route.fulfill({
       json: {
