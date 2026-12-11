@@ -149,3 +149,15 @@
   flex-direction: column;
   align-items: flex-start;
 }
+
+/* With enlarged text, keep the whole command/list area scrollable rather
+   than pinning a toolbar that could consume the remaining file viewport. */
+@container files-workspace (max-width: 20rem) {
+  .files-main {
+    overflow-y: auto;
+  }
+  .files-content {
+    flex: none;
+    overflow: visible;
+  }
+}

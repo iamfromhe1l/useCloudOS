@@ -34,7 +34,7 @@ export function FileWorkspace({
             </div>
           )}
         </aside>
-        <div className="flex min-h-0 min-w-0 flex-col">{children}</div>
+        <div className="files-main flex min-h-0 min-w-0 flex-col">{children}</div>
       </div>
     </div>
   )
