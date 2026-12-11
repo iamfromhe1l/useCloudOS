@@ -3,14 +3,18 @@ import { useState } from 'react'
 
 import type { Schedule } from '@/shared/api'
 
+import styles from './Workspace.module.css'
+
 export function BackupScheduleSettings({
   schedule,
+  stale,
   name,
   source,
   manage,
   pending,
   save,
 }: {
+  stale: boolean
   schedule?: Schedule
   name: string
   source: string
@@ -24,7 +28,7 @@ export function BackupScheduleSettings({
   const saved = schedule?.cadence ?? 'manual'
   const cadence = draft ?? saved
   return (
-    <section className="grid gap-3 rounded-2xl bg-surface-container p-4 sm:p-6">
+    <section className={styles.panel + ' grid gap-3'}>
       <h2 className="text-xl font-medium">Plan settings</h2>
       <form
         className="flex flex-wrap items-end gap-3"
@@ -78,14 +82,18 @@ export function BackupScheduleSettings({
       </form>
       {schedule && !schedule.paused && (
         <p>
-          Next scheduled backup:{' '}
+          {stale ? 'Last known next scheduled backup:' : 'Next scheduled backup:'}{' '}
           <time dateTime={schedule.next}>{new Date(schedule.next).toLocaleString()}</time>
         </p>
       )}
       {schedule && (
         <div className="grid gap-2">
           {schedule.paused && (
-            <p role="status">Schedule paused. Manual backups and restores are available.</p>
+            <p role="status">
+              {stale
+                ? 'Schedule was paused at the last update.'
+                : 'Schedule paused. Manual backups and restores are available.'}
+            </p>
           )}
           <Button
             className="w-fit"

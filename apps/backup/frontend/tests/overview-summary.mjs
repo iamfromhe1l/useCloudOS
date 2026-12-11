@@ -225,7 +225,7 @@ try {
       await expect(page.getByText('No backup yet (last known)')).toBeVisible()
       await expect(page.getByText('No backup attempts yet (last known)')).toBeVisible()
       await expect(page.getByText('Never checked (last known)')).toBeVisible()
-      await expect(page.getByRole('heading', { name: 'Ready for the first backup' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'First backup unconfirmed' })).toBeVisible()
       await expect(backup).toBeDisabled()
       await runAxe(page)
       if (screenshots)

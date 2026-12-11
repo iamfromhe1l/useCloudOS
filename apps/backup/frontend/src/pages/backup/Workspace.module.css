@@ -1,0 +1,305 @@
+.workspace {
+  container-type: inline-size;
+  height: 100%;
+  overflow: auto;
+  color: var(--uc-on-window-surface, var(--uc-on-surface));
+  background: var(--uc-window-surface, var(--uc-surface));
+}
+.body {
+  display: grid;
+  align-content: start;
+  max-width: 84rem;
+  margin: auto;
+  gap: 1rem;
+  padding: clamp(0.75rem, 2.2%, 1.5rem);
+  overflow-wrap: anywhere;
+}
+.planPicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.5rem;
+  padding-block-end: 0.75rem;
+  border-bottom: 1px solid var(--uc-outline-variant);
+}
+.planLabel {
+  display: grid;
+  gap: 0.375rem;
+  flex: 1 1 14rem;
+  max-inline-size: 32rem;
+  margin-inline-end: auto;
+  min-width: 0;
+}
+.planSelect {
+  min-width: 0;
+  min-height: 2.75rem;
+  max-width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--uc-outline);
+  border-radius: var(--shape-medium);
+  background: var(--uc-surface-container);
+  color: var(--uc-on-surface);
+  font: var(--type-title-md);
+}
+.layout,
+.sections,
+.pane,
+.facts,
+.overview {
+  display: grid;
+  min-width: 0;
+  gap: 0.75rem;
+  align-content: start;
+}
+.sections {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.5rem), 1fr));
+  gap: 0.25rem;
+}
+.sections button {
+  min-width: 0;
+  white-space: normal;
+}
+.sectionButton {
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.4rem;
+}
+.sectionButton[aria-pressed='true'] {
+  background: var(--uc-selection);
+  color: var(--uc-on-selection);
+  border-color: var(--uc-primary);
+}
+.panel {
+  min-width: 0;
+  padding: clamp(0.875rem, 2.2cqi, 1.5rem);
+  border-radius: var(--shape-large);
+  background: var(--uc-surface-container-low);
+}
+.overview {
+  gap: 1rem;
+}
+.overviewHeader {
+  display: grid;
+  gap: 0.75rem;
+  align-items: start;
+}
+.overviewActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.overviewActions p {
+  flex-basis: 100%;
+}
+.facts {
+  grid-template-columns: minmax(0, 1fr);
+}
+.copy {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  align-content: start;
+  gap: 0.625rem;
+  min-width: 0;
+  padding: clamp(1rem, 2cqi, 1.5rem);
+  border-radius: var(--shape-expressive, 2rem 2rem 0.75rem 2rem);
+  background: var(--uc-surface-container-highest);
+  color: var(--uc-on-surface);
+}
+.copy::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  width: 10rem;
+  height: 10rem;
+  inset-inline-end: -3.5rem;
+  inset-block-end: -5rem;
+  border-radius: 55% 45% 36% 64%;
+  transform: rotate(-24deg);
+  background: var(--uc-secondary-container);
+}
+.copyEmblem,
+.recoveryEmblem {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: var(--shape-large);
+}
+.copyEmblem {
+  color: var(--uc-on-primary);
+  background: var(--uc-primary);
+}
+.copyTime {
+  display: grid;
+  gap: 0.125rem;
+  font: var(--type-heading);
+  color: var(--uc-primary);
+  overflow-wrap: anywhere;
+}
+.copyClock {
+  font: var(--type-title-lg);
+  color: var(--uc-on-surface);
+}
+.recovery {
+  display: grid;
+  align-content: start;
+  gap: 0.625rem;
+  min-width: 0;
+  padding: 1rem;
+  border-radius: var(--shape-large);
+  background: var(--uc-surface-container);
+  color: var(--uc-on-surface);
+}
+.recoveryEmblem {
+  width: 2.5rem;
+  height: 2.5rem;
+  color: var(--uc-on-secondary-container);
+  background: var(--uc-secondary-container);
+}
+.planFacts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 0.5rem;
+}
+.planFacts > div {
+  display: block;
+  padding: 0.625rem 0.875rem;
+  border: 1px solid var(--uc-outline-variant);
+  border-radius: var(--shape-medium);
+  background: var(--uc-surface-container);
+  min-width: 0;
+}
+.planFacts dd {
+  margin-block-start: 0.25rem;
+  overflow-wrap: anywhere;
+}
+.activityPreview {
+  min-width: 0;
+  display: grid;
+  gap: 0.25rem;
+}
+.activityRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.375rem 0.25rem;
+  border-top: 1px solid var(--uc-outline-variant);
+  font: var(--type-body-sm);
+}
+.activityRow time {
+  margin-inline-start: auto;
+}
+@container (min-width: 47rem) {
+  .body,
+  .overview {
+    gap: 0.75rem;
+  }
+  .planLabel {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .planPicker {
+    padding-block-end: 0.625rem;
+  }
+  .layout {
+    grid-template-columns: minmax(8rem, 10rem) minmax(0, 1fr);
+    align-items: start;
+  }
+  .sections {
+    grid-template-columns: 1fr;
+    position: sticky;
+    top: 0.5rem;
+  }
+  .sectionButton {
+    flex-direction: row;
+    justify-content: start;
+    gap: 0.625rem;
+    padding-inline: 0.75rem;
+  }
+  .overviewHeader {
+    grid-template-columns: minmax(0, 1fr) minmax(15rem, 0.8fr);
+  }
+  .overviewActions {
+    justify-content: flex-end;
+    align-content: start;
+  }
+  .overviewActions p {
+    text-align: end;
+  }
+  .facts:has(.recovery) {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+  .copy,
+  .recovery {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.375rem 0.875rem;
+    padding: 1rem;
+  }
+  .copyEmblem,
+  .recoveryEmblem {
+    grid-row: 1 / span 2;
+  }
+  .copy > :not(.copyEmblem),
+  .recovery > :not(.recoveryEmblem) {
+    grid-column: 2;
+  }
+  .copyTime {
+    font: var(--type-display);
+  }
+  .planFacts {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+@media (forced-colors: active) {
+  .copy,
+  .recovery {
+    border: 1px solid CanvasText;
+  }
+  .copy::after {
+    display: none;
+  }
+}
+
+@container (max-width: 46.99rem) {
+  .body,
+  .layout,
+  .overview {
+    gap: 0.625rem;
+  }
+  .planPicker {
+    padding-block-end: 0.5rem;
+  }
+  .sectionButton {
+    flex-direction: row;
+    min-height: 2.75rem;
+  }
+  .sectionButton > [aria-hidden='true'] {
+    display: none;
+  }
+  .overviewHeader {
+    gap: 0.5rem;
+  }
+  .copy,
+  .recovery {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.35rem 0.75rem;
+    padding: 0.875rem;
+  }
+  .copyEmblem,
+  .recoveryEmblem {
+    grid-row: 1 / span 2;
+  }
+  .copy > :not(.copyEmblem),
+  .recovery > :not(.recoveryEmblem) {
+    grid-column: 2;
+  }
+  .copyClock {
+    font: var(--type-title-md);
+  }
+}
