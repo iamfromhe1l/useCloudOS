@@ -45,7 +45,7 @@ export function ActionGroup({ className, ...props }: HTMLAttributes<HTMLDivEleme
       role="group"
       {...props}
       className={cn(
-        'inline-flex max-w-full flex-wrap gap-1 rounded-shape-panel bg-surface-container-high p-[var(--shape-panel-gap)]',
+        'uc-action-group inline-flex max-w-full flex-wrap gap-1 rounded-shape-panel bg-surface-container-high p-[var(--shape-panel-gap)]',
         className,
       )}
     />
