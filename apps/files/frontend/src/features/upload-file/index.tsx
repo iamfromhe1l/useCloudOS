@@ -172,6 +172,7 @@ export function UploadFile({
         }}
       />
       <PillButton
+        shape="control"
         ref={trigger}
         tone="primary"
         icon={<Icon name="upload" className="size-5" />}

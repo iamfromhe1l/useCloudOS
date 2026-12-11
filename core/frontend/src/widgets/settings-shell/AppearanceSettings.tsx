@@ -2,7 +2,7 @@ import { ColorSeedSelector } from '@/features/accent-selector'
 import { ThemeSwitcher } from '@/features/theme-switcher'
 import { useWallpaper, WallpaperSelector } from '@/features/wallpaper'
 import { useTheme } from '@/shared/config/theme'
-import { PillButton } from '@/shared/ui'
+import { ExpressiveSurface, PillButton } from '@/shared/ui'
 import { Switch } from '@/shared/ui/selection'
 
 import { SettingRow } from './SettingRow'
@@ -13,9 +13,11 @@ export function AppearanceSettings() {
   return (
     <div className={styles.appearance}>
       <h2 className={styles.heading}>Appearance</h2>
-      <section className={styles.themeRow}>
-        <h3 className="text-title-medium font-semibold">Theme</h3>
-        <ThemeSwitcher />
+      <section>
+        <ExpressiveSurface shape="callout" tone="neutral" className={styles.themeRow}>
+          <h3 className="text-title-medium font-semibold">Theme</h3>
+          <ThemeSwitcher />
+        </ExpressiveSurface>
       </section>
       <div className={styles.appearanceLayout}>
         <section className={styles.appearanceGroup}>

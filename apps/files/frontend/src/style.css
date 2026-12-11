@@ -16,11 +16,6 @@
   display: grid;
   gap: 0.75rem;
 }
-.files-command-set {
-  background: var(--uc-surface-container);
-  padding: 0.25rem;
-  border-radius: var(--shape-panel);
-}
 .files-list-head,
 .files-list-desktop-meta {
   display: none;

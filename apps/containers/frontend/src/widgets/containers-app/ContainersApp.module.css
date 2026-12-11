@@ -6,15 +6,12 @@
 }
 .summary > div {
   padding: 0.65rem 0.875rem;
-  border-radius: var(--shape-panel);
-  background: var(--uc-surface-container-high);
   font: var(--type-label-lg);
   overflow-wrap: normal;
 }
-.summary > div:first-child {
-  border-radius: var(--shape-expressive);
-  background: var(--uc-primary-container);
-  color: var(--uc-on-primary-container);
+.summary > div:not([data-shape]) {
+  border-radius: var(--shape-panel);
+  background: var(--uc-surface-container-high);
 }
 .summary strong {
   display: block;

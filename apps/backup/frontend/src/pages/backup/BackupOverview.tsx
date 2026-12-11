@@ -1,4 +1,4 @@
-import { Button, Icon, InfoRow, StatusChip } from '@usecloud/ui'
+import { ActionGroup, Button, ExpressiveSurface, Icon, InfoRow, StatusChip } from '@usecloud/ui'
 
 import { type BackupState, type Job } from '@/shared/api'
 
@@ -97,24 +97,28 @@ export function BackupOverview({
           )}
         </div>
         <div className={styles.overviewActions}>
-          <Button
-            tone="primary"
-            disabled={blocked}
-            aria-describedby="backup-now-caption"
-            onClick={onBackup}
-            icon={<Icon name="backup" className="size-5" />}
-          >
-            Back up now
-          </Button>
-          {last && !blocked && !stateUnavailable && !trialRunning && (
+          <ActionGroup aria-label="Backup actions">
             <Button
-              tone="neutral"
-              onClick={onReviewRestore}
-              icon={<Icon name="restartAlt" className="size-5" />}
+              shape="control"
+              tone="primary"
+              disabled={blocked}
+              aria-describedby="backup-now-caption"
+              onClick={onBackup}
+              icon={<Icon name="backup" className="size-5" />}
             >
-              Review restore
+              Back up now
             </Button>
-          )}
+            {last && !blocked && !stateUnavailable && !trialRunning && (
+              <Button
+                shape="control"
+                tone="neutral"
+                onClick={onReviewRestore}
+                icon={<Icon name="restartAlt" className="size-5" />}
+              >
+                Review restore
+              </Button>
+            )}
+          </ActionGroup>
           <p id="backup-now-caption" className="text-body-small text-on-surface-variant">
             Starts a new backup of this plan; requires administrator access.
           </p>
@@ -122,7 +126,11 @@ export function BackupOverview({
       </header>
 
       <div className={styles.facts}>
-        <div className={styles.copy} data-confirmed={Boolean(confirmedAt) && !stateUnavailable}>
+        <ExpressiveSurface
+          shape="hero"
+          tone={confirmedAt && !stateUnavailable ? 'primary' : 'neutral'}
+          className={styles.copy}
+        >
           <div className={styles.copyEmblem}>
             <Icon name="backup" className="size-8" />
           </div>
@@ -145,7 +153,7 @@ export function BackupOverview({
               {stateUnavailable ? 'No backup yet (last known)' : 'No backup yet'}
             </p>
           )}
-        </div>
+        </ExpressiveSurface>
         {last && (
           <div className={styles.recovery}>
             <div className={styles.recoveryEmblem}>

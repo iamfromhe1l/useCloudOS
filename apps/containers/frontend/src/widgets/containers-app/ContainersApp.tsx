@@ -13,7 +13,15 @@ import {
 } from '@/features/container-discovery'
 import { ContainerActions } from '@/features/container-lifecycle'
 import { ApiError } from '@/shared/api'
-import { EmptyState, ErrorState, Icon, LoadingState, PillButton, RetryAction } from '@/shared/ui'
+import {
+  EmptyState,
+  ErrorState,
+  ExpressiveSurface,
+  Icon,
+  LoadingState,
+  PillButton,
+  RetryAction,
+} from '@/shared/ui'
 import { AppContent } from '@/shared/ui/AppContent'
 
 import styles from './ContainersApp.module.css'
@@ -115,9 +123,9 @@ export function ContainersApp() {
     >
       {query.data && total > 0 && (
         <section aria-label="Container states" className={styles.summary}>
-          <div>
+          <ExpressiveSurface shape="callout" tone="primary">
             <strong>{counts.running}</strong> Running
-          </div>
+          </ExpressiveSurface>
           <div>
             <strong>{counts.stopped}</strong> Stopped
           </div>

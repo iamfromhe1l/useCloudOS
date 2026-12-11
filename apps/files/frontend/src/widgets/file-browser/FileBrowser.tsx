@@ -1,5 +1,5 @@
 import { usePermission } from '@usecloud/app-sdk/react'
-import { ErrorState, PillButton } from '@usecloud/ui'
+import { ActionGroup, ErrorState, PillButton } from '@usecloud/ui'
 import { useRef, useState } from 'react'
 
 import { formatBytes, useEntries, useStorageRoot } from '@/entities/file-entry'
@@ -117,7 +117,10 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
               onClear={clearSearch}
               inputRef={searchInput}
             />
-            <div className="files-command-set flex min-w-0 flex-wrap items-center gap-1">
+            <ActionGroup
+              aria-label="File commands"
+              className="files-command-set min-w-0 items-center"
+            >
               <UploadFile
                 key={path}
                 path={path}
@@ -153,7 +156,7 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
                   setSelection(null)
                 }}
               />
-            </div>
+            </ActionGroup>
           </div>
         </header>
       }

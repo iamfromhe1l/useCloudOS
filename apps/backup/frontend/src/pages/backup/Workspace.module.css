@@ -91,31 +91,11 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .copy {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
   display: grid;
   align-content: start;
   gap: 0.625rem;
   min-width: 0;
   padding: clamp(1rem, 2cqi, 1.5rem);
-  border-radius: var(--shape-expressive);
-  background: var(--uc-primary-container);
-  color: var(--uc-on-primary-container);
-}
-.copy::after {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  pointer-events: none;
-  width: 13rem;
-  height: 13rem;
-  inset-inline-end: -5.5rem;
-  inset-block-end: -7rem;
-  border-radius: 48% 52% 62% 38% / 42% 32% 68% 58%;
-  transform: rotate(-24deg);
-  background: var(--uc-secondary-container);
-  opacity: 0.55;
 }
 .copyEmblem,
 .recoveryEmblem {
@@ -252,12 +232,8 @@
   }
 }
 @media (forced-colors: active) {
-  .copy,
   .recovery {
     border: 1px solid CanvasText;
-  }
-  .copy::after {
-    display: none;
   }
 }
 
@@ -296,9 +272,4 @@
   .copyClock {
     font: var(--type-title-md);
   }
-}
-
-.copy[data-confirmed='false'] {
-  background: var(--uc-surface-container-highest);
-  color: var(--uc-on-surface);
 }

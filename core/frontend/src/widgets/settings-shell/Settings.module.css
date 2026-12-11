@@ -59,8 +59,6 @@
   align-items: center;
   gap: 0.75rem;
   padding: 1rem;
-  border-radius: var(--shape-expressive);
-  background: var(--uc-surface-container-high);
 }
 .themeRow > h3 {
   font: var(--type-title-lg);

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 
 import { AppIcon, manifestIdentity, TrustBadge, useApplication } from '@/entities/application'
 import { InstallApp } from '@/features/install-app'
-import { buttonClassName, cn, Icon, StatusChip } from '@/shared/ui'
+import { buttonClassName, cn, ExpressiveSurface, Icon, StatusChip } from '@/shared/ui'
 
 import styles from './CatalogCard.module.css'
 
@@ -32,11 +32,9 @@ export function CatalogCard({
   const failed = oci && runtime.status === 'failed'
   const manage = oci && (failed || !runtime.manifest.frontend)
   const Identity = showDetails ? 'button' : 'div'
-  return (
-    <section
-      data-catalog-app={m.metadata.id}
-      className={cn(styles.card, featured && !detail && styles.featured, detail && styles.detail)}
-    >
+  const featuredCard = featured && !detail
+  const content = (
+    <>
       <div className={styles.information}>
         {featured && !detail && <p className={styles.featuredLabel}>Featured application</p>}
         <Identity
@@ -116,6 +114,21 @@ export function CatalogCard({
         ) : null}
         <InstallApp candidate={candidate} />
       </div>
+    </>
+  )
+  return (
+    <section data-catalog-app={m.metadata.id}>
+      {featuredCard ? (
+        <ExpressiveSurface
+          shape="hero"
+          tone="secondary"
+          className={cn(styles.card, styles.featured)}
+        >
+          {content}
+        </ExpressiveSurface>
+      ) : (
+        <div className={cn(styles.card, detail && styles.detail)}>{content}</div>
+      )}
     </section>
   )
 }
