@@ -74,10 +74,15 @@ function schemeValues(utilities: MaterialColorUtilities, seed: string, mode: Res
   // shifts that identity toward the chosen seed without destroying the neutral
   // hierarchy. HCT tone intervals preserve the Material foreground pairs.
   const forest = utilities.Hct.fromInt(
-    utilities.Blend.harmonize(utilities.argbFromHex('#356b4b'), source.toInt()),
+    utilities.Blend.harmonize(utilities.argbFromHex(dark ? '#24674a' : '#356b4b'), source.toInt()),
   )
-  const neutral = utilities.TonalPalette.fromHueAndChroma(forest.hue, 11)
-  const sage = utilities.TonalPalette.fromHueAndChroma(forest.hue, 23)
+  // Dark Moss must read as forest, not as a low-chroma olive/black.
+  // Restrict the hue shift so even lime seed does not pull the workspace brown.
+  const anchor = utilities.Hct.fromInt(utilities.argbFromHex('#24674a'))
+  const delta = ((forest.hue - anchor.hue + 540) % 360) - 180
+  const hue = dark ? (anchor.hue + delta / 2 + 360) % 360 : forest.hue
+  const neutral = utilities.TonalPalette.fromHueAndChroma(hue, dark ? 23 : 11)
+  const sage = utilities.TonalPalette.fromHueAndChroma(hue, dark ? 27 : 23)
   const accent = utilities.TonalPalette.fromHueAndChroma(source.hue, 48)
   const set = (
     palette: ReturnType<typeof utilities.TonalPalette.fromHueAndChroma>,
@@ -89,15 +94,15 @@ function schemeValues(utilities: MaterialColorUtilities, seed: string, mode: Res
     neutral,
     dark
       ? {
-          surface: 6,
-          surfaceDim: 6,
-          surfaceBright: 25,
-          onSurface: 92,
-          surfaceContainerLowest: 4,
-          surfaceContainerLow: 10,
-          surfaceContainer: 13,
-          surfaceContainerHigh: 17,
-          surfaceContainerHighest: 22,
+          surface: 15,
+          surfaceDim: 13,
+          surfaceBright: 32,
+          onSurface: 94,
+          surfaceContainerLowest: 11,
+          surfaceContainerLow: 18,
+          surfaceContainer: 22,
+          surfaceContainerHigh: 27,
+          surfaceContainerHighest: 31,
           inverseSurface: 90,
           inverseOnSurface: 20,
         }
@@ -121,12 +126,12 @@ function schemeValues(utilities: MaterialColorUtilities, seed: string, mode: Res
       ? {
           secondary: 80,
           onSecondary: 20,
-          secondaryContainer: 32,
-          onSecondaryContainer: 93,
-          surfaceVariant: 30,
-          onSurfaceVariant: 82,
-          outline: 60,
-          outlineVariant: 32,
+          secondaryContainer: 37,
+          onSecondaryContainer: 95,
+          surfaceVariant: 32,
+          onSurfaceVariant: 85,
+          outline: 65,
+          outlineVariant: 40,
         }
       : {
           secondary: 40,
@@ -145,8 +150,6 @@ function schemeValues(utilities: MaterialColorUtilities, seed: string, mode: Res
       ? {
           primary: 84,
           onPrimary: 18,
-          primaryContainer: 32,
-          onPrimaryContainer: 94,
           inversePrimary: 40,
         }
       : {
@@ -157,6 +160,12 @@ function schemeValues(utilities: MaterialColorUtilities, seed: string, mode: Res
           inversePrimary: 84,
         },
   )
+  if (dark) {
+    // App identity/selection containers are softer than the solid action tone.
+    // This keeps the seed hue while avoiding a dark olive plate for Moss.
+    const softAccent = utilities.TonalPalette.fromHueAndChroma(source.hue, 32)
+    set(softAccent, { primaryContainer: 39, onPrimaryContainer: 96 })
+  }
   return values
 }
 

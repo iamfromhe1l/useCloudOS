@@ -13,7 +13,7 @@ Tailwind theme mapping), /typography (type scale). Variables use --uc-primary,
 Material/extended semantic roles. Workspace, shell, window, selection and focus
 aliases derive from paired roles. A forest-harmonized HCT neutral palette and
 seed-derived accent replace the prior calculation; persisted settings retain their
-keys, computed palette cache advances to v3. Applications must not know role HEX values.
+keys, computed palette cache advances to v4. Applications must not know role HEX values.
 
 Core alone owns ThemeProvider, wallpaper extraction and mode preferences. Apps
 inherit the resulting variables across Shadow boundaries and get resolved mode

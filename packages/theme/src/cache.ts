@@ -1,7 +1,7 @@
 type Palette = Record<string, string>
 const memory = new Map<string, Palette>()
 const LIMIT = 24
-export const PALETTE_CACHE_PREFIX = 'usecloudos-theme-v3'
+export const PALETTE_CACHE_PREFIX = 'usecloudos-theme-v4'
 export function readPalette(key: string): Palette | undefined {
   const cached = memory.get(key)
   if (cached) return cached
@@ -38,8 +38,8 @@ export function savePalette(key: string, palette: Palette) {
   try {
     localStorage.setItem(key, JSON.stringify(palette))
     // Only obsolete computed palettes; mode and seed are separate persistent settings.
-    for (const obsolete of Object.keys(localStorage).filter((item) =>
-      item.startsWith('usecloudos-theme-v2:'),
+    for (const obsolete of Object.keys(localStorage).filter(
+      (item) => item.startsWith('usecloudos-theme-v2:') || item.startsWith('usecloudos-theme-v3:'),
     )) {
       localStorage.removeItem(obsolete)
     }

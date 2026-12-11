@@ -2,7 +2,7 @@
 
 ## Unreleased — Design System 3.0
 
-DS3 forest-harmonized HCT neutral/sage palette with seed-driven accent, v3
+DS3 forest-harmonized HCT neutral/sage palette with seed-driven accent, v4
 computed cache and default fallback parity. Semantic desktop/shell/window,
 selection and focus aliases; compact shape scale. Host contract stays v1.
 

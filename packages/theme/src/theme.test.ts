@@ -123,6 +123,26 @@ describe('DS3 palette contract', () => {
     },
   )
 
+  it('keeps the default dark workspace distinctly forest-toned with visible tonal steps', async () => {
+    const values = await createThemeVariables(DEFAULT_SEED, 'dark')
+    const levels = [
+      'surface-container-lowest',
+      'surface',
+      'surface-container-low',
+      'surface-container',
+      'surface-container-high',
+      'surface-container-highest',
+    ]
+    let previous = 0
+    for (const level of levels) {
+      const color = values[`--uc-${level}`]
+      const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(color.slice(i, i + 2), 16))
+      expect(g - r, level).toBeGreaterThanOrEqual(15)
+      expect(b, level).toBeGreaterThan(r)
+      expect(luminance(color), level).toBeGreaterThan(previous)
+      previous = luminance(color)
+    }
+  })
   it('keeps static default role fallbacks identical to the generated palette', async () => {
     const css = readFileSync(resolve(process.cwd(), 'styles/theme.css'), 'utf8')
     const blocks = css.match(/\{[^}]*\}/g) ?? []
@@ -145,8 +165,13 @@ describe('DS3 palette contract', () => {
       `usecloudos-theme-v2:light:${seed}`,
       JSON.stringify({ '--uc-primary': '#123456' }),
     )
+    localStorage.setItem(
+      `usecloudos-theme-v3:light:${seed}`,
+      JSON.stringify({ '--uc-primary': '#654321' }),
+    )
     await createThemeVariables(seed, 'light')
-    expect(localStorage.getItem(`usecloudos-theme-v3:light:${seed}`)).not.toBeNull()
+    expect(localStorage.getItem(`usecloudos-theme-v4:light:${seed}`)).not.toBeNull()
+    expect(localStorage.getItem(`usecloudos-theme-v3:light:${seed}`)).toBeNull()
     expect(localStorage.getItem(`usecloudos-theme-v2:light:${seed}`)).toBeNull()
     expect(localStorage.getItem('usecloudos-theme-mode')).toBe('light')
     expect(localStorage.getItem('usecloudos-theme-seed')).toBe(seed)

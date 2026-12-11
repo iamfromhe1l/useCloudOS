@@ -2,7 +2,7 @@
 
 ThemeProvider generates Material HCT roles from curated/wallpaper seed. DS3
 uses a seed-derived accent, forest-harmonized neutral/sage palettes and existing
-Tonal Spot tertiary and error roles. Computed palettes use v3 cache keys;
+Tonal Spot tertiary and error roles. Computed palettes use v4 cache keys;
 settings keys and public role names remain stable.
 Applications never decide HEX colors or store independent dark modes.
 
