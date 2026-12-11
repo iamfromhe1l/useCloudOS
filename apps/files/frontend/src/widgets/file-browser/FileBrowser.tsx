@@ -188,21 +188,22 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
             />
           </div>
         )}
-        {visible.length > 0 && (
-          <FileList
-            layout={layout}
-            selection={
-              selection
-                ? { paths: selection, onToggle: toggleEntry, disabled: selectionDisabled }
-                : undefined
-            }
-            entries={visible}
-            navigate={navigateFromEntry}
-            writable={writable && !entries.isPlaceholderData}
-            portal={portal}
-            sort={sort}
-          />
-        )}
+        <FileList
+          context={JSON.stringify([path, search, sort, hidden, offset])}
+          stale={entries.isError || entries.isPlaceholderData}
+          fallback={locationRef}
+          layout={layout}
+          selection={
+            selection
+              ? { paths: selection, onToggle: toggleEntry, disabled: selectionDisabled }
+              : undefined
+          }
+          entries={visible}
+          navigate={navigateFromEntry}
+          writable={writable && !entries.isPlaceholderData}
+          portal={portal}
+          sort={sort}
+        />
       </div>
       <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-outline-variant bg-surface-container-low px-4 py-2 text-body-small text-on-surface-variant">
         <p role="status">

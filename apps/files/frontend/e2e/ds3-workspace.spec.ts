@@ -45,6 +45,7 @@ test('Files workspace keeps navigation, complete names and details reachable', a
   colorScheme,
 }, info) => {
   const unexpected: string[] = []
+  let response: 'loaded' | 'unavailable' | 'empty' = 'loaded'
   await page.route('**/*', (route) => {
     const request = route.request()
     const url = new URL(request.url())
@@ -64,7 +65,9 @@ test('Files workspace keeps navigation, complete names and details reachable', a
       })
     if (url.pathname === '/api/apps/files/entries') {
       const path = url.searchParams.get('path') ?? ''
-      const visible = path ? [] : entries
+      if (response === 'unavailable')
+        return route.fulfill({ status: 503, json: { message: 'Unavailable' } })
+      const visible = path || response === 'empty' ? [] : entries
       return route.fulfill({
         json: { entries: visible, total: visible.length, offset: 0, limit: 100 },
       })
@@ -164,5 +167,23 @@ test('Files workspace keeps navigation, complete names and details reachable', a
     await page.keyboard.press('Escape')
     await expect(opener).toBeFocused()
   }
+  // The fixture changes only its read response. Revalidation of the same
+  // context retains honest cached details, then confirmed absence closes it.
+  await opener.focus()
+  await page.keyboard.press('Enter')
+  await page.getByRole('menuitem', { name: 'Details', exact: true }).focus()
+  await page.keyboard.press('Enter')
+  await expect(close).toBeFocused()
+  response = 'unavailable'
+  await page.waitForTimeout(5100)
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
+  await expect(
+    dialog.getByText('Last known details; current metadata is not confirmed.'),
+  ).toBeVisible()
+  response = 'empty'
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Shared storage', exact: true })).toBeFocused()
+  await expect(page.getByText('No files here')).toBeVisible()
   expect(unexpected).toEqual([])
 })

@@ -9,6 +9,7 @@ import { FileDetailsMetadata } from './FileDetailsMetadata'
 interface Props {
   entry: FileEntry
   open: boolean
+  stale?: boolean
   onClose: () => void
   portal: HTMLElement
   returnFocus: () => void
@@ -17,7 +18,14 @@ interface Props {
 const contentClass =
   'files-details fixed z-100 flex min-w-0 flex-col gap-4 overflow-y-auto rounded-shape-large border border-outline-variant bg-surface-container-high p-4 text-on-surface'
 
-export function FileDetailsDialog({ entry, open, onClose, portal, returnFocus }: Props) {
+export function FileDetailsDialog({
+  entry,
+  open,
+  onClose,
+  portal,
+  returnFocus,
+  stale = false,
+}: Props) {
   const closeButton = useRef<HTMLButtonElement>(null)
   const closeRequested = useRef(false)
   const onOpenChange = (next: boolean) => {
@@ -32,6 +40,7 @@ export function FileDetailsDialog({ entry, open, onClose, portal, returnFocus }:
         <Dialog.Overlay className="fixed inset-0 z-90 bg-scrim/60" />
         <Dialog.Content
           aria-modal="true"
+          data-entry-details
           className={contentClass}
           onOpenAutoFocus={(event) => {
             event.preventDefault()
@@ -55,6 +64,11 @@ export function FileDetailsDialog({ entry, open, onClose, portal, returnFocus }:
               </PillButton>
             </Dialog.Close>
           </header>
+          {stale && (
+            <p role="status" className="text-body-small">
+              Last known details; current metadata is not confirmed.
+            </p>
+          )}
           <FileDetailsMetadata entry={entry} />
         </Dialog.Content>
       </Dialog.Portal>

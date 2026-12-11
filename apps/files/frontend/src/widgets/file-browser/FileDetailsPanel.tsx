@@ -9,10 +9,12 @@ export function FileDetailsPanel({
   entry,
   close,
   focusRequest,
+  stale = false,
 }: {
   entry: FileEntry
   close: () => void
   focusRequest: number
+  stale?: boolean
 }) {
   const closeButton = useRef<HTMLButtonElement>(null)
   useLayoutEffect(() => {
@@ -21,6 +23,7 @@ export function FileDetailsPanel({
   return (
     <aside
       aria-label="Entry details"
+      data-entry-details
       className="files-detail-panel min-w-0 rounded-shape-large bg-surface-container p-4 text-on-surface"
     >
       <header className="mb-4 flex min-w-0 flex-wrap items-start justify-between gap-2">
@@ -42,6 +45,11 @@ export function FileDetailsPanel({
           Close
         </PillButton>
       </header>
+      {stale && (
+        <p role="status" className="mb-3 text-body-small">
+          Last known details; current metadata is not confirmed.
+        </p>
+      )}
       <FileDetailsMetadata entry={entry} />
     </aside>
   )
