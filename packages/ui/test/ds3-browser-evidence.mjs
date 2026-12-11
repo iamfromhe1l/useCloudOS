@@ -146,6 +146,16 @@ try {
   await high.page.getByRole('radio', { name: 'Split' }).focus()
   await checkAndCapture(high.page, high.errors, 'story-forced-colors')
   await high.page.context().close()
+  const contrast = await open(sizes.desktop, 'dark', seeds.moss, story('overview', 'dark'), false, {
+    forcedColors: 'active',
+  })
+  await contrast.page.getByRole('switch', { name: 'Reduce transparency' }).click()
+  await expect(contrast.page.getByRole('switch', { name: 'Reduce transparency' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  )
+  await checkAndCapture(contrast.page, contrast.errors, 'story-forced-colors-controls')
+  await contrast.page.context().close()
   // Optional: old independent app bundle built from the pinned main archive, hosted
   // by the current Core with synthetic app API responses. Never install into a host.
   const legacy = process.env.DS3_LEGACY_CONTAINER_DIST
@@ -178,14 +188,12 @@ try {
     })
     await page.goto(coreBase + '/apps/containers')
     await expect(page.getByText('example-container', { exact: true })).toBeVisible()
-    const inherited = await page
-      .locator('usecloud-containers-v0-2-0')
-      .evaluate((element) => ({
-        shell: globalThis
-          .getComputedStyle(globalThis.document.documentElement)
-          .getPropertyValue('--uc-primary'),
-        app: globalThis.getComputedStyle(element).getPropertyValue('--uc-primary'),
-      }))
+    const inherited = await page.locator('usecloud-containers-v0-2-0').evaluate((element) => ({
+      shell: globalThis
+        .getComputedStyle(globalThis.document.documentElement)
+        .getPropertyValue('--uc-primary'),
+      app: globalThis.getComputedStyle(element).getPropertyValue('--uc-primary'),
+    }))
     expect(inherited.app).toBe(inherited.shell)
     await page.evaluate(() => globalThis.document.fonts.ready)
     await checkAndCapture(page, errors, 'legacy-containers-on-current-core')

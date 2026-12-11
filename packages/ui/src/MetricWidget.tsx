@@ -32,7 +32,7 @@ export function MetricWidget({ icon, label, value, detail, progress, tone = 'pri
       {detail && <div className="mt-1 text-body-small [overflow-wrap:anywhere]">{detail}</div>}
       {normalized !== undefined && (
         <div
-          className="mt-3 h-1 overflow-hidden rounded-full bg-current/15"
+          className="uc-progress-track mt-3 h-1 overflow-hidden rounded-full bg-current/15"
           role="progressbar"
           aria-label={label}
           aria-valuenow={normalized}
@@ -40,7 +40,7 @@ export function MetricWidget({ icon, label, value, detail, progress, tone = 'pri
           aria-valuemax={100}
         >
           <span
-            className="block h-full rounded-full bg-current"
+            className="uc-progress-fill block h-full rounded-full bg-current"
             style={{ width: normalized + '%' }}
           />
         </div>

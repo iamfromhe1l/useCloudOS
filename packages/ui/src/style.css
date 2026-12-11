@@ -55,6 +55,19 @@
   .status-chip {
     border: 1px solid CanvasText;
   }
+  .uc-switch-thumb {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
+  .uc-progress-track {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+    background: Canvas;
+  }
+  .uc-progress-fill {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
   :where(button, a, input, [role='tab']):focus-visible {
     outline: 2px solid Highlight;
     outline-offset: 3px;

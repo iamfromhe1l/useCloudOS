@@ -4,7 +4,7 @@ import type { ButtonHTMLAttributes, PropsWithChildren, ReactNode, Ref } from 're
 import { cn } from './lib/cn'
 
 const variants = cva(
-  'pill-button inline-flex min-h-11 min-w-0 max-w-full cursor-pointer items-center justify-center gap-2 rounded-shape-medium px-[clamp(0.5rem,3vw,1rem)] py-2 text-center text-label-large font-semibold [overflow-wrap:anywhere] transition-[opacity,transform,background-color,color] duration-motion-short active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 motion-reduce:transform-none motion-reduce:transition-none',
+  'pill-button inline-flex min-h-11 min-w-0 max-w-full cursor-pointer items-center justify-center gap-2 rounded-shape-medium px-[clamp(0.5rem,3vw,1rem)] py-2 text-center text-label-large font-semibold [overflow-wrap:anywhere] transition-[opacity,transform,background-color,color] duration-motion-short active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 motion-reduce:transform-none motion-reduce:transition-none motion-reduce:active:scale-100',
   {
     variants: {
       tone: {

@@ -19,7 +19,7 @@ export function Switch({
       onCheckedChange={onCheckedChange}
       className="uc-switch group flex h-11 w-13 shrink-0 items-center rounded-full border-2 border-outline bg-surface-container-highest data-[state=checked]:border-primary data-[state=checked]:bg-primary"
     >
-      <Primitive.Thumb className="block size-[1.3rem] translate-x-[0.2rem] rounded-full bg-on-surface-variant transition-transform duration-150 group-data-[state=checked]:translate-x-[1.45rem] group-data-[state=checked]:bg-on-primary motion-reduce:transition-none" />
+      <Primitive.Thumb className="uc-switch-thumb block size-[1.3rem] translate-x-[0.2rem] rounded-full bg-on-surface-variant transition-transform duration-150 group-data-[state=checked]:translate-x-[1.45rem] group-data-[state=checked]:bg-on-primary motion-reduce:transition-none" />
     </Primitive.Root>
   )
 }
