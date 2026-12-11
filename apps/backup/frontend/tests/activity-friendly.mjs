@@ -19,6 +19,34 @@ const jobs = states.map((status, index) => ({
   scheduled: index === 2 || index === 5,
   ...(index === 2 ? { error: 'Fixture operation did not complete.' } : {}),
 }))
+
+// The section tabs animate background-color/color for duration-motion-short
+// (150ms) when the active tab changes. An axe snapshot taken mid-transition
+// would measure interpolated colors rather than the settled state a user sees.
+// Rather than disabling motion globally, wait for the pressed tab's transition
+// to finish so the a11y check samples the settled colors. The app renders in an
+// open shadow root, so the pressed tab is queried there.
+async function waitForTabTransition(page) {
+  await page.evaluate(async () => {
+    const host = globalThis.document.querySelector('usecloud-backup-v0-15-0')
+    const nav = host?.shadowRoot?.querySelector('nav[aria-label="Backup sections"]')
+    const pressed = nav?.querySelector('button[aria-pressed="true"]')
+    if (!pressed) return
+    const nextFrame = () => new Promise((resolve) => globalThis.requestAnimationFrame(resolve))
+    const deadline = globalThis.performance.now() + 1500
+    let observed = false
+    while (globalThis.performance.now() < deadline) {
+      const animations = pressed.getAnimations()
+      if (animations.length > 0) observed = true
+      // The transition begins on the frame after the class change, so a single
+      // getAnimations() read can be empty before it starts. Only treat the tab
+      // as settled once a transition has been observed and none are running.
+      if (observed && animations.every((a) => a.playState !== 'running')) break
+      await nextFrame()
+    }
+  })
+}
+
 let passed = 0
 try {
   for (const [viewport, width, height] of [
@@ -99,6 +127,7 @@ try {
         const tab = page.getByRole('button', { name: 'Activity', exact: true })
         await tab.focus()
         await page.keyboard.press('Enter')
+        await waitForTabTransition(page)
         const activity = page.getByRole('region', { name: 'Activity', exact: true })
         await expect(activity.getByText(/No recorded attempts for this plan yet/)).toBeVisible()
         await capture('empty')
