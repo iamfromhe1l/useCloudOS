@@ -2,18 +2,21 @@
   position: fixed;
   container-type: inline-size;
   z-index: 40;
-  top: 0;
-  right: 0;
-  left: 0;
+  top: var(--shell-top);
+  right: max(var(--shell-edge), env(safe-area-inset-right));
+  left: max(var(--shell-edge), env(safe-area-inset-left));
   height: var(--system-bar-height);
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
   padding-inline: max(0.65rem, env(safe-area-inset-left));
   color: var(--uc-on-shell-surface);
-  background: color-mix(in srgb, var(--uc-shell-surface) 94%, transparent);
-  border-bottom: 1px solid var(--uc-outline-variant);
+  background: color-mix(in srgb, var(--uc-shell-surface) 88%, transparent);
+  backdrop-filter: blur(8px);
+  border-radius: var(--shape-large);
+  border: 1px solid var(--uc-outline-variant);
 }
 .section {
   display: flex;
@@ -22,6 +25,7 @@
   gap: 0.5rem;
 }
 .section:last-child {
+  justify-self: end;
   flex: none;
 }
 .item {
@@ -151,9 +155,11 @@
 
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
   .bar {
+    backdrop-filter: none;
     background: var(--uc-shell-surface);
   }
 }
 :global([data-reduce-transparency='true']) .bar {
+  backdrop-filter: none;
   background: var(--uc-shell-surface);
 }

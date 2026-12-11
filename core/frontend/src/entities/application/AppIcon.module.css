@@ -28,7 +28,7 @@
   --plate-size: clamp(4rem, 5.5vw, 5rem);
 }
 .icon[data-size='window'] {
-  --plate-size: 3.25rem;
+  --plate-size: 2.5rem;
 }
 .icon[data-size='dock'] {
   --plate-size: 3.1rem;

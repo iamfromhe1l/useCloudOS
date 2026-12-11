@@ -1,4 +1,4 @@
-import type { PropsWithChildren, ReactNode } from 'react'
+import { type PropsWithChildren, type ReactNode, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { cn, Icon, IconButton, OverflowText, Tooltip } from '@/shared/ui'
@@ -19,8 +19,9 @@ export function WindowTitleBar({
   title,
   subtitle,
   leading,
+  windowControl,
   actions,
-}: Omit<Props, 'children' | 'className'>) {
+}: Omit<Props, 'children' | 'className'> & { windowControl?: ReactNode }) {
   const app = useApplication(appId)
   const navigate = useNavigate()
   const windowTitle = title ?? app?.name ?? appId
@@ -39,6 +40,7 @@ export function WindowTitleBar({
         )}
       </div>
       {actions && <div className={styles.actions}>{actions}</div>}
+      {windowControl}
       <Tooltip label="Close application · Home">
         <IconButton
           label={'Close ' + windowTitle}
@@ -58,14 +60,25 @@ export function AppWindow({
   className,
   children,
 }: Props) {
+  const [maximized, setMaximized] = useState(false)
+  const action = maximized ? 'Restore window' : 'Maximize window'
   return (
-    <section className={cn(styles.window, className)} data-app-window>
+    <section className={cn(styles.window, className)} data-app-window data-maximized={maximized}>
       <WindowTitleBar
         appId={appId}
         title={title}
         subtitle={subtitle}
         leading={leading}
         actions={actions}
+        windowControl={
+          <Tooltip label={action}>
+            <IconButton
+              label={action}
+              onClick={() => setMaximized(!maximized)}
+              icon={<span aria-hidden="true" className={styles.sizeControl} />}
+            />
+          </Tooltip>
+        }
       />
       <div className={styles.content}>{children}</div>
     </section>

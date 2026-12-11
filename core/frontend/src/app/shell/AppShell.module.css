@@ -45,3 +45,7 @@
 .skip:focus {
   transform: none;
 }
+
+.shell:has([data-app-window][data-maximized='true']) [data-dock] {
+  display: none;
+}

@@ -180,5 +180,6 @@ export async function assertShellGeometry(page: Page) {
   if (windowBox && dockBox)
     expect(windowBox.y + windowBox.height).toBeLessThanOrEqual(dockBox.y - 1)
   const systemBar = await page.getByRole('banner', { name: 'System bar' }).boundingBox()
-  expect(systemBar?.y).toBe(0)
+  expect(systemBar!.y).toBeGreaterThan(0)
+  if (windowBox) expect(windowBox.y).toBeGreaterThan(systemBar!.y + systemBar!.height)
 }

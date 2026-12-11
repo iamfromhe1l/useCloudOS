@@ -32,6 +32,7 @@ export function SystemBar({ controlCenter }: { controlCenter: ReactNode }) {
           <span className={styles.identity}>useCloudOS</span>
         </SystemBarItem>
       </SystemBarSection>
+      <SystemClock />
       <SystemBarSection>
         <ResourceModule requested={resourcesRequested} request={() => setResourcesRequested(true)}>
           <Icon name="memory" className="size-4" />
@@ -44,7 +45,6 @@ export function SystemBar({ controlCenter }: { controlCenter: ReactNode }) {
             </span>
           </Tooltip>
         </div>
-        <SystemClock />
         {controlCenter}
       </SystemBarSection>
     </header>
