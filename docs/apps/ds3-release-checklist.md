@@ -97,3 +97,39 @@ no changes to permissions, endpoints, CI workflows or version/catalog paths in
 this checklist. Full accepted integrated-head CI, actual install and update,
 physical-device/NAS testing and final owner/C visual sign-off remain release
 blockers until real evidence exists.
+
+## Preparatory compatibility evidence — 2026-12-11
+
+Accepted host `5cfc7af38c2252761e18a1bea8e3a8421ad329bb`. The baseline
+manifest, package versions and version-qualified elements above agree with
+the source. Official manifest entries are `frontend/index.js` plus
+`frontend/style.css`, hostVersion 1 and minVersion 0.1.0. The source
+packaging paths are `artifacts/files-0.4.0.usecloud`,
+`artifacts/backup-0.15.0.usecloud`, and
+`artifacts/containers-0.2.0.usecloud`. Catalog selection is highest strict
+SemVer per app ID (not a checked-in inventory of released artifacts).
+
+| Source → proposed candidate                         | Preparatory old-frontend/new-host evidence                                          |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Files 0.4.0 → #100 0.5.0 candidate (not yet accepted) | PASS: baseline build, fixture route and close/reopen                                |
+| Backup 0.15.0 → TBD                                 | PASS: baseline build, fixture route and close/reopen                                |
+| Containers 0.2.0 → TBD                               | Prior synthetic old-host compatibility smoke reported PASS; not rerun in this gate |
+
+Files and Backup frontends were independently built against baseline
+`6fc74ab4b6bb32cf8924cc2b9404c7a6e3a663fd` dependencies; 180 tracked
+source files were byte-checked against that SHA. Their unmodified compiled
+bundles were served from their version-qualified paths to the accepted host
+in Chromium 156.0.8078.79, desktop 1440 × 900, using the existing Files and
+Core fixture helpers and a synthetic Backup plan. Both (2/2) opened the
+expected registered element with a Shadow root, showed synthetic content,
+inherited `--uc-primary` equal to the host root, and unmounted/remounted on
+close/reopen. The first scratch-host launch lacked copied nested workspace
+dependencies; after using the already installed matching dependencies, both
+cases passed. No new dependencies or host operations.
+
+**NOT RUN:** historic signed package-byte/digest verification, actual catalog
+contents, clean install, existing-install update, data/grant preservation
+through an update, physical device and final integrated release CI.
+There are no published historical package bytes or authorized disposable
+systemd installation/upgrade operations in this gate. A source-rebuilt old
+frontend fixture is not proof of an actual installed historical artifact.
