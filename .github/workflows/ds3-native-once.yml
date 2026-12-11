@@ -52,26 +52,54 @@ jobs:
           umask 077
           cp harness/tests/ds3-native-once/guest-inspect.sh "$RUNNER_TEMP/ds3-payload/"
           work=$(mktemp -d)
-          trap 'rm -rf -- "$work"' EXIT
+          phase=HOST_TOOLS
+          trap 'rc=$?; printf "DS3_HOST_%s_EXIT_%s\n" "$phase" "$rc"; rm -rf -- "$work"' EXIT
           cd "$work"
+          printf 'DS3_HOST_TOOLS_START\n'
           sudo apt-get -o Acquire::Retries=2 update
           sudo apt-get -o Acquire::Retries=2 install -y --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils genisoimage
+          phase=HOST_IMAGE
+          printf 'DS3_HOST_TOOLS_OK\n'
           image=debian-13-genericcloud-amd64-20261001-2618.qcow2
           curl --proto '=https' --proto-redir '=https' -fLsS --connect-timeout 12 --max-time 95 -o "$image" "https://cloud.debian.org/images/cloud/trixie/20261001-2618/$image"
           printf '%s  %s\n' f46f0671a6e5bdec5291ab8972bae2f10e5408c2f64a74078f11efc2f06a436a9d0313ed50e0472542eeabf780e9f7c792ac0a314c6c20507fcd9fd81b468c3d "$image" | sha512sum -c
+          phase=HOST_ISO
+          printf 'DS3_HOST_IMAGE_OK\n'
           genisoimage -quiet -R -V USECLOUD_FIXTURE -o payload.iso "$RUNNER_TEMP/ds3-payload"
+          phase=HOST_SEED
+          printf 'DS3_HOST_ISO_OK\n'
           cat > user-data <<'CLOUD'
           #cloud-config
           ssh_pwauth: false
           disable_root: true
           runcmd:
-            - [mkdir, "-p", /mnt/usecloud-fixture]
-            - [mount, "-t", iso9660, "-o", "ro,nosuid,nodev,noexec", "LABEL=USECLOUD_FIXTURE", /mnt/usecloud-fixture]
-            - [bash, /mnt/usecloud-fixture/guest-inspect.sh]
+            - |
+              set -eu
+              phase=BOOT
+              trap 'rc=$?; printf "DS3_DIAG_BOOTSTRAP_%s_EXIT_%s\n" "$phase" "$rc" > /dev/ttyS0; if [ "$rc" -ne 0 ]; then systemctl --no-block poweroff; fi' EXIT
+              printf 'DS3_DIAG_BOOTSTRAP_START\n' > /dev/ttyS0
+              phase=MOUNT
+              mkdir -p /mnt/usecloud-fixture
+              mount -t iso9660 -o ro,nosuid,nodev,noexec LABEL=USECLOUD_FIXTURE /mnt/usecloud-fixture
+              printf 'DS3_DIAG_BOOTSTRAP_MOUNT_OK\n' > /dev/ttyS0
+              phase=SCRIPT
+              test -r /mnt/usecloud-fixture/guest-inspect.sh
+              printf 'DS3_DIAG_BOOTSTRAP_SCRIPT_OK\n' > /dev/ttyS0
+              bash /mnt/usecloud-fixture/guest-inspect.sh
           CLOUD
           printf 'instance-id: ds3-archive-inspect-e034af7\nlocal-hostname: ds3-inspect\n' > meta-data
           cloud-localds seed.img user-data meta-data
-          timeout 8m qemu-system-x86_64 -machine q35 -accel tcg,thread=multi -cpu max -smp 2 -m 3072 -display none -monitor none -serial file:serial.log -no-reboot -drive "file=$image,format=qcow2,if=virtio" -drive file=seed.img,format=raw,if=virtio,readonly=on -drive file=payload.iso,media=cdrom,format=raw,readonly=on -nic none
+          phase=HOST_QEMU
+          printf 'DS3_HOST_SEED_OK\n'
+          result=0
+          timeout 8m qemu-system-x86_64 -machine q35 -accel tcg,thread=multi -cpu max -smp 2 -m 3072 -display none -monitor none -serial file:serial.log -no-reboot -drive "file=$image,format=qcow2,if=virtio" -drive file=seed.img,format=raw,if=virtio,readonly=on -drive file=payload.iso,media=cdrom,format=raw,readonly=on -nic none || result=$?
+          printf 'DS3_HOST_QEMU_RC_%s\n' "$result"
+          # Emit only fixed diagnostic codes; never relay arbitrary guest output.
+          if [[ -f serial.log ]]; then
+            tr -d '\r' < serial.log | grep -aE '^DS3_DIAG_(BOOTSTRAP_(START|MOUNT_OK|SCRIPT_OK|(BOOT|MOUNT|SCRIPT)_EXIT_[0-9]{1,3})|GUEST_(START|ENV_OK|STAGE_OK|DIGESTS_OK|CORE_OK|SIGNATURES_OK|RESTIC_OK|(ENV|STAGE|DIGESTS|CORE|SIGNATURES|RESTIC|DONE)_EXIT_[0-9]{1,3}))$' | tail -n 24 || true
+          fi
+          phase=HOST_MARKER
+          test "$result" -eq 0
           grep -aq '^DS3_GUEST_INSPECT_PASS' serial.log
           echo 'Native clean install/update NOT RUN; guest verified archives only.'
       - name: Record bounded archive-only result
