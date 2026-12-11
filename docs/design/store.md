@@ -161,3 +161,26 @@ pending or paused reads are unknown. Each offered package uses the normal
 Store detail with a return to the plan. Search and filter remain intact.
 The plan lasts while Store is mounted. See the [design contract](profile-preview.md)
 and [browser evidence](evidence/store-setup-plan/README.md).
+
+
+## Review an application inventory (UC-114)
+
+Store options → Review application inventory accepts the existing Settings
+export as local JSON, not a package: only the applications list and each
+entry's id, optional name and optional version. It shares the exporter's
+portable field rules. Unsupported fields, count above 256, files above
+256 KiB or malformed JSON are rejected without rendering raw input. An
+empty or partial export never proves absence on the old server.
+
+Compare against the confirmed installed-app registry, independently from
+the confirmed catalog. A missing, failed, fetching or paused registry
+cannot prove absence. An installed package is not necessarily configured
+or running, and a different version does not imply upgrade/downgrade.
+Only currently offered packages can enter the existing Store detail.
+Its Back returns to the same overview and focus (heading if the action
+disappears). An unavailable catalog keeps any last-known review control
+disabled; recovery never starts installation. The review stays only in
+the mounted Store and can be cleared; no uploaded JSON is sent or stored.
+
+See [user guide](../users/moving-server.md) and
+[synthetic browser evidence](evidence/household-migration-review/README.md).
