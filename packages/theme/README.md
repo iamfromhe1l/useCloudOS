@@ -13,7 +13,7 @@ Tailwind theme mapping), /typography (type scale). Variables use --uc-primary,
 Material/extended semantic roles. Workspace, shell, window, selection and focus
 aliases derive from paired roles. A forest-harmonized HCT neutral palette and
 seed-derived accent replace the prior calculation; persisted settings retain their
-keys, computed palette cache advances to v4. Applications must not know role HEX values.
+keys; the accepted palette checkpoint uses computed palette cache v5. Applications must not know role HEX values.
 
 Core alone owns ThemeProvider, wallpaper extraction and mode preferences. Apps
 inherit the resulting variables across Shadow boundaries and get resolved mode
@@ -22,3 +22,7 @@ bounded cache are tested. Local UI fonts remain Core's loading responsibility;
 standalone consumers may provide those fonts or use documented system fallbacks.
 
 Build with npm run build -w @usecloud/theme; inspect npm pack before publication.
+
+The geometry contract adds semantic window, panel, control, row, overlay and shell
+radii to the existing shape scale, with adjacent inner radii computed from the
+outer radius minus the actual inset. See docs/design/ds3-geometry-contract.md.

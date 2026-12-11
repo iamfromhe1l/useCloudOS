@@ -14,7 +14,7 @@ export function QuickSettingTile({ icon, label, detail, active, disabled, onClic
       type="button"
       aria-pressed={active}
       className={cn(
-        'uc-selectable flex min-h-18 min-w-0 items-center gap-3 rounded-shape-large p-3.5 text-left enabled:cursor-pointer enabled:hover:outline enabled:hover:outline-focus-ring',
+        'uc-selectable flex min-h-18 min-w-0 items-center gap-3 rounded-shape-panel p-3.5 text-left enabled:cursor-pointer enabled:hover:outline enabled:hover:outline-focus-ring',
         active ? 'bg-selection text-on-selection' : 'bg-surface-container-high text-on-surface',
       )}
       disabled={disabled}

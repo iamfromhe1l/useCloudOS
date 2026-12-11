@@ -5,7 +5,7 @@ export function TonalSurface({ className, ...props }: HTMLAttributes<HTMLDivElem
   return (
     <div
       className={cn(
-        'min-w-0 rounded-shape-large bg-surface-container p-4 text-on-surface',
+        'min-w-0 rounded-shape-panel bg-surface-container p-4 text-on-surface',
         className,
       )}
       {...props}

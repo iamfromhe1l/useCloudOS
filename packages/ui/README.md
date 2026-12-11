@@ -85,3 +85,15 @@ The package is not published; licensing/publication must be approved by the owne
 noninteractive previews. Use the label for the accessible choice; the selected
 card has a visible edge/check, while the same Radix keyboard interaction and
 string-only compact layout are preserved.
+
+## AppLayout — opt-in app content geometry
+
+`AppLayout` is a bounded, container-responsive grid, exported from the main
+entry. It accepts optional `header`, `startSidebar`, `bodyHeader`,
+`bodyFooter`, `endSidebar`, and `footer` nodes; children are the body.
+Use `bodyLabel`, `startSidebarLabel`, and `endSidebarLabel` to name
+focusable scroll regions. Omitted slots produce no empty region. Start/end
+follow writing direction; compact and enlarged text stack in DOM order.
+The outer host supplies bounded height; do not put an app-owned AppWindow
+or another shell inside the layout. New semantic radii retain fallbacks to
+the existing shape scale when mounted in an older compatible host.

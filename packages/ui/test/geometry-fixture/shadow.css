@@ -1,0 +1,53 @@
+:host {
+  display: block;
+  min-width: 0;
+  min-height: 0;
+}
+.usecloud-app-root {
+  height: 100%;
+  min-height: 0;
+}
+.fixture-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  background: var(--uc-surface-container);
+  padding: var(--space-2);
+  border-radius: var(--shape-panel, var(--shape-large));
+}
+.fixture-panel {
+  display: grid;
+  gap: var(--space-2);
+  background: var(--uc-surface-container);
+  padding: var(--space-2);
+  border-radius: var(--shape-panel, var(--shape-large));
+}
+.fixture-panel button {
+  justify-content: start;
+}
+.fixture-content {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--shape-panel-gap, 0.5rem);
+}
+.fixture-inset {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--shape-panel-inner, var(--shape-medium));
+  background: var(--uc-surface-container-highest);
+}
+h1,
+h2 {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+p {
+  margin: 0;
+  font-size: 0.9375rem;
+}

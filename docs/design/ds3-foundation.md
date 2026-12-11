@@ -67,7 +67,7 @@ component or local selection implementation is necessary.
 
 | Existing owner / entrypoint                                   | Decision                                                                  | Consumer note                                                                            |
 | ------------------------------------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `theme/src/theme.ts`, `cache.ts`                              | Replace role generation in place; v4 cache                                | Existing mode/seed keys, semantic names and host v1 unchanged                            |
+| `theme/src/theme.ts`, `cache.ts`                              | Replace role generation in place; v5 cache                                | Existing mode/seed keys, semantic names and host v1 unchanged                            |
 | `theme/styles/theme.css`                                      | Replace default fallbacks with exact generated values                     | Add only role aliases; no second theme bundle                                            |
 | `theme/styles/tokens.css`, `typography.css`                   | One scale; revise geometry, retain readable type sizes                    | Core retains geometry/safe-area; app layout remains local                                |
 | `@usecloud/theme/css`, `/tailwind`, `/typography`             | Retain exports                                                            | Existing imports resolve; newer roles fall back to established pairs in Tailwind aliases |
@@ -90,7 +90,9 @@ and tests, and adapt visual selectors only after comparison. Official installed
 apps require ordinary versioned updates, keeping immutable historical packages
 compatible, not an attempt to overwrite their styles through Shadow DOM.
 
-## Dark forest refinement (owner feedback 15:20 MSK)
+## Historical dark forest refinement (owner feedback 15:20 MSK)
+
+Superseded by the accepted palette checkpoint `682787bd418a010d95d2d39da79bfff7ce3dfdfd`; its cache is v5. The following values document the earlier experiment, not current defaults.
 
 The first shared neutral calculation was too close to olive-black. Dark
 Moss now uses the green forest anchor `#24674a`, half of the normal Material
@@ -103,7 +105,7 @@ contract uses primary/secondary/tertiary-container with their paired on-colors;
 D owns AppIcon sizing and shell composition. No extra icon library, local
 palette or theme switch. Light values are preserved byte-for-byte; custom
 seed still drives accent hue and harmonizes the surrounding dark forest.
-Cache namespace v4 invalidates previous v2/v3 computed palettes, not settings.
+Historical cache namespace v4 invalidated previous v2/v3 computed palettes, not settings.
 The contrast test matrix and default forest hue/tonal-step assertions guard
 against a return to near-black/brown blocks.
 For a stronger launcher visual, the shell may use the existing solid paired

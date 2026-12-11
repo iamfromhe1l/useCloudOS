@@ -18,7 +18,7 @@ export function TextField({
       <input
         id={id ?? generated}
         className={cn(
-          'min-h-11 w-full rounded-shape-medium border border-outline bg-surface-container-lowest px-3.5 text-body-medium text-on-surface placeholder:text-on-surface-variant disabled:opacity-50',
+          'min-h-11 w-full rounded-shape-control border border-outline bg-surface-container-lowest px-3.5 text-body-medium text-on-surface placeholder:text-on-surface-variant disabled:opacity-50',
           className,
         )}
         {...props}

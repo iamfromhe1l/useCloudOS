@@ -21,7 +21,7 @@ export function MetricWidget({ icon, label, value, detail, progress, tone = 'pri
       ? Math.min(100, Math.max(0, progress))
       : undefined
   return (
-    <div className={cn('min-w-0 rounded-shape-large p-4', tones[tone])}>
+    <div className={cn('min-w-0 rounded-shape-panel p-4', tones[tone])}>
       <div className="flex items-center gap-1.5 text-label-medium font-semibold">
         {icon && <Icon name={icon} className="size-4" />}
         {label}
