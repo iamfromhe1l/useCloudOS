@@ -2,7 +2,7 @@
 
 Second independently installable useCloudOS application. Core owns the outer
 AppWindow; Files owns listing, paths and file operations. React/Tailwind frontend
-registers usecloud-files-v0-4-0, uses only public UI/theme/SDK/manifest packages,
+registers usecloud-files-v0-5-0, uses only public UI/theme/SDK/manifest packages,
 and follows inherited shell theme inside Shadow DOM. No Core source imports.
 
 Native Go files-service uses the same private Unix HTTP/systemd contract as
@@ -24,11 +24,39 @@ not a second socket convention). No TCP port and no Files-specific Core routes.
 Browser prefixes all paths with /api/apps/files through Core. Shared read/write
 and notifications/background capabilities are declared in manifest. The service
 checks Core identity and granted headers as defence in depth; private socket
-ownership is the trusted transport boundary. Standard users are read-only.
+ownership is the trusted transport boundary. Standard users are read-only in Shared storage; family operations below are a separate conditional contract.
 
 Default shared user files live under /data/shared, never mixed with app-private
 metadata or /data/platform secrets. Uninstall, including app-data purge, does not
 delete shared files. Files has no database. See [filesystem security](../../docs/security/filesystem.md).
+
+
+## Family Files 0.5.0 (UC-113, runtime blocked)
+
+Family is an optional, separate integration; standard Shared storage
+behavior and contents are unchanged. Core's Family settings explicitly
+enroll/exclude existing accounts, not individual folder grants. The Files
+package requires a Core build supporting the family contract and explicit
+normal consent to the new `files.family` request. Older 0.4.0 artifacts
+are historical; do not republish the same version with new code. The
+existing platform minimum version is the host-contract floor, not proof
+that an earlier Core implements family support.
+
+My files lists personal folders; Shared with me lists explicitly granted
+folders. View permits attachment download; Edit adds new files and folders
+without overwrite, deletion or onward sharing. Only the folder owner may
+change/revoke individual grants. Pending/unavailable is not empty. Files
+area navigation waits for the active family change to settle and refresh
+before allowing the next area; no unsupported cancellation is promised.
+Enrollment does not share documents, exclusion does not erase them, and
+re-enrolling the same existing account restores intended own documents
+but not previous shared grants. No new account inherits old documents.
+
+The dedicated family root must be independently qualified outside app-data
+purge and Shared storage. No Backup coverage of this root is confirmed.
+Normal signed Store upgrade from 0.4.0 to 0.5.0, explicit consent/decline,
+PG migration, private-root and Debian/systemd retention remain runtime
+gates; no actual deployment is implied. [Foundation](FAMILY-FOUNDATION.md).
 
 ```bash
 make app-files-build

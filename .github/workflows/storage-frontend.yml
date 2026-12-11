@@ -139,3 +139,9 @@ jobs:
           npm run visual:test -w @usecloud/core-frontend --
           --config playwright.household-walkthrough.config.ts
           --project=compact --project=desktop --workers=2
+
+      - name: Family space integrated browser journey (synthetic HTTP fixtures)
+        run: >-
+          npm run visual:test -w @usecloud/core-frontend --
+          --config playwright.family-space-integrated.config.ts
+          --project=compact --project=desktop --workers=2

@@ -116,7 +116,7 @@ export function registerMigrationTests(evidence: Evidence) {
       const contents = await readFile(await file.path(), 'utf8')
       expect(JSON.parse(contents)).toEqual({
         applications: [
-          { id: 'files', name: 'Files', version: '0.4.0' },
+          { id: 'files', name: 'Files', version: '0.5.0' },
           { id: 'backup', name: 'Backup', version: '0.15.0' },
         ],
       })

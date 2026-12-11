@@ -89,6 +89,89 @@ func TestPostgresRegistryAndSessions(t *testing.T) {
 	if err = authentication.Bootstrap(ctx, "test-only-long-password"); err != nil {
 		t.Fatal(err)
 	}
+	// Explicit household lifecycle inside this test's disposable schema only.
+	household := auth.PostgresHousehold{Pool: database.Pool}
+	if _, err := database.Pool.Exec(ctx, `INSERT INTO users(id,username,password_hash,role) VALUES('family-fixture','family-fixture','unused-fixture-hash','user')`); err != nil {
+		t.Fatal(err)
+	}
+	memberIdentity := func() auth.FamilyMember {
+		t.Helper()
+		members, err := household.EligibleMembers(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, member := range members {
+			if member.ID == "family-fixture" {
+				return member
+			}
+		}
+		return auth.FamilyMember{}
+	}
+	memberGeneration := func() string { return memberIdentity().Generation }
+	if memberGeneration() != "" {
+		t.Fatal("existing account automatically enrolled")
+	}
+	if err := household.Enroll(ctx, "family-fixture"); err != nil {
+		t.Fatal(err)
+	}
+	firstGeneration := memberGeneration()
+	firstSubject := memberIdentity().Subject
+	if firstSubject == "" {
+		t.Fatal("missing account subject")
+	}
+	if firstGeneration == "" {
+		t.Fatal("missing enrollment generation")
+	}
+	if err := household.Enroll(ctx, "family-fixture"); err != nil || memberGeneration() != firstGeneration {
+		t.Fatal("repeat enrollment not idempotent")
+	}
+	if err := household.Exclude(ctx, "family-fixture"); err != nil || memberGeneration() != "" {
+		t.Fatal("exclusion did not retire membership")
+	}
+	if err := household.Enroll(ctx, "family-fixture"); err != nil {
+		t.Fatal(err)
+	}
+	secondGeneration := memberGeneration()
+	if memberIdentity().Subject != firstSubject {
+		t.Fatal("re-enrollment changed account subject")
+	}
+	if secondGeneration == firstGeneration || secondGeneration == "" {
+		t.Fatal("re-enrollment reused generation")
+	}
+	if _, err := database.Pool.Exec(ctx, `UPDATE users SET disabled_at=now() WHERE id='family-fixture'`); err != nil {
+		t.Fatal(err)
+	}
+	if memberGeneration() != "" {
+		t.Fatal("disabled account retained membership")
+	}
+	if _, err := database.Pool.Exec(ctx, `UPDATE users SET disabled_at=NULL WHERE id='family-fixture'`); err != nil {
+		t.Fatal(err)
+	}
+	if memberGeneration() != "" {
+		t.Fatal("re-enabled account was implicitly enrolled")
+	}
+	if err := household.Enroll(ctx, "family-fixture"); err != nil {
+		t.Fatal(err)
+	}
+	if memberGeneration() == secondGeneration {
+		t.Fatal("previous generation reactivated")
+	}
+	if _, err := database.Pool.Exec(ctx, `DELETE FROM users WHERE id='family-fixture'`); err != nil {
+		t.Fatal(err)
+	}
+	if memberGeneration() != "" {
+		t.Fatal("deleted account retained membership")
+	}
+	if _, err := database.Pool.Exec(ctx, `INSERT INTO users(id,username,password_hash,role) VALUES('family-fixture','family-fixture','unused-fixture-hash','user')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := household.Enroll(ctx, "family-fixture"); err != nil {
+		t.Fatal(err)
+	}
+	if memberIdentity().Subject == "" || memberIdentity().Subject == firstSubject {
+		t.Fatal("new account reused old subject")
+	}
+
 	login := httptest.NewRecorder()
 	authentication.Login(login, httptest.NewRequest("POST", "http://localhost/api/v1/login", strings.NewReader(`{"username":"owner","password":"test-only-long-password"}`)))
 	if login.Code != 200 {

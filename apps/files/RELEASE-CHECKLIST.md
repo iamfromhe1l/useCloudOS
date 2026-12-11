@@ -49,3 +49,16 @@ USECLOUD_FILES_BASE_PACKAGE=/path/to/files-0.3.0.usecloud \
 USECLOUD_FILES_PACKAGE=/path/to/files-0.4.0.usecloud \
 npm run visual:test -w @usecloud/core-frontend -- --project=desktop files-upgrade.spec.ts
 ```
+
+
+## Family Files 0.5.0 candidate — BLOCKED
+
+The historical 0.4 shared-storage acceptance above remains unchanged.
+The separate 0.5 package and web-component registration must be reviewed
+through the ordinary signed 0.4.0 → 0.5.0 Store update and explicit consent
+for the family capability. Verify actual decline retains existing version,
+data and grants, and accepted update preserves Shared storage. This is a
+required future disposable-runtime check, not a completed upgrade.
+See [family foundation](FAMILY-FOUNDATION.md) for the Core family contract,
+PG 004/005 upgrade, dedicated private-root and Debian/systemd lifecycle
+prerequisites. Physical devices and Backup remain unqualified.

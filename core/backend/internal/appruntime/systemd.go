@@ -13,10 +13,11 @@ import (
 	"strings"
 	"time"
 
+	"usecloudos/backend/internal/manifest"
 	"usecloudos/backend/internal/registry"
 )
 
-type Systemd struct{ UnitRoot, SocketRoot, SharedRoot string }
+type Systemd struct{ UnitRoot, SocketRoot, SharedRoot, FamilyRoot string }
 
 func (s Systemd) Socket(a registry.Application) string {
 	return filepath.Join(s.SocketRoot, a.Manifest.Metadata.ID, a.Manifest.Backend.Socket)
@@ -98,6 +99,15 @@ func (s Systemd) Start(ctx context.Context, a registry.Application) error {
 			storage += "ReadOnlyPaths=" + s.SharedRoot + "\n"
 		}
 	}
+	familyStorage := ""
+	if a.Manifest.Metadata.ID == "files" && a.Has(manifest.FamilyPermission) && s.FamilyRoot != "" {
+		// The Core startup validates the dedicated root. Do not provision,
+		// chown, chmod or purge it as part of application lifecycle.
+		if !filepath.IsAbs(s.FamilyRoot) || filepath.Clean(s.FamilyRoot) != s.FamilyRoot || strings.ContainsAny(s.FamilyRoot, " \t\r\n%\\") {
+			return fmt.Errorf("invalid family root")
+		}
+		familyStorage = "Environment=USECLOUD_FAMILY_ROOT=" + s.FamilyRoot + "\nReadWritePaths=" + s.FamilyRoot + "\n"
+	}
 	families := "AF_UNIX"
 	if a.Has("network.lan") || a.Has("network.internet") {
 		families += " AF_INET AF_INET6"
@@ -105,10 +115,10 @@ func (s Systemd) Start(ctx context.Context, a registry.Application) error {
 	// RestrictSUIDSGID blocks openat2 outright: seccomp cannot inspect its
 	// indirect mode argument. Root-safe shared storage requires this syscall.
 	suid := "true"
-	if storage != "" {
+	if storage != "" || familyStorage != "" {
 		suid = "false"
 	}
-	config = strings.Replace(config, "[Install]", storage+"CapabilityBoundingSet=\nRestrictSUIDSGID="+suid+"\nRestrictAddressFamilies="+families+"\n[Install]", 1)
+	config = strings.Replace(config, "[Install]", storage+familyStorage+"CapabilityBoundingSet=\nRestrictSUIDSGID="+suid+"\nRestrictAddressFamilies="+families+"\n[Install]", 1)
 	if err := os.MkdirAll(s.UnitRoot, 0755); err != nil {
 		return err
 	}

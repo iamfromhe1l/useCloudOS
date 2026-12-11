@@ -3,7 +3,7 @@ kind: App
 metadata:
   id: files
   name: Files
-  version: 0.4.0
+  version: 0.5.0
   description: Browse and manage your shared storage
   author: useCloudOS
 platform: { minVersion: 0.1.0, hostVersion: 1 }
@@ -11,7 +11,7 @@ runtime: { type: native }
 frontend:
   type: web-component
   entry: frontend/index.js
-  element: usecloud-files-v0-4-0
+  element: usecloud-files-v0-5-0
   styles: [frontend/style.css]
 backend:
   type: native
@@ -26,5 +26,15 @@ backend:
     - { method: POST, path: /move, permission: storage.shared.write }
     - { method: POST, path: /copy, permission: storage.shared.write }
     - { method: DELETE, path: /entries, permission: storage.shared.write }
+    - { method: GET, path: /family/folders, permission: files.family }
+    - { method: POST, path: /family/folders, permission: files.family }
+    - { method: GET, path: /family/members, permission: files.family }
+    - { method: GET, path: /family/grants, permission: files.family }
+    - { method: PUT, path: /family/grants, permission: files.family }
+    - { method: DELETE, path: /family/grants, permission: files.family }
+    - { method: GET, path: /family/entries, permission: files.family }
+    - { method: POST, path: /family/directories, permission: files.family }
+    - { method: GET, path: /family/content, permission: files.family }
+    - { method: PUT, path: /family/content, permission: files.family }
 navigation: { desktop: true, dock: true, icon: folder, colorRole: tertiary }
-permissions: [storage.shared.read, storage.shared.write, notifications.send, background.run]
+permissions: [storage.shared.read, storage.shared.write, notifications.send, background.run, files.family]
