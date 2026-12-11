@@ -215,3 +215,31 @@
     --layout-columns: minmax(0, 20fr) minmax(0, 80fr);
   }
 }
+
+/* Destination rails are part of the window; inventory and inspector remain
+   independently bounded surfaces. The scroll/focus geometry is unchanged. */
+.grid[data-profile='document-browser'] > .start,
+.grid[data-profile='section-navigation'] > .start,
+.grid[data-profile='inventory-detail'] > .navigation {
+  background: transparent;
+  box-shadow: none;
+}
+@container uc-app-layout (min-width: 52.5rem) {
+  .grid[data-profile='document-browser'][data-sidebars='start'] > .start,
+  .grid[data-profile='section-navigation'][data-sidebars='start'] > .start {
+    border-inline-end: 1px solid var(--uc-glass-edge, var(--uc-outline-variant));
+    border-radius: 0;
+  }
+}
+@container uc-app-layout (min-width: 64rem) {
+  .grid[data-profile='document-browser'][data-sidebars='both'] > .start {
+    border-inline-end: 1px solid var(--uc-glass-edge, var(--uc-outline-variant));
+    border-radius: 0;
+  }
+}
+@container uc-app-layout (min-width: 55rem) {
+  .grid[data-profile='inventory-detail'] > .navigation {
+    border-inline-end: 1px solid var(--uc-glass-edge, var(--uc-outline-variant));
+    border-radius: 0;
+  }
+}

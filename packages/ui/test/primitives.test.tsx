@@ -152,4 +152,10 @@ describe('public UI behavior', () => {
     await userEvent.click(screen.getByRole('radio', { name: 'Light' }))
     expect(screen.getByRole('radio', { name: 'Light' })).toHaveAttribute('aria-checked', 'true')
   })
+  it('uses the compact metric variant and retains the normalized progress semantics', () => {
+    render(<MetricWidget variant="compact" label="CPU" value="103%" progress={103} />)
+    const progress = screen.getByRole('progressbar', { name: 'CPU' })
+    expect(progress).toHaveAttribute('aria-valuenow', '100')
+    expect(progress.closest('.uc-metric-compact')).toBeInTheDocument()
+  })
 })

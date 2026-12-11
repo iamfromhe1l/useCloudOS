@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test } from '@playwright/test'
+import { expect, type Locator, test } from '@playwright/test'
 
 import { filesFixture } from './files-fixture'
 import { assertHostedAppHeight, assertShellGeometry } from './helpers'
@@ -21,6 +21,20 @@ const entries = [
   size,
   modifiedAt: '2026-12-09T09:12:00Z',
 }))
+
+async function expectUnoccluded(target: Locator) {
+  await expect(target).toBeInViewport({ ratio: 1 })
+  expect(
+    await target.evaluate((el) => {
+      const box = el.getBoundingClientRect()
+      const x = (box.left + box.right) / 2
+      const y = (box.top + box.bottom) / 2
+      const root = el.getRootNode() as ShadowRoot
+      const hit = root.elementFromPoint(x, y)
+      return document.elementFromPoint(x, y) === root.host && !!hit && el.contains(hit)
+    }),
+  ).toBe(true)
+}
 
 for (const theme of ['light', 'dark'] as const) {
   test('DS3 Files actual window ' + theme, async ({ page }, info) => {
@@ -121,6 +135,13 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(detail.getByText('Documents/' + filename, { exact: true })).toBeVisible()
     if (info.project.name === 'desktop') {
       await expect(page.getByRole('dialog', { name: 'Entry details' })).toHaveCount(0)
+      const rail = page.getByRole('region', { name: 'Storage navigation' })
+      await expect(rail).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+      const meter = rail.getByRole('meter', { name: 'Available shared storage' })
+      await expect(meter).toBeInViewport()
+      const railBox = await rail.boundingBox()
+      const meterBox = await meter.boundingBox()
+      expect(meterBox!.y).toBeGreaterThan(railBox!.y + railBox!.height * 0.65)
       const listBox = await list.boundingBox()
       const panelBox = await detail.boundingBox()
       const metadata = page.getByRole('region', { name: 'File metadata' })
@@ -170,10 +191,31 @@ for (const theme of ['light', 'dark'] as const) {
         }),
       )
     }
+    if (info.project.name === 'compact') {
+      await expectUnoccluded(detail.getByRole('heading', { name: 'Entry details' }))
+      await expectUnoccluded(close)
+    }
     await capture('entry-details', info.project.name === 'compact')
     await page.keyboard.press('Escape')
     await expect(action).toBeFocused()
     await assertShellGeometry(page)
+    if (info.project.name === 'compact') {
+      await page.addStyleTag({ content: 'html {font-size:200% !important}' })
+      await action.scrollIntoViewIfNeeded()
+      await expect(action).toBeInViewport({ ratio: 1 })
+      await action.focus()
+      await page.keyboard.press('Enter')
+      const menuDetails = page.getByRole('menuitem', { name: 'Details', exact: true })
+      await menuDetails.scrollIntoViewIfNeeded()
+      await expect(menuDetails).toBeInViewport({ ratio: 0.99 })
+      await menuDetails.focus()
+      await page.keyboard.press('Enter')
+      await expectUnoccluded(detail.getByRole('heading', { name: 'Entry details' }))
+      await expectUnoccluded(close)
+      await capture('entry-details-200', true)
+      await close.click()
+      await expect(detail).toHaveCount(0)
+    }
     expect(unexpected).toEqual([])
   })
 }

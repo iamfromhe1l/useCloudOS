@@ -20,24 +20,36 @@ export function useContainerNavigator(selected: string, enabled: boolean) {
   const { conditions, visible, hasConditions, setQuery, setFilter, setSort, reset } =
     useContainerDiscovery(inventory.data?.containers ?? [])
   const navigation = (
-    <div className={styles.navigator}>
-      <h2>Containers</h2>
-      <Link
-        to={{ pathname: '/containers', search: discoveryToSearchParams(conditions).toString() }}
-        state={{ focus: selected, discovery: conditions }}
-      >
-        <Icon name="deployedCode" className="size-5" />
-        <span>Inventory</span>
-      </Link>
-      <Link
-        to={{
-          pathname: '/containers/compose-preview',
-          search: discoveryToSearchParams(conditions).toString(),
-        }}
-      >
-        <Icon name="deployedCode" className="size-5" />
-        <span>Compose preview</span>
-      </Link>
+    <div className={styles.destinationRail}>
+      <nav className={styles.navigator} aria-label="Container views">
+        <Link
+          to={{ pathname: '/containers', search: discoveryToSearchParams(conditions).toString() }}
+          state={{ focus: selected, discovery: conditions }}
+        >
+          <Icon name="deployedCode" className="size-5" />
+          <span>Inventory</span>
+        </Link>
+        <Link
+          to={{
+            pathname: '/containers/compose-preview',
+            search: discoveryToSearchParams(conditions).toString(),
+          }}
+        >
+          <Icon name="deployedCode" className="size-5" />
+          <span>Compose preview</span>
+        </Link>
+      </nav>
+      {inventory.data && (
+        <div className={styles.destinationContext}>
+          <p className="text-label-medium text-on-surface-variant">
+            {inventory.isError ? 'Last loaded inventory' : 'Inventory'}
+          </p>
+          <p className="text-body-medium font-semibold">
+            {inventory.data.containers.length}{' '}
+            {inventory.data.containers.length === 1 ? 'container' : 'containers'}
+          </p>
+        </div>
+      )}
     </div>
   )
   const list = (

@@ -81,7 +81,12 @@ export function SettingsShell({ sections }: { sections: Record<string, ReactNode
               className={styles.navigation}
             >
               {destinations.map((item) => (
-                <Tabs.Trigger key={item.id} value={item.id} className={styles.navItem}>
+                <Tabs.Trigger
+                  key={item.id}
+                  value={item.id}
+                  className={styles.navItem}
+                  data-group-start={item.id === 'users' || item.id === 'system' ? true : undefined}
+                >
                   <Icon name={item.icon} className="size-5" />
                   <span>{item.label}</span>
                 </Tabs.Trigger>

@@ -1,6 +1,7 @@
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 
+import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
 import { container, preparePage } from '../../../../core/frontend/tests/helpers'
@@ -71,6 +72,13 @@ for (const theme of ['light', 'dark']) {
       await expect(sidebarSearch).toBeFocused()
       const sidebarRegion = page.getByRole('region', { name: 'Container navigation' })
       const controls = page.getByRole('region', { name: 'Container destinations' })
+      await expect(controls).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+      await expect(controls.getByText('6 containers', { exact: true })).toBeInViewport()
+      await expect(sidebarRegion).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+      await expect(page.getByRole('progressbar', { name: 'CPU' })).toHaveAttribute(
+        'aria-valuenow',
+        '3.2',
+      )
       const geometry = await controls.evaluate((rail) => {
         const grid = rail.closest('[data-profile]')!
         const columns = getComputedStyle(grid).gridTemplateColumns.split(' ').map(parseFloat)
@@ -88,6 +96,11 @@ for (const theme of ['light', 'dark']) {
       await expect(inventory.getByRole('link')).toHaveCount(6)
       await expect(page.getByRole('region', { name: 'Container stats' })).toBeVisible()
     } else await expect(inventory).toHaveCount(0)
+    expect(
+      (
+        await new AxeBuilder({ page }).include('usecloud-containers-v0-2-0').analyze()
+      ).violations.filter((v) => ['critical', 'serious'].includes(v.impact ?? '')),
+    ).toEqual([])
     await capture('details')
     if (info.project.name === 'desktop') {
       const neighbor = inventory.getByRole('link', { name: /family-media/ })

@@ -111,6 +111,28 @@ for (const theme of ['dark', 'light']) {
         return nav.scrollWidth <= nav.clientWidth + 1
       }),
     ).toBe(true)
+    const rail = page.getByRole('region', { name: 'Backup navigation' })
+    await expect(rail).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    if (info.project.name === 'desktop') {
+      const context = rail.getByLabel('Plan context')
+      await expect(context).toContainText(plan.source)
+      const railBox = await rail.boundingBox()
+      const contextBox = await context.boundingBox()
+      expect(contextBox!.y).toBeGreaterThan(railBox!.y + railBox!.height * 0.65)
+    }
+    const overviewFits = async () => {
+      const overview = rail.getByRole('button', { name: 'Overview', exact: true })
+      expect(
+        await overview.evaluate((element) => {
+          const text = Array.from(element.childNodes).find((n) => n.nodeType === Node.TEXT_NODE)!
+          const range = document.createRange()
+          range.selectNodeContents(text)
+          const fragments = Array.from(range.getClientRects()).filter((r) => r.width > 0)
+          return fragments.length === 1 && fragments[0]!.width <= element.clientWidth
+        }),
+      ).toBe(true)
+    }
+    await overviewFits()
     await page.evaluate(() => document.fonts.ready)
     const dir = process.env.BACKUP_BROWSER_EVIDENCE
     if (dir) await page.screenshot({ path: join(dir, `${info.project.name}-${theme}-refined.png`) })
@@ -157,6 +179,7 @@ for (const theme of ['dark', 'light']) {
         )
         .toBeLessThanOrEqual(1)
       await expect(nav).toBeVisible()
+      await overviewFits()
       await expect(backup).toBeEnabled()
       await backup.scrollIntoViewIfNeeded()
       await expect(backup).toBeInViewport()
@@ -192,6 +215,8 @@ for (const theme of ['dark', 'light']) {
     }
     stale = true
     await expect(page.getByText('Last known', { exact: true })).toBeVisible()
+    if (info.project.name === 'desktop')
+      await expect(rail.getByLabel('Plan context')).toContainText('Last known plan source')
     await expect(backup).toBeDisabled()
     await expect(page.getByRole('button', { name: 'Review restore' })).toHaveCount(0)
     expect(unexpected).toEqual([])

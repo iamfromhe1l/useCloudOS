@@ -111,8 +111,8 @@ Provide semantic headings/nav within assigned slots; no built-in nested main.
 
 The `-expanded` / `-compact` semantic defaults live in theme tokens; AppLayout
 sets the effective values inside its content grid (including older-host
-fallbacks). Start/end slots own their single 20px tonal surface and internal
-padding; supply flat domain content, not a second padded/bordered panel
+fallbacks). Default start/end slots own their single 20px tonal surface and internal
+padding; opt-in destination rails for document-browser, section-navigation and inventory-detail use the underlying window with a subtle logical end divider at split sizes. Inventory and end inspector retain bounded tonal surfaces. Supply flat domain content, not a second padded/bordered panel
 around the complete sidebar. Only domain subgroups that genuinely need a
 separate surface use their own panel. The central column remains flat, with
 bodyHeader/body/footer sharing the same inline inset. A header/footer consumes
@@ -141,3 +141,5 @@ second theme, and does not require changing HostContext or a registered element.
 Versions remain unchanged on this development branch; packaging owner chooses
 new package/app versions later. Existing immutable independently installed apps
 retain their compiled appearance until an approved versioned update.
+
+Container metrics use shared `MetricWidget variant="compact"` with a neutral pane and semantic progress indicator; v1 hosts fall back to opaque semantic surface/outline roles. Files viewport-fixed details respect inherited system bar/dock insets, with standalone fallback spacing.

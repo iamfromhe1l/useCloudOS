@@ -134,6 +134,7 @@ export function BackupPlan({ planId, reloadPlans, header, pageError }: BackupPla
         state?.source ? (
           <BackupSectionNavigation
             selected={tab}
+            context={{ source: state.source, lastKnown: !!loadError }}
             onSelect={setTab}
             registerButton={(section, button) => {
               sectionButtons.current[section] = button

@@ -73,6 +73,10 @@ for (const theme of ['light', 'dark'] as const) {
       page.getByRole('radio', { name: theme === 'dark' ? 'Dark' : 'Light', exact: true }),
     ).toBeChecked()
     await expect(page.locator('[data-preview-palette="dark"]').first()).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Settings navigation' })).toHaveCSS(
+      'background-color',
+      'rgba(0, 0, 0, 0)',
+    )
     await capture('appearance')
     await page.getByRole('tab', { name: 'Storage' }).click()
     await expect(page.getByRole('heading', { name: 'Data space', exact: true })).toBeVisible()

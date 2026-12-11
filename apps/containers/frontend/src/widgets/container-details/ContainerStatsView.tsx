@@ -1,6 +1,6 @@
 import { useContainerStats } from '@/entities/container'
 import { formatBytes, formatPercentage } from '@/shared/lib'
-import { ErrorState, LoadingState } from '@/shared/ui'
+import { ErrorState, LoadingState, MetricWidget } from '@/shared/ui'
 
 import styles from './ContainerDetails.module.css'
 
@@ -29,19 +29,17 @@ export function ContainerStatsView({ id }: { id: string }) {
     },
   ]
   return (
-    <section aria-label="Container stats">
-      <dl className={styles.metrics}>
-        {metrics.map(({ label, value, detail, progress }) => (
-          <div className={styles.metric} key={label}>
-            <dt>{label}</dt>
-            <dd>{value}</dd>
-            {detail && <dd className={styles.metricDetail}>{detail}</dd>}
-            {typeof progress === 'number' && Number.isFinite(progress) && (
-              <progress aria-label={label} max={100} value={Math.min(100, Math.max(0, progress))} />
-            )}
-          </div>
-        ))}
-      </dl>
+    <section aria-label="Container stats" className={styles.metrics}>
+      {metrics.map(({ label, value, detail, progress }) => (
+        <MetricWidget
+          key={label}
+          variant="compact"
+          label={label}
+          value={value}
+          detail={detail}
+          progress={progress}
+        />
+      ))}
     </section>
   )
 }
