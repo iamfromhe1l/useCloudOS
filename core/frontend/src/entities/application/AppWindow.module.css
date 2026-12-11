@@ -45,14 +45,11 @@
   /* Including the window border, the identity plate is inset exactly by
      the window-gap token, so its adjacent radius follows the outer radius. */
   padding: calc(var(--shape-window-gap) - 1px);
-  border-bottom: 1px solid var(--uc-glass-edge);
+  /* Preserve the former separator's 1px of layout space without painting
+     an independent boundary. The window underlay is the only glass plane. */
+  padding-block-end: var(--shape-window-gap);
   color: var(--uc-on-shell-surface);
-  background: linear-gradient(
-    125deg,
-    color-mix(in srgb, currentColor 7%, transparent),
-    transparent 65%
-  );
-  box-shadow: inset 0 1px color-mix(in srgb, var(--uc-on-shell-surface) 12%, transparent);
+  background: transparent;
 }
 .titleRow {
   display: grid;
@@ -115,8 +112,8 @@
     --window-radius: var(--shape-window-inner);
   }
 }
-/* Equal side tracks keep the heading centered independently of actions.
-   When text-relative space is constrained, give the heading an independent
+/* Keep the title beside its app icon with right-aligned actions.
+   When text-relative space is constrained, give the title an independent
    full row; icon/controls keep their target sizes on the second row. */
 @container window-title (max-width: 32rem) {
   .titleRow {
