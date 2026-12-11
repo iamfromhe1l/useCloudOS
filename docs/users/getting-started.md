@@ -131,15 +131,18 @@ availability guarantee.
 
 ### What a setup profile means today
 
-**Family** and **Home Server** are suggestions demonstrated in the
-[setup profile preview](../design/profile-preview.md), not a setup step
-in the installed desktop. The isolated Storybook prototype uses synthetic
-availability values. In the fixture, Family starts with Files selected;
-Home Server has no default selection. Its selected suggestions, Available,
-Unavailable and Unknown labels do not report your own catalog or installed
-registry. It has no production route, Install or Apply action and does not
-grant permissions or configure apps. You do not need to open that prototype to
-choose an app in Store.
+In **Store → Setup profiles**, optionally compare **Family** and
+**Home Server**. The preview explains suggested applications and what they
+are for; nothing is installed, applied or removed by choosing a profile.
+The preview does not look up package availability or installed status. You may leave
+without choosing either, and return to the same search and filter to review
+individual packages separately.
+
+The earlier isolated Storybook illustration in the
+[setup profile design](../design/profile-preview.md) still uses synthetic
+availability values and example selections. Those values do not appear in
+the Store preview or describe your actual registry. Neither mode grants
+access or configures apps.
 
 For a prepared private evaluation of the family workflow, see the
 [household pilot guide (Russian)](household-pilot.md). It is a separate

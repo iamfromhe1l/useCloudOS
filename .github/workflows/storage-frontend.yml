@@ -59,7 +59,7 @@ jobs:
       - name: Storage browser regression (synthetic HTTP fixtures)
         run: >-
           npm run visual:test -w @usecloud/core-frontend --
-          tests/storage-overview.spec.ts tests/store-recipes.spec.ts
+          tests/storage-overview.spec.ts tests/store-recipes.spec.ts tests/store-profile-preview.spec.ts
           --project=compact --project=desktop --workers=2
       - name: Catalog recipe and GitHub preview (local Storybook fixtures)
         env:
