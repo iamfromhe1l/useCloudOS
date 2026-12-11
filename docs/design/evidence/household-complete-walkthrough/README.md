@@ -70,10 +70,14 @@ USECLOUD_CHROMIUM=/usr/bin/chromium npm run visual:test -w @usecloud/core-fronte
 
 The existing Storage frontend workflow runs the same four scenarios with
 its locked Chromium after building Files and Backup, without removing or
-relaxing any existing checks. Its existing path filters are intentionally
-unchanged: Core frontend, packages, workflow or root dependency changes
-trigger the integration run, but Files/Backup-only changes do not necessarily
-trigger it. Their separate frontend workflows still run their own
-regressions. Thus this is not a mandatory cross-app gate for every future
-app-only PR; broadening triggers is a separate owner decision. This is a bounded synthetic acceptance path,
+relaxing any existing checks. In addition to the existing Core frontend,
+packages, workflow and root dependency paths, UC-101 triggers this same
+workflow on Files or Backup frontend-only changes and changes to the two
+manifests that the fixture reads. These newly matching PRs run the full
+existing Storage job, not just the walkthrough. There is no new job; the
+separate app frontend workflows retain their own regressions. Backend-only, unrelated
+application and documentation-only changes are not included by these new
+paths, because this walkthrough exercises built UI with synthetic fixtures,
+not live backends. Existing same-repository public PR and base-branch
+conditions remain unchanged. This is a bounded synthetic acceptance path,
 not a real household pilot or proof of actual recovery.
