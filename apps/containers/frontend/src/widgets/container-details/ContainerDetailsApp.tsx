@@ -19,7 +19,7 @@ import { ContainerLogsView } from './ContainerLogsView'
 import { ContainerOverview, ContainerPorts } from './ContainerOverview'
 import { ContainerStatsView } from './ContainerStatsView'
 const tabs = ['Overview', 'Stats', 'Ports', 'Logs'] as const
-export function ContainerDetailsApp({ id }: { id: string }) {
+export function ContainerDetailsApp({ id, wide = false }: { id: string; wide?: boolean }) {
   const query = useContainer(id)
   const { search, state } = useLocation()
   const searchParams = new URLSearchParams(search)
@@ -40,6 +40,7 @@ export function ContainerDetailsApp({ id }: { id: string }) {
       to={{ pathname: '/containers', search: discoveryToSearchParams(discovery).toString() }}
       state={navState?.focus ? { focus: navState.focus } : undefined}
       aria-label="Back to containers"
+      data-inventory-back
       className={styles.back}
     >
       <Icon name="arrowBack" className="size-5" />
@@ -63,7 +64,6 @@ export function ContainerDetailsApp({ id }: { id: string }) {
   return (
     <AppContent
       title={name}
-      subtitle={container.image}
       leading={back}
       actions={
         <StatusChip tone={containerStatusTone(container.state)}>{container.state}</StatusChip>
@@ -71,7 +71,28 @@ export function ContainerDetailsApp({ id }: { id: string }) {
     >
       <Tabs.Root value={tab} onValueChange={setTab}>
         <div className={styles.toolbar}>
-          <Tabs.List className={styles.tabs} aria-label="Container details">
+          <Tabs.List
+            className={styles.tabs}
+            aria-label="Container details"
+            onKeyDownCapture={(event) => {
+              // Radix roving focus uses document.activeElement, which is the host inside a shadow root.
+              const triggers = Array.from(
+                event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+              )
+              const index = triggers.indexOf(event.target as HTMLButtonElement)
+              if (index < 0) return
+              const next = {
+                Home: 0,
+                End: triggers.length - 1,
+                ArrowRight: (index + 1) % triggers.length,
+                ArrowLeft: (index - 1 + triggers.length) % triggers.length,
+              }[event.key]
+              if (next === undefined) return
+              event.preventDefault()
+              event.stopPropagation()
+              triggers[next]?.focus()
+            }}
+          >
             {tabs.map((title) => (
               <Tabs.Trigger className={styles.tab} value={title.toLowerCase()} key={title}>
                 {title}
@@ -88,6 +109,14 @@ export function ContainerDetailsApp({ id }: { id: string }) {
         <div className={styles.content}>
           <Tabs.Content value="overview">
             <ContainerOverview container={container} />
+            {wide && (
+              <div className={styles.resources}>
+                <h3>Published ports</h3>
+                <ContainerPorts container={container} />
+                <h3>Resource usage</h3>
+                <ContainerStatsView id={id} />
+              </div>
+            )}
           </Tabs.Content>
           <Tabs.Content value="stats">
             <ContainerStatsView id={id} />

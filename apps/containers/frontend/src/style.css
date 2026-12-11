@@ -3,6 +3,7 @@
 @import '@usecloud/theme/tailwind';
 @source './';
 :host {
+  container-type: inline-size;
   display: block;
   min-width: 0;
   color: var(--uc-on-surface);

@@ -4,8 +4,6 @@ import { type Job, type OperationSummary, type TrialAttempt } from '@/shared/api
 
 import { BackupOverview } from './BackupOverview'
 
-const surface = 'rounded-2xl bg-surface p-4'
-
 export function render(overrides: {
   last?: Job
   lastAttempt?: Job
@@ -16,13 +14,14 @@ export function render(overrides: {
   stateUnavailable?: boolean
   latestOperation?: OperationSummary
   trials?: TrialAttempt[]
+  jobs?: Job[]
 }) {
   return renderToStaticMarkup(
     <BackupOverview
       state={{
         source: overrides.source ?? 'documents',
         destination: overrides.destination,
-        jobs: [],
+        jobs: overrides.jobs ?? [],
         ...(overrides.latestOperation && { latestOperation: overrides.latestOperation }),
         ...(overrides.trials && { trials: overrides.trials }),
       }}
@@ -32,7 +31,8 @@ export function render(overrides: {
       blocked={overrides.blocked ?? false}
       onBackup={() => {}}
       stateUnavailable={overrides.stateUnavailable ?? false}
-      surface={surface}
+      onReviewRestore={() => {}}
+      onActivity={() => {}}
     />,
   )
 }
