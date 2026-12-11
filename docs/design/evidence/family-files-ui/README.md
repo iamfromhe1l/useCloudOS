@@ -1,5 +1,7 @@
 # UC-113 · Family files presentation package (B)
 
+Historical initial prototype: see [updated contract and connected journey](../family-files-ui-connected/README.md). The captures below retain their initial provenance.
+
 **Intermediate integration evidence only.** The Files application does not
 import the new component, and no production route or current Shared storage
 behavior changes. The isolated Vite fixture mounts it using fictional data,

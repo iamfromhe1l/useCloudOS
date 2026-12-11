@@ -55,7 +55,7 @@ test('family files synthetic folder sharing and recipient view', async ({
   await expect(region.getByRole('heading', { name: 'Summer photos' })).toBeFocused()
   await expect(region.getByText('View only')).toBeVisible()
   await expect(region.getByRole('button', { name: 'Manage sharing' })).toHaveCount(0)
-  await expect(region.getByText(/cannot change them or share/)).toBeVisible()
+  await expect(region.getByText(/cannot add files or share/)).toBeVisible()
   await capture('viewer')
   await page.keyboard.press('Shift+Tab')
   await expect(region.getByRole('button', { name: 'Shared with me' })).toBeFocused()

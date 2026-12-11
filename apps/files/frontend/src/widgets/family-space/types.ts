@@ -1,6 +1,4 @@
-// Presentation-only view data. IDs are opaque to the components. The owning
-// application supplies confirmed display values; no identity or access checks
-// are performed here.
+// Confirmed presentation data only. The parent owns actual access and operations.
 export type FamilySection = 'mine' | 'shared'
 export type SharedAccess = 'view' | 'edit'
 export type FolderAccess = 'owner' | SharedAccess
@@ -10,10 +8,15 @@ export type ViewState<T> =
 export interface FamilyFolderSummary {
   id: string
   name: string
-  ownerName: string
   access: FolderAccess
+  canAdd: boolean
+  canShare: boolean
 }
-
+export interface FamilyEntry {
+  path: string
+  name: string
+  kind: 'file' | 'folder' | 'other'
+}
 export interface FamilyMember {
   id: string
   name: string
@@ -21,14 +24,16 @@ export interface FamilyMember {
 export interface FamilyShare extends FamilyMember {
   access: SharedAccess
 }
-
 export interface FamilyFolderView {
   folder: FamilyFolderSummary
-  entries: ViewState<readonly { id: string; name: string; kind: 'file' | 'folder' }[]>
-  // Supplied only when the parent has a confirmed sharing view. A missing
-  // view is not evidence of privacy or an empty membership list.
+  path: string
+  entries: ViewState<readonly FamilyEntry[]>
+  // A missing sharing view is not evidence of an empty membership list.
   sharing?: ViewState<{
     members: readonly FamilyMember[]
     shares: readonly FamilyShare[]
+    inactiveCount?: number
   }>
 }
+export type ContentChange =
+  { status: 'idle' | 'pending' } | { status: 'success' | 'error'; message: string }

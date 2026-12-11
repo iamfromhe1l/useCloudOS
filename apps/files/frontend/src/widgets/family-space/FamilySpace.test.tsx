@@ -8,7 +8,8 @@ afterEach(cleanup)
 const folder = {
   id: 'a',
   name: 'Example folder',
-  ownerName: 'Example person',
+  canAdd: true,
+  canShare: true,
   access: 'owner' as const,
 }
 const example = { id: 'member', name: 'Example member' }
@@ -18,12 +19,22 @@ function props(): FamilySpaceProps {
     folders: { status: 'ready', value: [folder] },
     selected: {
       folder,
+      path: '',
       entries: { status: 'ready', value: [] },
       sharing: {
         status: 'ready',
         value: { members: [example], shares: [{ ...example, access: 'view' }] },
       },
     },
+    canCreatePersonal: true,
+    contentChange: { status: 'idle' },
+    onCreatePersonal: vi.fn(),
+    onCreateDirectory: vi.fn(),
+    onUpload: vi.fn(),
+    onOpenDirectory: vi.fn(),
+    onUp: vi.fn(),
+    onOpenDocument: vi.fn(),
+    onDownload: vi.fn(),
     changePending: false,
     onBack: vi.fn(),
     onSectionChange: vi.fn(),
@@ -66,7 +77,11 @@ it('renders only the confirmed recipient view and does not offer sharing control
     <FamilySpace
       {...input}
       section="shared"
-      selected={{ ...selected, folder: { ...folder, access: 'view' }, sharing: undefined }}
+      selected={{
+        ...selected,
+        folder: { ...folder, access: 'view', canAdd: false, canShare: false },
+        sharing: undefined,
+      }}
     />,
   )
   expect(screen.getByText('View only')).toBeVisible()

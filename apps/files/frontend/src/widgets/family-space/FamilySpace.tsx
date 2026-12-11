@@ -2,10 +2,12 @@ import { EmptyState, ErrorState, Icon, LoadingState, PillButton, TonalSurface } 
 import { SegmentedControl } from '@usecloud/ui/selection'
 import { useEffect, useRef, useState } from 'react'
 
-import { FileIcon } from '@/entities/file-entry'
-
+import { ContentOutcome, FamilyAddControls } from './FamilyAddControls'
+import { FamilyContents } from './FamilyContents'
 import { FamilySharingPanel } from './FamilySharingPanel'
 import type {
+  ContentChange,
+  FamilyEntry,
   FamilyFolderSummary,
   FamilyFolderView,
   FamilySection,
@@ -24,6 +26,15 @@ export interface FamilySpaceProps {
   section: FamilySection
   folders: ViewState<readonly FamilyFolderSummary[]>
   selected?: FamilyFolderView
+  canCreatePersonal: boolean
+  contentChange: ContentChange
+  onCreatePersonal: (name: string) => void
+  onCreateDirectory: (name: string) => void
+  onUpload: (file: File) => void
+  onOpenDirectory: (entry: FamilyEntry) => void
+  onUp: () => void
+  onOpenDocument: (entry: FamilyEntry) => void
+  onDownload: (entry: FamilyEntry) => void
   changePending: boolean
   changeError?: string
   onSectionChange: (section: FamilySection) => void
@@ -51,7 +62,7 @@ export function FamilySpace(props: FamilySpaceProps) {
   useEffect(() => {
     if (selectedId) title.current?.focus()
     else if (returnId.current) (buttons.current.get(returnId.current) ?? title.current)?.focus()
-  }, [selectedId])
+  }, [selectedId, selected?.path])
   useEffect(() => {
     if (showSharing) sharingStart.current?.focus()
   }, [showSharing])
@@ -86,6 +97,16 @@ export function FamilySpace(props: FamilySpaceProps) {
           <h3 ref={title} tabIndex={-1} className="text-title-medium font-semibold">
             {section === 'mine' ? 'My files' : 'Shared with me'}
           </h3>
+          {section === 'mine' && folders.status === 'ready' && props.canCreatePersonal && (
+            <>
+              <ContentOutcome change={props.contentChange} />
+              <FamilyAddControls
+                personal
+                change={props.contentChange}
+                create={props.onCreatePersonal}
+              />
+            </>
+          )}
           {folders.status === 'loading' ? (
             <LoadingState message="Reading folders…" />
           ) : folders.status === 'error' ? (
@@ -128,9 +149,6 @@ export function FamilySpace(props: FamilySpaceProps) {
                     >
                       {folder.name}
                     </PillButton>
-                    <p className="text-body-small wrap-anywhere text-on-surface-variant">
-                      Owner: {folder.ownerName}
-                    </p>
                     <p className="text-label-large">{accessLabels[folder.access]}</p>
                   </TonalSurface>
                 </li>
@@ -152,21 +170,20 @@ export function FamilySpace(props: FamilySpaceProps) {
           </h3>
           <TonalSurface className="space-y-2">
             <p className="text-label-large">{accessLabels[selected.folder.access]}</p>
-            <p className="text-body-small wrap-anywhere">Owner: {selected.folder.ownerName}</p>
             <p className="text-body-small text-on-surface-variant">
               {selected.folder.access === 'owner'
-                ? 'You choose who can view or edit this folder.'
+                ? 'Folder ownership is separate from server ownership. Sharing controls are available only when confirmed.'
                 : selected.folder.access === 'view'
-                  ? 'You can view files. You cannot change them or share this folder onward.'
-                  : 'You can add files, create folders and make supported changes. You cannot share onward or permanently delete another person’s files.'}
+                  ? 'You can open or download files. You cannot add files or share this folder onward.'
+                  : 'You can open or download files, add new files and create folders. Overwriting, deletion and onward sharing are not available.'}
             </p>
-            {selected.folder.access === 'owner' && selected.sharing && !showSharing && (
+            {selected.folder.canShare && selected.sharing && !showSharing && (
               <PillButton ref={shareButton} onClick={() => setSharingFolderId(selected.folder.id)}>
                 Manage sharing
               </PillButton>
             )}
           </TonalSurface>
-          {showSharing && selected.folder.access === 'owner' && selected.sharing ? (
+          {showSharing && selected.folder.canShare && selected.sharing ? (
             <>
               <h3 ref={sharingStart} tabIndex={-1} className="text-title-medium">
                 Sharing information
@@ -194,44 +211,21 @@ export function FamilySpace(props: FamilySpaceProps) {
               />
             </>
           ) : (
-            <>
-              <h3 className="text-title-medium">Folder contents</h3>
-              {selected.entries.status === 'loading' ? (
-                <LoadingState message="Reading folder contents…" />
-              ) : selected.entries.status === 'error' ? (
-                <ErrorState
-                  title="Folder contents unavailable"
-                  message={selected.entries.message}
-                  action={
-                    <PillButton
-                      onClick={() => {
-                        title.current?.focus()
-                        props.onRetryEntries()
-                      }}
-                    >
-                      Retry
-                    </PillButton>
-                  }
-                />
-              ) : selected.entries.value.length === 0 ? (
-                <EmptyState
-                  title="This folder is empty"
-                  message="No entries in the confirmed list."
-                />
-              ) : (
-                <ul aria-label="Folder contents" className="space-y-2">
-                  {selected.entries.value.map((entry) => (
-                    <li
-                      key={entry.id}
-                      className="flex min-w-0 items-center gap-3 rounded-shape-medium bg-surface-container p-3"
-                    >
-                      <FileIcon name={entry.name} directory={entry.kind === 'folder'} />
-                      <span className="min-w-0 text-body-medium wrap-anywhere">{entry.name}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </>
+            <FamilyContents
+              key={selected.folder.id + '|' + selected.path}
+              selected={selected}
+              change={props.contentChange}
+              onRetry={() => {
+                title.current?.focus()
+                props.onRetryEntries()
+              }}
+              onUp={props.onUp}
+              onOpenDirectory={props.onOpenDirectory}
+              onOpenDocument={props.onOpenDocument}
+              onDownload={props.onDownload}
+              onCreate={props.onCreateDirectory}
+              onUpload={props.onUpload}
+            />
           )}
         </>
       )}

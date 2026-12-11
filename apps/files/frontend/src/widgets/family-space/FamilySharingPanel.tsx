@@ -42,7 +42,7 @@ export function FamilySharingPanel({
         action={<PillButton onClick={onRetry}>Retry</PillButton>}
       />
     )
-  const { members, shares } = state.value
+  const { members, shares, inactiveCount } = state.value
   const selectedMember = members.find((candidate) => candidate.id === member)
   const removal = shares.find((share) => share.id === remove)
   return (
@@ -52,9 +52,14 @@ export function FamilySharingPanel({
       </h3>
       <p className="text-body-small text-on-surface-variant">
         Only people you explicitly choose can access this folder. No public links. View means
-        reading; Edit also includes adding files, creating folders and supported changes. Recipients
-        cannot share onward. Final deletion of another person's files is owner-only.
+        opening or downloading; Edit also includes adding new files and creating folders. No
+        overwrite or permanent deletion is available here. Recipients cannot share onward.
       </p>
+      {!!inactiveCount && (
+        <p className="text-body-small text-on-surface-variant">
+          Previously inactive sharing entries: {inactiveCount}. They are not current access.
+        </p>
+      )}
       {busy && <LoadingState message="Waiting for sharing confirmation…" />}
       {error && <ErrorState title="Sharing change not confirmed" message={error} />}
       {shares.length === 0 ? (
