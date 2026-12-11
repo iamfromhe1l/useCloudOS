@@ -19,7 +19,11 @@
   overflow: hidden;
   border: 1px solid var(--uc-glass-edge);
   --window-radius: var(--shape-window);
-  --app-icon-window-radius: max(0px, calc(var(--window-radius) - var(--shape-window-gap)));
+  --window-header-inline-inset: var(--space-4);
+  --app-icon-window-radius: max(
+    0px,
+    calc(var(--window-radius) - var(--window-header-inline-inset))
+  );
   border-radius: var(--window-radius);
   color: var(--uc-on-window-surface);
   background: transparent;
@@ -42,12 +46,10 @@
   container: window-title / inline-size;
   min-height: 2.875rem;
   flex: none;
-  /* Including the window border, the identity plate is inset exactly by
-     the window-gap token, so its adjacent radius follows the outer radius. */
-  padding: calc(var(--shape-window-gap) - 1px);
-  /* Preserve the former separator's 1px of layout space without painting
-     an independent boundary. The window underlay is the only glass plane. */
-  padding-block-end: var(--shape-window-gap);
+  /* Horizontal breathing room includes the window's 1px border. Keep the
+     compact block padding and derive the identity radius from the real inset. */
+  padding: calc(var(--shape-window-gap) - 1px) calc(var(--window-header-inline-inset) - 1px);
+  border-block-end: 1px solid var(--uc-glass-edge, var(--uc-outline-variant));
   color: var(--uc-on-shell-surface);
   background: transparent;
 }
@@ -110,6 +112,7 @@
 @media (max-width: 599px) {
   .window {
     --window-radius: var(--shape-window-inner);
+    --window-header-inline-inset: var(--space-3);
   }
 }
 /* Keep the title beside its app icon with right-aligned actions.

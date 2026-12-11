@@ -47,16 +47,20 @@ it('labels cached capacity as last known after refresh and confirms recovered va
   try {
     view(undefined, client)
     expect(await screen.findByRole('meter', { name: 'Available shared storage' })).toHaveAttribute(
-      'value',
+      'aria-valuenow',
       '1024',
     )
     expect(await screen.findByText(/0 items · 1 KiB available/)).toBeVisible()
+    expect(screen.getByText('50% available', { exact: true })).toBeVisible()
+    expect(screen.getByRole('meter').querySelector('.uc-progress-fill')).toHaveStyle({
+      width: '50%',
+    })
     failed = true
     await act(async () => {
       await client.refetchQueries({ queryKey: [...fileKeys.all, 'root'] })
     })
     expect(await screen.findByRole('meter', { name: 'Last known shared storage' })).toHaveAttribute(
-      'value',
+      'aria-valuenow',
       '1024',
     )
     expect(screen.getByText(/Last known: 1 KiB available/)).toBeVisible()
@@ -69,10 +73,28 @@ it('labels cached capacity as last known after refresh and confirms recovered va
       await client.refetchQueries({ queryKey: [...fileKeys.all, 'root'] })
     })
     expect(await screen.findByRole('meter', { name: 'Available shared storage' })).toHaveAttribute(
-      'value',
+      'aria-valuenow',
       '0',
     )
     expect(screen.getByText(/0 items · 0 B available/)).toBeVisible()
+    expect(screen.getByText('0% available', { exact: true })).toBeVisible()
+    expect(screen.getByRole('meter').querySelector('.uc-progress-fill')).toHaveStyle({
+      width: '0%',
+    })
+    availableBytes = 2048
+    await act(async () => {
+      await client.refetchQueries({ queryKey: [...fileKeys.all, 'root'] })
+    })
+    expect(await screen.findByText('100% available', { exact: true })).toBeVisible()
+    expect(screen.getByRole('meter').querySelector('.uc-progress-fill')).toHaveStyle({
+      width: '100%',
+    })
+    availableBytes = 2049
+    await act(async () => {
+      await client.refetchQueries({ queryKey: [...fileKeys.all, 'root'] })
+    })
+    expect(await screen.findByText('Storage capacity unknown', { exact: true })).toBeVisible()
+    expect(screen.queryByRole('meter')).not.toBeInTheDocument()
   } finally {
     width.mockRestore()
   }

@@ -2,7 +2,7 @@ import { Icon } from '@usecloud/ui'
 
 import { formatBytes } from '@/entities/file-entry'
 
-import type { StorageCapacity } from './storage-capacity'
+import { formatAvailablePercent, type StorageCapacity } from './storage-capacity'
 
 /** One confirmed location, not a catalogue of unsupported destinations. */
 export function FileStorageLocations({
@@ -40,16 +40,34 @@ export function FileStorageLocations({
               ? 'Last known shared storage'
               : 'Available shared storage'}
           </p>
-          <meter
+          <p className="text-title-large font-semibold tabular-nums">
+            {formatAvailablePercent(capacity.availablePercent)} available
+          </p>
+          <div
+            role="meter"
             aria-label={
               capacity.status === 'last-known'
                 ? 'Last known shared storage'
                 : 'Available shared storage'
             }
-            min={0}
-            max={capacity.totalBytes}
-            value={capacity.availableBytes}
-          />
+            aria-valuemin={0}
+            aria-valuemax={capacity.totalBytes}
+            aria-valuenow={capacity.availableBytes}
+            aria-valuetext={
+              formatAvailablePercent(capacity.availablePercent) +
+              ' available; ' +
+              formatBytes(capacity.availableBytes) +
+              ' of ' +
+              formatBytes(capacity.totalBytes)
+            }
+            className="uc-progress-track h-3 overflow-hidden rounded-full bg-surface-container-highest"
+          >
+            <span
+              aria-hidden="true"
+              className="uc-progress-fill block h-full rounded-full bg-primary"
+              style={{ width: capacity.availablePercent + '%' }}
+            />
+          </div>
           <p className="text-body-small">
             {formatBytes(capacity.availableBytes)} of {formatBytes(capacity.totalBytes)} available
           </p>

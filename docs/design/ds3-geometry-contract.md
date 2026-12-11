@@ -142,3 +142,15 @@ new package/app versions later. Existing immutable independently installed apps
 retain their compiled appearance until an approved versioned update.
 
 Container metrics use shared `MetricWidget variant="compact"` with a neutral pane and semantic progress indicator; v1 hosts fall back to opaque semantic surface/outline roles. Files viewport-fixed details respect inherited system bar/dock insets, with standalone fallback spacing.
+
+The transparent AppWindow header has a single semantic glass-edge divider and
+a text-relative horizontal inset of 1rem on desktop / 0.75rem on compact
+(including the window border); the identity plate radius follows that actual
+inline inset. The floating Dock bottom inset is 0.75rem / 0.125rem respectively,
+bounded by the device safe-area inset. Normal window and Files dialog clearances
+use the same Dock token, so lowering it does not put controls behind it.
+
+Files capacity is an accessible available-space meter with exact confirmed
+byte values, a proportional semantic track/fill, and a human-readable
+percentage. Unknown values have no meter; cached values after a failure are
+explicitly last known. The complement is not labelled as occupied bytes.
