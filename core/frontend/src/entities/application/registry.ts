@@ -37,11 +37,12 @@ interface RegistryResponse {
   systemApplications: Application[]
 }
 export const applicationKeys = { all: ['platform', 'applications'] } as const
-export function useApplicationRegistry() {
+export function useApplicationRegistry({ observeOnly = false } = {}) {
   return useQuery({
     queryKey: applicationKeys.all,
     queryFn: () => request<RegistryResponse>('/api/v1/apps'),
-    refetchInterval: 30_000,
+    refetchInterval: observeOnly ? false : 30_000,
+    enabled: !observeOnly,
   })
 }
 export function toApplication(app: InstalledApplication): Application {
