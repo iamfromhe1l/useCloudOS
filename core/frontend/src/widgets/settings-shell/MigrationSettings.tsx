@@ -76,7 +76,7 @@ export function MigrationSettings({
     }
   }
   return (
-    <div className="min-w-0 space-y-4">
+    <div className="min-w-0 space-y-3">
       <Link
         ref={backRef}
         to="?section=apps"
@@ -179,9 +179,9 @@ export function MigrationSettings({
         title="Before you move"
         description="Work through these steps separately. No step is checked automatically."
       >
-        <ol className="space-y-4">
+        <ol className="divide-y divide-outline-variant">
           {checklist.map(([title, description], index) => (
-            <li key={title} className="flex min-w-0 items-start gap-3">
+            <li key={title} className="flex min-w-0 items-start gap-3 py-3 first:pt-0 last:pb-0">
               <span
                 aria-hidden="true"
                 className="grid size-8 shrink-0 place-items-center rounded-full bg-secondary-container text-label-large text-on-secondary-container"

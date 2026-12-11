@@ -166,9 +166,11 @@ export function StorageSettings() {
               }
             />
           ) : (
-            filesystems.map((filesystem) => (
-              <FilesystemCard key={filesystem.mount_point} filesystem={filesystem} />
-            ))
+            [...filesystems]
+              .sort((a, b) => Number(b.mount_point === '/data') - Number(a.mount_point === '/data'))
+              .map((filesystem) => (
+                <FilesystemCard key={filesystem.mount_point} filesystem={filesystem} />
+              ))
           )}
           <p className="text-body-small text-on-surface-variant">
             Locations can share a filesystem, so capacities are not added together. Some space may

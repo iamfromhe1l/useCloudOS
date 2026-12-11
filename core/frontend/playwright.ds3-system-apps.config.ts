@@ -4,7 +4,16 @@ import base from './playwright.config'
 
 export default defineConfig({
   ...base,
-  testMatch: ['store-discovery.spec.ts', 'settings-friendly-ux.spec.ts', 'storage-overview.spec.ts'],
+  testMatch: [
+    'store-discovery.spec.ts',
+    'settings-friendly-ux.spec.ts',
+    'storage-overview.spec.ts',
+    'store-profile-preview.spec.ts',
+    'store-migration-review.spec.ts',
+    'store-recipes.spec.ts',
+    'store-oci-install.spec.ts',
+    'store-oci-management.spec.ts',
+  ],
   use: {
     ...base.use,
     baseURL: 'http://127.0.0.1:4173',

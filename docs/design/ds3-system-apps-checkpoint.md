@@ -61,3 +61,28 @@ canonical comparison is reviewed. Held #64/#75/#81 and active #96/#100/#101
 are not modified here; their accepted behavior/evidence needs explicit
 transfer if merged before final integration. Runtime install/package gates
 are NOT RUN.
+
+## Second independent consumer checkpoint
+
+The remaining subpages use the same semantic primitives: compact detail
+permission list; one divided surface for setup selections, reviewed
+recommendations, local migration inventory and recipe rows; installed-app
+management and permission row layout; account/session and publisher trust
+groups; scrollable ordinary removal dialog; About and device/accessibility
+section structure, unchanged network placeholder. Storage shows reported
+/data first, retaining distinct root and other mounts. No changes to
+operation handlers, request types, permission behavior, existing route
+semantics or local-preview constraints. Recipe local-only test resolves its
+existing trusted test origin from Playwright baseURL rather than a fixed port.
+
+Scoped checks: 113/113 targeted units across 21 files, Core typecheck/build,
+changed-file lint and format. Compact/light browser: 7/7 covering setup plan,
+migration review, recipes, account/settings, storage, ordinary synthetic
+OCI lifecycle and update review. Data-first Storage follow-up: 9/9 units
+and 1/1 targeted browser, plus build. Actual intermediate captures:
+[pre-contract gallery](evidence/ds3-system-apps-pre-contract/README.md).
+
+The integration branch still pointed to the original base at this check.
+No final DS3 visual readiness claim. Personal pixel review of approved
+originals NOT RUN (shared files absent in this workspace; the RFC directly
+records D's observations). No repeated materialization attempts.

@@ -33,44 +33,46 @@ export function RecipePreview({ source }: { source: unknown }) {
             Upstream names and versions are declarations only. Publisher trust, compatibility and
             availability have not been verified. Requirements are informational, not granted access.
           </p>
-          {result.recipe.applications.map((app) => (
-            <TonalSurface key={app.id} className="space-y-3" role="group" aria-label={app.name}>
-              <div className="min-w-0">
-                <h3 className="text-title-medium font-semibold wrap-anywhere">{app.name}</h3>
-                <p className="text-body-small wrap-anywhere text-on-surface-variant">
-                  {app.id} · {app.version}
-                </p>
+          <TonalSurface className="divide-y divide-outline-variant py-0">
+            {result.recipe.applications.map((app) => (
+              <div key={app.id} className="space-y-3 py-4" role="group" aria-label={app.name}>
+                <div className="min-w-0">
+                  <h3 className="text-title-medium font-semibold wrap-anywhere">{app.name}</h3>
+                  <p className="text-body-small wrap-anywhere text-on-surface-variant">
+                    {app.id} · {app.version}
+                  </p>
+                </div>
+                <dl className="grid gap-3 text-body-medium sm:grid-cols-2">
+                  <div>
+                    <dt className="text-label-medium text-on-surface-variant">Declared upstream</dt>
+                    <dd className="wrap-anywhere">{app.upstream}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-label-medium text-on-surface-variant">Dependencies</dt>
+                    <dd className="wrap-anywhere">
+                      {app.dependencies.length ? app.dependencies.join(', ') : 'None declared'}
+                    </dd>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <dt className="text-label-medium text-on-surface-variant">Requirements</dt>
+                    <dd>
+                      {app.requirements.length ? (
+                        <ul className="list-disc space-y-1 pl-5">
+                          {app.requirements.map((requirement, index) => (
+                            <li key={index} className="wrap-anywhere">
+                              {requirement}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        'None declared'
+                      )}
+                    </dd>
+                  </div>
+                </dl>
               </div>
-              <dl className="space-y-3 text-body-medium">
-                <div>
-                  <dt className="text-label-medium text-on-surface-variant">Declared upstream</dt>
-                  <dd className="wrap-anywhere">{app.upstream}</dd>
-                </div>
-                <div>
-                  <dt className="text-label-medium text-on-surface-variant">Dependencies</dt>
-                  <dd className="wrap-anywhere">
-                    {app.dependencies.length ? app.dependencies.join(', ') : 'None declared'}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-label-medium text-on-surface-variant">Requirements</dt>
-                  <dd>
-                    {app.requirements.length ? (
-                      <ul className="list-disc space-y-1 pl-5">
-                        {app.requirements.map((requirement, index) => (
-                          <li key={index} className="wrap-anywhere">
-                            {requirement}
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      'None declared'
-                    )}
-                  </dd>
-                </div>
-              </dl>
-            </TonalSurface>
-          ))}
+            ))}
+          </TonalSurface>
         </>
       )}
     </section>
