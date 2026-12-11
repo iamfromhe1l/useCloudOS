@@ -47,6 +47,8 @@ jobs:
         run: node apps/backup/frontend/tests/activity-friendly.mjs
       - name: Backup Overview browser regression (synthetic GET fixtures)
         run: node apps/backup/frontend/tests/overview-summary.mjs
+      - name: Backup first-protection journey regression (synthetic fixtures)
+        run: node apps/backup/frontend/tests/first-protection.mjs
       - name: Backup Restore browser regression (synthetic GET fixtures)
         run: node apps/backup/frontend/tests/restore-friendly.mjs
       - name: Backup zoom-friendly browser regression (synthetic GET fixtures)

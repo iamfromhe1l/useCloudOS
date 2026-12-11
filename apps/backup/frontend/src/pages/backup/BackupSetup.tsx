@@ -62,7 +62,7 @@ export function BackupSetup({ className, pending, mediaConfigured, onSave }: Bac
           required
         />
       </label>
-      {mediaConfigured && (
+      {mediaConfigured ? (
         <label className="grid gap-2">
           Destination
           <select
@@ -74,6 +74,20 @@ export function BackupSetup({ className, pending, mediaConfigured, onSave }: Bac
             <option value="media">Configured backup drive</option>
           </select>
         </label>
+      ) : (
+        // Without a configured drive there is no choice to make, but the
+        // destination must still be stated so the user knows where the copy
+        // lands instead of seeing an unexplained gap.
+        <div className="grid gap-2">
+          <span>Destination</span>
+          <p className="min-w-0 rounded-xl border border-[var(--uc-outline)] bg-[var(--uc-surface)] p-3">
+            App storage
+          </p>
+          <p className="text-body-small text-on-surface-variant">
+            No backup drive is configured, so the encrypted repository stays in App storage on this
+            server.
+          </p>
+        </div>
       )}
       <div>
         <Button tone="primary" className="rounded-xl" disabled={pending}>
