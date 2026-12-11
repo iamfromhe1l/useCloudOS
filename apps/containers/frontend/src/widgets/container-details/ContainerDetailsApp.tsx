@@ -63,7 +63,6 @@ export function ContainerDetailsApp({ id }: { id: string }) {
   return (
     <AppContent
       title={name}
-      subtitle={container.image}
       leading={back}
       actions={
         <StatusChip tone={containerStatusTone(container.state)}>{container.state}</StatusChip>
@@ -71,7 +70,28 @@ export function ContainerDetailsApp({ id }: { id: string }) {
     >
       <Tabs.Root value={tab} onValueChange={setTab}>
         <div className={styles.toolbar}>
-          <Tabs.List className={styles.tabs} aria-label="Container details">
+          <Tabs.List
+            className={styles.tabs}
+            aria-label="Container details"
+            onKeyDownCapture={(event) => {
+              // Radix roving focus uses document.activeElement, which is the host inside a shadow root.
+              const triggers = Array.from(
+                event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+              )
+              const index = triggers.indexOf(event.target as HTMLButtonElement)
+              if (index < 0) return
+              const next = {
+                Home: 0,
+                End: triggers.length - 1,
+                ArrowRight: (index + 1) % triggers.length,
+                ArrowLeft: (index - 1 + triggers.length) % triggers.length,
+              }[event.key]
+              if (next === undefined) return
+              event.preventDefault()
+              event.stopPropagation()
+              triggers[next]?.focus()
+            }}
+          >
             {tabs.map((title) => (
               <Tabs.Trigger className={styles.tab} value={title.toLowerCase()} key={title}>
                 {title}

@@ -1,4 +1,3 @@
-import { OverflowText } from '@usecloud/ui'
 import type { PropsWithChildren, ReactNode } from 'react'
 interface Props extends PropsWithChildren {
   title?: string
@@ -17,8 +16,8 @@ export function AppContent({ title, subtitle, subtitleLive, leading, actions, ch
           {leading}
           <div className="min-w-0 flex-1">
             {title && (
-              <h2 className="text-title-medium font-semibold">
-                <OverflowText text={title} />
+              <h2 className="text-title-large font-semibold [overflow-wrap:anywhere] break-words">
+                {title}
               </h2>
             )}
             {subtitle && (
@@ -26,7 +25,7 @@ export function AppContent({ title, subtitle, subtitleLive, leading, actions, ch
                 role={subtitleLive ? 'status' : undefined}
                 className="text-body-small text-on-surface-variant"
               >
-                <OverflowText text={subtitle} />
+                {subtitle}
               </p>
             )}
           </div>
