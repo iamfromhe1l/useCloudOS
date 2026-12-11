@@ -94,7 +94,7 @@ func TestPostgresRegistryAndSessions(t *testing.T) {
 	if _, err := database.Pool.Exec(ctx, `INSERT INTO users(id,username,password_hash,role) VALUES('family-fixture','family-fixture','unused-fixture-hash','user')`); err != nil {
 		t.Fatal(err)
 	}
-	memberGeneration := func() string {
+	memberIdentity := func() auth.FamilyMember {
 		t.Helper()
 		members, err := household.EligibleMembers(ctx)
 		if err != nil {
@@ -102,11 +102,12 @@ func TestPostgresRegistryAndSessions(t *testing.T) {
 		}
 		for _, member := range members {
 			if member.ID == "family-fixture" {
-				return member.Generation
+				return member
 			}
 		}
-		return ""
+		return auth.FamilyMember{}
 	}
+	memberGeneration := func() string { return memberIdentity().Generation }
 	if memberGeneration() != "" {
 		t.Fatal("existing account automatically enrolled")
 	}
@@ -114,6 +115,10 @@ func TestPostgresRegistryAndSessions(t *testing.T) {
 		t.Fatal(err)
 	}
 	firstGeneration := memberGeneration()
+	firstSubject := memberIdentity().Subject
+	if firstSubject == "" {
+		t.Fatal("missing account subject")
+	}
 	if firstGeneration == "" {
 		t.Fatal("missing enrollment generation")
 	}
@@ -127,6 +132,9 @@ func TestPostgresRegistryAndSessions(t *testing.T) {
 		t.Fatal(err)
 	}
 	secondGeneration := memberGeneration()
+	if memberIdentity().Subject != firstSubject {
+		t.Fatal("re-enrollment changed account subject")
+	}
 	if secondGeneration == firstGeneration || secondGeneration == "" {
 		t.Fatal("re-enrollment reused generation")
 	}
@@ -154,6 +162,16 @@ func TestPostgresRegistryAndSessions(t *testing.T) {
 	if memberGeneration() != "" {
 		t.Fatal("deleted account retained membership")
 	}
+	if _, err := database.Pool.Exec(ctx, `INSERT INTO users(id,username,password_hash,role) VALUES('family-fixture','family-fixture','unused-fixture-hash','user')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := household.Enroll(ctx, "family-fixture"); err != nil {
+		t.Fatal(err)
+	}
+	if memberIdentity().Subject == "" || memberIdentity().Subject == firstSubject {
+		t.Fatal("new account reused old subject")
+	}
+
 	login := httptest.NewRecorder()
 	authentication.Login(login, httptest.NewRequest("POST", "http://localhost/api/v1/login", strings.NewReader(`{"username":"owner","password":"test-only-long-password"}`)))
 	if login.Code != 200 {

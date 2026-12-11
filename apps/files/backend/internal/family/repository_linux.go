@@ -87,7 +87,7 @@ func (r *FileRepository) Load() (Snapshot, error) {
 	decoder := json.NewDecoder(io.LimitReader(f, maxMetadata+1))
 	decoder.DisallowUnknownFields()
 	var stored storedSnapshot
-	if decoder.Decode(&stored) != nil || decoder.Decode(new(any)) != io.EOF || stored.Version != 2 || stored.Snapshot.Folders == nil {
+	if decoder.Decode(&stored) != nil || decoder.Decode(new(any)) != io.EOF || stored.Version != 3 || stored.Snapshot.Folders == nil {
 		return Snapshot{}, ErrUnavailable
 	}
 	return stored.Snapshot, nil
@@ -103,7 +103,7 @@ func (r *FileRepository) Save(snapshot Snapshot) error {
 }
 
 func (r *FileRepository) write(snapshot Snapshot, renameFlags uint) error {
-	data, err := json.Marshal(storedSnapshot{Version: 2, Snapshot: snapshot})
+	data, err := json.Marshal(storedSnapshot{Version: 3, Snapshot: snapshot})
 	if err != nil || len(data) > maxMetadata || snapshot.Folders == nil {
 		return ErrUnavailable
 	}

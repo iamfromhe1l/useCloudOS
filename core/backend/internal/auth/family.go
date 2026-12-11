@@ -12,6 +12,7 @@ var ErrFamilyIdentityUnavailable = errors.New("family identity unavailable")
 // whenever earlier sharing eligibility ends; it is not a session token.
 type FamilyMember struct {
 	ID          string `json:"id"`
+	Subject     string `json:"subject"`
 	DisplayName string `json:"name"`
 	Generation  string `json:"generation"`
 }
@@ -34,7 +35,7 @@ type FamilyIdentity struct {
 // this function does not authorize or mount an application endpoint.
 func ResolveFamilyIdentity(ctx context.Context, directory FamilyDirectory) (FamilyIdentity, error) {
 	principal := User(ctx)
-	if principal.ID == "" || (principal.Role != "admin" && principal.Role != "user") || directory == nil {
+	if principal.ID == "" || principal.FamilySubject == "" || (principal.Role != "admin" && principal.Role != "user") || directory == nil {
 		return FamilyIdentity{}, ErrFamilyIdentityUnavailable
 	}
 	members, err := directory.EligibleMembers(ctx)
@@ -43,13 +44,15 @@ func ResolveFamilyIdentity(ctx context.Context, directory FamilyDirectory) (Fami
 	}
 	result := FamilyIdentity{Members: make([]FamilyMember, 0, len(members))}
 	seen := map[string]bool{}
+	subjects := map[string]bool{}
 	for _, member := range members {
-		if member.ID == "" || member.Generation == "" || member.DisplayName == "" || seen[member.ID] {
+		if member.ID == "" || member.Subject == "" || subjects[member.Subject] || member.Generation == "" || member.DisplayName == "" || seen[member.ID] {
 			return FamilyIdentity{}, ErrFamilyIdentityUnavailable
 		}
 		seen[member.ID] = true
+		subjects[member.Subject] = true
 		result.Members = append(result.Members, member)
-		if member.ID == principal.ID {
+		if member.ID == principal.ID && member.Subject == principal.FamilySubject {
 			result.Actor = member
 		}
 	}

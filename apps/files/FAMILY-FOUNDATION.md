@@ -319,7 +319,7 @@ Core provides the family identity internally, not through UI parameters.
 `CLOUD_CORE_FAMILY_ROOT` is optional and must identify the dedicated
 pre-provisioned private sibling named `family` outside the app data root.
 The service requires private metadata and document directories and an
-explicitly initialized version-2 metadata repository. No automatic
+explicitly initialized current metadata repository. No automatic
 initialization, data move or host provisioning accompanies these changes.
 The family root is outside the app-private purge lifecycle. In the absence
 of the approved configuration and initialized repository, family access
@@ -355,7 +355,7 @@ platform-prepared private directory named `family` with exactly two empty,
 private, service-owned child directories: `metadata` and `documents`.
 Run only as the established Files service identity, with the service stopped;
 this is not a readiness probe and must not run concurrently with Files.
-It initializes the version-2 catalog using the existing non-replacing
+It initializes the current version-3 catalog using the existing non-replacing
 repository operation and exits without opening a service socket.
 It never creates directories, changes ownership, moves existing data or
 reinitializes a populated layout. A repeat invocation, unavailable layout,
@@ -392,18 +392,50 @@ The preparation entry point and preservation checks have been exercised with
 temporary synthetic directories only. No guest, PostgreSQL migration,
 systemd, application package install or host ownership operation was run.
 
-### Ownership lifecycle: retained does not mean accessible
+### Confirmed ownership lifecycle (owner decision, 12:07 MSK)
 
-The current catalog stores the owner's membership generation as well as
-recipient grant generations. After exclusion, the same account explicitly
-re-enrolled receives a new generation: its previous owned folders are not
-listed as accessible, and old outgoing/incoming grants do not reactivate.
-Deletion of an account removes its Core membership but does not delete or
-move Files documents or catalog entries. A newly created account is not the
-old account. Synthetic tests confirm retained bytes and the new-generation
-listing behavior. The unresolved product choice is whether to support an
-explicit recovery of previously owned folders by the same re-enrolled account
-(with every old share still retired), or keep the retired folders inaccessible
-pending a separate recovery process. Neither option is implemented here;
-the UI must not imply retained files are already recoverable. Backup support
-is not established.
+Core now supplies an immutable-per-account-incarnation family subject in
+addition to the authenticated platform account ID and membership generation.
+Migration 005 assigns each existing/new account its own subject without
+enrolling anyone. It persists with that account through exclusion, explicit
+re-enrollment, disable/re-enable and display-name changes. Deleting an account
+ends that incarnation; a subsequently created account receives a different
+subject even if its display name or platform ID is reused. The ordinary
+authenticated session supplies the subject, and the family directory confirms
+both account ID and subject before routing. The public principal and Settings
+candidate API are unchanged.
+
+Files stores folder ownership by subject, not display name, login ID or
+membership generation. Only currently eligible members can use family
+operations. After explicit re-enrollment of the same account, its own folders
+and documents automatically appear again. Old incoming and outgoing grants
+remain inactive because sharing is tied to the recipient and owner membership
+generations. The first new explicit outgoing grant in a new owner generation
+retires the previous outgoing grant set; it never reactivates another share.
+The owner-visible grant status marks earlier grants inactive. Exclusion and
+account deletion do not move, erase or transfer files. A different/new account
+does not inherit retained data. Recovery of deleted-account documents is a
+separate unimplemented lifecycle; no Backup claim is made.
+
+**B2 contract:** Settings continues to use platform account IDs in
+`/api/v1/family/members`. The existing Files member picker and grant API
+retain their JSON shapes; their opaque `id`/`member` values now identify the
+stable family subject. Use IDs returned by the Files member picker, not
+Settings account IDs or usernames, when granting/revoking a folder.
+The subject and generation in the internal gateway envelope are not public
+principal or Settings management fields.
+
+Metadata version 3 distinguishes this stable subject ownership from version 2,
+which was only a development checkpoint using account IDs. An older catalog
+is not automatically reinterpreted, overwritten, moved or removed; it remains
+unavailable pending an explicitly reviewed migration if one is ever needed.
+Fresh initialization creates version 3. No real version-2 deployment or
+data migration was attempted.
+
+Synthetic HTTP tests cover exclusion, re-enrollment, read of the same own
+document, inactive outgoing and incoming shares, explicit new sharing without
+reviving another recipient, and replacement account with retained bytes.
+The native Files/gateway fixture also verifies the re-enrolled owner's read
+and explicit renewed grant. The prepared PostgreSQL integration test checks
+stable subjects on re-enrollment and different subjects on account recreation,
+but was NOT RUN; disposable database and systemd acceptance still remain.

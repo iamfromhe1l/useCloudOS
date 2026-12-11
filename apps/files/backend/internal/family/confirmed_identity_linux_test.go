@@ -46,8 +46,8 @@ func TestConfirmedIdentityFamilyJourney(t *testing.T) {
 		}
 		return identity, nil
 	})
-	alex := ConfirmedMember{ID: "alex", Name: "Alex", Generation: "fictional-alex-1"}
-	sam := ConfirmedMember{ID: "sam", Name: "Sam", Generation: "fictional-sam-1"}
+	alex := ConfirmedMember{ID: "alex", Subject: "alex", Name: "Alex", Generation: "fictional-alex-1"}
+	sam := ConfirmedMember{ID: "sam", Subject: "sam", Name: "Sam", Generation: "fictional-sam-1"}
 	request := func(actor ConfirmedMember, members []ConfirmedMember, method, path, body string, status int) string {
 		t.Helper()
 		req := httptest.NewRequest(method, path, strings.NewReader(body))
@@ -82,11 +82,47 @@ func TestConfirmedIdentityFamilyJourney(t *testing.T) {
 	if got := request(alex, []ConfirmedMember{alex}, "GET", "/family/content"+query+"&path=another.txt", "", 200); got != "fictional addition" {
 		t.Fatalf("retained bytes %s", got)
 	}
-	// Exclusion and subsequent explicit enrollment end the original
-	// ownership generation too. Retained bytes are not a promise of recovery.
+	// Create incoming and outgoing shares in the original owner epoch.
+	lee := ConfirmedMember{ID: "lee", Subject: "lee", Name: "Lee", Generation: "fictional-lee-1"}
+	members = []ConfirmedMember{alex, sam, lee}
+	request(alex, members, "PUT", "/family/grants"+query, `{"member":"sam","access":"view"}`, 204)
+	request(alex, members, "PUT", "/family/grants"+query, `{"member":"lee","access":"view"}`, 204)
+	var samFolder FolderView
+	if err := json.Unmarshal([]byte(request(sam, members, "POST", "/family/folders", `{"name":"Sam notes"}`, 201)), &samFolder); err != nil {
+		t.Fatal(err)
+	}
+	request(sam, members, "PUT", "/family/grants?folder="+samFolder.ID, `{"member":"alex","access":"view"}`, 204)
+	// Exclusion makes the old owner's grants unavailable. Explicit
+	// enrollment of the same subject restores only their own data.
+	request(alex, []ConfirmedMember{sam, lee}, "GET", "/family/folders", "", 503)
 	alex.Generation = "fictional-alex-2"
-	if err := json.Unmarshal([]byte(request(alex, []ConfirmedMember{alex}, "GET", "/family/folders", "", 200)), &listing); err != nil || len(listing.MyFolders) != 0 {
-		t.Fatalf("retired ownership listing %+v %v", listing, err)
+	members = []ConfirmedMember{alex, sam, lee}
+	if err := json.Unmarshal([]byte(request(alex, members, "GET", "/family/folders", "", 200)), &listing); err != nil || len(listing.MyFolders) != 1 || listing.MyFolders[0].ID != folder.ID || len(listing.SharedWithMe) != 0 {
+		t.Fatalf("re-enrolled ownership listing %+v %v", listing, err)
+	}
+	if got := request(alex, members, "GET", "/family/content"+query+"&path=note.txt", "", 200); got != "fictional note" {
+		t.Fatalf("restored own bytes %s", got)
+	}
+	for _, recipient := range []ConfirmedMember{sam, lee} {
+		if err := json.Unmarshal([]byte(request(recipient, members, "GET", "/family/folders", "", 200)), &listing); err != nil || len(listing.SharedWithMe) != 0 {
+			t.Fatalf("retired outgoing grant %+v %v", listing, err)
+		}
+	}
+	if got := request(alex, members, "GET", "/family/grants"+query, "", 200); strings.Contains(got, `"active":true`) {
+		t.Fatalf("retired grant shown active %s", got)
+	}
+	request(alex, members, "PUT", "/family/grants"+query, `{"member":"sam","access":"view"}`, 204)
+	if got := request(sam, members, "GET", "/family/content"+query+"&path=note.txt", "", 200); got != "fictional note" {
+		t.Fatalf("explicitly renewed share %s", got)
+	}
+	if err := json.Unmarshal([]byte(request(lee, members, "GET", "/family/folders", "", 200)), &listing); err != nil || len(listing.SharedWithMe) != 0 {
+		t.Fatalf("unrenewed share %+v %v", listing, err)
+	}
+	// A new account with the same login ID is a different subject.
+	replacement := ConfirmedMember{ID: "alex", Subject: "alex-new-account", Name: "Alex", Generation: "fictional-replacement-1"}
+	members = []ConfirmedMember{replacement, sam, lee}
+	if err := json.Unmarshal([]byte(request(replacement, members, "GET", "/family/folders", "", 200)), &listing); err != nil || len(listing.MyFolders) != 0 || len(listing.SharedWithMe) != 0 {
+		t.Fatalf("new account listing %+v %v", listing, err)
 	}
 	if content, err := os.ReadFile(filepath.Join(docRoot, folder.ID, "note.txt")); err != nil || string(content) != "fictional note" {
 		t.Fatalf("retired owner document not retained: %v", err)

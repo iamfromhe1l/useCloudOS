@@ -12,10 +12,10 @@ func (f familyFixture) EligibleMembers(context.Context) ([]FamilyMember, error) 
 
 func TestFamilyIdentityUsesConfirmedPrincipal(t *testing.T) {
 	directory := familyFixture{
-		{ID: "alex", DisplayName: "Alex", Generation: "fictional-generation-1"},
-		{ID: "sam", DisplayName: "Sam", Generation: "fictional-generation-2"},
+		{ID: "alex", Subject: "alex", DisplayName: "Alex", Generation: "fictional-generation-1"},
+		{ID: "sam", Subject: "sam", DisplayName: "Sam", Generation: "fictional-generation-2"},
 	}
-	ctx := context.WithValue(context.Background(), principalKey{}, Principal{ID: "sam", Role: "user"})
+	ctx := context.WithValue(context.Background(), principalKey{}, Principal{ID: "sam", Role: "user", FamilySubject: "sam"})
 	got, err := ResolveFamilyIdentity(ctx, directory)
 	if err != nil || got.Actor.ID != "sam" || len(got.Members) != 2 {
 		t.Fatalf("identity result: %+v %v", got, err)

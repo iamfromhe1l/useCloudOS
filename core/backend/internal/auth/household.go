@@ -77,7 +77,7 @@ func (s PostgresHousehold) EligibleMembers(ctx context.Context) ([]FamilyMember,
 	if s.Pool == nil {
 		return nil, ErrFamilyIdentityUnavailable
 	}
-	rows, err := s.Pool.Query(ctx, `SELECT u.id,u.username,m.generation
+	rows, err := s.Pool.Query(ctx, `SELECT u.id,u.family_subject::text,u.username,m.generation
 		FROM household_memberships m JOIN users u ON u.id=m.user_id
 		WHERE u.disabled_at IS NULL ORDER BY u.id LIMIT 257`)
 	if err != nil {
@@ -87,7 +87,7 @@ func (s PostgresHousehold) EligibleMembers(ctx context.Context) ([]FamilyMember,
 	result := []FamilyMember{}
 	for rows.Next() {
 		var member FamilyMember
-		if rows.Scan(&member.ID, &member.DisplayName, &member.Generation) != nil {
+		if rows.Scan(&member.ID, &member.Subject, &member.DisplayName, &member.Generation) != nil {
 			return nil, ErrFamilyIdentityUnavailable
 		}
 		result = append(result, member)

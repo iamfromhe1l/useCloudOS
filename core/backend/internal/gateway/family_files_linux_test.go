@@ -40,7 +40,7 @@ func TestFamilyFilesThroughGateway(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := os.WriteFile(filepath.Join(familyRoot, "metadata", "family-catalog.json"), []byte(`{"version":2,"snapshot":{"folders":[]}}`), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(familyRoot, "metadata", "family-catalog.json"), []byte(`{"version":3,"snapshot":{"folders":[]}}`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(shared, "shared.txt"), []byte("synthetic shared reference"), 0600); err != nil {
@@ -80,8 +80,8 @@ func TestFamilyFilesThroughGateway(t *testing.T) {
 		t.Fatal(err)
 	}
 	directory := familyDirectoryFixture{
-		{ID: "development", DisplayName: "Synthetic owner", Generation: "fixture-owner-generation"},
-		{ID: "sam", DisplayName: "Synthetic member", Generation: "fixture-member-generation"},
+		{ID: "development", Subject: "development-fixture", DisplayName: "Synthetic owner", Generation: "fixture-owner-generation"},
+		{ID: "sam", Subject: "sam", DisplayName: "Synthetic member", Generation: "fixture-member-generation"},
 	}
 	handler := auth.Auth{Development: true}.Protect(Gateway{Repository: repository, SocketRoot: socketRoot, AllowUntrusted: true, FamilyDirectory: directory, FamilyEnabled: true})
 	do := func(method, path, body string, status int) string {
@@ -115,6 +115,23 @@ func TestFamilyFilesThroughGateway(t *testing.T) {
 	do("PUT", "/api/apps/files/family/grants"+query, `{"member":"sam","access":"view"}`, 204)
 	if got := do("GET", "/api/apps/files/family/grants"+query, "", 200); !strings.Contains(got, `"active":true`) {
 		t.Fatal("confirmed grant")
+	}
+	// The existing authenticated synthetic principal is temporarily
+	// excluded, then explicitly re-enrolled with the same subject.
+	original := directory[0]
+	directory[0] = auth.FamilyMember{ID: "other", Subject: "other-fictional-account", DisplayName: "Other", Generation: "fixture-other-generation"}
+	do("GET", "/api/apps/files/family/folders", "", 403)
+	original.Generation = "fixture-owner-renewed-generation"
+	directory[0] = original
+	if got := do("GET", "/api/apps/files/family/content"+query+"&path=note.txt", "", 200); got != "fictional note" {
+		t.Fatalf("re-enrolled owner read: %q", got)
+	}
+	if got := do("GET", "/api/apps/files/family/grants"+query, "", 200); strings.Contains(got, `"active":true`) || !strings.Contains(got, `"active":false`) {
+		t.Fatalf("retired outgoing grant: %s", got)
+	}
+	do("PUT", "/api/apps/files/family/grants"+query, `{"member":"sam","access":"view"}`, 204)
+	if got := do("GET", "/api/apps/files/family/grants"+query, "", 200); !strings.Contains(got, `"active":true`) {
+		t.Fatal("explicit new grant")
 	}
 	do("DELETE", "/api/apps/files/family/grants"+query+"&member=sam", "", 204)
 	if got := do("GET", "/api/apps/files/family/grants"+query, "", 200); got != "{\"grants\":[]}\n" {

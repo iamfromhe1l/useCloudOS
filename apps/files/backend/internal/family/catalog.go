@@ -1,6 +1,5 @@
-// Package family defines Files-owned family-folder metadata. It is not wired
-// to the service or gateway; a trusted Core member source and durable private
-// repository are required before enabling the runtime.
+// Package family defines Files-owned family-folder metadata. Actor and member
+// keys are confirmed, stable account-incarnation subjects, not login names.
 package family
 
 import (
@@ -167,11 +166,9 @@ func (c *Catalog) confirmedView(folder Folder, actor string) (FolderView, error)
 	if err != nil {
 		return FolderView{}, err
 	}
-	if folder.Owner == actor {
-		if generation != folder.OwnerGeneration {
-			return FolderView{}, ErrDenied
-		}
-	} else {
+	// Ownership survives explicit re-enrollment of the same account
+	// incarnation. Sharing remains bound to both membership generations.
+	if folder.Owner != actor {
 		if folder.GrantGenerations[actor] != generation {
 			return FolderView{}, ErrDenied
 		}
@@ -328,6 +325,17 @@ func (c *Catalog) changeGrant(actor, folderID, member string, access Access, rev
 			if err != nil {
 				return err
 			}
+			ownerGeneration, err := c.current(actor)
+			if err != nil {
+				return err
+			}
+			// A new explicit sharing decision starts a new outgoing grant
+			// epoch. No other grant from the retired epoch may reactivate.
+			if folder.OwnerGeneration != ownerGeneration {
+				folder.Grants = map[string]Access{}
+				folder.GrantGenerations = map[string]string{}
+				folder.OwnerGeneration = ownerGeneration
+			}
 			folder.Grants[member] = access
 			folder.GrantGenerations[member] = generation
 		}
@@ -423,13 +431,17 @@ func (c *Catalog) GrantStatus(actor, folderID string) ([]GrantView, error) {
 		if _, err := c.confirmedView(folder, actor); err != nil {
 			return nil, err
 		}
+		ownerGeneration, err := c.current(actor)
+		if err != nil {
+			return nil, err
+		}
 		result := []GrantView{}
 		for member, access := range folder.Grants {
 			generation, err := c.current(member)
 			if err != nil && !errors.Is(err, ErrDenied) {
 				return nil, err
 			}
-			result = append(result, GrantView{Member: member, Access: access, Active: err == nil && generation == folder.GrantGenerations[member]})
+			result = append(result, GrantView{Member: member, Access: access, Active: ownerGeneration == folder.OwnerGeneration && err == nil && generation == folder.GrantGenerations[member]})
 		}
 		sort.Slice(result, func(i, j int) bool { return result[i].Member < result[j].Member })
 		return result, nil

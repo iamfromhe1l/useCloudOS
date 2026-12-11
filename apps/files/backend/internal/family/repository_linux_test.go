@@ -58,3 +58,26 @@ func TestPrivateMetadataReopen(t *testing.T) {
 		t.Fatalf("metadata mode: %v %v", info, err)
 	}
 }
+
+func TestPriorDevelopmentCatalogRemainsUntouched(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, metadataName)
+	old := []byte(`{"version":2,"snapshot":{"folders":[]}}`)
+	if err := os.WriteFile(path, old, 0600); err != nil {
+		t.Fatal(err)
+	}
+	repository, err := OpenFileRepository(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer repository.Close()
+	if _, err := repository.Load(); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("prior format result: %v", err)
+	}
+	if err := repository.Initialize(); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("prior format reinitialization: %v", err)
+	}
+	if content, err := os.ReadFile(path); err != nil || string(content) != string(old) {
+		t.Fatalf("prior catalog changed: %v", err)
+	}
+}

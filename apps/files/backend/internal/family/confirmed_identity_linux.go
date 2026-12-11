@@ -11,6 +11,7 @@ import (
 // ResolveFamilyIdentity. The generation is not frontend display data.
 type ConfirmedMember struct {
 	ID         string `json:"id"`
+	Subject    string `json:"subject"`
 	Name       string `json:"name"`
 	Generation string `json:"generation"`
 }
@@ -34,16 +35,18 @@ func confirmedSnapshot(identity ConfirmedIdentity) (immutableMembers, error) {
 		return nil, ErrUnavailable
 	}
 	result := immutableMembers{}
+	ids := map[string]bool{}
 	for _, member := range identity.Members {
-		if member.ID == "" || member.Name == "" || member.Generation == "" {
+		if member.ID == "" || member.Subject == "" || ids[member.ID] || member.Name == "" || member.Generation == "" {
 			return nil, ErrUnavailable
 		}
-		if _, exists := result[member.ID]; exists {
+		if _, exists := result[member.Subject]; exists {
 			return nil, ErrUnavailable
 		}
-		result[member.ID] = member
+		ids[member.ID] = true
+		result[member.Subject] = member
 	}
-	if actor, ok := result[identity.Actor.ID]; !ok || actor != identity.Actor {
+	if actor, ok := result[identity.Actor.Subject]; !ok || actor != identity.Actor {
 		return nil, ErrUnavailable
 	}
 	return result, nil
@@ -76,10 +79,10 @@ func (d *Documents) ConfirmedHandler(source ConfirmedIdentitySource) http.Handle
 		scoped := &Documents{catalog: &Catalog{catalogState: d.catalog.catalogState, members: members}, storage: d.storage}
 		picker := make([]MemberView, 0, len(identity.Members))
 		for _, member := range identity.Members {
-			picker = append(picker, MemberView{ID: member.ID, Name: member.Name})
+			picker = append(picker, MemberView{ID: member.Subject, Name: member.Name})
 		}
 		scoped.Handler(
-			func(context.Context) (string, error) { return identity.Actor.ID, nil },
+			func(context.Context) (string, error) { return identity.Actor.Subject, nil },
 			func(context.Context) ([]MemberView, error) { return picker, nil },
 		).ServeHTTP(w, r)
 	})

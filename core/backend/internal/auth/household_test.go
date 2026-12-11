@@ -28,7 +28,7 @@ func (f *householdFixture) EligibleMembers(context.Context) ([]FamilyMember, err
 	result := []FamilyMember{}
 	for id, generation := range f.generations {
 		if name := f.accounts[id]; name != "" {
-			result = append(result, FamilyMember{ID: id, DisplayName: name, Generation: generation})
+			result = append(result, FamilyMember{ID: id, Subject: id, DisplayName: name, Generation: generation})
 		}
 	}
 	return result, nil
@@ -73,7 +73,7 @@ func TestHouseholdManagementLifecycle(t *testing.T) {
 	if repo.generations["sam"] != first {
 		t.Fatal("repeat enrollment changed generation")
 	}
-	sam := Principal{ID: "sam", Role: "user"}
+	sam := Principal{ID: "sam", Role: "user", FamilySubject: "sam"}
 	ctx := context.WithValue(context.Background(), principalKey{}, sam)
 	if identity, err := ResolveFamilyIdentity(ctx, repo); err != nil || identity.Actor.Generation != first {
 		t.Fatalf("confirmed member: %+v %v", identity, err)
