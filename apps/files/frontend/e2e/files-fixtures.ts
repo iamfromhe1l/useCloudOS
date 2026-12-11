@@ -78,6 +78,7 @@ export function sortEntries(entries: FixtureEntry[], order: string) {
 export async function mockApi(
   page: Page,
   contents: Record<string, string> = { 'Notes.md': MARKDOWN },
+  empty = false,
 ) {
   const requests: {
     method: string
@@ -104,6 +105,7 @@ export async function mockApi(
         },
       })
     } else if (url.pathname.endsWith('/entries')) {
+      if (empty) return route.fulfill({ json: { entries: [], total: 0, offset: 0, limit: 100 } })
       const extra: FixtureEntry[] = Object.entries(contents)
         .filter(([name]) => name !== 'Notes.md')
         .map(([name, body]) => ({

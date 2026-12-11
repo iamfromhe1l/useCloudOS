@@ -185,7 +185,7 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
           />
         )}
         {entries.data && !entries.isError && visible.length === 0 && (
-          <div className="py-12">
+          <div className="py-6 sm:py-12">
             <FolderEmptyState
               offset={offset}
               search={search}
