@@ -1,7 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Locator } from '@playwright/test'
+import { expect, type Locator,test } from '@playwright/test'
 import { parse } from 'yaml'
 
 import { assertShellGeometry, preparePage } from './helpers'
