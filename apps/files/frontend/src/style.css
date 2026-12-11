@@ -47,12 +47,12 @@
     flex-direction: column;
     gap: 0.5rem;
   }
-  .files-toolbar {
-    gap: 0.5rem;
+  .files-command-set {
+    margin-inline-start: auto;
   }
   .files-search {
-    flex: 1 1 18rem;
-    max-width: 30rem;
+    flex: 0 1 24rem;
+    max-width: 24rem;
   }
 }
 @container files-list (min-width: 36rem) {
@@ -72,18 +72,13 @@
   }
 }
 
-/* Details use the existing modal and focus contract, but take the shape of
-   the visible work area rather than a small unrelated floating card. */
+/* Compact details retain the modal; wide details are a normal workspace panel. */
 .files-details,
 .files-preview {
   container: files-dialog / inline-size;
   inset: 0.75rem;
 }
 @media (min-width: 60rem) {
-  .files-details {
-    inset: 4.5rem 2rem 6rem auto;
-    width: min(26rem, 40vw);
-  }
   .files-preview {
     inset: 50% auto auto 50%;
     width: min(90vw, 48rem);
@@ -114,4 +109,43 @@
   .files-detail-icon {
     display: none;
   }
+}
+
+.files-list-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+.files-list-workspace[data-details='true'] {
+  grid-template-columns: minmax(0, 1fr) minmax(18rem, 24%);
+}
+.files-detail-panel {
+  position: sticky;
+  top: 0.75rem;
+  max-height: calc(100dvh - 10rem);
+  overflow-y: auto;
+  border: 1px solid var(--uc-outline-variant);
+}
+.files-list-item[data-selected='true'] {
+  border-radius: var(--shape-medium);
+}
+
+.files-list-body {
+  container: files-list / inline-size;
+  border-radius: var(--shape-large);
+  background: var(--uc-surface-container-low);
+  padding: 0.25rem 0.5rem;
+}
+.files-list-item {
+  border-bottom: 1px solid var(--uc-outline-variant);
+}
+.files-list-item:last-child,
+.files-list-item[data-selected='true'] {
+  border-bottom-color: transparent;
+}
+
+.files-detail-panel .files-detail-name {
+  flex-direction: column;
+  align-items: flex-start;
 }

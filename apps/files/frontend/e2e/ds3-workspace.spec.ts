@@ -7,6 +7,7 @@ const longName = 'House insurance and household documents for the upcoming annua
 const entries: FixtureEntry[] = [
   { name: 'Family', path: 'Family', kind: 'directory', size: 0, modifiedAt: MODIFIED },
   { name: 'Home & bills', path: 'Home & bills', kind: 'directory', size: 0, modifiedAt: MODIFIED },
+  { name: 'Photos', path: 'Photos', kind: 'directory', size: 0, modifiedAt: MODIFIED },
   { name: longName, path: longName, kind: 'file', size: 2_400_000, modifiedAt: MODIFIED },
   {
     name: 'Kitchen photo.jpg',
@@ -14,6 +15,20 @@ const entries: FixtureEntry[] = [
     kind: 'file',
     size: 3_800_000,
     modifiedAt: MODIFIED,
+  },
+  {
+    name: 'School calendar.csv',
+    path: 'School calendar.csv',
+    kind: 'file',
+    size: 14_200,
+    modifiedAt: '2026-12-09T09:12:00Z',
+  },
+  {
+    name: 'Warranty notes.txt',
+    path: 'Warranty notes.txt',
+    kind: 'file',
+    size: 3200,
+    modifiedAt: '2026-12-07T08:30:00Z',
   },
   {
     name: 'Weekend plans.txt',
@@ -60,7 +75,9 @@ test('Files workspace keeps navigation, complete names and details reachable', a
     }
     return route.continue()
   })
-  await page.goto('/e2e/fixture.html?theme=' + (colorScheme === 'light' ? 'light' : 'dark'))
+  await page.goto(
+    '/e2e/fixture.html?seed=moss&theme=' + (colorScheme === 'light' ? 'light' : 'dark'),
+  )
   const list = page.getByRole('list', { name: 'Files and folders' })
   const name = list.getByRole('button', { name: longName, exact: true })
   await expect(name).toBeVisible()
@@ -84,12 +101,43 @@ test('Files workspace keeps navigation, complete names and details reachable', a
   await opener.focus()
   await page.keyboard.press('Enter')
   await page.getByRole('menuitem', { name: 'Details', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: 'Entry details' })
+  const desktop = info.project.name.startsWith('desktop')
+  const dialog = desktop
+    ? page.getByRole('complementary', { name: 'Entry details' })
+    : page.getByRole('dialog', { name: 'Entry details' })
   await expect(dialog.getByText(longName, { exact: true }).first()).toBeVisible()
   const close = dialog.getByRole('button', { name: 'Close' })
   await expect(close).toBeFocused()
   await expect(close).toBeInViewport({ ratio: 1 })
   await capture('details')
+  if (desktop) {
+    await expect(page.getByRole('dialog', { name: 'Entry details' })).toHaveCount(0)
+    const panelBox = await dialog.boundingBox()
+    const listBox = await list.boundingBox()
+    expect(listBox!.x + listBox!.width).toBeLessThanOrEqual(panelBox!.x)
+    await page.keyboard.press('Shift+Tab')
+    await expect(list.getByRole('button', { name: 'Actions for Weekend plans.txt' })).toBeFocused()
+    const other = list.getByRole('button', { name: 'Weekend plans.txt', exact: true })
+    await other.click()
+    await expect(dialog.getByText('Weekend plans.txt', { exact: true }).first()).toBeVisible()
+    await expect(other).toBeFocused()
+    // Explicit Close returns to the last selected file, without a focus trap.
+    await close.click()
+    await expect(other).toBeFocused()
+    await expect(dialog).toBeHidden()
+    await opener.focus()
+    await page.keyboard.press('Enter')
+    await page.getByRole('menuitem', { name: 'Details', exact: true }).click()
+    await expect(close).toBeFocused()
+    // Responsive presentation changes preserve the object and focus.
+    await page.setViewportSize({ width: 390, height: 844 })
+    const narrow = page.getByRole('dialog', { name: 'Entry details' })
+    await expect(narrow.getByRole('button', { name: 'Close' })).toBeFocused()
+    await expect(narrow.getByText(longName, { exact: true }).first()).toBeVisible()
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await expect(close).toBeFocused()
+    await expect(narrow).toHaveCount(0)
+  }
   await page.keyboard.press('Escape')
   await expect(opener).toBeFocused()
   if (info.project.name.startsWith('desktop')) {

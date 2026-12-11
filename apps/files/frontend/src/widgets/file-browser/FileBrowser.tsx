@@ -80,19 +80,17 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
   return (
     <FileWorkspace path={path} navigate={navigate} dropTarget={dropTarget}>
       <header className="files-toolbar shrink-0 border-b border-outline-variant bg-surface-container-low px-3 py-2 sm:px-5">
-        <div className="min-w-0">
-          <FolderNavigation
-            portal={portal}
-            path={path}
-            navigate={navigate}
-            canGoBack={canGoBack}
-            canGoForward={canGoForward}
-            back={() => stepHistory('back')}
-            forward={() => stepHistory('forward')}
-            locationRef={locationRef}
-          />
-        </div>
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <FolderNavigation
+          portal={portal}
+          path={path}
+          navigate={navigate}
+          canGoBack={canGoBack}
+          canGoForward={canGoForward}
+          back={() => stepHistory('back')}
+          forward={() => stepHistory('forward')}
+          locationRef={locationRef}
+        />
+        <div className="files-command-row flex min-w-0 flex-wrap items-center gap-2">
           <FileSearch
             draft={draft}
             activeQuery={search}
@@ -101,41 +99,43 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
             onClear={clearSearch}
             inputRef={searchInput}
           />
-          <UploadFile
-            key={path}
-            path={path}
-            writable={writable}
-            startDisabled={entries.isPending || entries.isError}
-            max={root.data?.maxUploadBytes ?? 0}
-            portal={portal}
-            dropTarget={dropTarget}
-          />
-          <CreateFolder path={path} disabled={!writable} portal={portal} />
-          <PillButton
-            ref={selectionToggle}
-            tone="quiet"
-            aria-pressed={selection !== null}
-            disabled={selection === null && (visible.length === 0 || selectionDisabled)}
-            onClick={() => setSelection((current) => (current ? null : new Set()))}
-          >
-            Select items
-          </PillButton>
-          <FileViewMenu
-            layout={layout}
-            setLayout={setLayout}
-            sort={sort}
-            setSort={(value) => {
-              setSort(value)
-              setOffset(0)
-              setSelection(null)
-            }}
-            hidden={hidden}
-            setHidden={(value) => {
-              setHidden(value)
-              setOffset(0)
-              setSelection(null)
-            }}
-          />
+          <div className="files-command-set flex min-w-0 flex-wrap items-center gap-2">
+            <UploadFile
+              key={path}
+              path={path}
+              writable={writable}
+              startDisabled={entries.isPending || entries.isError}
+              max={root.data?.maxUploadBytes ?? 0}
+              portal={portal}
+              dropTarget={dropTarget}
+            />
+            <CreateFolder path={path} disabled={!writable} portal={portal} />
+            <PillButton
+              ref={selectionToggle}
+              tone="quiet"
+              aria-pressed={selection !== null}
+              disabled={selection === null && (visible.length === 0 || selectionDisabled)}
+              onClick={() => setSelection((current) => (current ? null : new Set()))}
+            >
+              Select items
+            </PillButton>
+            <FileViewMenu
+              layout={layout}
+              setLayout={setLayout}
+              sort={sort}
+              setSort={(value) => {
+                setSort(value)
+                setOffset(0)
+                setSelection(null)
+              }}
+              hidden={hidden}
+              setHidden={(value) => {
+                setHidden(value)
+                setOffset(0)
+                setSelection(null)
+              }}
+            />
+          </div>
         </div>
       </header>
       {selection && (
