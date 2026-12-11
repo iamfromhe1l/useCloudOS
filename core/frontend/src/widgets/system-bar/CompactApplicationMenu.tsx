@@ -31,7 +31,7 @@ export function CompactApplicationMenu() {
       <span id="compact-current-application" className="sr-only">
         Current application: {active.name}
       </span>
-      <MenuContent side="bottom" align="start">
+      <MenuContent data-shell-switcher-menu side="bottom" align="start">
         <DropdownMenu.Label className="px-3 py-2 text-label-medium text-on-surface-variant">
           Applications
         </DropdownMenu.Label>

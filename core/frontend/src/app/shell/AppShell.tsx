@@ -18,9 +18,11 @@ export function AppShell({ children }: PropsWithChildren) {
   useEffect(() => {
     const track = (event: FocusEvent) => {
       if (event.target === document.body) return
+      // Switcher menus are portaled outside their disappearing chrome. Only
+      // explicitly owned Shell menus participate, never embedded app portals.
       chromeFocus.current = Boolean(
         (event.target as HTMLElement | null)?.closest(
-          '[data-dock], [data-window-titlebar], [data-compact-launcher]',
+          '[data-dock], [data-window-titlebar], [data-compact-launcher], [data-shell-switcher-menu]',
         ),
       )
     }

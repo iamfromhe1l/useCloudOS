@@ -73,3 +73,46 @@ for (const scale of [100, 200]) {
     await expect(compactLauncher(page)).toBeFocused()
   })
 }
+
+test('portaled shell menu focus survives both breakpoint directions without remount', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== 'desktop')
+  await preparePage(page, 'dark')
+  await page.goto('/apps/containers')
+  const content = page.getByText('example-container', { exact: true })
+  await expect(content).toBeVisible()
+  const host = await content.evaluateHandle((el) => (el.getRootNode() as ShadowRoot).host)
+  const home = page.getByRole('link', { name: 'Open Home' })
+  const actions = page.getByRole('button', { name: 'Application actions' })
+  await actions.focus()
+  await page.keyboard.press('Enter')
+  const dockMenu = page.getByRole('menu')
+  await expect(dockMenu).toBeVisible()
+  await page.keyboard.press('Home')
+  await expect(dockMenu.getByRole('menuitem', { name: 'Open', exact: true })).toBeFocused()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(dockMenu).toHaveCount(0)
+  await expect(home).toBeFocused()
+  await expect(page).toHaveURL(/\/apps\/containers$/)
+  expect(
+    await content.evaluate(
+      (el, initial) => (el.getRootNode() as ShadowRoot).host === initial,
+      host,
+    ),
+  ).toBe(true)
+
+  const compactMenu = await openCompactLauncher(page)
+  await page.keyboard.press('Home')
+  await expect(compactMenu.getByRole('menuitem', { name: 'Home', exact: true })).toBeFocused()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(compactMenu).toHaveCount(0)
+  await expect(home).toBeFocused()
+  await expect(page).toHaveURL(/\/apps\/containers$/)
+  expect(
+    await content.evaluate(
+      (el, initial) => (el.getRootNode() as ShadowRoot).host === initial,
+      host,
+    ),
+  ).toBe(true)
+})

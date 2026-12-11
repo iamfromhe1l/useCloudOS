@@ -246,3 +246,18 @@ workspace versions and manifest-derived Backup/Containers fixtures unchanged.
 Shared npm packages unchanged from previous qualification; native Go/archives
 and real signed Debian clean-install/update still NOT RUN, CI applicability
 unchanged. No privileged operations, external publication or signing.
+
+### Shell switcher focus portability
+
+On integrated `4e54833de9e8772cb3b5a47117c94c06cbaf0b4a`, only the
+Dock and compact switcher menu content carries the explicit Shell ownership
+marker. Existing focus recovery targets the persistent Open Home link if the
+focused region disappears at the responsive breakpoint; app-owned portals
+are not selected. Native menu interactions are unchanged.
+
+Production-preview Chromium regression PASS (1/1): keyboard focus inside
+the open Dock menu at 1440×900, resize to 390×844, then focus inside the open
+compact menu and resize back. Each removed menu closes, focus lands on
+Open Home, Containers route remains active and the actual Shadow DOM host
+identity is preserved. Core build, changed-path lint and budget PASS
+(JS 147.4/150 KiB). Native package and signed Debian gates remain NOT RUN.

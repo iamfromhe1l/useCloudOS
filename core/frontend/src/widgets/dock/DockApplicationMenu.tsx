@@ -25,7 +25,7 @@ export function DockApplicationMenu({
           </Toolbar.Button>
         </DropdownMenu.Trigger>
       </Tooltip>
-      <MenuContent side="top" align="end">
+      <MenuContent data-shell-switcher-menu side="top" align="end">
         <DropdownMenu.Label className="px-3 py-2 text-label-medium text-on-surface-variant">
           {application.name}
         </DropdownMenu.Label>
