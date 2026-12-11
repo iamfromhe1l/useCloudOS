@@ -1,0 +1,104 @@
+name: DS3 temporary native archive qualification (NOT lifecycle)
+on:
+  push:
+    branches: [test/ds3-native-once-e034af7]
+    paths: ['.github/workflows/ds3-native-once.yml']
+permissions:
+  contents: read
+concurrency:
+  group: ds3-native-once-e034af7
+  cancel-in-progress: false
+jobs:
+  archives-and-guest:
+    if: github.repository == 'iamfromhe1l/useCloudOS' && github.event_name == 'push' && github.ref == 'refs/heads/test/ds3-native-once-e034af7' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+          path: harness
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          ref: 6fc74ab4b6bb32cf8924cc2b9404c7a6e3a663fd
+          persist-credentials: false
+          path: baseline
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          ref: e034af78b2794a59386110fa6b4478e63dd4ae4b
+          persist-credentials: false
+          path: candidate
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: '1.27.0'
+          cache: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Construct six signed test-only packages
+        id: archive-build
+        shell: bash
+        run: bash harness/tests/ds3-native-once/build.sh baseline candidate "$RUNNER_TEMP/ds3-payload"
+      - name: Stage checksum-pinned Restic 0.20.0
+        id: restic-stage
+        shell: bash
+        run: bash harness/tests/ds3-native-once/restic-stage.sh "$RUNNER_TEMP/ds3-payload"
+      - name: Debian 13 TCG archive verification (no lifecycle)
+        id: guest-inspect
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          umask 077
+          cp harness/tests/ds3-native-once/guest-inspect.sh "$RUNNER_TEMP/ds3-payload/"
+          work=$(mktemp -d)
+          trap 'rm -rf -- "$work"' EXIT
+          cd "$work"
+          sudo apt-get -o Acquire::Retries=2 update
+          sudo apt-get -o Acquire::Retries=2 install -y --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils genisoimage
+          image=debian-13-genericcloud-amd64-20261001-2618.qcow2
+          curl --proto '=https' --proto-redir '=https' -fLsS --connect-timeout 12 --max-time 95 -o "$image" "https://cloud.debian.org/images/cloud/trixie/20261001-2618/$image"
+          printf '%s  %s\n' f46f0671a6e5bdec5291ab8972bae2f10e5408c2f64a74078f11efc2f06a436a9d0313ed50e0472542eeabf780e9f7c792ac0a314c6c20507fcd9fd81b468c3d "$image" | sha512sum -c
+          genisoimage -quiet -R -V USECLOUD_FIXTURE -o payload.iso "$RUNNER_TEMP/ds3-payload"
+          cat > user-data <<'CLOUD'
+          #cloud-config
+          ssh_pwauth: false
+          disable_root: true
+          runcmd:
+            - [mkdir, "-p", /mnt/usecloud-fixture]
+            - [mount, "-t", iso9660, "-o", "ro,nosuid,nodev,noexec", "LABEL=USECLOUD_FIXTURE", /mnt/usecloud-fixture]
+            - [bash, /mnt/usecloud-fixture/guest-inspect.sh]
+          CLOUD
+          printf 'instance-id: ds3-archive-inspect-e034af7\nlocal-hostname: ds3-inspect\n' > meta-data
+          cloud-localds seed.img user-data meta-data
+          timeout 8m qemu-system-x86_64 -machine q35 -accel tcg,thread=multi -cpu max -smp 2 -m 3072 -display none -monitor none -serial file:serial.log -no-reboot -drive "file=$image,format=qcow2,if=virtio" -drive file=seed.img,format=raw,if=virtio,readonly=on -drive file=payload.iso,media=cdrom,format=raw,readonly=on -nic none
+          grep -aq '^DS3_GUEST_INSPECT_PASS' serial.log
+          echo 'Native clean install/update NOT RUN; guest verified archives only.'
+      - name: Record bounded archive-only result
+        if: always()
+        shell: bash
+        env:
+          ARCHIVES: ${{ steps.archive-build.outcome }}
+          RESTIC: ${{ steps.restic-stage.outcome }}
+          GUEST: ${{ steps.guest-inspect.outcome }}
+        run: |
+          set -Eeuo pipefail
+          status() {
+            if [[ "$1" == success ]]; then printf PASS; else printf 'NOT VERIFIED'; fi
+          }
+          {
+            printf '## DS3 archive-only qualification\n\n'
+            printf '| Check | Result |\n|---|---|\n'
+            printf '| Six archives built, inspected and test-signed | %s |\n' "$(status "$ARCHIVES")"
+            printf '| Pinned Restic archive and version | %s |\n' "$(status "$RESTIC")"
+            printf '| Debian 13 systemd guest + six digests and signatures | %s |\n' "$(status "$GUEST")"
+            printf '\nNative clean install/update: **NOT RUN**. Archive verification is not platform trust.\n'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Preserve public evidence only
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ds3-native-archive-evidence
+          path: ${{ runner.temp }}/ds3-payload/evidence/
+          retention-days: 3
+          if-no-files-found: warn
