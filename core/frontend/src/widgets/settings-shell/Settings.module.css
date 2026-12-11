@@ -72,3 +72,12 @@
     border-bottom: 1px solid var(--uc-outline-variant);
   }
 }
+
+.appearanceGroup {
+  min-width: 0;
+  padding-block: 0.75rem;
+  border-bottom: 1px solid var(--uc-outline-variant);
+}
+.appearanceGroup > p {
+  margin-block: 0.25rem 0.75rem;
+}

@@ -2,7 +2,7 @@ import { ColorSeedSelector } from '@/features/accent-selector'
 import { ThemeSwitcher } from '@/features/theme-switcher'
 import { useWallpaper, WallpaperSelector } from '@/features/wallpaper'
 import { useTheme } from '@/shared/config/theme'
-import { PillButton, SettingsSection } from '@/shared/ui'
+import { PillButton } from '@/shared/ui'
 import { Switch } from '@/shared/ui/selection'
 
 import { SettingRow } from './SettingRow'
@@ -18,13 +18,18 @@ export function AppearanceSettings() {
         <ThemeSwitcher />
       </section>
       <div className={styles.appearanceLayout}>
-        <SettingsSection
-          title="Desktop wallpaper"
-          description="Stored in this browser. Images up to 10 MB and 24 megapixels."
-        >
+        <section className={styles.appearanceGroup}>
+          <h3 className="text-title-medium font-semibold">Desktop wallpaper</h3>
+          <p className="text-body-small text-on-surface-variant">
+            Stored in this browser. Images up to 10 MB and 24 megapixels.
+          </p>
           <WallpaperSelector />
-        </SettingsSection>
-        <SettingsSection title="Accent color" description="Choose a curated Material source color.">
+        </section>
+        <section className={styles.appearanceGroup}>
+          <h3 className="text-title-medium font-semibold">Accent color</h3>
+          <p className="text-body-small text-on-surface-variant">
+            Choose a curated Material source color.
+          </p>
           <ColorSeedSelector disabled={wallpaper.busy} />
           <SettingRow
             title="Use wallpaper colors"
@@ -37,9 +42,10 @@ export function AppearanceSettings() {
               onCheckedChange={(enabled) => void wallpaper.setDynamicColors(enabled)}
             />
           </SettingRow>
-        </SettingsSection>
+        </section>
       </div>
-      <SettingsSection title="Transparency">
+      <section className={styles.appearanceGroup}>
+        <h3 className="text-title-medium font-semibold">Transparency</h3>
         <SettingRow
           title="Reduce transparency"
           description="Use solid dock and control-center surfaces."
@@ -50,7 +56,7 @@ export function AppearanceSettings() {
             onCheckedChange={theme.setReduceTransparency}
           />
         </SettingRow>
-      </SettingsSection>
+      </section>
       <div className={styles.footer}>
         <p>Preferences are stored in this browser.</p>
         <PillButton tone="quiet" onClick={theme.resetTheme}>
