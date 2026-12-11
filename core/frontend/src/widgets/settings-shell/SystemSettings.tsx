@@ -11,13 +11,34 @@ import {
   SettingsSection,
   StatusChip,
 } from '@/shared/ui'
+import { Switch } from '@/shared/ui/selection'
 
 import { BuildInfoCopy } from './BuildInfoCopy'
+import { SettingRow } from './SettingRow'
 import styles from './Settings.module.css'
 export function ComingLater({ title }: { title: string }) {
   return <EmptyState title={title} message="Coming later. This capability is not enabled yet." />
 }
+const DEVELOPER_VISIBILITY_KEY = 'usecloudos-settings-developer-visibility'
+
+function readDeveloperVisibility() {
+  try {
+    return window.localStorage.getItem(DEVELOPER_VISIBILITY_KEY) === 'true'
+  } catch {
+    return false
+  }
+}
+
 export function SystemSettings() {
+  const [developerVisibility, setDeveloperVisibility] = useState(readDeveloperVisibility)
+  function changeDeveloperVisibility(enabled: boolean) {
+    setDeveloperVisibility(enabled)
+    try {
+      window.localStorage.setItem(DEVELOPER_VISIBILITY_KEY, String(enabled))
+    } catch {
+      // This view can still change when browser storage is unavailable.
+    }
+  }
   const query = useSystemInfo()
   const system = query.data
   const paused = query.fetchStatus === 'paused'
@@ -70,15 +91,25 @@ export function SystemSettings() {
             <InfoRow label="Hostname" value={system.hostname} mono />
             <InfoRow label="Operating system" value={system.os.name + ' ' + system.os.version} />
           </dl>
-          <details className="mt-3">
-            <summary className="cursor-pointer rounded-shape-medium bg-surface-container-highest p-3 text-label-large">
-              Technical details
-            </summary>
+          <SettingRow
+            title="Developer mode"
+            description="Show technical device details in Settings. This only changes the display, not access or system settings."
+          >
+            <Switch
+              label="Developer mode"
+              checked={developerVisibility}
+              onCheckedChange={changeDeveloperVisibility}
+            />
+          </SettingRow>
+          <p className="text-body-small text-on-surface-variant">
+            Saved in this browser when browser storage is available.
+          </p>
+          {developerVisibility && (
             <dl className="mt-2">
               <InfoRow label="Architecture" value={system.kernel.architecture} mono />
               <InfoRow label="Kernel" value={system.kernel.release} mono />
             </dl>
-          </details>
+          )}
         </SettingsSection>
       )}
     </div>

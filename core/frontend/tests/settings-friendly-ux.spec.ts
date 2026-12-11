@@ -4,6 +4,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page, test } from '@playwright/test'
 
 import { assertShellGeometry, preparePage } from './helpers'
+import { registerDeveloperVisibilityTests } from './settings-developer-visibility'
 import { registerPausedDeviceTests } from './settings-device-paused'
 
 async function evidence(page: Page, project: string, theme: string, state: string) {
@@ -94,7 +95,7 @@ for (const theme of ['light', 'dark']) {
     await expect(page.getByText('usecloud-dev', { exact: true })).toBeVisible()
     await expect(page.getByText('Kernel', { exact: true })).toBeHidden()
     await evidence(page, info.project.name, theme, 'device')
-    const details = page.getByText('Technical details', { exact: true })
+    const details = page.getByRole('switch', { name: 'Developer mode' })
     await details.focus()
     await page.keyboard.press('Enter')
     await expect(page.getByText('Kernel', { exact: true })).toBeVisible()
@@ -150,7 +151,7 @@ for (const theme of ['light', 'dark']) {
     const pane = page.getByRole('tabpanel')
     await expect(pane.getByRole('heading', { name: 'Device information' })).toBeVisible()
     await expect(pane.getByText('Device information unavailable')).toBeVisible()
-    await expect(pane.getByText('Technical details')).toHaveCount(0)
+    await expect(pane.getByRole('switch', { name: 'Developer mode' })).toHaveCount(0)
     await evidence(page, info.project.name, theme, 'device-unavailable')
 
     outcome = 'available'
@@ -181,7 +182,7 @@ for (const theme of ['light', 'dark']) {
     await expect(pane.getByText('Kernel', { exact: true })).toBeHidden()
     await evidence(page, info.project.name, theme, 'device-available')
 
-    const details = pane.getByText('Technical details', { exact: true })
+    const details = pane.getByRole('switch', { name: 'Developer mode' })
     await details.focus()
     await page.keyboard.press('Enter')
     await expect(pane.getByText(firstDevice.kernel.release)).toBeVisible()
@@ -229,3 +230,5 @@ for (const theme of ['light', 'dark']) {
 }
 
 registerPausedDeviceTests(evidence)
+
+registerDeveloperVisibilityTests(evidence)
