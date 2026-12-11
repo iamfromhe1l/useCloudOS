@@ -1,18 +1,18 @@
 .palette {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.5rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 3.75rem), 1fr));
   gap: 0.5rem;
 }
 .item {
   display: flex;
   width: 100%;
-  min-height: 4.5rem;
+  min-height: 3.5rem;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
   overflow-wrap: anywhere;
-  padding: 0.5rem;
+  padding: 0.25rem;
   border: 1px solid transparent;
   border-radius: var(--shape-medium);
   background: transparent;

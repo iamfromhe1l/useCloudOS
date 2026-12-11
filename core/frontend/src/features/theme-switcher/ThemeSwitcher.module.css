@@ -2,12 +2,13 @@
 .choices {
   display: grid;
   container: theme-choices / inline-size;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr));
+  max-width: 24rem;
 }
 .previewImage {
   display: flex;
   min-width: 0;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 16 / 9;
   background: var(--uc-surface-container-high);
   overflow: hidden;
   border-radius: var(--shape-small);

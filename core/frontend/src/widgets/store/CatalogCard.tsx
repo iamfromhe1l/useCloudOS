@@ -57,7 +57,7 @@ export function CatalogCard({
             >
               {m.metadata.name}
             </h2>
-            <span className="mt-1 block text-body-small [overflow-wrap:anywhere] opacity-85">
+            <span className="block text-body-small [overflow-wrap:anywhere] opacity-85">
               {detail ? 'Declared author: ' : 'By '}
               {m.metadata.author}
             </span>

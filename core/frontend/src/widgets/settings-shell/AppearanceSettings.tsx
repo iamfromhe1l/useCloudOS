@@ -13,7 +13,7 @@ export function AppearanceSettings() {
   return (
     <div className={styles.appearance}>
       <h2 className={styles.heading}>Appearance</h2>
-      <section className="space-y-2">
+      <section className={styles.themeRow}>
         <h3 className="text-title-medium font-semibold">Theme</h3>
         <ThemeSwitcher />
       </section>
