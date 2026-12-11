@@ -225,3 +225,57 @@ it cannot rely on the current broad shared-write grant or app-private purge
 semantics. Therefore no production route, manifest, platform permissions,
 systemd config, frontend, real accounts or host changes are made here.
 The handler contract above is suitable for B2 synthetic integration only.
+
+## Activation decision checkpoint — current Core boundary
+
+Reviewed on the exact synthetic backend checkpoint
+`8e82879f4f2695cc34f02ecbf48881ddd6fc2c08`, with main
+`b38de7cc73bf9b41ca9d51fbfae995adf36851c1`.
+
+**One activation blocker: Core has no authoritative household membership
+lifecycle.** Its current user records identify authenticated accounts and
+platform roles, not a distinct group of eligible family participants. The
+account creation/disabled timestamps do not establish an explicit household
+membership generation. An active account is not evidence that someone has
+been enrolled in a family. Inferring eligibility from the global role,
+activity, or the existence of an account would introduce an unapproved
+default sharing policy. A disappearing/reappearing account cannot be assumed
+to have the same family sharing eligibility.
+
+The owner has approved a separate private contour, not an automatic
+enrollment policy. The generation-aware Files model and tested in-process
+handler already consume a confirmed identity/member contract. They must not
+be activated by substituting the current plain users list.
+
+### Decision needed, before wiring the runtime
+
+- **Recommended:** explicit Core-owned household membership for existing
+  accounts. Confirm which existing administrative actor may enroll/retire
+  a household member and whether a new explicit enrollment is required at
+  every reactivation. Retain an authoritative lifecycle generation and
+  distinguish eligible, retired and unavailable. Files must not own account
+  membership or infer it from the user's current session.
+- **Alternative:** an explicitly designated preconfigured household for
+  this one-server product. This still requires an authoritative Core-owned
+  membership/lifecycle source and explicit renewal after eligibility ends.
+  It must not mean every active Core account by default. Confirm how the
+  household is provisioned and managed.
+- Do not expose an incomplete family runtime while membership authority
+  remains unresolved. Keep the existing synthetic handler contract for B2;
+  its displayed grants are not a substitute for actual authorization.
+
+Once that decision is explicit, the implementation can qualify a dedicated
+persistent platform-owned document/metadata root distinct from both Shared
+storage and the app-private purge lifecycle, and the approved narrow
+Files-only family contract through the existing authenticated gateway and
+native startup. The existing app manager's explicit data purge is for
+app-private data; it is not an acceptable lifecycle for the new household
+documents. Neither account retirement nor normal app lifecycle may delete
+or move them. No ordinary Shared storage grant or global role is to be
+reinterpreted. Backup qualification remains separate.
+
+**Result:** no new runtime route, migration, membership records, grant,
+root configuration or systemd changes were made. No real or synthetic
+account provisioning was attempted in this checkpoint and no prior test
+was rerun without code changes. The previously tested handler remains
+unregistered and the previous synthetic evidence remains accurately scoped.
