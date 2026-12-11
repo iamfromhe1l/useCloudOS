@@ -1,10 +1,9 @@
 import * as Tabs from '@radix-ui/react-tabs'
-import { type ReactNode, useEffect, useRef } from 'react'
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 import { AppWindow } from '@/entities/application'
-import { useMediaQuery } from '@/shared/lib'
-import { Icon, type IconName } from '@/shared/ui'
+import { AppLayout, Icon, type IconName } from '@/shared/ui'
 
 import styles from './SettingsShell.module.css'
 const destinations: { id: string; label: string; icon: IconName }[] = [
@@ -18,7 +17,25 @@ const destinations: { id: string; label: string; icon: IconName }[] = [
   { id: 'network', label: 'Network (later)', icon: 'networkWifi' },
 ]
 export function SettingsShell({ sections }: { sections: Record<string, ReactNode> }) {
-  const compact = useMediaQuery('(max-width:599px)')
+  const layout = useRef<HTMLDivElement>(null)
+  const unit = useRef<HTMLSpanElement>(null)
+  const [compact, setCompact] = useState(true)
+  useLayoutEffect(() => {
+    const box = layout.current
+    const rem = unit.current
+    if (!box || !rem) return
+    const measure = () => {
+      const width = box.getBoundingClientRect().width
+      const remWidth = rem.getBoundingClientRect().width
+      setCompact(remWidth === 0 || width < 52.5 * remWidth)
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(box)
+    observer.observe(rem)
+    return () => observer.disconnect()
+  }, [])
   const [params, setParams] = useSearchParams()
   const navigation = useRef<HTMLDivElement>(null)
   const selected = destinations.some((item) => item.id === params.get('section'))
@@ -47,24 +64,42 @@ export function SettingsShell({ sections }: { sections: Record<string, ReactNode
       <Tabs.Root
         value={selected}
         onValueChange={selectSection}
+        ref={layout}
+        data-compact={compact}
         className={styles.layout}
         orientation={compact ? 'horizontal' : 'vertical'}
       >
-        <Tabs.List ref={navigation} aria-label="Settings sections" className={styles.navigation}>
-          {destinations.map((item) => (
-            <Tabs.Trigger key={item.id} value={item.id} className={styles.navItem}>
-              <Icon name={item.icon} className="size-5" />
-              <span>{item.label}</span>
-            </Tabs.Trigger>
-          ))}
-        </Tabs.List>
-        <div className={styles.content}>
+        <span ref={unit} aria-hidden="true" className={styles.measure} />
+        <AppLayout
+          profile="section-navigation"
+          bodyLabel="Settings content"
+          startSidebarLabel="Settings navigation"
+          startSidebar={
+            <Tabs.List
+              ref={navigation}
+              aria-label="Settings sections"
+              className={styles.navigation}
+            >
+              {destinations.map((item) => (
+                <Tabs.Trigger
+                  key={item.id}
+                  value={item.id}
+                  className={styles.navItem}
+                  data-group-start={item.id === 'users' || item.id === 'system' ? true : undefined}
+                >
+                  <Icon name={item.icon} className="size-5" />
+                  <span>{item.label}</span>
+                </Tabs.Trigger>
+              ))}
+            </Tabs.List>
+          }
+        >
           {destinations.map((item) => (
             <Tabs.Content value={item.id} key={item.id} className={styles.pane}>
               {sections[item.id]}
             </Tabs.Content>
           ))}
-        </div>
+        </AppLayout>
       </Tabs.Root>
     </AppWindow>
   )

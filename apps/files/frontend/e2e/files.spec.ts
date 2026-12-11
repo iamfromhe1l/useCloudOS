@@ -6,7 +6,10 @@ import { ENTRIES, MARKDOWN, mockApi, MODIFIED, openFiles } from './files-fixture
 const viewMenu = (page: Page) => page.getByRole('button', { name: 'View', exact: true })
 const item = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const actions = (page: Page, name: string) => item(page, 'Actions for ' + name)
-const details = (page: Page) => page.getByRole('dialog', { name: 'Entry details', exact: true })
+const details = (page: Page) =>
+  page
+    .getByRole('dialog', { name: 'Entry details', exact: true })
+    .or(page.getByRole('complementary', { name: 'Entry details', exact: true }))
 
 test('switches from list to grid, copies page selection and keeps the layout in a folder', async ({
   page,
@@ -94,7 +97,7 @@ test('shows Markdown as literal text and excludes images and symbolic links', as
   await expect(preview.locator('pre')).toHaveJSProperty('textContent', MARKDOWN)
   await expect(preview.locator('b')).toHaveCount(0)
   const axe = await new AxeBuilder({ page })
-    .include('usecloud-files-v0-4-0')
+    .include('usecloud-files-v0-6-0')
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze()
   expect(axe.violations).toEqual([])
@@ -185,7 +188,7 @@ test('copies a regular file after a name conflict, without navigating or replaci
     await Promise.allSettled(button.getAnimations().map((animation) => animation.finished))
   })
   const axe = await new AxeBuilder({ page })
-    .include('usecloud-files-v0-4-0')
+    .include('usecloud-files-v0-6-0')
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze()
   expect(axe.violations).toEqual([])

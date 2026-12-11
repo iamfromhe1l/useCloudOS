@@ -1,9 +1,13 @@
+/* Compiled shared UI utilities first; consumer layout utilities second. */
 @import '@usecloud/ui/css';
 @import 'tailwindcss' source(none);
 @import '@usecloud/theme/tailwind';
 @source './';
+
+/* The host owns theme values, fonts and shell chrome; inherit across Shadow DOM. */
 :host {
   display: block;
+  min-inline-size: 0;
   color: var(--uc-on-surface);
-  font-family: var(--font-sans);
+  font-family: var(--font-sans, system-ui, sans-serif);
 }

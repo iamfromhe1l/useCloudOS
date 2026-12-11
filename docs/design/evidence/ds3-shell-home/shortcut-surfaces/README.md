@@ -1,0 +1,1 @@
+Chromium Home through the Core entry point, using the same populated Files, Backup and Containers registry as populated-window-chrome. The adjacent file records the exact UI source. Desktop is 1440×900 and compact is 390×844, each in dark and light. home-composition.spec.ts checks shortcut activation, return, and absence of shortcut surfaces on a clean installation.

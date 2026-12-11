@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 
 import { AppIcon, manifestIdentity, TrustBadge, useApplication } from '@/entities/application'
 import { InstallApp } from '@/features/install-app'
-import { cn, Icon, StatusChip } from '@/shared/ui'
+import { buttonClassName, cn, ExpressiveSurface, Icon, StatusChip } from '@/shared/ui'
 
 import styles from './CatalogCard.module.css'
 
@@ -31,33 +31,20 @@ export function CatalogCard({
   const oci = runtime?.manifest.runtime.type === 'container'
   const failed = oci && runtime.status === 'failed'
   const manage = oci && (failed || !runtime.manifest.frontend)
-  const Identity = showDetails ? 'button' : 'div'
-  return (
-    <section
-      data-catalog-app={m.metadata.id}
-      className={
-        featured
-          ? 'relative grid min-w-0 gap-4 rounded-shape-extra-large bg-tertiary-container p-5 text-on-tertiary-container sm:grid-cols-[1fr_auto] sm:p-6'
-          : 'min-w-0 rounded-shape-large bg-surface-container p-5'
-      }
-    >
-      <div className="min-w-0">
-        {featured && !detail && (
-          <p className="mb-5 text-label-medium font-semibold">MADE FOR YOUR CLOUD</p>
-        )}
+  const featuredCard = featured && !detail
+  const Identity = showDetails && !featuredCard ? 'button' : 'div'
+  const content = (
+    <>
+      <div className={styles.information}>
+        {featured && !detail && <p className={styles.featuredLabel}>Featured application</p>}
         <Identity
-          onClick={showDetails}
-          data-catalog-details={showDetails ? '' : undefined}
-          className="group flex w-full min-w-0 items-center gap-4 rounded-shape-medium text-left @max-[20rem]/catalog:flex-col @max-[20rem]/catalog:items-start"
+          onClick={featuredCard ? undefined : showDetails}
+          data-catalog-details={showDetails && !featuredCard ? '' : undefined}
+          className={cn(styles.identity, 'group')}
         >
           <AppIcon
             application={manifestIdentity(m)}
-            className={cn(
-              featured && !detail
-                ? '!size-20 !rounded-shape-large [&>span]:!size-10'
-                : '!size-14 [&>span]:!size-7',
-              '@max-[20rem]/catalog:!size-12 @max-[20rem]/catalog:[&>span]:!size-6',
-            )}
+            size={featured && !detail ? 'featured' : 'list'}
           />
           <span className="min-w-0 [overflow-wrap:anywhere]">
             <h2
@@ -65,27 +52,27 @@ export function CatalogCard({
                 featured && !detail
                   ? 'text-headline-large font-semibold'
                   : 'text-title-large font-semibold',
-                '@max-[20rem]/catalog:text-title-large',
               )}
             >
               {m.metadata.name}
             </h2>
-            <span className="mt-1 block text-body-small [overflow-wrap:anywhere] opacity-85">
+            <span className="block text-body-small [overflow-wrap:anywhere] opacity-85">
               {detail ? 'Declared author: ' : 'By '}
               {m.metadata.author}
             </span>
           </span>
-          {showDetails && (
+          {showDetails && !featuredCard && (
             <Icon
               name="chevronRight"
               className="ml-auto size-5 shrink-0 opacity-60 group-hover:opacity-100"
             />
           )}
         </Identity>
-        <p className="mt-5 max-w-lg text-body-medium [overflow-wrap:anywhere]">
-          {m.metadata.description}
-        </p>
-        <div className="mt-4">
+        <p className={styles.description}>{m.metadata.description}</p>
+        <div className={styles.metadata}>
+          {!featuredCard && !detail && (
+            <p className="text-body-small">Version {m.metadata.version}</p>
+          )}
           {catalogStale && <p className="mb-1 text-body-small">Last known verification status</p>}
           <TrustBadge
             trust={candidate.trust}
@@ -116,33 +103,49 @@ export function CatalogCard({
       {detailUnconfirmed && (
         <p className="self-end text-body-small">Actions available after status is confirmed.</p>
       )}
-      <div
-        hidden={detailUnconfirmed}
-        className={
-          detailUnconfirmed
-            ? 'hidden'
-            : featured
-              ? detail
-                ? 'mt-5 flex flex-wrap items-end gap-2 sm:mt-0'
-                : 'mt-5 flex items-end gap-2 sm:mt-0'
-              : 'mt-5 flex items-end gap-2'
-        }
-      >
-        {manage || currentVersion === m.metadata.version ? (
-          <Link
-            to={manage ? '/settings?section=apps' : '/apps/' + m.metadata.id}
-            className={cn(
-              styles.open,
-              detail && manage && currentVersion !== m.metadata.version
-                ? 'inline-flex min-h-11 items-center justify-center rounded-shape-medium bg-secondary-container px-5 text-label-large font-semibold text-on-secondary-container'
-                : 'inline-flex min-h-11 items-center justify-center rounded-shape-medium bg-primary px-5 text-label-large font-semibold text-on-primary',
-            )}
-          >
-            {manage ? 'Manage application' : 'Open'}
-          </Link>
-        ) : null}
-        <InstallApp candidate={candidate} />
-      </div>
+      {featuredCard ? (
+        <button
+          data-featured-details
+          className={buttonClassName({ tone: 'primary', shape: 'pill' })}
+          onClick={showDetails}
+        >
+          View application
+        </button>
+      ) : (
+        <div hidden={detailUnconfirmed} className={detailUnconfirmed ? 'hidden' : styles.actions}>
+          {manage || currentVersion === m.metadata.version ? (
+            <Link
+              to={manage ? '/settings?section=apps' : '/apps/' + m.metadata.id}
+              className={buttonClassName({
+                tone: manage && currentVersion !== m.metadata.version ? 'neutral' : 'primary',
+                shape: 'pill',
+              })}
+            >
+              {manage ? 'Manage application' : 'Open'}
+            </Link>
+          ) : null}
+          <InstallApp candidate={candidate} />
+        </div>
+      )}
+    </>
+  )
+  return (
+    <section
+      data-catalog-app={featuredCard ? undefined : m.metadata.id}
+      data-featured-app={featuredCard ? m.metadata.id : undefined}
+    >
+      {featuredCard ? (
+        <ExpressiveSurface shape="hero" tone="neutral" className={cn(styles.card, styles.featured)}>
+          <div aria-hidden="true" className={styles.heroArtwork}>
+            <i />
+            <i />
+            <i />
+          </div>
+          {content}
+        </ExpressiveSurface>
+      ) : (
+        <div className={cn(styles.card, detail && styles.detail)}>{content}</div>
+      )}
     </section>
   )
 }

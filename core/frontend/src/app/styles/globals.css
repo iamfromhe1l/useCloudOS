@@ -55,7 +55,9 @@
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+    /* A nonzero duration enables default transition-property: all, even on
+       elements with no authored transition. Theme roles must switch together. */
+    transition-duration: 0s !important;
     scroll-behavior: auto !important;
   }
 }

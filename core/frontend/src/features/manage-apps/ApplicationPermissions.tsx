@@ -6,13 +6,19 @@ import { Switch } from '@/shared/ui/selection'
 export function ApplicationPermissions({ app }: { app: InstalledApplication }) {
   const mutation = useAppMutation()
   return (
-    <section className="space-y-3">
+    <section className="space-y-2">
       <h4 className="text-title-small">Permissions</h4>
       {app.manifest.permissions.map((id: Permission) => (
-        <div key={id} className="space-y-1">
-          <p className="text-body-medium">
-            {permissionMetadata[id].title} ({permissionMetadata[id].risk} risk)
-          </p>
+        <div
+          key={id}
+          className="grid min-w-0 gap-2 border-b border-outline-variant py-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start"
+        >
+          <div className="min-w-0">
+            <p className="text-body-medium wrap-anywhere">
+              {permissionMetadata[id].title} ({permissionMetadata[id].risk} risk)
+            </p>
+            <p className="text-body-small wrap-anywhere text-on-surface-variant">{id}</p>
+          </div>
           <Switch
             label={permissionMetadata[id].title + ' (' + permissionMetadata[id].risk + ' risk)'}
             checked={app.grants.includes(id)}
@@ -25,7 +31,6 @@ export function ApplicationPermissions({ app }: { app: InstalledApplication }) {
               })
             }
           />
-          <p className="text-body-small text-on-surface-variant">{id}</p>
         </div>
       ))}
       {mutation.isError && <ErrorState message={mutation.error.message} />}

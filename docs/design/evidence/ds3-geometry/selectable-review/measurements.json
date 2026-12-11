@@ -1,0 +1,42 @@
+{
+  "off": {
+    "width": 157.171875,
+    "height": 44,
+    "border": "3px",
+    "style": "solid",
+    "fg": "rgb(255, 255, 255)",
+    "bg": "rgb(0, 0, 0)",
+    "outline": "solid",
+    "offset": "3px"
+  },
+  "on": {
+    "width": 157.171875,
+    "height": 44,
+    "border": "3px",
+    "style": "double",
+    "fg": "rgb(255, 255, 255)",
+    "bg": "rgb(0, 0, 0)",
+    "outline": "solid",
+    "offset": "3px"
+  },
+  "unfocused": {
+    "width": 157.171875,
+    "height": 44,
+    "border": "3px",
+    "style": "double",
+    "fg": "rgb(255, 255, 255)",
+    "bg": "rgb(0, 0, 0)",
+    "outline": "none",
+    "offset": "0px"
+  },
+  "again": {
+    "width": 157.171875,
+    "height": 44,
+    "border": "3px",
+    "style": "solid",
+    "fg": "rgb(255, 255, 255)",
+    "bg": "rgb(0, 0, 0)",
+    "outline": "solid",
+    "offset": "3px"
+  }
+}

@@ -1,0 +1,221 @@
+{
+  "chromium": "156.0.8078.79",
+  "results": [
+    {
+      "name": "story-desktop-dark-moss",
+      "measurement": {
+        "width": 1440,
+        "scroll": 1440,
+        "font": true
+      }
+    },
+    {
+      "name": "axe-desktop-dark-moss",
+      "violations": []
+    },
+    {
+      "name": "settings-desktop-dark-moss",
+      "measurement": {
+        "width": 1440,
+        "scroll": 1440,
+        "font": true
+      }
+    },
+    {
+      "name": "story-compact-dark-moss",
+      "measurement": {
+        "width": 390,
+        "scroll": 390,
+        "font": true
+      }
+    },
+    {
+      "name": "axe-compact-dark-moss",
+      "violations": []
+    },
+    {
+      "name": "settings-compact-dark-moss",
+      "measurement": {
+        "width": 390,
+        "scroll": 390,
+        "font": true
+      }
+    },
+    {
+      "name": "story-desktop-dark-lavender",
+      "measurement": {
+        "width": 1440,
+        "scroll": 1440,
+        "font": true
+      }
+    },
+    {
+      "name": "axe-desktop-dark-lavender",
+      "violations": []
+    },
+    {
+      "name": "settings-desktop-dark-lavender",
+      "measurement": {
+        "width": 1440,
+        "scroll": 1440,
+        "font": true
+      }
+    },
+    {
+      "name": "story-compact-dark-lavender",
+      "measurement": {
+        "width": 390,
+        "scroll": 390,
+        "font": true
+      }
+    },
+    {
+      "name": "axe-compact-dark-lavender",
+      "violations": []
+    },
+    {
+      "name": "settings-compact-dark-lavender",
+      "measurement": {
+        "width": 390,
+        "scroll": 390,
+        "font": true
+      }
+    },
+    {
+      "name": "story-desktop-light-moss",
+      "measurement": {
+        "width": 1440,
+        "scroll": 1440,
+        "font": true
+      }
+    },
+    {
+      "name": "axe-desktop-light-moss",
+      "violations": []
+    },
+    {
+      "name": "settings-desktop-light-moss",
+      "measurement": {
+        "width": 1440,
+        "scroll": 1440,
+        "font": true
+      }
+    },
+    {
+      "name": "story-compact-light-moss",
+      "measurement": {
+        "width": 390,
+        "scroll": 390,
+        "font": true
+      }
+    },
+    {
+      "name": "axe-compact-light-moss",
+      "violations": []
+    },
+    {
+      "name": "settings-compact-light-moss",
+      "measurement": {
+        "width": 390,
+        "scroll": 390,
+        "font": true
+      }
+    },
+    {
+      "name": "story-desktop-light-lavender",
+      "measurement": {
+        "width": 1440,
+        "scroll": 1440,
+        "font": true
+      }
+    },
+    {
+      "name": "axe-desktop-light-lavender",
+      "violations": []
+    },
+    {
+      "name": "settings-desktop-light-lavender",
+      "measurement": {
+        "width": 1440,
+        "scroll": 1440,
+        "font": true
+      }
+    },
+    {
+      "name": "story-compact-light-lavender",
+      "measurement": {
+        "width": 390,
+        "scroll": 390,
+        "font": true
+      }
+    },
+    {
+      "name": "axe-compact-light-lavender",
+      "violations": []
+    },
+    {
+      "name": "settings-compact-light-lavender",
+      "measurement": {
+        "width": 390,
+        "scroll": 390,
+        "font": true
+      }
+    },
+    {
+      "name": "story-visual-selection-focus",
+      "measurement": {
+        "width": 1440,
+        "scroll": 1440,
+        "font": true
+      }
+    },
+    {
+      "name": "story-object-menu-compact",
+      "measurement": {
+        "width": 390,
+        "scroll": 390,
+        "font": true
+      }
+    },
+    {
+      "name": "story-destructive-dialog-compact",
+      "measurement": {
+        "width": 390,
+        "scroll": 390,
+        "font": true
+      }
+    },
+    {
+      "name": "story-320-200-percent",
+      "measurement": {
+        "width": 320,
+        "scroll": 320,
+        "font": true
+      }
+    },
+    {
+      "name": "story-forced-colors",
+      "measurement": {
+        "width": 390,
+        "scroll": 390,
+        "font": true
+      }
+    },
+    {
+      "name": "story-forced-colors-controls",
+      "measurement": {
+        "width": 1440,
+        "scroll": 1440,
+        "font": true
+      }
+    },
+    {
+      "name": "legacy-containers-on-current-core",
+      "measurement": {
+        "width": 1440,
+        "scroll": 1440,
+        "font": true
+      }
+    }
+  ]
+}

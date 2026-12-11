@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { expect, type Page, test } from '@playwright/test'
 import { parse } from 'yaml'
 
+import { openShellApplication } from './compact-shell-fixture'
 import { preparePage } from './helpers'
 
 type Evidence = (page: Page, project: string, theme: string, state: string) => Promise<void>
@@ -63,24 +64,28 @@ async function registryFixture(page: Page, empty = false) {
     reads++
     return route.fulfill({ json: { applications, systemApplications } })
   })
-  return () => reads
+  return {
+    reads: () => reads,
+    inventory: applications.map(({ manifest }) => ({
+      id: manifest.metadata.id,
+      name: manifest.metadata.name,
+      version: manifest.metadata.version,
+    })),
+  }
 }
 
 export function registerMigrationTests(evidence: Evidence) {
   for (const theme of ['light', 'dark']) {
     test(`Settings migration checklist and inventory ${theme}`, async ({ page }, info) => {
       await preparePage(page, theme)
-      const reads = await registryFixture(page)
+      const { reads, inventory } = await registryFixture(page)
       const unexpected: string[] = []
       page.on('request', (request) => {
         if (request.url().includes('/api/') && request.method() !== 'GET')
           unexpected.push(request.method())
       })
       await page.goto('/')
-      await page
-        .getByRole('toolbar', { name: 'Application launcher' })
-        .getByRole('link', { name: 'Settings', exact: true })
-        .click()
+      await openShellApplication(page, 'Settings')
       const nav = page.getByRole('tablist', { name: 'Settings sections' })
       await nav.getByRole('tab', { name: 'Apps', exact: true }).click()
       const pane = page.getByRole('tabpanel')
@@ -115,10 +120,7 @@ export function registerMigrationTests(evidence: Evidence) {
       expect(file.suggestedFilename()).toBe('usecloudos-app-inventory.json')
       const contents = await readFile(await file.path(), 'utf8')
       expect(JSON.parse(contents)).toEqual({
-        applications: [
-          { id: 'files', name: 'Files', version: '0.4.0' },
-          { id: 'backup', name: 'Backup', version: '0.15.0' },
-        ],
+        applications: inventory,
       })
       expect(contents).not.toContain('synthetic-private')
       await expect(download).toBeFocused()

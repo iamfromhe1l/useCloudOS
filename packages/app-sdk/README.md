@@ -1,6 +1,6 @@
 # @usecloud/app-sdk
 
-Version 0.1.0 implements HostContext v1. Root exports are framework-independent
+Version 0.1.1 implements HostContext v1 (documentation-only distribution revision). Root exports are framework-independent
 and do not import React. /react is optional and uses peer React/ReactDOM.
 
 createUseCloudClient(appId).request('/relative/path') always routes browser
@@ -27,3 +27,15 @@ with a new major host/SDK contract. Do not pass Core React Context across apps.
 
 See examples/hello-app and docs/apps/frontend.md. Build independently and npm pack;
 publication is intentionally not performed by repository tooling.
+
+## Optional shared app layout
+
+Apps with a compatible `@usecloud/ui` build may render its opt-in `AppLayout`
+inside their existing Application component and PortalProvider. This is
+ordinary app React content; it is not an SDK runtime feature or new
+HostContext field. The app owns slot content, labels, local navigation and
+domain-specific overflow. AppLayout owns the adaptive gap, pane padding,
+supporting surface and ordinary bounded scroll regions; do not duplicate
+outer slot padding or rely on Core inspecting internal DOM. Core continues to own the outer window and bounded app mount.
+Third-party/older apps can continue using their existing layout without
+modification. Do not inspect another app's Shadow DOM to coordinate layout.

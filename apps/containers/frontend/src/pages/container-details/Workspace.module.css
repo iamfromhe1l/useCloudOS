@@ -1,0 +1,19 @@
+.frame {
+  container: container-workspace / inline-size;
+  position: relative;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+}
+.signal {
+  position: absolute;
+  inline-size: 0;
+  block-size: 0;
+  visibility: hidden;
+}
+/* Signal both layout and focus handling from the same text-relative query. */
+@container container-workspace (min-width: 55rem) {
+  .signal {
+    inline-size: 1px;
+  }
+}

@@ -7,6 +7,7 @@ import { SegmentedControl, Switch } from '@/shared/ui/selection'
 
 import { CatalogDetail } from './CatalogDetail'
 import { rememberPlanPackage } from './plan-package-focus'
+import { SetupPlanReviewRow } from './SetupPlanReviewRow'
 
 export interface SetupPlan {
   profileId: string
@@ -93,7 +94,7 @@ function SetupPlanView({
   }
 
   return (
-    <div className="mx-auto max-w-4xl min-w-0 space-y-5 p-4 sm:p-8">
+    <div className="mx-auto max-w-4xl min-w-0 space-y-4">
       <PillButton
         ref={backRef}
         tone="quiet"
@@ -102,7 +103,7 @@ function SetupPlanView({
       >
         All applications
       </PillButton>
-      <section aria-label="Setup plan" className="space-y-4">
+      <section aria-label="Setup plan" className="space-y-3">
         <header>
           <h2 ref={headingRef} tabIndex={-1} className="text-title-large font-semibold">
             {plan.reviewing ? 'Review your setup plan' : 'Choose your setup plan'}
@@ -135,33 +136,35 @@ function SetupPlanView({
                   <p className="text-body-medium">{profile.tagline}</p>
                   <p className="text-body-small text-on-surface-variant">{profile.guidance}</p>
                 </TonalSurface>
-                {entries.map((app) => (
-                  <TonalSurface
-                    key={app.id}
-                    role="group"
-                    aria-label={app.name}
-                    className="space-y-2"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <h4 className="min-w-0 text-title-medium font-semibold wrap-anywhere">
-                        {app.name}
-                      </h4>
-                      <Switch
-                        label={'Include ' + app.name}
-                        checked={plan.selected.includes(app.id)}
-                        onCheckedChange={(checked) =>
-                          setPlan({
-                            ...plan,
-                            selected: checked
-                              ? [...plan.selected, app.id]
-                              : plan.selected.filter((id) => id !== app.id),
-                          })
-                        }
-                      />
+                <TonalSurface className="divide-y divide-outline-variant py-0">
+                  {entries.map((app) => (
+                    <div
+                      key={app.id}
+                      role="group"
+                      aria-label={app.name}
+                      className="min-w-0 space-y-1 py-3"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <h4 className="min-w-0 text-title-medium font-semibold wrap-anywhere">
+                          {app.name}
+                        </h4>
+                        <Switch
+                          label={'Include ' + app.name}
+                          checked={plan.selected.includes(app.id)}
+                          onCheckedChange={(checked) =>
+                            setPlan({
+                              ...plan,
+                              selected: checked
+                                ? [...plan.selected, app.id]
+                                : plan.selected.filter((id) => id !== app.id),
+                            })
+                          }
+                        />
+                      </div>
+                      <p className="text-body-small text-on-surface-variant">{app.description}</p>
                     </div>
-                    <p className="text-body-small text-on-surface-variant">{app.description}</p>
-                  </TonalSurface>
-                ))}
+                  ))}
+                </TonalSurface>
                 <p role="status" className="text-body-small">
                   {selected.length} of {entries.length} suggested applications selected
                 </p>
@@ -190,7 +193,7 @@ function SetupPlanView({
                   running or configured. Open each available package to review it separately using
                   the normal Store flow.
                 </p>
-                <TonalSurface className="space-y-2">
+                <TonalSurface className="flex flex-wrap items-center gap-2">
                   {!registryConfirmed && <p>Installed apps are not confirmed.</p>}
                   <PillButton
                     aria-disabled={registry.isFetching || undefined}
@@ -211,42 +214,20 @@ function SetupPlanView({
                     Refresh catalog
                   </PillButton>
                 </TonalSurface>
-                {selected.map((app) => (
-                  <TonalSurface
-                    key={app.id}
-                    role="group"
-                    aria-label={app.name}
-                    className="space-y-2"
-                  >
-                    <h3 className="text-title-medium font-semibold">{app.name}</h3>
-                    <p className="text-body-small text-on-surface-variant">{app.description}</p>
-                    <p className="text-label-large">
-                      {!registryConfirmed
-                        ? 'Installed status unknown'
-                        : installed.has(app.id)
-                          ? 'Installed'
-                          : 'Not installed'}
-                    </p>
-                    {offered.has(app.id) ? (
-                      <PillButton
-                        ref={rememberPlanPackage(packageRefs, headingRef, app.id)}
-                        aria-disabled={!catalogConfirmed || undefined}
-                        onClick={() => {
-                          if (catalogConfirmed) openPackage(app.id)
-                        }}
-                      >
-                        Review {app.name} in Store
-                      </PillButton>
-                    ) : null}
-                    {(!catalogConfirmed || !offered.has(app.id)) && (
-                      <p className="text-body-small text-on-surface-variant">
-                        {catalogConfirmed
-                          ? 'Not offered in the current catalog.'
-                          : 'Catalog availability unknown.'}
-                      </p>
-                    )}
-                  </TonalSurface>
-                ))}
+                <TonalSurface className="divide-y divide-outline-variant py-0">
+                  {selected.map((app) => (
+                    <SetupPlanReviewRow
+                      key={app.id}
+                      app={app}
+                      registryConfirmed={registryConfirmed}
+                      installed={installed.has(app.id)}
+                      catalogConfirmed={catalogConfirmed}
+                      offered={offered.has(app.id)}
+                      reviewRef={rememberPlanPackage(packageRefs, headingRef, app.id)}
+                      onReview={() => openPackage(app.id)}
+                    />
+                  ))}
+                </TonalSurface>
               </>
             )}
           </>

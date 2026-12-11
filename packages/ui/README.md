@@ -11,16 +11,16 @@ import { Switch, SegmentedControl } from '@usecloud/ui/selection'
 import '@usecloud/ui/css'
 ```
 
-## Design System 2.0 (0.2.0)
+## Design System 3.0 (0.3.0)
 
-`Button` aliases the compatible historical `PillButton`; ordinary action shape is
-16px, not rounded-full. `IconButton` requires `label` and `icon` plus native button
+`Button` aliases the compatible historical `PillButton`; primary and icon actions use full radius; supporting
+controls use the shared 12px medium shape. `IconButton` requires `label` and `icon` plus native button
 props. Use it for real icon actions, never static window identity. React 19 refs
 are forwarded as props for Radix composition and focus restoration.
 
 | Public primitive | API                              | Use / not use                                         | Accessibility / story                                         |
 | ---------------- | -------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------- |
-| Skeleton         | div props/className              | Initial absence only; not background refresh          | Decorative; parent live status; Foundations/Design System 2.0 |
+| Skeleton         | div props/className              | Initial absence only; not background refresh          | Decorative; parent live status; Foundations/Design System 3.0 |
 | Spinner          | label/className                  | Action pending only; not idle decoration              | Named status, reduced motion; overview                        |
 | Progress         | value/label                      | Measured 0–100 work; not invented install percentages | Bounded progressbar; overview                                 |
 | TextField        | label + native input props       | Simple text/search/auth fields; no domain fetch       | Generated input id and labelled focus; overview               |
@@ -80,3 +80,27 @@ extract ContainerRow, DockerStatus or FileBreadcrumbs into this package.
 
 Build: `npm run build -w @usecloud/ui`. Check distribution: `npm pack --dry-run`.
 The package is not published; licensing/publication must be approved by the owner.
+
+`SegmentedControl` options may include optional `visual: ReactNode` for decorative,
+noninteractive previews. Use the label for the accessible choice; the selected
+card has a visible edge/check, while the same Radix keyboard interaction and
+string-only compact layout are preserved.
+
+## AppLayout — opt-in app content geometry
+
+`AppLayout` is a bounded, container-responsive grid, exported from the main
+entry. It accepts optional `header`, `startSidebar`, `bodyHeader`,
+`bodyFooter`, `endSidebar`, and `footer` nodes; children are the body.
+Use `bodyLabel`, `startSidebarLabel`, and `endSidebarLabel` to name
+focusable scroll regions. Omitted slots produce no empty region. Start/end
+follow writing direction; compact and enlarged text stack in DOM order.
+Start/end are full-height tonal supporting panes with adaptive shared padding;
+the central body and local toolbar/footer share one inset. Do not wrap a full
+sidebar in a second padded/bordered surface. See
+docs/design/ds3-geometry-contract.md for exact layout tokens and slot ownership.
+`buttonClassName({ tone, shape, iconOnly, className })` shares Button presentation
+with a real semantic link. Set `shape: "control" | "pill"` independently of tone
+when two actions require identical geometry. Historical omitted-shape defaults stay.
+The outer host supplies bounded height; do not put an app-owned AppWindow
+or another shell inside the layout. New semantic radii retain fallbacks to
+the existing shape scale when mounted in an older compatible host.

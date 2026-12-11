@@ -1,27 +1,40 @@
-import { Button, Skeleton } from '@usecloud/ui'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { AppLayout, Button } from '@usecloud/ui'
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 
 import { type BackupState, planRoute, request } from '@/shared/api'
 
 import { BackupActivity } from './BackupActivity'
 import { BackupCopyStatus } from './BackupCopyStatus'
 import { BackupOverview } from './BackupOverview'
+import { BackupPlanFeedback } from './BackupPlanFeedback'
 import { BackupRepositorySettings } from './BackupRepositorySettings'
 import { BackupRestore } from './BackupRestore'
 import { BackupRetentionSettings } from './BackupRetentionSettings'
 import { BackupScheduleSettings } from './BackupScheduleSettings'
+import { BackupSectionNavigation } from './BackupSectionNavigation'
+import styles from './Workspace.module.css'
 
-const surface = 'rounded-2xl bg-[var(--uc-surface-container)] p-4 sm:p-6'
+type BackupPlanProps = {
+  planId: string
+  reloadPlans: () => Promise<void>
+  header?: ReactNode
+  pageError?: string
+}
 
-type BackupPlanProps = { planId: string; reloadPlans: () => Promise<void> }
-
-export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
+export function BackupPlan({ planId, reloadPlans, header, pageError }: BackupPlanProps) {
   const [state, setState] = useState<BackupState>()
   const [loadError, setLoadError] = useState('')
   const [error, setError] = useState('')
   const [pending, setPending] = useState('')
   const [selected, setSelected] = useState('')
   const [tab, setTab] = useState('Overview')
+  const sectionButtons = useRef<Record<string, HTMLButtonElement | null>>({})
+  const requestedFocus = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    if (requestedFocus.current !== tab) return
+    requestedFocus.current = undefined
+    sectionButtons.current[tab]?.focus()
+  }, [tab])
 
   const scope = useRef<AbortController | null>(null)
   const nextRead = useRef(0)
@@ -102,24 +115,40 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
   } else if (pending) {
     repositoryBlockedReason = 'Wait for the current request to finish.'
   }
-  const snapshots = jobs.filter((job) => job.snapshot && job.status === 'succeeded')
+  const snapshots = jobs.filter(
+    (job) => job.kind === 'backup' && job.snapshot && job.status === 'succeeded',
+  )
   const check = jobs.find((job) => job.kind === 'check')
   const last = snapshots[0]
   const lastAttempt = jobs.find((job) => job.kind === 'backup')
 
   return (
-    <div className="flex flex-col gap-4">
-      {loadError && (
-        <p role="alert" className="text-[var(--uc-error)]">
-          {loadError}
-        </p>
-      )}
-      {!state && !loadError && <Skeleton className="h-48 w-full rounded-2xl" />}
-      {error && (
-        <p role="alert" className="text-[var(--uc-error)]">
-          {error}
-        </p>
-      )}
+    <AppLayout
+      profile="section-navigation"
+      className={styles.workspace}
+      bodyClassName={styles.body}
+      bodyLabel="Backup content"
+      startSidebarLabel="Backup navigation"
+      header={header}
+      startSidebar={
+        state?.source ? (
+          <BackupSectionNavigation
+            selected={tab}
+            context={{ source: state.source, lastKnown: !!loadError }}
+            onSelect={setTab}
+            registerButton={(section, button) => {
+              sectionButtons.current[section] = button
+            }}
+          />
+        ) : undefined
+      }
+    >
+      <BackupPlanFeedback
+        pageError={pageError}
+        loadError={loadError}
+        error={error}
+        loading={!state && !loadError}
+      />
       {!scheduledBackupFailed &&
         (latestJob?.status === 'failed' || latestJob?.status === 'skipped') &&
         latestJob.error &&
@@ -134,28 +163,15 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
         </p>
       )}
       {state?.source && (
-        <>
-          <nav className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" aria-label="Backup sections">
-            {['Overview', 'Restore', 'Activity', 'Settings'].map((section) => (
-              <Button
-                className="rounded-xl"
-                key={section}
-                tone={tab === section ? 'primary' : 'neutral'}
-                aria-pressed={tab === section}
-                onClick={() => setTab(section)}
-              >
-                {section}
-              </Button>
-            ))}
-          </nav>
+        <div className={styles.pane}>
           {running && (
-            <div className={surface + ' flex flex-wrap items-center gap-3'}>
+            <div className={styles.panel + ' flex flex-wrap items-center gap-3'}>
               <BackupCopyStatus
                 progress={state.copyProgress}
                 checking={jobs[0]?.kind === 'check'}
               />
               <Button
-                className="rounded-xl"
+                className="rounded-shape-control"
                 tone="neutral"
                 disabled={Boolean(pending)}
                 onClick={() => void act('cancel')}
@@ -172,8 +188,16 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
               check={check}
               blocked={Boolean(repositoryBlockedReason)}
               onBackup={() => void act('backup')}
+              onReviewRestore={() => {
+                if (last?.snapshot) setSelected(last.snapshot)
+                requestedFocus.current = 'Restore'
+                setTab('Restore')
+              }}
+              onActivity={() => {
+                requestedFocus.current = 'Activity'
+                setTab('Activity')
+              }}
               stateUnavailable={Boolean(loadError)}
-              surface={surface}
             />
           )}
           {tab === 'Restore' && (
@@ -182,16 +206,16 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
               state={state}
               snapshots={snapshots}
               repositoryBlockedReason={repositoryBlockedReason}
-              selected={selected}
+              selected={snapshots.some((point) => point.snapshot === selected) ? selected : ''}
               setSelected={setSelected}
-              surface={surface}
+              surface={styles.panel!}
             />
           )}
           {tab === 'Activity' && (
             <BackupActivity
               jobs={jobs}
               stateUnavailable={Boolean(loadError)}
-              className={surface}
+              className={styles.panel!}
               latestOperation={
                 loadError && state.latestOperation
                   ? { kind: state.latestOperation.kind, status: 'unknown' }
@@ -203,6 +227,7 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
             <>
               <BackupScheduleSettings
                 schedule={state.schedule}
+                stale={Boolean(loadError)}
                 name={state.name ?? ''}
                 source={state.source}
                 manage={(patch) => act('plan', patch, { manage: '1' })}
@@ -218,7 +243,7 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
                 save={(keepLast) => act('plan', { keepLast }, { retention: '1' })}
               />
               <BackupRepositorySettings
-                className={surface}
+                className={styles.panel!}
                 planId={planId}
                 external={state.destination === 'media'}
                 hasSnapshot={Boolean(last)}
@@ -228,8 +253,8 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
               />
             </>
           )}
-        </>
+        </div>
       )}
-    </div>
+    </AppLayout>
   )
 }

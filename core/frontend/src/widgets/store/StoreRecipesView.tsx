@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { type LocalRecipe, localRecipes, RecipePreview } from '@/features/catalog-recipes'
-import { EmptyState, Icon, PillButton, TonalSurface } from '@/shared/ui'
+import { EmptyState, Icon, PillButton } from '@/shared/ui'
 
 export function StoreRecipesView({
   back,
@@ -17,7 +17,7 @@ export function StoreRecipesView({
     backRef.current?.focus()
   }, [])
   return (
-    <div className="mx-auto max-w-4xl min-w-0 space-y-5 p-4 sm:p-8">
+    <div className="mx-auto max-w-4xl min-w-0 space-y-4">
       <PillButton
         ref={backRef}
         tone="quiet"
@@ -40,7 +40,7 @@ export function StoreRecipesView({
         />
       ) : (
         <>
-          <TonalSurface className="space-y-3">
+          <section className="space-y-2">
             <h3 className="text-title-medium font-semibold">Choose a collection</h3>
             <div role="group" aria-label="Local recipes" className="flex flex-wrap gap-2">
               {recipes.map((item) => (
@@ -55,7 +55,7 @@ export function StoreRecipesView({
                 </PillButton>
               ))}
             </div>
-          </TonalSurface>
+          </section>
           <RecipePreview source={recipe ? recipe.source : null} />
         </>
       )}

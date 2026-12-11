@@ -7,16 +7,15 @@ import { parse } from 'yaml'
 
 import { assertShellGeometry, preparePage } from './helpers'
 
-async function localOnly(page: Page) {
+async function localOnly(page: Page, baseURL: string | undefined) {
   const unexpected: string[] = []
   page.on('request', (request) => {
-    if (new URL(request.url()).origin !== 'http://127.0.0.1:5173' || request.method() !== 'GET')
+    if (new URL(request.url()).origin !== baseURL || request.method() !== 'GET')
       unexpected.push(request.method())
   })
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url())
-    if (url.origin === 'http://127.0.0.1:5173' && !url.pathname.startsWith('/api/'))
-      return route.continue()
+    if (url.origin === baseURL && !url.pathname.startsWith('/api/')) return route.continue()
     unexpected.push('unhandled request')
     return route.abort()
   })
@@ -45,9 +44,9 @@ async function capture(page: Page, name: string, theme: string, project: string)
 }
 
 for (const theme of ['light', 'dark']) {
-  test('Store local recipes navigation in ' + theme, async ({ page }, info) => {
+  test('Store local recipes navigation in ' + theme, async ({ page, baseURL }, info) => {
     test.skip(!['compact', 'desktop'].includes(info.project.name))
-    const unexpected = await localOnly(page)
+    const unexpected = await localOnly(page, baseURL)
     await preparePage(page, theme)
     const candidates = await Promise.all(
       ['containers', 'files'].map(async (id) => ({
@@ -83,8 +82,8 @@ for (const theme of ['light', 'dark']) {
     await select.press('Enter')
     const files = page.getByRole('group', { name: 'Files', exact: true })
     const backup = page.getByRole('group', { name: 'Backup', exact: true })
-    await expect(files.getByText('files · 0.4.0')).toBeVisible()
-    await expect(backup.getByText('backup · 0.15.0')).toBeVisible()
+    await expect(files.getByText('files · 0.6.0')).toBeVisible()
+    await expect(backup.getByText('backup · 0.16.0')).toBeVisible()
     await expect(
       page.getByText(/Package availability and installed status are unknown/),
     ).toBeVisible()
@@ -109,9 +108,9 @@ for (const theme of ['light', 'dark']) {
   })
   test(
     'local recipes remain reachable when application catalog is unavailable in ' + theme,
-    async ({ page }, info) => {
+    async ({ page, baseURL }, info) => {
       test.skip(!['compact', 'desktop'].includes(info.project.name))
-      const unexpected = await localOnly(page)
+      const unexpected = await localOnly(page, baseURL)
       await preparePage(page, theme)
       await page.route('**/api/v1/catalog', (route) =>
         route.fulfill({ status: 503, json: { error: { message: 'Synthetic unavailable' } } }),

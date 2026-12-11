@@ -1,11 +1,12 @@
-import { Button, Skeleton } from '@usecloud/ui'
-import { useEffect, useState } from 'react'
+import { AppLayout, Button, Skeleton } from '@usecloud/ui'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { type PlanList, type PlanSummary, request } from '@/shared/api'
 
 import { BackupPlan } from './BackupPlan'
 import { BackupSetup } from './BackupSetup'
 import { RestoreReadiness } from './RestoreReadiness'
+import styles from './Workspace.module.css'
 
 export function BackupPage() {
   const [catalog, setCatalog] = useState<PlanList>()
@@ -14,6 +15,17 @@ export function BackupPage() {
   const [creating, setCreating] = useState(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
+  const planControl = useRef<HTMLSelectElement>(null)
+  const readinessControl = useRef<HTMLButtonElement>(null)
+  const addControl = useRef<HTMLButtonElement>(null)
+  const restoreHeaderFocus = useRef<'plan' | 'readiness' | 'add' | null>(null)
+  useLayoutEffect(() => {
+    const target = restoreHeaderFocus.current
+    restoreHeaderFocus.current = null
+    if (target === 'plan') planControl.current?.focus()
+    if (target === 'readiness') readinessControl.current?.focus()
+    if (target === 'add') addControl.current?.focus()
+  }, [planId, readiness, creating])
 
   async function loadPlans() {
     setError('')
@@ -51,9 +63,83 @@ export function BackupPage() {
     }
   }
 
+  const selectedPlan = catalog?.plans.find((plan) => plan.id === planId)
   const showSetup = catalog && (creating || catalog.plans.length === 0)
+  const header = catalog && catalog.plans.length > 0 && (
+    <div className={styles.planPicker}>
+      {selectedPlan && !readiness && !creating && (
+        <h2 className={styles.planTitle}>{selectedPlan.name}</h2>
+      )}
+      <label className={styles.planLabel}>
+        <span className="text-label-medium text-on-surface-variant">Backup plan</span>
+        <select
+          ref={planControl}
+          className={styles.planSelect}
+          value={planId}
+          onChange={(event) => {
+            restoreHeaderFocus.current = 'plan'
+            setPlanId(event.target.value)
+            setReadiness(false)
+            setCreating(false)
+            setError('')
+          }}
+          disabled={pending}
+        >
+          {catalog.plans.map((plan) => (
+            <option key={plan.id} value={plan.id}>
+              {catalog.plans.some((other) => other.id !== plan.id && other.name === plan.name)
+                ? `${plan.name} · ${plan.id.slice(0, 6)}`
+                : plan.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <Button
+        ref={readinessControl}
+        tone={readiness ? 'primary' : 'quiet'}
+        disabled={pending}
+        aria-pressed={readiness}
+        onClick={() => {
+          restoreHeaderFocus.current = 'readiness'
+          setCreating(false)
+          setReadiness(!readiness)
+        }}
+      >
+        Restore readiness
+      </Button>
+      <Button
+        ref={addControl}
+        tone="neutral"
+        disabled={pending}
+        onClick={() => {
+          restoreHeaderFocus.current = 'add'
+          setReadiness(false)
+          setCreating(!creating)
+          setError('')
+        }}
+      >
+        {creating ? 'Cancel new plan' : 'Add plan'}
+      </Button>
+    </div>
+  )
+  if (!readiness && !showSetup && planId) {
+    return (
+      <BackupPlan
+        key={planId}
+        planId={planId}
+        reloadPlans={loadPlans}
+        header={header}
+        pageError={error}
+      />
+    )
+  }
   return (
-    <main className="mx-auto flex h-full max-w-3xl flex-col gap-4 overflow-auto p-4 sm:p-6">
+    <AppLayout
+      className={styles.workspace}
+      bodyLabel="Backup content"
+      bodyClassName={styles.body}
+      header={header}
+    >
       {error && (
         <p role="alert" className="text-error">
           {error}
@@ -65,57 +151,11 @@ export function BackupPage() {
             <Button onClick={() => void loadPlans()}>Retry</Button>
           </div>
         ) : (
-          <Skeleton className="h-48 w-full rounded-2xl" />
+          <Skeleton className="h-48 w-full rounded-shape-panel" />
         ))}
-      {catalog && catalog.plans.length > 0 && (
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="grid min-w-0 flex-1 basis-full gap-2 sm:basis-0">
-            Backup plan
-            <select
-              className="min-w-0 rounded-xl border border-outline bg-surface p-3"
-              value={planId}
-              onChange={(event) => {
-                setPlanId(event.target.value)
-                setReadiness(false)
-                setCreating(false)
-                setError('')
-              }}
-              disabled={pending}
-            >
-              {catalog.plans.map((plan) => (
-                <option key={plan.id} value={plan.id}>
-                  {catalog.plans.some((other) => other.id !== plan.id && other.name === plan.name)
-                    ? `${plan.name} · ${plan.id.slice(0, 6)}`
-                    : plan.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <Button
-            disabled={pending}
-            aria-pressed={readiness}
-            onClick={() => {
-              setCreating(false)
-              setReadiness(!readiness)
-            }}
-          >
-            Restore readiness
-          </Button>
-          <Button
-            disabled={pending}
-            onClick={() => {
-              setReadiness(false)
-              setCreating(!creating)
-              setError('')
-            }}
-          >
-            {creating ? 'Cancel new plan' : 'Add plan'}
-          </Button>
-        </div>
-      )}
       {showSetup && (
         <BackupSetup
-          className="rounded-2xl bg-surface-container p-4 sm:p-6"
+          className={styles.panel!}
           pending={pending}
           mediaConfigured={catalog.mediaConfigured}
           onSave={(plan) => void savePlan(plan)}
@@ -129,9 +169,6 @@ export function BackupPage() {
           }}
         />
       )}
-      {!readiness && !showSetup && planId && (
-        <BackupPlan key={planId} planId={planId} reloadPlans={loadPlans} />
-      )}
-    </main>
+    </AppLayout>
   )
 }

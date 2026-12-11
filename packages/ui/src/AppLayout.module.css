@@ -1,0 +1,230 @@
+.frame {
+  container: uc-app-layout / inline-size;
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 0;
+  overflow: auto;
+  scroll-padding: var(--space-2, 0.5rem);
+  color: var(--uc-on-window-surface, var(--uc-on-surface));
+}
+.grid {
+  /* Reset layout-local variables even when layouts are nested. */
+  --layout-display: flex;
+  --layout-columns: minmax(0, 1fr);
+  --layout-height: auto;
+  --layout-overflow: visible;
+  --app-layout-gap: var(--app-layout-gap-compact, 0.75rem);
+  --app-layout-inset: var(--app-layout-inset-compact, 0.5rem);
+  --app-layout-pane-padding: var(--app-layout-pane-padding-compact, 0.75rem);
+  --app-layout-body-padding: var(--app-layout-body-padding-compact, 0.75rem);
+  --layout-row-gap: var(--app-layout-gap);
+  --layout-slot-gap: 0px;
+  --layout-body-basis: auto;
+  --layout-body-min: 0px;
+  box-sizing: border-box;
+  display: var(--layout-display, flex);
+  flex-direction: column;
+  min-inline-size: 0;
+  min-block-size: 100%;
+  inline-size: 100%;
+  block-size: var(--layout-height, auto);
+  grid-template-columns: var(--layout-columns, minmax(0, 1fr));
+  grid-template-rows: auto minmax(12rem, 1fr) auto;
+  column-gap: var(--app-layout-gap);
+  row-gap: var(--layout-row-gap);
+  padding: var(--app-layout-inset);
+  overflow-wrap: anywhere;
+}
+.grid[data-sidebars='start'] {
+  --layout-columns: minmax(0, 13rem) minmax(0, 1fr);
+}
+.grid[data-sidebars='end'] {
+  --layout-columns: minmax(0, 1fr) minmax(0, 18rem);
+}
+.grid[data-sidebars='both'] {
+  --layout-columns: minmax(0, 13rem) minmax(0, 1fr) minmax(0, 18rem);
+}
+.header,
+.footer,
+.start,
+.end,
+.navigation,
+.central,
+.bodyHeader,
+.body,
+.bodyFooter {
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+.header {
+  grid-area: 1 / 1 / 2 / -1;
+  margin-block-end: var(--layout-slot-gap, 0px);
+  padding-inline: var(--app-layout-body-padding);
+}
+.footer {
+  grid-area: 3 / 1 / 4 / -1;
+  margin-block-start: var(--layout-slot-gap, 0px);
+  padding-inline: var(--app-layout-body-padding);
+}
+.start {
+  grid-area: 2 / 1;
+}
+.end {
+  grid-area: 2 / -2;
+}
+.central {
+  grid-area: 2 / 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--app-layout-gap);
+  overflow: var(--layout-overflow, visible);
+  border-radius: var(--shape-window-inner, var(--shape-panel, var(--shape-large, 1.25rem)));
+  background: var(--uc-surface-container-lowest, var(--uc-surface));
+}
+.grid[data-sidebars='start'] > .central,
+.grid[data-sidebars='both'] > .central {
+  grid-column: 2;
+}
+.bodyHeader,
+.bodyFooter {
+  flex: none;
+  padding-inline: var(--app-layout-body-padding);
+}
+.bodyHeader {
+  padding-block-start: var(--app-layout-body-padding);
+}
+.bodyFooter {
+  padding-block-end: var(--app-layout-body-padding);
+}
+.body {
+  padding: var(--app-layout-body-padding);
+  flex: 1 1 var(--layout-body-basis, auto);
+  min-block-size: var(--layout-body-min);
+}
+.bodyHeader + .body {
+  padding-block-start: 0;
+}
+.body:has(+ .bodyFooter) {
+  padding-block-end: 0;
+}
+/* Navigation belongs to the window glass; primary content and the supporting
+   pane each own a single rounded tonal surface. */
+.start,
+.end,
+.navigation {
+  padding: var(--app-layout-pane-padding);
+  border-radius: var(--shape-panel, var(--shape-large, 1.25rem));
+  background: transparent;
+}
+.end {
+  background: var(--uc-surface-container-low, var(--uc-surface));
+}
+.start,
+.end,
+.navigation,
+.body {
+  overflow: var(--layout-overflow, visible);
+  scroll-padding: var(--app-layout-pane-padding);
+}
+.start:focus-visible,
+.end:focus-visible,
+.navigation:focus-visible,
+.body:focus-visible {
+  outline: 2px solid var(--uc-focus-ring, var(--uc-primary));
+  outline-offset: -2px;
+}
+/* At split sizes body/sidebar scroll independently. If header/footer grow
+   beyond the parent, outer scrolling preserves access instead of clipping. */
+@container uc-app-layout (min-width: 52.5rem) {
+  .grid:not([data-sidebars='both']) {
+    --layout-display: grid;
+    --layout-height: 100%;
+    --layout-overflow: auto;
+    --layout-row-gap: 0px;
+    --app-layout-gap: var(--app-layout-gap-expanded, 1rem);
+    --app-layout-inset: var(--app-layout-inset-expanded, 0.75rem);
+    --app-layout-pane-padding: var(--app-layout-pane-padding-expanded, 1rem);
+    --app-layout-body-padding: var(--app-layout-body-padding-expanded, 1rem);
+    --layout-slot-gap: var(--app-layout-gap);
+    --layout-body-basis: 8rem;
+    --layout-body-min: 8rem;
+  }
+}
+@container uc-app-layout (min-width: 64rem) {
+  .grid[data-sidebars='both'] {
+    --layout-display: grid;
+    --layout-height: 100%;
+    --layout-overflow: auto;
+    --layout-row-gap: 0px;
+    --app-layout-gap: var(--app-layout-gap-expanded, 1rem);
+    --app-layout-inset: var(--app-layout-inset-expanded, 0.75rem);
+    --app-layout-pane-padding: var(--app-layout-pane-padding-expanded, 1rem);
+    --app-layout-body-padding: var(--app-layout-body-padding-expanded, 1rem);
+    --layout-slot-gap: var(--app-layout-gap);
+    --layout-body-basis: 8rem;
+    --layout-body-min: 8rem;
+  }
+}
+@media (forced-colors: active) {
+  .start:focus-visible,
+  .end:focus-visible,
+  .navigation:focus-visible,
+  .body:focus-visible {
+    outline-color: Highlight;
+  }
+}
+
+/* Inventory-detail uses the same layout/scroll owners, with a separate discovery rail. */
+@container uc-app-layout (min-width: 55rem) {
+  .grid[data-profile='inventory-detail'][data-sidebars='start'] {
+    --layout-columns: minmax(0, 17fr) minmax(0, 35fr) minmax(0, 48fr);
+  }
+  .grid[data-profile='inventory-detail'] > .navigation {
+    grid-area: 2 / 1;
+  }
+  .grid[data-profile='inventory-detail'][data-sidebars='start'] > .start {
+    grid-column: 2;
+    background: var(--uc-surface-container-lowest, var(--uc-surface));
+    border-radius: var(--shape-window-inner, var(--shape-panel, var(--shape-large, 1.25rem)));
+  }
+  .grid[data-profile='inventory-detail'][data-sidebars='start'] > .central {
+    grid-column: 3;
+  }
+}
+@container uc-app-layout (min-width: 70rem) {
+  .grid[data-profile='inventory-detail'][data-sidebars='start'] {
+    --layout-columns: minmax(0, 15fr) minmax(0, 38fr) minmax(0, 47fr);
+  }
+}
+
+@container uc-app-layout (max-width: 54.99rem) {
+  .grid[data-profile='inventory-detail'][data-sidebars='start'] {
+    --layout-display: flex;
+    --layout-height: auto;
+    --layout-overflow: visible;
+  }
+}
+
+@container uc-app-layout (min-width: 70rem) {
+  .grid[data-profile='document-browser'][data-sidebars='start'] {
+    --layout-columns: minmax(0, 18fr) minmax(0, 82fr);
+  }
+  .grid[data-profile='document-browser'][data-sidebars='both'] {
+    --layout-columns: minmax(0, 18fr) minmax(0, 58fr) minmax(0, 24fr);
+  }
+  .grid[data-profile='section-navigation'][data-sidebars='start'] {
+    --layout-columns: minmax(0, 20fr) minmax(0, 80fr);
+  }
+}
+
+/* In forced colors the tonal distinction may disappear; retain the meaningful
+   body and supporting-panes boundaries without affecting focus outlines. */
+@media (forced-colors: active) {
+  .central,
+  .end,
+  .grid[data-profile='inventory-detail'] > .start {
+    border: 1px solid CanvasText;
+  }
+}

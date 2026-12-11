@@ -12,18 +12,17 @@ export function QuickSettingTile({ icon, label, detail, active, disabled, onClic
   return (
     <button
       type="button"
+      aria-pressed={active}
       className={cn(
-        'flex min-h-18 min-w-0 items-center gap-3 rounded-shape-large p-3.5 text-left enabled:cursor-pointer enabled:hover:outline enabled:hover:outline-primary',
-        active
-          ? 'bg-primary-container text-on-primary-container'
-          : 'bg-secondary-container text-on-secondary-container',
+        'uc-selectable flex min-h-18 min-w-0 items-center gap-3 rounded-shape-panel p-3.5 text-left enabled:cursor-pointer enabled:hover:outline enabled:hover:outline-focus-ring',
+        active ? 'bg-selection text-on-selection' : 'bg-surface-container-high text-on-surface',
       )}
       disabled={disabled}
       onClick={onClick}
     >
       <Icon name={icon} className="size-6" />
       <span className="min-w-0">
-        <strong className="block text-label-large">{label}</strong>
+        <strong className="block text-label-large [overflow-wrap:anywhere]">{label}</strong>
         {detail && (
           <small className="block text-body-small [overflow-wrap:anywhere]">{detail}</small>
         )}

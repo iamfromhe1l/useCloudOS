@@ -1,38 +1,13 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import type { HostContext } from '@usecloud/app-sdk'
-import { AppContextProvider } from '@usecloud/app-sdk/react'
+import { cleanup, fireEvent, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { formatBytes } from '@/entities/file-entry'
 
-import { FileBrowser } from './FileBrowser'
+import { view } from './file-browser-test-fixture'
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
 })
-function view(permissions: string[] = ['storage.shared.read', 'storage.shared.write']) {
-  const host: HostContext = {
-    version: 1,
-    applicationId: 'files',
-    route: '/',
-    permissions,
-    theme: { mode: 'dark' },
-    styles: [],
-    navigation: { open: vi.fn(), setRoute: vi.fn() },
-    notifications: { push: vi.fn() },
-    events: { subscribe: () => () => {} },
-  }
-  return render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
-      <AppContextProvider context={host}>
-        <FileBrowser portal={document.body} />
-      </AppContextProvider>
-    </QueryClientProvider>,
-  )
-}
 it('formats binary bytes', () => {
   expect(formatBytes(1024)).toBe('1 KiB')
   expect(formatBytes(0)).toBe('0 B')
@@ -197,4 +172,57 @@ it('copies only selected entries on the visible page and clears selection when s
   await screen.findByRole('button', { name: 'Budget.xlsx' })
   fireEvent.click(screen.getByRole('button', { name: 'Select items' }))
   expect(screen.getByRole('button', { name: 'Copy 0 selected paths to clipboard' })).toBeDisabled()
+})
+
+it('marks last known entries while another page is being read', async () => {
+  let release!: () => void
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const json = (data: unknown) =>
+    new Response(JSON.stringify(data), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    })
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      if (url.includes('/root'))
+        return json({
+          name: 'Shared storage',
+          writable: true,
+          availableBytes: 1024,
+          totalBytes: 2048,
+          maxUploadBytes: 4096,
+        })
+      const offset = Number(new URL(url, 'http://fixture.invalid').searchParams.get('offset') ?? 0)
+      if (offset) await held
+      const name = offset ? 'Later.txt' : 'First.txt'
+      return json({
+        entries: [{ name, path: name, kind: 'file', size: 4, modifiedAt: '2026-12-11T00:00:00Z' }],
+        total: 101,
+        offset,
+        limit: 100,
+      })
+    }),
+  )
+  view()
+  try {
+    await screen.findByRole('button', { name: 'First.txt', exact: true })
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(
+      await screen.findByText(
+        'Showing last known entries; the current folder contents are not confirmed.',
+      ),
+    ).toBeVisible()
+    expect(screen.getByRole('button', { name: 'First.txt', exact: true })).toBeVisible()
+  } finally {
+    release()
+  }
+  expect(await screen.findByRole('button', { name: 'Later.txt', exact: true })).toBeVisible()
+  expect(
+    screen.queryByText(
+      'Showing last known entries; the current folder contents are not confirmed.',
+    ),
+  ).not.toBeInTheDocument()
 })

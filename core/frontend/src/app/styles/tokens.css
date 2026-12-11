@@ -1,11 +1,14 @@
 @import '@usecloud/theme/tailwind';
 :root {
-  --system-bar-height: 3rem;
-  --dock-height: 4.75rem;
+  --system-bar-height: 3.625rem;
+  --shell-top: max(0.375rem, env(safe-area-inset-top));
+  --shell-edge: 0.375rem;
+  --dock-height: 6rem;
   --dock-bottom: max(0.75rem, env(safe-area-inset-bottom));
-  --workspace-inline: 1.5rem;
-  --workspace-top-gap: 1.25rem;
-  --workspace-bottom-gap: 1rem;
+  --workspace-inline: 1.75rem;
+  --workspace-window-max-inline: 110rem;
+  --workspace-top-gap: 0.75rem;
+  --workspace-bottom-gap: 0.75rem;
   --workspace-height: calc(
     100dvh - var(--system-bar-height) - var(--workspace-top-gap) - var(--dock-height) -
       var(--dock-bottom) - var(--workspace-bottom-gap)
@@ -15,15 +18,16 @@
 }
 @media (min-width: 1440px) {
   :root {
-    --workspace-inline: 2rem;
+    --workspace-inline: 1.75rem;
   }
 }
 @media (max-width: 599px) {
   :root {
-    --workspace-inline: 0rem;
-    --workspace-top-gap: 0.4rem;
-    --workspace-bottom-gap: 0.5rem;
-    --dock-bottom: max(0.4rem, env(safe-area-inset-bottom));
-    --dock-height: 4.5rem;
+    --system-bar-height: 2.875rem;
+    --workspace-inline: var(--shell-edge);
+    --workspace-top-gap: calc(var(--shell-top) + 0.375rem);
+    --workspace-bottom-gap: 0px;
+    --dock-bottom: env(safe-area-inset-bottom, 0px);
+    --dock-height: 0px;
   }
 }

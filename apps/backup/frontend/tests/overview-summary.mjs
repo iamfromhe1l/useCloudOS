@@ -83,10 +83,10 @@ try {
             <html lang="en" data-theme="${theme}">
             <head><meta name="viewport" content="width=device-width, initial-scale=1"><title>Backup</title><link rel="stylesheet" href="/theme.css"></head>
             <body style="margin:0;height:100vh;background:var(--uc-surface);color:var(--uc-on-surface);font-family:system-ui">
-            <usecloud-backup-v0-15-0></usecloud-backup-v0-15-0>
+            <usecloud-backup-v0-16-0></usecloud-backup-v0-16-0>
             <script type="module">
               import '/dist/index.js';
-              document.querySelector('usecloud-backup-v0-15-0').host = {version:1,styles:['/dist/style.css'],permissions:[]};
+              document.querySelector('usecloud-backup-v0-16-0').host = {version:1,styles:['/dist/style.css'],permissions:[]};
             </script>`,
           })
         }
@@ -138,10 +138,13 @@ try {
       await expect(page.getByText('Last backup attempt')).toBeVisible()
       await expect(page.getByText('Failed', { exact: true })).toBeVisible()
       await expect(page.locator('time[datetime="2026-12-05T09:00:00.000Z"]')).toBeVisible()
-      await expect(page.getByText('Backed up from')).toBeVisible()
-      await expect(page.getByText(source, { exact: true })).toBeVisible()
-      await expect(page.getByText('Backed up to')).toBeVisible()
-      await expect(page.getByText('Configured backup drive')).toBeVisible()
+      const planDetails = page
+        .getByRole('region', { name: 'Backup content' })
+        .locator('dl[aria-label="Plan details"]')
+      await expect(planDetails.getByText('Backed up from')).toBeVisible()
+      await expect(planDetails.getByText(source, { exact: true })).toBeVisible()
+      await expect(planDetails.getByText('Backed up to')).toBeVisible()
+      await expect(planDetails.getByText('Configured backup drive')).toBeVisible()
       // A confirmed copy is not a tested restore: without a passed trial the
       // overview keeps the restore readiness explicitly unverified.
       await expect(page.getByText('Tested restore', { exact: true })).toBeVisible()
@@ -200,8 +203,8 @@ try {
       await expect(page.getByText('No backup yet')).toBeVisible()
       await expect(page.getByText('No backup attempts yet')).toBeVisible()
       await expect(page.locator('time')).toHaveCount(0)
-      await expect(page.getByText('Source')).toBeVisible()
-      await expect(page.getByText('Destination')).toBeVisible()
+      await expect(planDetails.getByText('Source', { exact: true })).toBeVisible()
+      await expect(planDetails.getByText('Destination', { exact: true })).toBeVisible()
       await expect(backup).toBeVisible()
       await runAxe(page)
       if (screenshots)
@@ -225,7 +228,7 @@ try {
       await expect(page.getByText('No backup yet (last known)')).toBeVisible()
       await expect(page.getByText('No backup attempts yet (last known)')).toBeVisible()
       await expect(page.getByText('Never checked (last known)')).toBeVisible()
-      await expect(page.getByRole('heading', { name: 'Ready for the first backup' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'First backup unconfirmed' })).toBeVisible()
       await expect(backup).toBeDisabled()
       await runAxe(page)
       if (screenshots)

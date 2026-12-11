@@ -14,7 +14,7 @@
     cursor: default;
   }
   :where(button, a, input, [role='tab']):focus-visible {
-    outline: 2px solid var(--uc-primary);
+    outline: 2px solid var(--uc-focus-ring, var(--uc-primary));
     outline-offset: 3px;
   }
 }
@@ -36,4 +36,79 @@
   .uc-popup {
     animation: none;
   }
+}
+
+/* Maintain non-colour state indicators in the system high-contrast palette. */
+@media (forced-colors: active) {
+  .pill-button:not(:disabled) {
+    /* Explicit paired system colors also make the actual rendered contrast
+       measurable for independently bundled buttons inside a Shadow root. */
+    color: ButtonText;
+    background-color: ButtonFace;
+  }
+  .pill-button:not(:disabled):not(.uc-selectable) {
+    border: 1px solid ButtonText;
+  }
+  .uc-selectable,
+  .uc-switch {
+    /* Reserve the selected edge from the start to avoid a layout shift. */
+    border: 3px solid ButtonText;
+  }
+  .uc-selectable[data-state='on'],
+  .uc-selectable[aria-pressed='true'],
+  .uc-switch[data-state='checked'] {
+    /* Selection is a double border, not focus. A selected item can also
+       carry an independent, external solid focus outline. */
+    border: 3px double Highlight;
+  }
+  .uc-menu-item[data-highlighted] {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
+  }
+  .status-chip {
+    border: 1px solid CanvasText;
+  }
+  .uc-switch-thumb {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
+  .uc-progress-track {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+    background: Canvas;
+  }
+  .uc-progress-fill {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+  :where(button, a, input, [role='tab']):focus-visible,
+  .uc-selectable:focus-visible,
+  .uc-switch:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 3px;
+  }
+}
+
+.uc-expressive-surface {
+  --expressive-major: var(--shape-hero-major, 3rem);
+  --expressive-minor: var(--shape-hero-minor, 1rem);
+  border-start-start-radius: var(--expressive-major);
+  border-start-end-radius: var(--expressive-major);
+  border-end-end-radius: var(--expressive-minor);
+  border-end-start-radius: var(--expressive-major);
+}
+.uc-expressive-surface[data-shape='callout'] {
+  --expressive-major: var(--shape-callout-major, 2rem);
+  --expressive-minor: var(--shape-callout-minor, 0.75rem);
+}
+@media (forced-colors: active) {
+  .uc-expressive-surface,
+  .uc-action-group {
+    border: 1px solid CanvasText;
+  }
+}
+
+.uc-metric-compact {
+  background: var(--uc-glass-pane, var(--uc-surface-container, var(--uc-surface)));
+  box-shadow: inset 0 0 0 1px var(--uc-glass-edge, var(--uc-outline-variant));
 }

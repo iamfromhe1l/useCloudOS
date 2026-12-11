@@ -1,27 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
   <defs>
-    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#202817"/>
-      <stop offset="0.48" stop-color="#101810"/>
-      <stop offset="1" stop-color="#201b17"/>
-    </linearGradient>
-    <radialGradient id="glow" cx="0.18" cy="0.12" r="0.72">
-      <stop offset="0" stop-color="#b5cf72" stop-opacity=".42"/>
-      <stop offset=".42" stop-color="#718b42" stop-opacity=".13"/>
-      <stop offset="1" stop-color="#0e120d" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="ridgeA" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#3d5636"/>
-      <stop offset="1" stop-color="#19231c"/>
-    </linearGradient>
-    <linearGradient id="ridgeB" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#7f774e"/>
-      <stop offset="1" stop-color="#2b3021"/>
-    </linearGradient>
+    <radialGradient id="ground" cx="55%" cy="68%" r="82%"><stop stop-color="#142a20"/><stop offset=".58" stop-color="#101e18"/><stop offset="1" stop-color="#07100d"/></radialGradient>
+    <linearGradient id="upper" x1=".05" y1=".0" x2=".9" y2=".85"><stop stop-color="#315439"/><stop offset=".42" stop-color="#9ab77c"/><stop offset=".75" stop-color="#6c9258"/><stop offset="1" stop-color="#1a392a"/></linearGradient>
+    <linearGradient id="upperfold" x1=".25" y1=".0" x2=".9" y2="1"><stop stop-color="#a4c487"/><stop offset=".55" stop-color="#779e5f"/><stop offset="1" stop-color="#355b39"/></linearGradient>
+    <linearGradient id="left" x1="0" y1="1" x2=".8" y2="0"><stop stop-color="#18352a"/><stop offset=".48" stop-color="#304b38"/><stop offset="1" stop-color="#415b40"/></linearGradient>
+    <linearGradient id="leftfold" x1=".0" y1=".2" x2=".9" y2="1"><stop stop-color="#526e4b"/><stop offset=".5" stop-color="#3a5942"/><stop offset="1" stop-color="#1f3a30"/></linearGradient>
+    <linearGradient id="right" x1=".18" y1=".05" x2=".87" y2=".85"><stop stop-color="#203e2c"/><stop offset=".35" stop-color="#4a754d"/><stop offset=".7" stop-color="#9bc47c"/><stop offset="1" stop-color="#486b41"/></linearGradient>
+    <linearGradient id="rightfold" x1=".2" y1="0" x2=".65" y2="1"><stop stop-color="#c5dca0"/><stop offset=".38" stop-color="#8eaf6e"/><stop offset=".85" stop-color="#587b4d"/><stop offset="1" stop-color="#2c4b33"/></linearGradient>
+    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".75" numOctaves="2" stitchTiles="stitch"/></filter>
   </defs>
-  <rect width="1920" height="1080" fill="url(#sky)"/>
-  <rect width="1920" height="1080" fill="url(#glow)"/>
-  <path d="M-80 850C220 685 392 704 624 570c207-119 307-272 527-293 202-20 326 126 510 193 158 58 279 30 390-14v624H-80Z" fill="url(#ridgeA)" opacity=".9"/>
-  <path d="M-80 914c318-77 480-216 736-188 222 24 344 176 558 172 216-5 410-185 837-136v318H-80Z" fill="url(#ridgeB)" opacity=".78"/>
-  <path d="M-80 972c310-62 504-114 756-43 221 63 378 93 608 35 266-67 458-85 767-29v145H-80Z" fill="#11150f" opacity=".92"/>
+  <rect width="1600" height="1000" fill="url(#ground)"/>
+  <path d="M430-150H1330C1183-25 1097-9 1010 51C926 109 881 160 796 145C710 129 691 69 631 42C563 13 508-5 430-150Z" fill="url(#upper)"/>
+  <path d="M596-130H1135C1060-38 994-11 940 37C887 82 852 104 798 93C742 82 699 45 652 6Z" fill="url(#upperfold)" opacity=".76"/>
+  <path d="M-160 693C-12 642 57 686 130 769C204 853 275 868 359 892C455 918 513 956 574 1060H-160Z" fill="url(#left)"/>
+  <path d="M-150 837C-34 759 41 789 120 855C223 942 318 910 433 1017H-150Z" fill="url(#leftfold)"/>
+  <path d="M1050 1115C1122 1012 1152 921 1257 860C1367 795 1410 753 1442 663C1461 610 1506 569 1650 540V1115Z" fill="url(#right)"/>
+  <path d="M1252 1110C1261 997 1341 945 1424 883C1533 801 1525 723 1650 686V1110Z" fill="url(#rightfold)"/>
+  <rect width="1600" height="1000" filter="url(#grain)" opacity=".026" style="mix-blend-mode:soft-light"/>
 </svg>

@@ -19,7 +19,7 @@ interface Props {
   returnFocus: () => void
 }
 const contentClass =
-  'fixed top-1/2 left-1/2 z-100 w-[min(90vw,480px)] -translate-x-1/2 -translate-y-1/2 space-y-5 rounded-shape-extra-large border border-outline-variant bg-surface-container-high p-6 text-on-surface'
+  'fixed top-1/2 left-1/2 z-100 max-h-[85dvh] w-[min(90vw,480px)] -translate-x-1/2 -translate-y-1/2 space-y-4 overflow-y-auto rounded-shape-overlay border border-outline-variant bg-surface-container-high p-4 text-on-surface sm:p-6'
 export function FileOperationDialog({
   operation,
   close,
@@ -65,7 +65,7 @@ export function FileOperationDialog({
               <strong>{entry.name}</strong>
             </AlertDialog.Description>
             {error && <ErrorState message={error} />}
-            <div className="flex justify-end gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
               <AlertDialog.Cancel asChild>
                 <PillButton ref={cancel} tone="quiet" disabled={pending}>
                   Cancel
@@ -126,7 +126,7 @@ export function FileOperationDialog({
               message={error}
             />
           )}
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
             <Dialog.Close asChild>
               <PillButton ref={cancel} tone="quiet" disabled={pending}>
                 Cancel

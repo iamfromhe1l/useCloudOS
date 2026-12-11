@@ -4,17 +4,23 @@ import styles from './AppIcon.module.css'
 import type { Application } from './registry'
 export function AppIcon({
   application,
+  size = 'list',
   className,
 }: {
   application: Application
+  size?: 'compact' | 'dock' | 'window' | 'list' | 'launcher' | 'featured'
   className?: string
 }) {
   return (
-    <span className={cn(styles.icon, styles[application.colorRole], className)}>
+    <span
+      aria-hidden="true"
+      data-size={size}
+      className={cn(styles.icon, styles[application.colorRole], className)}
+    >
       {application.iconURL ? (
-        <img src={application.iconURL} alt="" className="size-6 object-contain" loading="lazy" />
+        <img src={application.iconURL} alt="" className={styles.glyph} loading="lazy" />
       ) : (
-        <Icon name={application.icon} className="size-6" />
+        <Icon name={application.icon} className={styles.glyph} />
       )}
     </span>
   )

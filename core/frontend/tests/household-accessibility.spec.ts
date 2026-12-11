@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, type Locator, type Page, test } from '@playwright/test'
 
+import { assertCompactApplicationOrder, compactLauncher, isCompact } from './compact-shell-fixture'
 import { preparePage } from './helpers'
 import { registerHomeLauncherReflowTests } from './home-launcher-reflow'
 import {
@@ -14,7 +15,7 @@ import {
 } from './household-accessibility-geometry'
 import {
   LONG_DESCRIPTION,
-  LONG_HOSTNAME,
+  LONG_HOSTNAME as HOST,
   LONG_NAME,
   mockHouseholdBackend,
 } from './household-fixtures'
@@ -111,7 +112,7 @@ test.describe('Household accessibility', () => {
       await expect(details).toBeFocused()
       await page.keyboard.press('Enter')
       await expect(page.getByRole('region', { name: 'System widgets' })).toBeVisible()
-      await expect(page.getByText(LONG_HOSTNAME)).toBeVisible()
+      await expect(page.getByLabel('System widgets').getByText(HOST, { exact: true })).toBeVisible()
       await assertNoHorizontalOverflow(page)
       await runAxe(page)
       await captureEvidence(page, `home-details-${theme}`)
@@ -170,7 +171,9 @@ test.describe('Household accessibility', () => {
     await expect(launcher).toBeFocused()
     await expect(launcher).toBeInViewport({ ratio: 1 })
     await assertTextFits(launcher.locator(':scope > span').last())
-    await assertTextFits(page.getByRole('banner').getByText('Home', { exact: true }))
+    if (isCompact(page))
+      await expect(compactLauncher(page)).toHaveAccessibleDescription('Current application: Home')
+    else await assertTextFits(page.getByRole('banner').getByText('Home', { exact: true }))
     await assertContentReachable(page.getByText('30 GB available', { exact: true }))
     const details = page.getByText('Technical details', { exact: true })
     await tabTo(page, details)
@@ -178,26 +181,28 @@ test.describe('Household accessibility', () => {
     await page.keyboard.press('Enter')
     await expect(page.getByRole('region', { name: 'System widgets' })).toBeVisible()
     await runAxe(page)
-    await assertContentReachable(page.getByText(LONG_HOSTNAME))
+    await assertContentReachable(page.getByLabel('System widgets').getByText(HOST, { exact: true }))
     await captureEvidence(page, 'home-zoom-200-details')
     await page.keyboard.press('Enter')
-    const dock = page.getByRole('toolbar', { name: 'Application launcher' })
-    await assertOrderedDockControls(dock)
-    const home = dock.getByRole('link', { name: 'Home', exact: true })
-    await tabTo(page, home)
-    await expect(home).toBeInViewport({ ratio: 1 })
-    for (const name of ['Settings', 'Store', LONG_NAME]) {
+    if (isCompact(page)) {
+      await assertCompactApplicationOrder(page, ['Home', 'Settings', 'Store', LONG_NAME])
+    } else {
+      const dock = page.getByRole('toolbar', { name: 'Application launcher' })
+      await assertOrderedDockControls(dock)
+      const home = dock.getByRole('link', { name: 'Home', exact: true })
+      await tabTo(page, home)
+      await expect(home).toBeInViewport({ ratio: 1 })
+      for (const name of ['Settings', 'Store', LONG_NAME]) {
+        await page.keyboard.press('ArrowRight')
+        const item = dock.getByRole('link', { name, exact: true })
+        await expect(item).toBeFocused()
+        await expect(item).toBeInViewport({ ratio: 1 })
+      }
       await page.keyboard.press('ArrowRight')
-      const item = dock.getByRole('link', { name, exact: true })
-      await expect(item).toBeFocused()
-      await expect(item).toBeInViewport({ ratio: 1 })
-      if (name !== LONG_NAME && test.info().project.name === 'compact')
-        await assertTextFits(item.getByText(name, { exact: true }))
+      const actions = dock.getByRole('button', { name: 'Application actions' })
+      await expect(actions).toBeFocused()
+      await expect(actions).toBeInViewport({ ratio: 1 })
     }
-    await page.keyboard.press('ArrowRight')
-    const actions = dock.getByRole('button', { name: 'Application actions' })
-    await expect(actions).toBeFocused()
-    await expect(actions).toBeInViewport({ ratio: 1 })
     await captureEvidence(page, 'home-zoom-200-dock')
 
     await page.goto('/store')
@@ -210,7 +215,9 @@ test.describe('Household accessibility', () => {
     const search = page.getByRole('textbox', { name: 'Search applications' })
     await tabTo(page, search)
     await expect(search).toBeInViewport({ ratio: 1 })
-    await assertTextFits(page.getByRole('banner').getByText('Store', { exact: true }))
+    if (isCompact(page))
+      await expect(compactLauncher(page)).toHaveAccessibleDescription('Current application: Store')
+    else await assertTextFits(page.getByRole('banner').getByText('Store', { exact: true }))
     if (test.info().project.name === 'compact')
       await expect(page.getByText('Search applications', { exact: true })).toBeInViewport({
         ratio: 1,

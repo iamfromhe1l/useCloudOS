@@ -1,7 +1,7 @@
 import { ErrorState, Spinner } from '@usecloud/ui'
 import { useEffect, useState } from 'react'
 
-import { type PreviewImageFormat,readImagePreview } from '@/shared/api'
+import { type PreviewImageFormat, readImagePreview } from '@/shared/api'
 
 type ImageState = { type: 'loading' } | { type: 'error' } | { type: 'ready'; url: string }
 
@@ -53,7 +53,7 @@ export function ImagePreviewContents({
       />
     )
   return (
-    <div className="grid min-h-0 min-w-0 place-items-center overflow-hidden rounded-shape-medium bg-surface-container-low p-3">
+    <div className="grid min-h-0 min-w-0 place-items-center overflow-hidden rounded-shape-overlay-inner bg-surface-container-low p-3">
       <img
         src={state.url}
         alt={name}

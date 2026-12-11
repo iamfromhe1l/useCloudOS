@@ -48,7 +48,7 @@ export function LatestOperation({ operation }: { operation?: OperationSummary })
   const status = kind === 'Operation' ? 'Status unknown' : statusLabel(operation.status)
 
   return (
-    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-xl border border-outline-variant px-3 py-2 text-sm">
+    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-shape-control border border-outline-variant px-3 py-2 text-sm">
       <span className="font-medium text-on-surface">Latest: {kind}</span>
       <span className="text-on-surface-variant" role="status">
         {status}

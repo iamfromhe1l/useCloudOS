@@ -15,10 +15,13 @@ for (const mode of ['functional', 'visual']) {
         await expect(page.getByText('Server responding', { exact: true })).toBeVisible()
         await expect(page.getByText('30 GB available', { exact: true })).toBeVisible()
         await expect(page.getByRole('region', { name: 'System widgets' })).toBeHidden()
-        const dock = await page.locator('[data-dock]').boundingBox()
+        const dock = (await page.locator('[data-dock]').count())
+          ? await page.locator('[data-dock]').boundingBox()
+          : null
+        expect(Boolean(dock)).toBe((page.viewportSize()?.width ?? 1440) >= 600)
         for (const element of [installed, page.getByText('30 GB available', { exact: true })]) {
           const box = await element.boundingBox()
-          expect(box!.y + box!.height).toBeLessThan(dock!.y)
+          expect(box!.y + box!.height).toBeLessThan(dock?.y ?? page.viewportSize()!.height)
         }
         await assertShellGeometry(page)
         await page.evaluate(() => document.fonts.ready)
@@ -34,7 +37,37 @@ for (const mode of ['functional', 'visual']) {
         await page.keyboard.press('Enter')
         await expect(page.getByRole('region', { name: 'System widgets' })).toBeVisible()
         await expect(page.getByText('4 logical cores')).toBeVisible()
-        if (mode === 'visual') await expect.soft(page).toHaveScreenshot(`home-details-${theme}.png`)
+        if (mode === 'visual') {
+          const widgets = page.getByRole('region', { name: 'System widgets' })
+          const serverCard = widgets.locator('section').filter({
+            has: page.getByText('usecloud-dev', { exact: true }),
+          })
+          await serverCard.scrollIntoViewIfNeeded()
+          if (test.info().project.name === 'medium') {
+            // At this viewport the two cards occupy successive grid rows.
+            // Center the actual union inside the scrollable workspace, leaving
+            // space for fractional layout pixels instead of aligning an edge.
+            const resourcesCard = widgets.locator('section').filter({
+              has: page.getByRole('heading', { name: 'Resources', exact: true }),
+            })
+            const resources = (await resourcesCard.elementHandle())!
+            await serverCard.evaluate((server, resource) => {
+              const workspace = server.closest<HTMLElement>('[data-workspace]')!
+              const a = server.getBoundingClientRect()
+              const b = resource.getBoundingClientRect()
+              const clip = workspace.getBoundingClientRect()
+              const top = Math.min(a.top, b.top)
+              const bottom = Math.max(a.bottom, b.bottom)
+              const fit = bottom - top <= workspace.clientHeight
+              const center = fit ? (top + bottom) / 2 : (a.top + a.bottom) / 2
+              workspace.scrollBy({ top: center - (clip.top + workspace.clientHeight / 2) })
+            }, resources)
+            await resources.dispose()
+            await expect(resourcesCard).toBeInViewport({ ratio: 1 })
+          }
+          await expect(serverCard).toBeInViewport({ ratio: 1 })
+          await expect.soft(page).toHaveScreenshot(`home-details-${theme}.png`)
+        }
         await page.keyboard.press('Enter')
         await expect(page.getByRole('region', { name: 'System widgets' })).toBeHidden()
         await installed.click()

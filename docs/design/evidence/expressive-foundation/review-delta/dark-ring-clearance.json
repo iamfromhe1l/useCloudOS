@@ -1,0 +1,30 @@
+{
+  "normal": {
+    "text": "94%",
+    "textWidth": 39.140625,
+    "textHeight": 23,
+    "innerDiameter": 65.27734375,
+    "clearance": 9.764941975150915
+  },
+  "enlarged": {
+    "text": "94%",
+    "textWidth": 78.265625,
+    "textHeight": 44,
+    "innerDiameter": 120.35026041666666,
+    "clearance": 14.950201358714061
+  },
+  "fullNormal": {
+    "text": "100%",
+    "textWidth": 49.875,
+    "textHeight": 23,
+    "innerDiameter": 65.27734375,
+    "clearance": 5.0382471089637875
+  },
+  "fullEnlarged": {
+    "text": "100%",
+    "textWidth": 99.71875,
+    "textHeight": 44,
+    "innerDiameter": 120.35026041666666,
+    "clearance": 5.409603282600891
+  }
+}

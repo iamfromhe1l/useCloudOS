@@ -12,7 +12,7 @@ export const container = {
 }
 
 export async function mockBackend(page: Page) {
-  await page.route('**/app-assets/containers/0.2.0/**', async (route) => {
+  await page.route('**/app-assets/containers/0.3.0/**', async (route) => {
     const relative = new URL(route.request().url()).pathname.split('/frontend/')[1]
     if (!relative || relative.includes('..')) return route.abort()
     const body = await readFile(
@@ -176,9 +176,37 @@ export async function assertShellGeometry(page: Page) {
   const windowBox = (await page.locator('[data-app-window]').count())
     ? await page.locator('[data-app-window]').boundingBox()
     : null
-  const dockBox = await page.locator('[data-dock]').boundingBox()
+  const dockBox = (await page.locator('[data-dock]').count())
+    ? await page.locator('[data-dock]').boundingBox()
+    : null
+  if ((page.viewportSize()?.width ?? 1440) < 600) {
+    expect(await page.locator('[data-dock]').count()).toBe(0)
+    expect(await page.locator('[data-window-titlebar]').count()).toBe(0)
+    if (windowBox)
+      expect(windowBox.y + windowBox.height).toBeLessThanOrEqual(page.viewportSize()!.height + 1)
+  }
   if (windowBox && dockBox)
     expect(windowBox.y + windowBox.height).toBeLessThanOrEqual(dockBox.y - 1)
   const systemBar = await page.getByRole('banner', { name: 'System bar' }).boundingBox()
-  expect(systemBar?.y).toBe(0)
+  expect(systemBar!.y).toBeGreaterThan(0)
+  if (windowBox) expect(windowBox.y).toBeGreaterThan(systemBar!.y + systemBar!.height)
+}
+
+/** The app's shadow mount must consume the bounded host rather than size itself
+ * from whichever content arrived first. This checks the actual built artifact. */
+export async function assertHostedAppHeight(page: Page, id: string) {
+  const host = page.locator('[data-app-host="' + id + '"]')
+  await expect
+    .poll(() =>
+      host.evaluate((container) => {
+        const element = container.firstElementChild
+        const mount = element?.shadowRoot?.querySelector('.usecloud-app-root')
+        if (!element || !mount) return Infinity
+        const allocated = container.getBoundingClientRect().height
+        const root = element.getBoundingClientRect().height
+        const react = mount.getBoundingClientRect().height
+        return Math.max(Math.abs(allocated - root), Math.abs(root - react))
+      }),
+    )
+    .toBeLessThanOrEqual(1)
 }

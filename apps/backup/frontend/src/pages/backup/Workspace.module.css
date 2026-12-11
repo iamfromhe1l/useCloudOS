@@ -1,0 +1,346 @@
+.workspace {
+  container-type: inline-size;
+  color: var(--uc-on-window-surface, var(--uc-on-surface));
+  background: transparent;
+}
+.body {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  overflow-wrap: anywhere;
+}
+.planPicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding-block-end: 0.75rem;
+}
+.planLabel {
+  display: grid;
+  gap: 0.375rem;
+  flex: 1 1 14rem;
+  max-inline-size: 22rem;
+  margin-inline-end: auto;
+  min-width: 0;
+}
+.planSelect {
+  min-width: 0;
+  min-height: 2.75rem;
+  max-width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--uc-outline);
+  border-radius: var(--shape-control);
+  background: var(--uc-glass-pane, var(--uc-surface-container, var(--uc-surface)));
+  color: var(--uc-on-surface);
+  font: var(--type-title-md);
+}
+.sections,
+.pane,
+.facts,
+.overview {
+  display: grid;
+  min-width: 0;
+  gap: 0.75rem;
+  align-content: start;
+}
+.sections {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: 0.5rem;
+}
+.sections button {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.sectionButton {
+  border-radius: var(--shape-row);
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.4rem;
+}
+.sectionButton[aria-pressed='true'] {
+  background: var(--uc-selection);
+  color: var(--uc-on-selection);
+  border-color: var(--uc-primary);
+}
+.panel {
+  min-width: 0;
+  padding: clamp(0.875rem, 2.2cqi, 1.5rem);
+  border-radius: var(--shape-panel);
+  background: var(--uc-surface-container-low);
+}
+.overview {
+  gap: 1rem;
+}
+.overviewHeader {
+  display: grid;
+  gap: 0.75rem;
+  align-items: start;
+}
+.overviewActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.overviewActions p {
+  flex-basis: 100%;
+}
+.facts {
+  grid-template-columns: minmax(0, 1fr);
+}
+.copy {
+  background: var(--uc-glass-pane, var(--uc-surface-container, var(--uc-surface)));
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid var(--uc-outline-variant);
+  display: grid;
+  align-content: start;
+  gap: 0.625rem;
+  min-width: 0;
+  padding: clamp(1rem, 2cqi, 1.5rem);
+}
+.copyEmblem,
+.recoveryEmblem {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: var(--shape-pill);
+}
+.copyEmblem {
+  color: var(--uc-on-primary);
+  background: var(--uc-primary);
+}
+.copyTime {
+  display: grid;
+  gap: 0.125rem;
+  font: var(--type-heading);
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+.copyClock {
+  font: var(--type-title-lg);
+  color: inherit;
+}
+.recovery {
+  display: grid;
+  align-content: start;
+  gap: 0.625rem;
+  min-width: 0;
+  padding: 1rem;
+  border-radius: var(--shape-panel);
+  background: var(--uc-surface-container);
+  color: var(--uc-on-surface);
+}
+.recoveryEmblem {
+  width: 2.5rem;
+  height: 2.5rem;
+  color: var(--uc-on-secondary-container);
+  background: var(--uc-secondary-container);
+}
+.planFacts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 0.625rem;
+}
+.planFacts > div {
+  display: block;
+  padding: 0.625rem 0.875rem;
+  border: 0;
+  border-radius: var(--shape-row);
+  background: var(--uc-glass-pane, var(--uc-surface-container, var(--uc-surface)));
+  box-shadow: inset 0 0 0 1px var(--uc-glass-edge, var(--uc-outline-variant));
+  min-width: 0;
+}
+.planFacts dd {
+  margin-block-start: 0.25rem;
+  overflow-wrap: anywhere;
+}
+.activityPreview {
+  min-width: 0;
+  display: grid;
+  gap: 0.25rem;
+}
+.activityRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.375rem 0.25rem;
+  border-radius: var(--shape-row);
+  background: var(--uc-surface-container);
+  padding-inline: 0.75rem;
+  font: var(--type-body-sm);
+}
+.activityRow time {
+  margin-inline-start: auto;
+}
+@container uc-app-layout (min-width: 52.5rem) {
+  .body,
+  .overview {
+    gap: 0.75rem;
+  }
+  .planLabel {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .planPicker {
+    padding-block-end: 0.625rem;
+  }
+  .sections {
+    grid-template-columns: 1fr;
+  }
+  .sectionButton {
+    flex-direction: row;
+    justify-content: start;
+    gap: 0.625rem;
+    padding-inline: 0.75rem;
+  }
+  .overviewHeader {
+    grid-template-columns: minmax(0, 1fr) minmax(15rem, 0.8fr);
+  }
+  .overviewActions {
+    justify-content: flex-end;
+    align-content: start;
+  }
+  .overviewActions p {
+    text-align: end;
+  }
+  .facts:has(.recovery) {
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  }
+  .copy,
+  .recovery {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.375rem 0.875rem;
+    padding: 1rem;
+  }
+  .copyEmblem,
+  .recoveryEmblem {
+    grid-row: 1 / span 2;
+  }
+  .copy > :not(.copyEmblem),
+  .recovery > :not(.recoveryEmblem) {
+    grid-column: 2;
+  }
+  .copyTime {
+    font: var(--type-display);
+  }
+  .planFacts {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+@media (forced-colors: active) {
+  .recovery {
+    border: 1px solid CanvasText;
+  }
+}
+
+@container uc-app-layout (max-width: 52.49rem) {
+  .body,
+  .overview {
+    gap: 0.625rem;
+  }
+  .planPicker {
+    padding-block-end: 0.5rem;
+  }
+  .sectionButton {
+    flex-direction: row;
+    min-height: 2.75rem;
+  }
+  .sectionButton > [aria-hidden='true'] {
+    display: none;
+  }
+  .overviewHeader {
+    gap: 0.5rem;
+  }
+  .copy,
+  .recovery {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.35rem 0.75rem;
+    padding: 0.875rem;
+  }
+  .copyEmblem,
+  .recoveryEmblem {
+    grid-row: 1 / span 2;
+  }
+  .copy > :not(.copyEmblem),
+  .recovery > :not(.recoveryEmblem) {
+    grid-column: 2;
+  }
+  .copyClock {
+    font: var(--type-title-md);
+  }
+}
+
+.copyArtwork {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset: 0 0 0 auto;
+  inline-size: 35%;
+  overflow: hidden;
+}
+.copyArtwork i {
+  position: absolute;
+  display: block;
+  inline-size: 6rem;
+  block-size: 11rem;
+  border-radius: 50%;
+  background: var(--uc-secondary-container);
+  transform: rotate(-35deg);
+  opacity: 0.75;
+}
+.copyArtwork i:first-child {
+  inset: -28% 0 auto auto;
+}
+.copyArtwork i:last-child {
+  inset: 47% 35% auto auto;
+}
+@container uc-app-layout (max-width: 52.49rem) {
+  .copyArtwork {
+    display: none;
+  }
+}
+@media (forced-colors: active) {
+  .copyArtwork {
+    display: none;
+  }
+}
+
+.planTitle {
+  flex: 1 1 14rem;
+  min-width: 0;
+  font: var(--type-heading);
+  overflow-wrap: anywhere;
+}
+.planFacts dt {
+  font: var(--type-label-lg);
+}
+.overviewActions > [role='group'] {
+  gap: 0.625rem;
+}
+
+.sectionRail {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100%;
+  gap: 1rem;
+}
+.sectionContext {
+  display: none;
+  margin-block-start: auto;
+  padding-block-start: 1rem;
+  border-block-start: 1px solid var(--uc-glass-edge, var(--uc-outline-variant));
+}
+@container uc-app-layout (min-width: 52.5rem) {
+  .sectionContext {
+    display: grid;
+    gap: 0.375rem;
+  }
+}

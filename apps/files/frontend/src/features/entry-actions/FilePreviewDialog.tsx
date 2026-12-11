@@ -77,7 +77,7 @@ function PreviewContents({ path, csv }: { path: string; csv: boolean }) {
         role="region"
         tabIndex={0}
         aria-label="File contents"
-        className="min-w-0 overflow-auto rounded-shape-medium bg-surface-container-low p-3 text-on-surface focus-visible:outline-2 focus-visible:outline-primary"
+        className="min-w-0 overflow-auto rounded-shape-row bg-surface-container-low p-3 text-on-surface focus-visible:outline-2 focus-visible:outline-primary"
       >
         {rows ? (
           <table className="w-full border-collapse text-start text-body-small">
@@ -137,7 +137,7 @@ export function FilePreviewDialog({
       <Dialog.Portal container={portal}>
         <Dialog.Overlay className="fixed inset-0 z-90 bg-scrim/60" />
         <Dialog.Content
-          className="fixed top-1/2 left-1/2 z-100 flex max-h-[85dvh] w-[min(90vw,640px)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-shape-extra-large border border-outline-variant bg-surface-container-high p-5 text-on-surface"
+          className="files-preview fixed z-100 flex min-w-0 flex-col gap-3 overflow-y-auto rounded-shape-overlay border border-outline-variant bg-surface-container-high p-4 text-on-surface"
           onOpenAutoFocus={(event) => {
             event.preventDefault()
             closeButton.current?.focus()
@@ -147,30 +147,30 @@ export function FilePreviewDialog({
             returnFocus()
           }}
         >
-          <div className="min-w-0">
-            <Dialog.Title className="text-title-large font-semibold">
-              {kind !== 'text' ? 'Image preview' : 'Text preview'}
-            </Dialog.Title>
-            <Dialog.Description
-              title={name}
-              className="truncate text-body-small text-on-surface-variant"
-            >
-              {name}
-            </Dialog.Description>
-          </div>
+          <header className="flex shrink-0 flex-wrap items-start justify-between gap-2">
+            <div className="files-detail-heading min-w-0 flex-1">
+              <Dialog.Title className="text-title-large font-semibold">
+                {kind !== 'text' ? 'Image preview' : 'Text preview'}
+              </Dialog.Title>
+              <Dialog.Description
+                title={name}
+                className="text-body-small wrap-anywhere text-on-surface-variant"
+              >
+                {name}
+              </Dialog.Description>
+            </div>
+            <Dialog.Close asChild>
+              <PillButton ref={closeButton} tone="quiet">
+                Close
+              </PillButton>
+            </Dialog.Close>
+          </header>
           {open &&
             (kind !== 'text' ? (
               <ImagePreviewContents key={path} path={path} name={name} format={kind} />
             ) : (
               <PreviewContents key={path} path={path} csv={name.toLowerCase().endsWith('.csv')} />
             ))}
-          <div className="flex shrink-0 justify-end">
-            <Dialog.Close asChild>
-              <PillButton ref={closeButton} tone="quiet">
-                Close
-              </PillButton>
-            </Dialog.Close>
-          </div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

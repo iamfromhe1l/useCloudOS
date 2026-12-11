@@ -1,45 +1,12 @@
-import { Button, InfoRow, StatusChip, TonalSurface } from '@usecloud/ui'
+import { ActionGroup, Button, ExpressiveSurface, Icon, StatusChip } from '@usecloud/ui'
 
 import { type BackupState, type Job } from '@/shared/api'
 
+import { BackupRecentActivity } from './BackupRecentActivity'
 import { repositoryCheckOutcome } from './BackupRepositorySettings'
-
-function parseBackupTime(value: unknown) {
-  if (
-    typeof value !== 'string' ||
-    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?Z$/.test(value)
-  ) {
-    return null
-  }
-  const timestamp = new Date(value)
-  if (
-    Number.isNaN(timestamp.getTime()) ||
-    timestamp.toISOString().slice(0, 19) !== value.slice(0, 19)
-  ) {
-    return null
-  }
-  return timestamp
-}
-
-const attemptLabels: Partial<Record<Job['status'], string>> = {
-  running: 'In progress',
-  succeeded: 'Completed',
-  failed: 'Failed',
-  interrupted: 'Interrupted',
-  cancelled: 'Cancelled',
-  skipped: 'Skipped',
-}
-
-const attemptTones: Partial<
-  Record<Job['status'], 'success' | 'error' | 'warning' | 'info' | 'neutral'>
-> = {
-  running: 'info',
-  succeeded: 'success',
-  failed: 'error',
-  interrupted: 'warning',
-  cancelled: 'neutral',
-  skipped: 'neutral',
-}
+import { parseBackupTime } from './backupTime'
+import { PlanFact } from './PlanFact'
+import styles from './Workspace.module.css'
 
 // A read failure must not present a stale last-known state as current, so the
 // integrity outcome is qualified and a saved running check is only "In progress"
@@ -62,8 +29,9 @@ export function BackupOverview({
   check,
   blocked,
   onBackup,
+  onReviewRestore,
+  onActivity,
   stateUnavailable,
-  surface,
 }: {
   state: BackupState
   last?: Job
@@ -71,21 +39,12 @@ export function BackupOverview({
   check?: Job
   blocked: boolean
   onBackup: () => void
+  onReviewRestore: () => void
+  onActivity: () => void
   stateUnavailable: boolean
-  surface: string
 }) {
   const confirmedAt = parseBackupTime(last?.time)
-  const attemptedAt = parseBackupTime(lastAttempt?.time)
 
-  // Scheduled failures are delivered only in Activity. The overview keeps the
-  // attempt time but never restates the failure outside Activity.
-  const scheduledFailure = Boolean(lastAttempt?.scheduled && lastAttempt?.status === 'failed')
-  // A saved running job is current only while the authoritative summary still
-  // reports it running; otherwise it is last-reported, not in progress.
-  const attemptRunningConfirmed =
-    !stateUnavailable &&
-    state.latestOperation?.kind === 'backup' &&
-    state.latestOperation?.status === 'running'
   const checkRunningConfirmed =
     !stateUnavailable &&
     state.latestOperation?.kind === 'check' &&
@@ -111,67 +70,99 @@ export function BackupOverview({
         label: stateUnavailable ? 'Not verified yet (last known)' : 'Not verified yet',
       }
 
-  let attemptChip: {
-    tone: 'success' | 'error' | 'warning' | 'info' | 'neutral'
-    label: string
-  } | null = null
-  if (lastAttempt && !scheduledFailure) {
-    if (lastAttempt.status === 'running') {
-      attemptChip = attemptRunningConfirmed
-        ? { tone: 'info', label: 'In progress' }
-        : { tone: 'neutral', label: 'Last reported: running' }
-    } else {
-      attemptChip = {
-        tone: attemptTones[lastAttempt.status] ?? 'neutral',
-        label: attemptLabels[lastAttempt.status] ?? 'Unknown',
-      }
-    }
-  }
-
   return (
-    <section className={surface + ' grid gap-4'} aria-labelledby="backup-overview-title">
-      <div className="grid gap-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 id="backup-overview-title" className="text-xl font-medium">
-            {last ? 'Restore point available' : 'Ready for the first backup'}
-          </h2>
-          {stateUnavailable && <StatusChip tone="warning">Last known</StatusChip>}
-        </div>
-        <p className="text-body-small text-on-surface-variant">
-          {last
-            ? 'Your files have a confirmed backup. A completed backup does not by itself confirm a tested restore.'
-            : 'Back up your files once to create your first restore point.'}
-        </p>
-        {stateUnavailable && (
+    <section className={styles.overview} aria-labelledby="backup-overview-title">
+      <header className={styles.overviewHeader}>
+        <div className="grid min-w-0 gap-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 id="backup-overview-title" className="text-headline-small font-semibold">
+              {last
+                ? 'Restore point available'
+                : blocked || stateUnavailable
+                  ? 'First backup unconfirmed'
+                  : 'Ready for the first backup'}
+            </h2>
+            {stateUnavailable && <StatusChip tone="warning">Last known</StatusChip>}
+          </div>
           <p className="text-body-small text-on-surface-variant">
-            Current availability is unconfirmed. This overview shows the last known state.
+            {last
+              ? 'A completed backup does not by itself confirm a tested restore.'
+              : blocked
+                ? 'Wait for current availability before starting the first backup.'
+                : 'Back up your files once to create your first restore point.'}
           </p>
-        )}
-      </div>
-
-      <div className={'grid gap-3' + (last ? ' medium:grid-cols-2' : '')}>
-        <TonalSurface className="grid gap-1">
-          <p className="text-label-medium font-medium text-on-surface-variant">
-            Last confirmed backup
-          </p>
-          {confirmedAt ? (
-            <time
-              dateTime={confirmedAt.toISOString()}
-              className="text-title-large font-medium [overflow-wrap:anywhere]"
+          {stateUnavailable && (
+            <p className="text-body-small text-on-surface-variant">
+              Current availability is unconfirmed. This overview shows the last known state.
+            </p>
+          )}
+        </div>
+        <div className={styles.overviewActions}>
+          <ActionGroup aria-label="Backup actions">
+            <Button
+              shape="control"
+              tone="primary"
+              disabled={blocked}
+              aria-describedby="backup-now-caption"
+              onClick={onBackup}
+              icon={<Icon name="backup" className="size-5" />}
             >
-              {confirmedAt.toLocaleString()}
+              Back up now
+            </Button>
+            {last && !blocked && !stateUnavailable && !trialRunning && (
+              <Button
+                shape="control"
+                tone="neutral"
+                onClick={onReviewRestore}
+                icon={<Icon name="restartAlt" className="size-5" />}
+              >
+                Review restore
+              </Button>
+            )}
+          </ActionGroup>
+          <p id="backup-now-caption" className="text-body-small text-on-surface-variant">
+            Starts a new backup of this plan; requires administrator access.
+          </p>
+        </div>
+      </header>
+
+      <div className={styles.facts}>
+        <ExpressiveSurface shape="hero" tone="neutral" className={styles.copy}>
+          {confirmedAt && !stateUnavailable && (
+            <div aria-hidden="true" className={styles.copyArtwork}>
+              <i />
+              <i />
+            </div>
+          )}
+          <div className={styles.copyEmblem}>
+            <Icon name="backup" className="size-8" />
+          </div>
+          <p className="text-label-large font-semibold">Last confirmed backup</p>
+          {confirmedAt ? (
+            <time dateTime={confirmedAt.toISOString()} className={styles.copyTime}>
+              {confirmedAt.toLocaleDateString(undefined, {
+                day: 'numeric',
+                month: 'short',
+                year: 'numeric',
+              })}
+              <span className={styles.copyClock}>
+                {confirmedAt.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
+              </span>
             </time>
           ) : last ? (
-            <p className="text-title-large font-medium">Timestamp unavailable</p>
+            <p className={styles.copyTime}>Timestamp unavailable</p>
           ) : (
-            <p className="text-title-large font-medium">
+            <p className={styles.copyTime}>
               {stateUnavailable ? 'No backup yet (last known)' : 'No backup yet'}
             </p>
           )}
-        </TonalSurface>
+        </ExpressiveSurface>
         {last && (
-          <TonalSurface className="grid gap-2">
-            <p className="text-label-medium font-medium text-on-surface-variant">Tested restore</p>
+          <div className={styles.recovery}>
+            <div className={styles.recoveryEmblem}>
+              <Icon name="restartAlt" className="size-6" />
+            </div>
+            <p className="text-label-large font-semibold">Tested restore</p>
             <div className="flex flex-wrap items-center gap-2">
               <StatusChip tone={restoreChip.tone}>{restoreChip.label}</StatusChip>
               {restoreVerified && trialAt && (
@@ -191,6 +182,10 @@ export function BackupOverview({
                 Current availability is unconfirmed. Wait for the connection to be restored to check
                 this stored version on this server.
               </p>
+            ) : state.latestOperation?.status === 'unknown' ? (
+              <p className="text-body-small text-on-surface-variant">
+                Wait for Backup to confirm availability before testing this restore point.
+              </p>
             ) : trialRunning ? (
               <p className="text-body-small text-on-surface-variant">
                 A trial restore is in progress. Wait for it to finish to see whether this stored
@@ -202,53 +197,47 @@ export function BackupOverview({
                 server.
               </p>
             )}
-          </TonalSurface>
+          </div>
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-outline-variant px-3 py-2 text-body-small">
-        <span className="font-medium">
-          {stateUnavailable ? 'Last known backup attempt' : 'Last backup attempt'}
-        </span>
-        {lastAttempt ? (
-          <>
-            {attemptChip && <StatusChip tone={attemptChip.tone}>{attemptChip.label}</StatusChip>}
-            {attemptedAt && (
-              <time dateTime={attemptedAt.toISOString()} className="text-on-surface-variant">
-                {attemptedAt.toLocaleString()}
-              </time>
-            )}
-          </>
-        ) : (
-          <span className="text-on-surface-variant">
-            {stateUnavailable ? 'No backup attempts yet (last known)' : 'No backup attempts yet'}
-          </span>
-        )}
-      </div>
-
-      <dl className="grid">
-        <InfoRow label={last ? 'Backed up from' : 'Source'} value={state.source} mono />
-        <InfoRow
+      <dl className={styles.planFacts} aria-label="Plan details">
+        <PlanFact
+          icon="folder"
+          label={last ? 'Backed up from' : 'Source'}
+          value={state.source}
+          mono
+        />
+        <PlanFact
+          icon="hardDrive"
           label={last ? 'Backed up to' : 'Destination'}
           value={state.destination === 'media' ? 'Configured backup drive' : 'App storage'}
         />
-        <InfoRow label="Repository integrity" value={integrityValue} />
+        <PlanFact
+          icon="refresh"
+          label={stateUnavailable ? 'Last known schedule' : 'Backup schedule'}
+          value={
+            state.schedule?.paused
+              ? 'Paused'
+              : ({
+                  daily: 'Daily',
+                  weekly: 'Weekly',
+                  '6h': 'Every 6 hours',
+                  '12h': 'Every 12 hours',
+                  manual: 'Manual only',
+                }[state.schedule?.cadence ?? 'manual'] ?? 'Unknown frequency')
+          }
+        />
+        <PlanFact icon="info" label="Repository integrity" value={integrityValue} />
       </dl>
 
-      <div className="grid gap-1">
-        <Button
-          tone="primary"
-          className="w-fit rounded-xl"
-          disabled={blocked}
-          aria-describedby="backup-now-caption"
-          onClick={onBackup}
-        >
-          Back up now
-        </Button>
-        <p id="backup-now-caption" className="text-body-small text-on-surface-variant">
-          Starts a new backup of this plan. Running backups requires administrator access.
-        </p>
-      </div>
+      <BackupRecentActivity
+        state={state}
+        last={last}
+        lastAttempt={lastAttempt}
+        stateUnavailable={stateUnavailable}
+        onActivity={onActivity}
+      />
     </section>
   )
 }
