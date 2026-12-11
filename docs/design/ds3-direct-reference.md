@@ -18,8 +18,8 @@ insets and 200% reflow thresholds remain unchanged.
 - At desktop the left two-column launcher rail and main two-column grid follow
   the supplied x≈55–270 and x≈315–1480 proportional placement at 1536×961.
   Upper row pairs the two-line heading with truthful server state; central
-  row pairs available space with total minus available (explicitly not
-  labelled occupied file bytes); lower row is actual Files and Backup links.
+  row pairs available space with validated `used_bytes` (only shown when
+  confirmed); lower row is actual Files and Backup links.
   No photos/calendar/weather/backup timestamps were invented.
 - Shared window uses a single backdrop filter, near-edge workspace inset,
   compact left-aligned title, glyph and controls. Compact title wraps into an
