@@ -6,7 +6,7 @@
   aspect-ratio: 1;
   flex: none;
   place-items: center;
-  border-radius: var(--shape-medium);
+  border-radius: var(--shape-control);
 }
 .primary {
   color: var(--uc-on-primary-container);
@@ -44,11 +44,13 @@
     inset 0 2px color-mix(in srgb, currentColor 24%, transparent),
     inset 0 -2px color-mix(in srgb, var(--uc-shadow) 22%, transparent),
     var(--elevation-panel);
-  border-radius: var(--shape-large);
+}
+.icon[data-size='launcher'] {
+  border-radius: var(--shape-panel);
 }
 .icon[data-size='featured'] {
   --plate-size: 4.5rem;
-  border-radius: var(--shape-large);
+  border-radius: var(--shape-panel);
 }
 .glyph {
   width: 65%;

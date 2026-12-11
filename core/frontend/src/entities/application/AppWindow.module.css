@@ -3,18 +3,22 @@
   position: fixed;
   inset-block-start: calc(var(--system-bar-height) + var(--workspace-top-gap));
   inset-block-end: calc(var(--dock-height) + var(--dock-bottom) + var(--workspace-bottom-gap));
-  inset-inline: max(var(--workspace-inline), env(safe-area-inset-left))
-    max(var(--workspace-inline), env(safe-area-inset-right));
-  max-width: 110rem;
+  /* The normal cap is represented by effective physical insets, not a
+     discontinuous max-width. Both edges interpolate during maximize/restore. */
+  --normal-window-inset: max(
+    var(--workspace-inline),
+    calc((100vw - var(--workspace-window-max-inline)) / 2)
+  );
+  left: max(var(--normal-window-inset), env(safe-area-inset-left));
+  right: max(var(--normal-window-inset), env(safe-area-inset-right));
   transition:
-    inset 180ms ease-out,
-    border-radius 180ms ease-out;
+    inset var(--motion-standard) ease-out,
+    border-radius var(--motion-standard) ease-out;
   min-height: 0;
-  margin-inline: auto;
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--uc-outline-variant);
-  border-radius: var(--shape-extra-large);
+  border-radius: var(--shape-window);
   color: var(--uc-on-window-surface);
   background: var(--uc-window-surface);
   box-shadow: var(--elevation-window);
@@ -67,7 +71,7 @@
 }
 @media (max-width: 599px) {
   .window {
-    border-radius: var(--shape-large);
+    border-radius: var(--shape-window-inner);
   }
   .titlebar {
     padding: 0.125rem 0.25rem;
@@ -76,17 +80,17 @@
 }
 
 .window[data-maximized='true'] {
-  inset-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  left: env(safe-area-inset-left);
+  right: env(safe-area-inset-right);
   inset-block-end: env(safe-area-inset-bottom);
-  max-width: none;
-  border-radius: var(--shape-large);
+  border-radius: var(--shape-window-inner);
 }
 .sizeControl {
   position: relative;
   width: 0.95rem;
   height: 0.85rem;
   border: 1.5px solid currentColor;
-  border-radius: 0.15rem;
+  border-radius: calc(var(--shape-xs) / 2);
 }
 .window[data-maximized='true'] .sizeControl::before {
   content: '';

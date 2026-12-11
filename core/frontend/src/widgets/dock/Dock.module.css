@@ -15,9 +15,9 @@
   height: 100%;
   align-items: center;
   gap: 0.25rem;
-  padding: 0.25rem;
+  padding: var(--space-1);
   border: 1px solid var(--uc-outline-variant);
-  border-radius: calc(var(--shape-medium) + 0.25rem + 1px);
+  border-radius: var(--shape-shell);
   background: color-mix(in srgb, var(--uc-shell-surface) 88%, transparent);
   backdrop-filter: blur(8px);
   box-shadow:
@@ -36,7 +36,9 @@
   gap: 0.2rem;
   padding: 0.3rem 0.45rem;
   border: 1px solid transparent;
-  border-radius: var(--shape-medium);
+  /* Actual 4px shell inset plus its 1px border, not the standard 8px
+     tile inset. This keeps the existing compact Dock height. */
+  border-radius: max(0px, calc(var(--shape-shell) - var(--space-1) - 1px));
   color: var(--uc-on-shell-surface);
   background: transparent;
   text-decoration: none;
@@ -54,16 +56,16 @@
   transform: scale(0.94);
 }
 .active {
-  border-color: color-mix(in srgb, var(--uc-on-secondary-container) 32%, transparent);
-  background: var(--uc-secondary-container);
-  color: var(--uc-on-secondary-container);
+  border-color: color-mix(in srgb, var(--uc-on-selection) 32%, transparent);
+  background: var(--uc-selection);
+  color: var(--uc-on-selection);
 }
 .indicator {
   position: absolute;
   bottom: 0.15rem;
   width: 0.3rem;
   height: 0.3rem;
-  border-radius: 50%;
+  border-radius: var(--shape-pill);
   background: transparent;
 }
 .active .indicator {
@@ -82,7 +84,7 @@
 }
 .active .indicator {
   width: 0.8rem;
-  background: var(--uc-on-secondary-container);
+  background: var(--uc-on-selection);
 }
 @media (prefers-reduced-motion: reduce) {
   .item:hover,
@@ -108,7 +110,7 @@
     overflow-x: auto;
     scrollbar-width: none;
     gap: 0;
-    padding: 0.25rem;
+    padding: var(--space-1);
   }
   .item {
     flex: 1 0 auto;
