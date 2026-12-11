@@ -27,9 +27,11 @@ export function WindowTitleBar({
   const windowTitle = title ?? app?.name ?? appId
   return (
     <header className={styles.titlebar}>
-      <div className={styles.titleIdentity}>
-        {leading}
-        {app && <AppIcon application={app} size="window" />}
+      <div className={styles.titleRow}>
+        <div className={styles.titleLeading}>
+          {leading}
+          {app && <AppIcon application={app} size="window" />}
+        </div>
         <div className={styles.identity}>
           <h1>
             <OverflowText text={windowTitle} />
@@ -40,17 +42,17 @@ export function WindowTitleBar({
             </p>
           )}
         </div>
-      </div>
-      <div className={styles.titleControls}>
-        {actions && <div className={styles.actions}>{actions}</div>}
-        {windowControl}
-        <Tooltip label="Close application · Home">
-          <IconButton
-            label={'Close ' + windowTitle}
-            onClick={() => navigate('/')}
-            icon={<Icon name="close" className="size-5" />}
-          />
-        </Tooltip>
+        <div className={styles.titleControls}>
+          {actions && <div className={styles.actions}>{actions}</div>}
+          {windowControl}
+          <Tooltip label="Close application · Home">
+            <IconButton
+              label={'Close ' + windowTitle}
+              onClick={() => navigate('/')}
+              icon={<Icon name="close" className="size-5" />}
+            />
+          </Tooltip>
+        </div>
       </div>
     </header>
   )

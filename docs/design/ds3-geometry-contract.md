@@ -93,7 +93,8 @@ scroll regions for sidebars and body keep app header/footer and body actions
 reachable. Root is bounded by parent; uses logical CSS sizes and the adaptive layout
 spacing tokens below. The supporting pane stretches the entire available
 grid row between global header/footer; bodyHeader/bodyFooter are internal
-to the central pane and never wrap, offset or divide the supporting pane. No clipping of focus outlines, no JS resize listener,
+to the central pane and never wrap, offset or divide the supporting pane.
+No clipping of focus outlines, no JS resize listener,
 no CSS order or fixed-position child. Unbounded parents may grow; official
 host supplies bounded height. Long labels wrap and wide domain tables may own
 a horizontal scroller; AppLayout itself must not cause horizontal overflow.

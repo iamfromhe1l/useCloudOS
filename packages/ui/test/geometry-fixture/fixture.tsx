@@ -4,7 +4,7 @@ import './host.css'
 
 import { type ApplicationElement, type HostContext } from '@usecloud/app-sdk'
 import { registerReactApplication } from '@usecloud/app-sdk/react'
-import { AppLayout, Button, PortalProvider, TonalSurface } from '@usecloud/ui'
+import { AppLayout, Button, buttonClassName, PortalProvider, TonalSurface } from '@usecloud/ui'
 import { Popover, PopoverContent } from '@usecloud/ui/overlays'
 import { SegmentedControl, Switch } from '@usecloud/ui/selection'
 import { useState } from 'react'
@@ -92,6 +92,23 @@ function Application({ portalContainer }: { portalContainer: HTMLElement }) {
       >
         <TonalSurface className="fixture-content" data-geometry="panel">
           <h2>Content area</h2>
+          {query.has('polish') && (
+            <div className="fixture-action-pair">
+              <Button tone="primary" shape="control" className="fixture-action">
+                Install
+              </Button>
+              <a
+                href="#fixture"
+                className={buttonClassName({
+                  tone: 'neutral',
+                  shape: 'control',
+                  className: 'fixture-action',
+                })}
+              >
+                Open
+              </a>
+            </div>
+          )}
           <div className="fixture-inset" data-geometry="inner">
             <p>Adjacent inset geometry</p>
             <Button tone="primary" onClick={() => setCount(count + 1)}>

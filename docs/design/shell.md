@@ -9,7 +9,7 @@ and Control Center trigger. CPU/RAM opens a lazy, bounded resource popover shari
 the existing query. No fabricated network/power/media state.
 
 Dock uses the same registry-derived AppIcon as desktop/window chrome.
-Active destination has a secondary tonal inset tile and elongated indicator;
+Active destination has a thin primary accent edge, transparent tile background and elongated indicator; the border is reserved in both states so selection causes no layout shift. System high-contrast colors keep the selected edge distinct from focus;
 running services have a dot independently of the active route. Hover lifts 3px,
 press scales subtly; reduced motion removes both. Radix Toolbar provides
 arrow/Home/End navigation, Tooltip names and aria-current identify destinations.

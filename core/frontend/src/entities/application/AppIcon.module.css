@@ -29,6 +29,9 @@
 }
 .icon[data-size='window'] {
   --plate-size: 2.5rem;
+  align-self: start;
+  border-radius: var(--app-icon-window-radius, var(--shape-window-inner));
+  transition: border-radius var(--motion-standard) ease-out;
 }
 .icon[data-size='dock'] {
   --plate-size: 3.1rem;

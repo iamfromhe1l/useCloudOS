@@ -50,15 +50,17 @@
 .item {
   transition:
     transform var(--motion-fast),
-    background-color var(--motion-fast);
+    background-color var(--motion-fast),
+    border-color var(--motion-fast);
 }
 .item:active {
   transform: scale(0.94);
 }
-.active {
-  border-color: color-mix(in srgb, var(--uc-on-selection) 32%, transparent);
-  background: var(--uc-selection);
-  color: var(--uc-on-selection);
+.active,
+.active:hover {
+  border-color: var(--uc-primary);
+  background: transparent;
+  color: var(--uc-on-shell-surface);
 }
 .indicator {
   position: absolute;
@@ -67,9 +69,6 @@
   height: 0.3rem;
   border-radius: var(--shape-pill);
   background: transparent;
-}
-.active .indicator {
-  background: var(--uc-on-primary-container);
 }
 .label {
   display: none;
@@ -84,7 +83,7 @@
 }
 .active .indicator {
   width: 0.8rem;
-  background: var(--uc-on-selection);
+  background: var(--uc-primary);
 }
 @media (prefers-reduced-motion: reduce) {
   .item:hover,
@@ -138,11 +137,6 @@
     background: var(--uc-shell-surface);
   }
 }
-@media (forced-colors: active) {
-  .active {
-    border: 2px solid Highlight;
-  }
-}
 
 /* Keep keyboard focus inside the scrollport at enlarged text sizes. */
 @container (max-width: 20rem) {
@@ -150,5 +144,38 @@
   .surface > button:focus-visible {
     outline: 2px solid var(--uc-primary);
     outline-offset: -2px;
+  }
+}
+
+@media (forced-colors: active) {
+  /* UA link-border color adjustment can otherwise make active and inactive
+     edges identical. Explicit system pairs preserve selection and geometry. */
+  .item {
+    forced-color-adjust: none;
+    color: LinkText;
+    border-color: transparent;
+    background: transparent;
+  }
+  .item > * {
+    forced-color-adjust: auto;
+  }
+  .item:hover {
+    background: Canvas;
+  }
+  .active,
+  .active:hover {
+    border-color: Highlight;
+    background: transparent;
+    color: LinkText;
+  }
+  .unavailable {
+    border-color: GrayText;
+  }
+  .active .indicator {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+  .item:focus-visible {
+    outline-color: CanvasText;
   }
 }
