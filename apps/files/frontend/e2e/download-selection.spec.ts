@@ -73,7 +73,7 @@ test('saves a byte-correct selection ZIP for a read-only user and refuses a part
   await modal.getByRole('button', { name: 'Prepare ZIP' }).click()
   await expect(modal.getByRole('status')).toHaveText('ZIP ready to save.')
   const axe = await new AxeBuilder({ page })
-    .include('usecloud-files-v0-4-0')
+    .include('usecloud-files-v0-6-0')
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze()
   expect(axe.violations).toEqual([])

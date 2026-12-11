@@ -1,6 +1,6 @@
 # @usecloud/app-sdk
 
-Version 0.1.0 implements HostContext v1. Root exports are framework-independent
+Version 0.1.1 implements HostContext v1 (documentation-only distribution revision). Root exports are framework-independent
 and do not import React. /react is optional and uses peer React/ReactDOM.
 
 createUseCloudClient(appId).request('/relative/path') always routes browser

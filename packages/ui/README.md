@@ -11,7 +11,7 @@ import { Switch, SegmentedControl } from '@usecloud/ui/selection'
 import '@usecloud/ui/css'
 ```
 
-## Design System 3.0 (0.2.0)
+## Design System 3.0 (0.3.0)
 
 `Button` aliases the compatible historical `PillButton`; primary and icon actions use full radius; supporting
 controls use the shared 12px medium shape. `IconButton` requires `label` and `icon` plus native button

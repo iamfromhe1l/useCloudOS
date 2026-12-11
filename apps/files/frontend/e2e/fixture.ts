@@ -10,7 +10,7 @@ const mode = params.get('theme') === 'light' ? 'light' : 'dark'
 const seed = params.get('seed') === 'moss' ? '#a7c957' : '#7659ab'
 applyThemeVariables(document.documentElement, await createThemeVariables(seed, mode), mode, seed)
 
-const el = document.createElement('usecloud-files-v0-4-0') as ApplicationElement
+const el = document.createElement('usecloud-files-v0-6-0') as ApplicationElement
 el.host = {
   version: 1,
   applicationId: 'files',

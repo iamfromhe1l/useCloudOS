@@ -71,4 +71,4 @@ function Hello({ portalContainer }: { portalContainer: HTMLElement }) {
   )
 }
 
-registerReactApplication({ element: 'usecloud-hello-v0-1-0', Application: Hello, styles: '' })
+registerReactApplication({ element: 'usecloud-hello-v0-2-0', Application: Hello, styles: '' })

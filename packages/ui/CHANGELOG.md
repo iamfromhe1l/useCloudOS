@@ -1,11 +1,11 @@
 # Changelog
 
-## Unreleased — Design System 3.0
+## 0.3.0 — Design System 3.0
 
 DS3 shared action hierarchy, opaque feedback, accessible visual segments
 and forced-colors states. Semantic utility composition distinguishes type size
 from color and shape overrides. Existing public component APIs retained.
-New visual option content is optional; release versions coordinated at integration.
+New visual option content, AppLayout and expressive surfaces are opt-in.
 
 ## 0.2.0
 

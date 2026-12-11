@@ -60,7 +60,7 @@ try {
   await page.goto(base + '/e2e/fixture.html?seed=moss&theme=dark')
   await expect(page.getByRole('button', { name: 'House insurance.pdf', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'House insurance.pdf', exact: true }).click()
-  const tag = 'usecloud-files-v0-4-0'
+  const tag = 'usecloud-files-v0-6-0'
   const primary = await page
     .locator(tag)
     .locator('button.border-primary')

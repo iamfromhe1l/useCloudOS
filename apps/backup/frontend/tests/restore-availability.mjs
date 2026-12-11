@@ -45,10 +45,10 @@ try {
             <html lang="en" data-theme="${theme}"><meta name="viewport" content="width=device-width, initial-scale=1">
             <link rel="stylesheet" href="/theme.css">
             <body style="margin:0;height:100vh;background:var(--uc-surface);color:var(--uc-on-surface);font-family:system-ui">
-            <usecloud-backup-v0-15-0></usecloud-backup-v0-15-0>
+            <usecloud-backup-v0-16-0></usecloud-backup-v0-16-0>
             <script type="module">
               import '/dist/index.js';
-              document.querySelector('usecloud-backup-v0-15-0').host = {version:1,styles:['/dist/style.css'],permissions:[]};
+              document.querySelector('usecloud-backup-v0-16-0').host = {version:1,styles:['/dist/style.css'],permissions:[]};
             </script>`,
           })
         }

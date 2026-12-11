@@ -1,6 +1,6 @@
 {
   "name": "@usecloud/files",
-  "version": "0.4.0",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -14,10 +14,10 @@
     "@radix-ui/react-dialog": "^1.2.0",
     "@radix-ui/react-dropdown-menu": "^2.2.1",
     "@tanstack/react-query": "^5.104.1",
-    "@usecloud/app-sdk": "0.1.0",
+    "@usecloud/app-sdk": "0.1.1",
     "@usecloud/manifest": "0.2.0",
-    "@usecloud/theme": "0.2.0",
-    "@usecloud/ui": "0.2.0",
+    "@usecloud/theme": "0.3.0",
+    "@usecloud/ui": "0.3.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
   }
