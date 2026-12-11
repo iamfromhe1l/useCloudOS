@@ -1,133 +1,126 @@
 .workspace {
   display: grid;
-  grid-template-columns: minmax(12rem, 1fr) minmax(0, 3.3fr);
-  gap: clamp(1rem, 4vw, 5rem);
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(1rem, 3vw, 3rem);
   align-items: start;
-  padding-block: clamp(1.5rem, 7vh, 5rem) 1rem;
+  padding-block: clamp(1rem, 5vh, 4rem) 1rem;
 }
 .overview {
   min-width: 0;
+  display: grid;
+  gap: 1rem;
 }
 .overview h2 {
-  margin-bottom: clamp(1rem, 3.5vh, 2.5rem);
   font: var(--type-display);
-  font-size: clamp(3rem, 5vw, 5rem);
-  letter-spacing: -0.045em;
-  font-weight: 580;
-  line-height: 1.05;
+  font-size: clamp(1.5rem, 3vw, 3rem);
+  letter-spacing: -0.035em;
+  line-height: 1.1;
 }
 .overview h2 span {
-  display: block;
   color: var(--uc-primary);
 }
 .cards {
   display: grid;
-  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
-  align-items: end;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
-}
-.serverCard,
-.storageCard {
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: clamp(1rem, 2vw, 1.75rem);
-  border: 1px solid var(--uc-outline-variant);
-  border-radius: var(--shape-large);
-  background: var(--uc-surface-container);
-  color: var(--uc-on-surface);
-}
-.cards h3,
-.cards small {
-  color: var(--uc-on-surface-variant);
 }
 .cards h3 {
   font: var(--type-label-lg);
 }
 .cards p {
-  font: var(--type-title-lg);
   overflow-wrap: anywhere;
 }
 .cards small {
   font: var(--type-body-sm);
 }
-.serverCard {
-  align-self: start;
-  flex-direction: column;
-  align-items: start;
-  background: var(--uc-surface-container);
-  color: var(--uc-on-surface);
-}
-.serverCard h3,
-.serverCard small {
-  color: inherit;
-}
 .storageCard {
-  flex-direction: row-reverse;
-  justify-content: start;
+  display: flex;
   flex-wrap: wrap;
-  min-height: clamp(10rem, 19vh, 14rem);
-  background: linear-gradient(145deg, var(--uc-surface-container-high), var(--uc-window-surface));
-  color: var(--uc-on-surface);
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  border-radius: 4.75rem 2rem 5.5rem 2rem;
-  box-shadow:
-    inset 0 1px color-mix(in srgb, currentColor 20%, transparent),
-    var(--elevation-panel);
-}
-.storageCard::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  pointer-events: none;
-  width: 53%;
-  height: 72%;
-  right: -8%;
-  bottom: -20%;
-  transform: rotate(-13deg);
-  border-radius: 75% 48% 0 0;
-  background: linear-gradient(155deg, var(--uc-secondary), var(--uc-secondary-container));
-}
-.storageCard h3,
-.storageCard small {
-  color: inherit;
+  align-items: center;
+  gap: clamp(0.75rem, 2vw, 2rem);
+  padding: clamp(1.25rem, 3vw, 2.75rem);
 }
 .storageCard > div:first-child {
-  flex: 1 1 8rem;
+  flex: 1 1 10rem;
+}
+.storageCard p {
+  font: var(--type-metric-lg);
+  font-size: clamp(2rem, 4vw, 3.6rem);
+  letter-spacing: -0.045em;
+  margin-block: 0.35rem;
+  font-weight: 650;
 }
 .capacity {
   position: relative;
   display: grid;
   place-items: center;
-  width: clamp(3.75rem, 7vw, 7rem);
+  width: clamp(6.75rem, 15vw, 12rem);
+  max-width: 100%;
+  aspect-ratio: 1;
   flex: none;
+}
+.capacityShape {
+  width: 100%;
+  fill: currentColor;
+  opacity: 0.12;
+}
+.capacityRing {
+  position: absolute;
+  width: 72%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 4;
+  stroke-linecap: round;
+  transform: rotate(-90deg);
 }
 .capacity span {
   position: absolute;
-  font: var(--type-label-lg);
+  font: var(--type-title-lg);
   font-variant-numeric: tabular-nums;
 }
-.capacity svg {
-  display: block;
-  width: 100%;
-  fill: none;
-  stroke: var(--uc-primary);
-  stroke-width: 5;
-  transform: rotate(-90deg);
-}
 .track {
-  stroke: color-mix(in srgb, var(--uc-on-surface) 18%, transparent);
+  stroke: currentColor;
+  opacity: 0.22;
 }
-@media (forced-colors: active) {
-  .capacity svg {
-    stroke: Highlight;
-  }
-  .track {
-    stroke: GrayText;
-  }
+.serverCard {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  padding: 1rem 1.25rem;
+}
+.serverCard > svg {
+  box-sizing: content-box;
+  padding: 0.75rem;
+  color: var(--uc-on-secondary-container);
+  background: var(--uc-secondary-container);
+  border-radius: var(--shape-pill);
+}
+.serverCard p {
+  font: var(--type-title-md);
+}
+.serverCard small {
+  color: var(--uc-on-surface-variant);
+}
+.shortcuts {
+  min-width: 0;
+}
+.actionGroup {
+  width: 100%;
+  display: flex;
+}
+.shortcut {
+  flex: 1 1 9rem;
+  justify-content: flex-start;
+  gap: 0.75rem;
+  text-align: start;
+}
+.shortcutLabel {
+  flex: 1;
+}
+.shortcutArrow {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  flex: none;
 }
 .details {
   margin-block: 0.5rem 1rem;
@@ -144,158 +137,62 @@
 .details[open] summary {
   margin-bottom: 1rem;
 }
-.shortcuts {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
-  gap: 0.75rem;
-}
-.shortcut {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: auto auto;
-  align-items: center;
-  align-content: space-between;
-  min-height: 8.75rem;
-  gap: 0.625rem;
-  padding: 1.1rem 1.25rem;
-  border-radius: var(--shape-extra-large);
-  color: var(--uc-on-window-surface);
-  background: var(--uc-window-surface);
-  box-shadow:
-    inset 0 1px color-mix(in srgb, currentColor 16%, transparent),
-    var(--elevation-panel);
-  font: var(--type-title-lg);
-  text-decoration: none;
-}
-.shortcut::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: 0 0 0 36%;
-  border-start-start-radius: 95% 130%;
-  background: linear-gradient(125deg, var(--uc-surface-container-high), transparent);
-}
-.shortcut:last-child::before {
-  transform: rotate(180deg);
-}
-.shortcut:hover {
-  background: var(--uc-surface-container);
-}
-.shortcutArrow {
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
-  grid-area: 1 / 2;
-  align-self: start;
-}
-.shortcutLabel {
-  grid-column: 1 / -1;
-}
-@media (min-width: 840px) {
+@media (min-width: 60rem) {
   .workspace {
-    align-items: start;
-    padding-top: clamp(1rem, 4vh, 3rem);
-    grid-template-columns: minmax(12rem, 0.72fr) minmax(0, 3.5fr);
-    gap: clamp(1rem, 2.6vw, 3rem);
+    grid-template-columns: minmax(16rem, 0.85fr) minmax(0, 2fr);
   }
   .overview {
-    display: grid;
-    grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.85fr);
-    align-items: start;
-    gap: clamp(0.75rem, 1.4vw, 1.25rem);
-    max-width: 62rem;
-  }
-  .overview h2 {
-    grid-column: 1 / -1;
-    margin: 0;
-    font-size: clamp(2.6rem, 4vw, 3.85rem);
-    line-height: 1.03;
-  }
-  .overview h2 span {
-    display: block;
+    max-width: 54rem;
+    gap: 1.25rem;
   }
   .cards {
-    display: contents;
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+    align-items: end;
   }
   .storageCard {
-    grid-column: 1;
-    grid-row: 2;
-    display: flex;
-    flex-direction: row-reverse;
-    align-items: center;
-    justify-content: center;
-    gap: clamp(0.8rem, 1.5vw, 1.5rem);
-    flex-wrap: wrap;
-    min-height: clamp(12rem, 24vh, 16rem);
-    padding: clamp(1.25rem, 2vw, 2rem);
-  }
-  .storageCard .capacity {
-    width: clamp(5rem, 8vw, 8rem);
-  }
-  .storageCard p {
-    font: var(--type-title-lg);
-    font-size: clamp(1.5rem, 2.35vw, 2.35rem);
+    min-height: 15rem;
   }
   .serverCard {
-    grid-column: 2;
-    grid-row: 2;
-    align-self: center;
-    min-height: 8rem;
-    justify-content: center;
-    flex-direction: column;
+    align-self: end;
     align-items: start;
-    gap: 1rem;
-    padding: clamp(1.25rem, 2vw, 2rem);
-    border: 0;
-    border-radius: var(--shape-extra-large) 3.5rem 3.5rem var(--shape-extra-large);
-  }
-  .serverCard > svg {
-    box-sizing: content-box;
-    padding: 0.65rem;
-    color: var(--uc-on-secondary-container);
-    border: 1px solid currentColor;
-    border-radius: var(--shape-pill);
+    flex-direction: column;
+    min-height: 10rem;
+    padding: 1.5rem;
   }
 }
-@media (max-width: 839px) {
-  .shortcuts {
-    margin-top: 0.75rem;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
-  }
-  .shortcut {
-    min-height: 5.5rem;
-    font: var(--type-label-lg);
-    gap: 0.375rem;
-    padding: 0.625rem;
-  }
-  .cards {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+@media (max-width: 39rem) {
+  .workspace {
+    gap: 1.25rem;
+    padding-block: 0.75rem;
   }
   .storageCard {
-    min-height: 0;
-    border-radius: 2.25rem var(--shape-large);
+    flex-wrap: nowrap;
   }
-  .serverCard {
-    flex-direction: row;
-    align-items: center;
+  .storageCard > div:first-child {
+    flex: 1 1 0;
+    min-width: 0;
   }
-  .workspace {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1rem;
+  .capacity {
+    width: min(30%, 6rem);
   }
-  .overview h2 {
-    font: var(--type-title-lg);
-    margin-bottom: 0.75rem;
+}
+@media (forced-colors: active) {
+  .capacityRing {
+    stroke: Highlight;
   }
-  .overview h2 span {
-    display: inline;
+  .track {
+    stroke: GrayText;
+    opacity: 1;
+  }
+  .capacityShape {
+    display: none;
+  }
+  .actionGroup {
+    border: 1px solid CanvasText;
   }
 }
 
-/* Keep uploaded imagery intact. Only text-bearing groups receive a solid reading surface. */
+/* Uploaded imagery is intact; only text-bearing groups receive a reading surface. */
 :global(body:has([data-wallpaper-kind='image'])) .workspace > section {
   padding: 0.875rem;
   border-radius: var(--shape-large);

@@ -4,7 +4,9 @@ import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
 
 import {
+  ActionGroup,
   buttonClassName,
+  ExpressiveSurface,
   ErrorState,
   MetricWidget,
   OverflowText,
@@ -16,6 +18,25 @@ import {
 } from '../src/index'
 import { SegmentedControl, Switch } from '../src/selection'
 describe('public UI behavior', () => {
+  it('pairs expressive tones and retains native grouped action semantics', async () => {
+    render(
+      <ExpressiveSurface shape="hero" tone="primary" data-testid="hero">
+        <ActionGroup aria-label="Actions">
+          <a href="#fixture">Open</a>
+          <PillButton shape="control">Continue</PillButton>
+        </ActionGroup>
+      </ExpressiveSurface>,
+    )
+    expect(screen.getByTestId('hero')).toHaveAttribute('data-shape', 'hero')
+    expect(screen.getByTestId('hero').className).toContain('bg-primary-container')
+    expect(screen.getByTestId('hero').className).toContain('text-on-primary-container')
+    expect(screen.getByRole('group', { name: 'Actions' })).toBeVisible()
+    await userEvent.tab()
+    expect(screen.getByRole('link', { name: 'Open' })).toHaveFocus()
+    await userEvent.tab()
+    expect(screen.getByRole('button', { name: 'Continue' })).toHaveFocus()
+  })
+
   it('shares equal-priority action geometry without replacing link semantics', () => {
     render(
       <>

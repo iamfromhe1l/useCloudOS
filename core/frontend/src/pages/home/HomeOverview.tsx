@@ -4,7 +4,7 @@ import { AppIcon, useApplications } from '@/entities/application'
 import { useFilesystems } from '@/entities/storage'
 import { useSystemInfo } from '@/entities/system'
 import { formatBytes } from '@/shared/lib'
-import { Icon } from '@/shared/ui'
+import { ActionGroup, buttonClassName, ExpressiveSurface, Icon } from '@/shared/ui'
 import { QueryRetry } from '@/widgets/desktop'
 
 import styles from './HomeOverview.module.css'
@@ -34,28 +34,7 @@ export function HomeOverview() {
         Your cloud <span>at home</span>
       </h2>
       <div className={styles.cards}>
-        <div className={styles.serverCard}>
-          <Icon name="cloud" className="size-6 shrink-0" />
-          <div>
-            <h3>Server</h3>
-            <p role="status">
-              {server.isError
-                ? 'Server status unavailable'
-                : server.isPending
-                  ? 'Checking server…'
-                  : 'Server responding'}
-            </p>
-            {server.isSuccess && server.data.hostname && <small>{server.data.hostname}</small>}
-            {server.isError && <small>Could not refresh server information.</small>}
-            <QueryRetry
-              label="Retry server"
-              failed={server.isError}
-              fetching={server.isFetching}
-              retry={() => void server.refetch()}
-            />
-          </div>
-        </div>
-        <div className={styles.storageCard}>
+        <ExpressiveSurface shape="hero" tone="primary" className={styles.storageCard}>
           <div>
             <h3>Data storage</h3>
             <p role="status">
@@ -89,7 +68,20 @@ export function HomeOverview() {
               aria-valuenow={percent}
               aria-valuetext={formatBytes(disk.available_bytes) + ' available'}
             >
-              <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+              <svg
+                className={styles.capacityShape}
+                viewBox="0 0 100 100"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path d="M50 5 C63 5 66 15 77 17 S95 30 92 43 S96 58 88 72 S70 86 60 92 S39 94 29 85 S9 78 8 64 S2 44 12 30 S27 16 36 9 S44 5 50 5Z" />
+              </svg>
+              <svg
+                className={styles.capacityRing}
+                viewBox="0 0 48 48"
+                aria-hidden="true"
+                focusable="false"
+              >
                 <circle cx="24" cy="24" r="19" className={styles.track} />
                 <circle
                   cx="24"
@@ -102,19 +94,50 @@ export function HomeOverview() {
               <span aria-hidden="true">{percent}%</span>
             </div>
           )}
-        </div>
+        </ExpressiveSurface>
+        <ExpressiveSurface shape="callout" tone="neutral" className={styles.serverCard}>
+          <Icon name="cloud" className="size-6 shrink-0" />
+          <div>
+            <h3>Server</h3>
+            <p role="status">
+              {server.isError
+                ? 'Server status unavailable'
+                : server.isPending
+                  ? 'Checking server…'
+                  : 'Server responding'}
+            </p>
+            {server.isSuccess && server.data.hostname && <small>{server.data.hostname}</small>}
+            {server.isError && <small>Could not refresh server information.</small>}
+            <QueryRetry
+              label="Retry server"
+              failed={server.isError}
+              fetching={server.isFetching}
+              retry={() => void server.refetch()}
+            />
+          </div>
+        </ExpressiveSurface>
       </div>
       {shortcuts.length > 0 && (
         <nav aria-label="App shortcuts" className={styles.shortcuts}>
-          {shortcuts.map((app) => (
-            <Link key={app.id} to={app.route!} className={styles.shortcut}>
-              <AppIcon application={app} size="list" />
-              <span className={styles.shortcutLabel}>
-                {app.id === 'files' ? 'Browse files' : 'Open Backup'}
-              </span>
-              <Icon name="chevronRight" className={styles.shortcutArrow} />
-            </Link>
-          ))}
+          <ActionGroup aria-label="Quick actions" className={styles.actionGroup}>
+            {shortcuts.map((app) => (
+              <Link
+                key={app.id}
+                to={app.route!}
+                className={buttonClassName({
+                  tone: 'quiet',
+                  shape: 'control',
+                  className: styles.shortcut,
+                })}
+              >
+                <AppIcon application={app} size="list" />
+                <span className={styles.shortcutLabel}>
+                  {app.id === 'files' ? 'Browse files' : 'Open Backup'}
+                </span>
+                <Icon name="chevronRight" className={styles.shortcutArrow} />
+              </Link>
+            ))}
+          </ActionGroup>
         </nav>
       )}
     </section>

@@ -74,5 +74,28 @@ for (const theme of ['dark', 'light']) {
     const violations = (await new AxeBuilder({ page }).analyze()).violations
     expect(violations.filter((v) => ['serious', 'critical'].includes(v.impact ?? ''))).toEqual([])
     await page.screenshot({ path: info.outputPath('populated-home.png'), animations: 'disabled' })
+    await expect(page.getByRole('meter', { name: 'Available data storage' })).toHaveAttribute(
+      'aria-valuenow',
+      '94',
+    )
+    await expect(page.getByText('30 GB available', { exact: true })).toBeVisible()
+    await expect(page.getByText('Server responding', { exact: true })).toBeVisible()
+    await page.keyboard.press('Tab')
+    await expect(page.locator(':focus-visible')).toBeVisible()
+    if (info.project.name === 'compact') {
+      await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' })
+      await page.addStyleTag({ content: 'html { font-size: 200% !important; }' })
+      await expect(page.getByRole('meter')).toBeVisible()
+      await expect(page.getByRole('link', { name: 'Browse files' })).toBeVisible()
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > innerWidth + 1,
+      )
+      expect(overflow).toBe(false)
+      expect(
+        (await new AxeBuilder({ page }).analyze()).violations.filter((v) =>
+          ['serious', 'critical'].includes(v.impact ?? ''),
+        ),
+      ).toEqual([])
+    }
   })
 }

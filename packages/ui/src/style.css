@@ -88,3 +88,21 @@
     outline-offset: 3px;
   }
 }
+
+.uc-expressive-surface {
+  --expressive-major: var(--shape-hero-major, 3rem);
+  --expressive-minor: var(--shape-hero-minor, 1rem);
+  border-start-start-radius: var(--expressive-major);
+  border-start-end-radius: var(--expressive-major);
+  border-end-end-radius: var(--expressive-minor);
+  border-end-start-radius: var(--expressive-major);
+}
+.uc-expressive-surface[data-shape='callout'] {
+  --expressive-major: var(--shape-callout-major, 2rem);
+  --expressive-minor: var(--shape-callout-minor, 0.75rem);
+}
+@media (forced-colors: active) {
+  .uc-expressive-surface {
+    border: 1px solid CanvasText;
+  }
+}

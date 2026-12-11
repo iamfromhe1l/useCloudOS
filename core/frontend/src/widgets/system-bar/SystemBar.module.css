@@ -204,3 +204,14 @@
     background: Canvas;
   }
 }
+
+@media (forced-colors: active) {
+  .bar {
+    color: CanvasText;
+    background: Canvas;
+    border-color: CanvasText;
+  }
+  .identity {
+    color: CanvasText;
+  }
+}
