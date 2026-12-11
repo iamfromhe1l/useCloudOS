@@ -30,6 +30,7 @@ let mediaConfigured = false
 let createFails = false
 let backupDone = false
 let trialDone = false
+let scheduleDone = false
 const unexpected = []
 
 function planState() {
@@ -58,6 +59,7 @@ function planState() {
     jobs,
     latestOperation: { kind: 'backup', status: 'succeeded', startedAt: confirmedTime },
     ...(trials && { trials }),
+    ...(scheduleDone && { schedule: { cadence: 'daily', next: '2026-12-02T09:00:00Z' } }),
   }
 }
 
@@ -159,10 +161,19 @@ try {
             })
           backupDone = false
           trialDone = false
+          scheduleDone = false
           return route.fulfill({
             status: 201,
             json: { id: createdId, name: planName, source },
           })
+        }
+        if (
+          url.pathname === '/api/apps/backup/plan' &&
+          url.searchParams.get('schedule') === '1' &&
+          request.method() === 'POST'
+        ) {
+          scheduleDone = true
+          return route.fulfill({ status: 204 })
         }
         if (url.pathname === '/api/apps/backup/backup' && request.method() === 'POST') {
           backupDone = true
@@ -197,6 +208,7 @@ try {
 
       const screenshots = process.env.USECLOUD_BACKUP_SCREENSHOTS
       const sections = page.getByRole('navigation', { name: 'Backup sections' })
+      const steps = page.getByRole('region', { name: 'First protection steps' })
 
       // No plans and no backup drive: the setup form states the destination is
       // App storage instead of leaving it unexplained.
@@ -204,6 +216,7 @@ try {
       createFails = false
       backupDone = false
       trialDone = false
+      scheduleDone = false
       await page.goto(fixture)
       await expect(page.getByRole('heading', { name: 'Set up Backup' })).toBeVisible()
       await expect(page.getByText('App storage', { exact: true })).toBeVisible()
@@ -214,6 +227,13 @@ try {
       ).toBeVisible()
       await expect(page.getByRole('combobox', { name: 'Destination' })).toHaveCount(0)
       await expect(page.getByText('Configured backup drive')).toHaveCount(0)
+      // The path is relative to shared storage; the form says so with an example
+      // instead of leaving the convention implicit.
+      await expect(
+        page.getByText(
+          'The path is relative to shared storage. For example, Documents/report.pdf is the report.pdf file inside shared storage.',
+        ),
+      ).toBeVisible()
       await runAxe(page)
       if (screenshots)
         await page.screenshot({
@@ -241,6 +261,39 @@ try {
           animations: 'disabled',
         })
 
+      // The destination choice explains what each option means, so the local
+      // repository and the dedicated drive are not bare labels.
+      await expect(
+        page.getByText('App storage keeps the encrypted copy on this server.'),
+      ).toBeVisible()
+      await destination.selectOption('media')
+      await expect(
+        page.getByText(
+          'The configured backup drive is a dedicated drive you can reconnect later; the encrypted copy is stored on it.',
+        ),
+      ).toBeVisible()
+      await destination.selectOption('local')
+      await expect(
+        page.getByText('App storage keeps the encrypted copy on this server.'),
+      ).toBeVisible()
+      // The folder-path helper matches the selected source type.
+      await page.getByLabel('Source type').selectOption('directory')
+      await expect(
+        page.getByText(
+          'The path is relative to shared storage. For example, Documents/Projects is the Projects folder inside shared storage.',
+        ),
+      ).toBeVisible()
+      // The live preview confirms the entered target and destination before saving.
+      await page.getByLabel('Folder path within shared storage').fill(source)
+      await expect(page.getByText('Will protect')).toBeVisible()
+      await expect(page.getByText(`Folder ${source} in App storage`)).toBeVisible()
+      await runAxe(page)
+      if (screenshots)
+        await page.screenshot({
+          path: `${screenshots}/setup-preview-${layout}-${theme}.png`,
+          animations: 'disabled',
+        })
+
       // A rejected path keeps the user on the form with the reason, so the plan
       // is not silently created.
       createFails = true
@@ -264,6 +317,24 @@ try {
       await expect(backup).toBeVisible()
       await expect(backup).toBeEnabled()
       await expect(page.getByText('Tested restore', { exact: true })).toHaveCount(0)
+      // The first-plan checklist orients the journey with honest states: the plan
+      // exists, but no backup, trial or schedule has run yet.
+      await expect(steps).toBeVisible()
+      await expect(steps.getByRole('listitem').filter({ hasText: 'Plan created' })).toContainText(
+        'Done',
+      )
+      await expect(steps.getByRole('listitem').filter({ hasText: 'First backup' })).toContainText(
+        'Not yet',
+      )
+      await expect(steps.getByRole('listitem').filter({ hasText: 'Restore check' })).toContainText(
+        'Not yet',
+      )
+      await expect(
+        steps.getByRole('listitem').filter({ hasText: 'Regular backups' }),
+      ).toContainText('Not yet')
+      await expect(
+        steps.getByText('Run your first backup to create a restore point.'),
+      ).toBeVisible()
       await runAxe(page)
       if (screenshots)
         await page.screenshot({
@@ -287,6 +358,16 @@ try {
       await expect(page.getByText('Not verified yet')).toBeVisible()
       await expect(page.getByText('Trial passed', { exact: true })).toHaveCount(0)
       await expect(backup).toBeEnabled()
+      // The checklist now reports the confirmed copy but keeps the trial and the
+      // schedule honestly unconfirmed, and points to the optional trial restore.
+      await expect(steps.getByRole('listitem').filter({ hasText: 'First backup' })).toContainText(
+        'Done',
+      )
+      await expect(steps.getByRole('listitem').filter({ hasText: 'Restore check' })).toContainText(
+        'Not yet',
+      )
+      await expect(steps.getByText('Check this stored version with a trial restore.')).toBeVisible()
+      await expect(steps.getByRole('button', { name: 'Open Restore' })).toBeVisible()
       await runAxe(page)
       if (screenshots)
         await page.screenshot({
@@ -325,10 +406,44 @@ try {
       await expect(
         page.getByText('could be read on this server at the time of the test'),
       ).toBeVisible()
+      // The checklist reports the passed trial but keeps regular protection
+      // unconfirmed until a schedule is actually saved.
+      await expect(steps.getByRole('listitem').filter({ hasText: 'Restore check' })).toContainText(
+        'Done',
+      )
+      await expect(
+        steps.getByRole('listitem').filter({ hasText: 'Regular backups' }),
+      ).toContainText('Not yet')
+      await expect(
+        steps.getByText('Set a regular backup schedule to keep copies current.'),
+      ).toBeVisible()
+      await expect(steps.getByRole('button', { name: 'Open Settings' })).toBeVisible()
       await runAxe(page)
       if (screenshots)
         await page.screenshot({
           path: `${screenshots}/overview-trial-passed-${layout}-${theme}.png`,
+          animations: 'disabled',
+        })
+
+      // Regular protection is configured through the existing schedule control;
+      // the checklist then reflects it without forcing the step.
+      await sections.getByRole('button', { name: 'Settings', exact: true }).click()
+      await waitForMotionSettled(page)
+      await page.getByLabel('Backup frequency').selectOption('daily')
+      await page.getByRole('button', { name: 'Save schedule' }).click()
+      await expect(page.getByText('Next scheduled backup:')).toBeVisible()
+      await sections.getByRole('button', { name: 'Overview', exact: true }).click()
+      await waitForMotionSettled(page)
+      await expect(
+        steps.getByRole('listitem').filter({ hasText: 'Regular backups' }),
+      ).toContainText('Done')
+      await expect(
+        steps.getByText('Your files are backed up and regularly protected.'),
+      ).toBeVisible()
+      await runAxe(page)
+      if (screenshots)
+        await page.screenshot({
+          path: `${screenshots}/regular-protection-${layout}-${theme}.png`,
           animations: 'disabled',
         })
 
