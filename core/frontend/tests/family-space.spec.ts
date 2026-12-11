@@ -1,18 +1,43 @@
+import { readFile } from 'node:fs/promises'
+
 import AxeBuilder from '@axe-core/playwright'
-import { expect, type Locator, test } from '@playwright/test'
+import { expect, type Locator, type Page, test } from '@playwright/test'
 
 import { familySpaceFixture } from './family-space-fixture'
 import { assertShellGeometry } from './helpers'
 
+async function focused(locator: Locator) {
+  return locator.evaluate(
+    (element) => (element.getRootNode() as Document | ShadowRoot).activeElement === element,
+  )
+}
+
 async function expectFocused(locator: Locator) {
-  await expect
-    .poll(() =>
-      locator.evaluate((element) => {
-        const root = element.getRootNode() as Document | ShadowRoot
-        return root.activeElement === element
-      }),
-    )
-    .toBe(true)
+  await expect.poll(() => focused(locator)).toBe(true)
+}
+
+async function expectVisibleKeyboardFocus(locator: Locator) {
+  await expectFocused(locator)
+  await expect(locator).toBeInViewport({ ratio: 1 })
+  const focusStyle = await locator.evaluate((element) => {
+    const style = getComputedStyle(element)
+    return {
+      focusVisible: element.matches(':focus-visible'),
+      outlineStyle: style.outlineStyle,
+      outlineWidth: parseFloat(style.outlineWidth),
+    }
+  })
+  expect(focusStyle.focusVisible, JSON.stringify(focusStyle)).toBe(true)
+  expect(focusStyle.outlineStyle, JSON.stringify(focusStyle)).not.toBe('none')
+  expect(focusStyle.outlineWidth, JSON.stringify(focusStyle)).toBeGreaterThanOrEqual(2)
+}
+
+async function tabTo(page: Page, locator: Locator) {
+  for (let step = 0; step < 40; step++) {
+    if (await focused(locator)) break
+    await page.keyboard.press('Tab')
+  }
+  await expectVisibleKeyboardFocus(locator)
 }
 
 for (const theme of ['light', 'dark'] as const) {
@@ -21,10 +46,10 @@ for (const theme of ['light', 'dark'] as const) {
     test.skip(!['compact', 'desktop'].includes(info.project.name))
     const { state, calls, unexpected } = await familySpaceFixture(page, baseURL, theme)
     const region = page.getByRole('region', { name: 'Family files' })
-    // SegmentedControl exposes each option as a radio in the existing DS.
-    const my = page.getByRole('radio', { name: 'My files', exact: true })
-    const shared = page.getByRole('radio', { name: 'Shared with me', exact: true })
-    const storage = page.getByRole('radio', { name: 'Shared storage', exact: true })
+    const area = page.getByRole('group', { name: 'File area' })
+    const my = area.getByRole('button', { name: 'My files', exact: true })
+    const shared = area.getByRole('button', { name: 'Shared with me', exact: true })
+    const storage = area.getByRole('button', { name: 'Shared storage', exact: true })
     const capture = async (name: string) => {
       await page.evaluate(() => document.fonts.ready)
       await assertShellGeometry(page)
@@ -66,13 +91,29 @@ for (const theme of ['light', 'dark'] as const) {
     }
     await settings(false)
     await files('sam')
-    await expect(storage).toBeChecked()
-    await storage.focus()
-    await page.keyboard.press('ArrowRight')
-    await expectFocused(my)
+    await expect(storage).toHaveAttribute('aria-pressed', 'true')
+    await tabTo(page, storage)
+    await page.keyboard.press('Tab')
+    await expectVisibleKeyboardFocus(my)
     await page.keyboard.press('Space')
+    await expect(my).toHaveAttribute('aria-pressed', 'true')
     await expect(region.getByText('No personal folders yet')).toBeVisible()
+    await expectVisibleKeyboardFocus(my)
+    await page.keyboard.press('Tab')
+    await expectVisibleKeyboardFocus(shared)
+    await page.keyboard.press('Enter')
+    await expect(shared).toHaveAttribute('aria-pressed', 'true')
+    await expect(region.getByRole('button', { name: 'River shared' })).toBeVisible()
+    await page.keyboard.press('Shift+Tab')
+    await expectVisibleKeyboardFocus(my)
+    await page.keyboard.press('Space')
+    await expect(my).toHaveAttribute('aria-pressed', 'true')
+    await expect(region.getByText('No personal folders yet')).toBeVisible()
+    await expectVisibleKeyboardFocus(my)
+    await capture('area-keyboard-focus')
     const folderName = region.getByRole('textbox', { name: 'Folder name' })
+    await page.keyboard.press('Tab')
+    await expectVisibleKeyboardFocus(shared)
     await page.keyboard.press('Tab')
     await expectFocused(folderName)
     await folderName.fill('Recipe archive')
@@ -99,7 +140,9 @@ for (const theme of ['light', 'dark'] as const) {
     await capture('member-upload')
     const attachment = page.waitForEvent('download')
     await open.click()
-    await attachment
+    const opened = await attachment
+    expect(await opened.failure()).toBeNull()
+    expect(await readFile(await opened.path(), 'utf8')).toBe('Fictional content only')
     await region.getByRole('button', { name: 'Up one folder' }).click()
     await region.getByRole('button', { name: 'Manage sharing' }).click()
     const sharing = region.getByRole('region', { name: 'Folder sharing' })
@@ -116,7 +159,9 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(region.getByRole('button', { name: 'Download Fictional.txt' })).toBeVisible()
     const download = page.waitForEvent('download')
     await region.getByRole('button', { name: 'Download Fictional.txt' }).click()
-    await download
+    const downloaded = await download
+    expect(await downloaded.failure()).toBeNull()
+    expect(await readFile(await downloaded.path(), 'utf8')).toBe('Fictional content only')
     await capture('recipient-view')
     await files('sam')
     await openPersonal()
@@ -186,8 +231,11 @@ for (const theme of ['light', 'dark'] as const) {
     state.unavailable = false
     await region.getByRole('button', { name: 'Retry' }).click()
     await expect(region.getByRole('button', { name: 'Recipe archive' })).toBeVisible()
-    await storage.click()
+    await tabTo(page, storage)
+    await page.keyboard.press('Enter')
+    await expect(storage).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByRole('list', { name: 'Files and folders' })).toBeVisible()
+    await expectVisibleKeyboardFocus(storage)
     expect(calls.some((call) => call === 'sam PUT content')).toBe(true)
     expect(unexpected).toEqual([])
   })

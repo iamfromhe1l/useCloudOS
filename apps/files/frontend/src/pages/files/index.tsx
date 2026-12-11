@@ -1,5 +1,5 @@
 import { usePermission } from '@usecloud/app-sdk/react'
-import { SegmentedControl } from '@usecloud/ui/selection'
+import { PillButton } from '@usecloud/ui'
 import { useState } from 'react'
 
 import { ConnectedFamilySpace } from '@/widgets/family-space'
@@ -21,12 +21,20 @@ export function FilesPage({ portal }: { portal: HTMLElement }) {
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col bg-surface-container-low">
       <header className="shrink-0 border-b border-outline-variant px-3 py-2">
-        <SegmentedControl
-          label="File area"
-          options={storage ? areas : areas.slice(1)}
-          value={current}
-          onChange={setArea}
-        />
+        <div role="group" aria-label="File area" className="flex min-w-0 flex-wrap gap-2">
+          {(storage ? areas : areas.slice(1)).map((item) => (
+            <PillButton
+              key={item.value}
+              type="button"
+              tone={current === item.value ? 'primary' : 'quiet'}
+              aria-pressed={current === item.value}
+              className="focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-primary focus-visible:outline-solid"
+              onClick={() => setArea(item.value)}
+            >
+              {item.label}
+            </PillButton>
+          ))}
+        </div>
       </header>
       <div className="min-h-0 flex-1">
         {current === 'storage' ? (

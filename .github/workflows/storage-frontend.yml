@@ -143,5 +143,5 @@ jobs:
       - name: Family space integrated browser journey (synthetic HTTP fixtures)
         run: >-
           npm run visual:test -w @usecloud/core-frontend --
-          tests/settings-family.spec.ts tests/family-space.spec.ts
+          --config playwright.family-space-integrated.config.ts
           --project=compact --project=desktop --workers=2

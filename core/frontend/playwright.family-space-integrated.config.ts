@@ -13,7 +13,7 @@ export default defineConfig({
   },
   webServer: {
     command:
-      'npx --no-install vite preview --outDir dist --host 127.0.0.1 --port 4173 --strictPort',
+      'npx --no-install vite preview --config vite.family-space-fixture.config.ts --outDir dist --host 127.0.0.1 --port 4173 --strictPort',
     url: 'http://127.0.0.1:4173',
     reuseExistingServer: false,
   },
