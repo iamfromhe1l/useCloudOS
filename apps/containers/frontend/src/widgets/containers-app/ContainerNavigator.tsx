@@ -23,6 +23,7 @@ export function ContainerNavigator({ selected }: { selected: string }) {
     <nav aria-label="Container inventory" className={styles.navigator}>
       <h2>Containers</h2>
       <ContainerSearch
+        compact
         value={conditions.query}
         onChange={(value) => {
           setQuery(value)

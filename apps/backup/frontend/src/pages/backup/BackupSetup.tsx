@@ -30,7 +30,7 @@ export function BackupSetup({ className, pending, mediaConfigured, onSave }: Bac
       <label className="grid min-w-0 gap-2">
         Plan name (optional)
         <input
-          className="min-w-0 rounded-xl border border-outline bg-surface p-3"
+          className="min-w-0 rounded-shape-control border border-outline bg-surface p-3"
           value={name}
           maxLength={120}
           onChange={(event) => setName(event.target.value)}
@@ -39,7 +39,7 @@ export function BackupSetup({ className, pending, mediaConfigured, onSave }: Bac
       <label className="grid min-w-0 gap-2">
         Source type
         <select
-          className="min-w-0 rounded-xl border border-[var(--uc-outline)] bg-[var(--uc-surface)] p-3"
+          className="min-w-0 rounded-shape-control border border-[var(--uc-outline)] bg-[var(--uc-surface)] p-3"
           value={sourceKind}
           onChange={(event) => {
             setSourceKind(event.target.value)
@@ -55,7 +55,7 @@ export function BackupSetup({ className, pending, mediaConfigured, onSave }: Bac
           ? 'Folder path within shared storage'
           : 'File path within shared storage'}
         <input
-          className="min-w-0 rounded-xl border border-[var(--uc-outline)] bg-[var(--uc-surface)] p-3"
+          className="min-w-0 rounded-shape-control border border-[var(--uc-outline)] bg-[var(--uc-surface)] p-3"
           value={source}
           onChange={(event) => setSource(event.target.value)}
           placeholder={sourceKind === 'directory' ? 'Documents/Projects' : 'Documents/report.pdf'}
@@ -66,7 +66,7 @@ export function BackupSetup({ className, pending, mediaConfigured, onSave }: Bac
         <label className="grid min-w-0 gap-2">
           Destination
           <select
-            className="min-w-0 rounded-xl border border-[var(--uc-outline)] bg-[var(--uc-surface)] p-3"
+            className="min-w-0 rounded-shape-control border border-[var(--uc-outline)] bg-[var(--uc-surface)] p-3"
             value={destination}
             onChange={(event) => setDestination(event.target.value)}
           >
@@ -78,7 +78,7 @@ export function BackupSetup({ className, pending, mediaConfigured, onSave }: Bac
         <p className="text-body-medium">Destination · App storage</p>
       )}
       <div>
-        <Button tone="primary" className="rounded-xl" disabled={pending}>
+        <Button tone="primary" className="rounded-shape-control" disabled={pending}>
           Save backup plan
         </Button>
       </div>

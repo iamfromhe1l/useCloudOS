@@ -1,18 +1,27 @@
 import type { Ref } from 'react'
 
-import { Icon, PillButton } from '@/shared/ui'
+import { cn, Icon, PillButton } from '@/shared/ui'
 
 export function ContainerSearch({
   value,
   onChange,
   inputRef,
+  compact = false,
 }: {
   value: string
   onChange: (value: string) => void
   inputRef?: Ref<HTMLInputElement>
+  compact?: boolean
 }) {
   return (
-    <div className="flex min-h-11 min-w-0 flex-1 basis-full items-center gap-2 rounded-shape-medium bg-surface-container-high px-3 focus-within:outline-2 focus-within:outline-primary sm:min-w-56 sm:flex-1 sm:basis-auto lg:w-72 lg:flex-none">
+    <div
+      className={cn(
+        'flex min-h-11 min-w-0 items-center gap-2 rounded-shape-control bg-surface-container-high px-3 focus-within:outline-2 focus-within:outline-primary',
+        compact
+          ? 'w-full'
+          : 'flex-1 basis-full sm:min-w-56 sm:flex-1 sm:basis-auto lg:w-72 lg:flex-none',
+      )}
+    >
       <Icon name="search" className="size-5 shrink-0 text-on-surface-variant" />
       <input
         ref={inputRef}

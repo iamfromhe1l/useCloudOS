@@ -120,9 +120,15 @@ for (const theme of ['dark', 'light']) {
       if (section === 'Restore') await page.getByLabel('Backup date').selectOption(snapshot)
       await shot(section.toLowerCase())
     }
-    await page.getByRole('button', { name: 'Restore readiness', exact: true }).click()
+    const readiness = page.getByRole('button', { name: 'Restore readiness', exact: true })
+    await readiness.focus()
+    await page.keyboard.press('Enter')
     await expect(page.getByRole('heading', { name: 'Restore readiness' })).toBeVisible()
+    await expect(readiness).toBeFocused()
     await shot('readiness')
+    await page.keyboard.press('Enter')
+    await expect(nav.getByRole('button', { name: 'Overview', exact: true })).toBeVisible()
+    await expect(readiness).toBeFocused()
     expect(writes).toEqual([])
   })
 }

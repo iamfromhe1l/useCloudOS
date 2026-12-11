@@ -29,12 +29,11 @@ export function ContainerDetailsPage() {
   return (
     <div ref={workspace} className={styles.frame}>
       <span aria-hidden="true" ref={signal} className={styles.signal} />
-      <div className={styles.workspace} data-split={wide}>
-        {wide && <ContainerNavigator selected={id} />}
-        <div className={styles.detail}>
-          <ContainerDetailsApp key={id} id={id} wide={wide} />
-        </div>
-      </div>
+      <ContainerDetailsApp
+        id={id}
+        wide={wide}
+        startSidebar={wide ? <ContainerNavigator selected={id} /> : undefined}
+      />
     </div>
   )
 }
