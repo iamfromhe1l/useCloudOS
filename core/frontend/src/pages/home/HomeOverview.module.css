@@ -68,9 +68,25 @@
   justify-content: start;
   flex-wrap: wrap;
   min-height: clamp(10rem, 19vh, 14rem);
-  background: var(--uc-primary);
-  color: var(--uc-on-primary);
+  background: var(--uc-surface-container-high);
+  color: var(--uc-on-surface);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   border-radius: 4rem var(--shape-extra-large) 4rem var(--shape-large);
+}
+.storageCard::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  width: 53%;
+  height: 44%;
+  right: -8%;
+  bottom: -25%;
+  transform: rotate(-13deg);
+  border-radius: 75% 48% 0 0;
+  background: var(--uc-secondary);
 }
 .storageCard h3,
 .storageCard small {
@@ -95,12 +111,12 @@
   display: block;
   width: 100%;
   fill: none;
-  stroke: var(--uc-on-primary);
+  stroke: var(--uc-primary);
   stroke-width: 5;
   transform: rotate(-90deg);
 }
 .track {
-  stroke: color-mix(in srgb, var(--uc-on-primary) 22%, transparent);
+  stroke: color-mix(in srgb, var(--uc-on-surface) 18%, transparent);
 }
 @media (forced-colors: active) {
   .capacity svg {
@@ -132,14 +148,14 @@
   }
   .overview {
     display: grid;
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.9fr);
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.85fr);
     align-items: start;
     gap: clamp(1rem, 2.5vw, 2.25rem);
   }
   .overview h2 {
     grid-column: 1 / -1;
     margin: 0;
-    font-size: clamp(3.25rem, 5.6vw, 6rem);
+    font-size: clamp(3rem, 4.8vw, 4.75rem);
     line-height: 1.03;
   }
   .overview h2 span {
@@ -151,26 +167,27 @@
   .storageCard {
     grid-column: 1;
     grid-row: 2;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    align-content: space-between;
-    justify-items: start;
-    min-height: clamp(16rem, 30vh, 20rem);
-    padding: clamp(1.25rem, 2.5vw, 2.25rem);
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(0.8rem, 1.5vw, 1.5rem);
+    flex-wrap: wrap;
+    min-height: clamp(11rem, 21vh, 15rem);
+    padding: clamp(1.25rem, 2vw, 2rem);
   }
   .storageCard .capacity {
-    grid-row: 1;
-    width: clamp(5rem, 8vw, 8rem);
-    justify-self: end;
+    width: clamp(4.5rem, 7vw, 7rem);
   }
   .storageCard p {
     font: var(--type-title-lg);
-    font-size: clamp(1.4rem, 2.2vw, 2.35rem);
+    font-size: clamp(1.35rem, 2vw, 2rem);
   }
   .serverCard {
     grid-column: 2;
     grid-row: 2;
-    align-self: end;
+    align-self: stretch;
+    justify-content: center;
     flex-direction: column;
     align-items: start;
     gap: 1rem;

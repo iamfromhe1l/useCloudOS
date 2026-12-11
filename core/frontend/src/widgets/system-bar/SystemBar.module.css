@@ -12,7 +12,7 @@
   gap: 0.75rem;
   padding-inline: max(0.65rem, env(safe-area-inset-left));
   color: var(--uc-on-surface);
-  background: var(--uc-surface);
+  background: color-mix(in srgb, var(--uc-surface-container) 94%, transparent);
   border-bottom: 1px solid var(--uc-outline-variant);
 }
 .section {
@@ -59,7 +59,7 @@
   display: flex;
   gap: 0.5rem;
   padding: 0.4rem 0.6rem;
-  background: var(--uc-surface-container-high);
+  background: transparent;
   border-radius: var(--shape-pill);
 }
 .status {
@@ -86,7 +86,7 @@
   white-space: nowrap;
   padding: 0.4rem 0.65rem;
   border-radius: var(--shape-small);
-  background: var(--uc-surface-container);
+  background: transparent;
 }
 @media (max-width: 839px) {
   .identity {
@@ -146,4 +146,13 @@
     padding-inline: 0.125rem;
     padding-block: 0.25rem;
   }
+}
+
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .bar {
+    background: var(--uc-surface-container);
+  }
+}
+:global([data-reduce-transparency='true']) .bar {
+  background: var(--uc-surface-container);
 }
