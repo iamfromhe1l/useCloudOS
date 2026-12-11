@@ -39,3 +39,15 @@ Bundle initial JS 145.7 / 150 KiB, CSS 13.2 / 40 KiB, fonts 73 / 150 KiB
 on the combined build measured before the last CSS-only adjustment.
 Final accepted-shell matrix, second seed, 200%, forced colors and exact
 CI remain outstanding. Personal pixel review of original PNGs NOT RUN.
+
+## Accepted-foundation branch verification
+
+Integration `a2323cb0cd216310b09039c47aa33b89f6a4353a` (accepted
+B1 foundation `b63163e17322e6743e6a0a09f6dee8579c1d3289`) was merged
+normally into the system-apps feature branch. Only the authored
+consumer change was cherry-picked from the candidate; no D history
+or unpublished shared change is present. On this accepted base:
+shared/Core builds, JS 145.7 KiB, CSS 13.1 KiB, fonts 73.0 KiB and
+4/4 focused Store/Appearance browser tests passed. The existing
+AppIcon prop remains until the D shell API is accepted; the separate
+local size adaptation is ready for that integration.
