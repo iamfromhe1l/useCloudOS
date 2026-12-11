@@ -69,7 +69,7 @@ export function DesktopApplications() {
 export function DesktopAppIcon({ application }: { application: Application }) {
   const content = (
     <>
-      <AppIcon application={application} />
+      <AppIcon application={application} size="launcher" />
       <span>{application.name}</span>
       {application.availability === 'soon' && <small>Soon</small>}
     </>

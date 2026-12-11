@@ -1,7 +1,7 @@
 .icon {
   display: grid;
-  width: 2.75rem;
-  height: 2.75rem;
+  inline-size: 2.75rem;
+  aspect-ratio: 1;
   flex: none;
   place-items: center;
   border-radius: var(--shape-medium);
@@ -17,4 +17,21 @@
 .tertiary {
   color: var(--uc-on-tertiary-container);
   background: var(--uc-tertiary-container);
+}
+
+.icon[data-size='compact'] {
+  inline-size: 2.25rem;
+}
+.icon[data-size='launcher'] {
+  inline-size: 3.5rem;
+  border-radius: var(--shape-large);
+}
+.icon[data-size='featured'] {
+  inline-size: 4.5rem;
+  border-radius: var(--shape-large);
+}
+.glyph {
+  width: 54%;
+  height: 54%;
+  object-fit: contain;
 }
