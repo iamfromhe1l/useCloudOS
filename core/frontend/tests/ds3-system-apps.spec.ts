@@ -47,5 +47,39 @@ for (const theme of ['light', 'dark'] as const) {
     await page.getByRole('tab', { name: 'Storage' }).click()
     await expect(page.getByRole('heading', { name: 'Data space', exact: true })).toBeVisible()
     await capture('storage')
+    if (info.project.name === 'desktop') {
+      for (const width of [600, 840]) {
+        for (const fontSize of ['100%', '200%']) {
+          await page.setViewportSize({ width, height: 900 })
+          await page.evaluate((scale) => {
+            document.documentElement.style.fontSize = scale
+          }, fontSize)
+          await page.getByRole('tab', { name: 'Appearance' }).click()
+          await expect(page.getByRole('tablist', { name: 'Settings sections' })).toHaveAttribute(
+            'aria-orientation',
+            'horizontal',
+          )
+          const themeOption = page.getByRole('radio', { name: 'Light', exact: true })
+          await themeOption.scrollIntoViewIfNeeded()
+          await expect(themeOption).toBeInViewport({ ratio: 1 })
+          const reset = page.getByRole('button', { name: 'Reset theme' })
+          await reset.scrollIntoViewIfNeeded()
+          await expect(reset).toBeInViewport({ ratio: 1 })
+          await assertShellGeometry(page)
+          await page.goto('/store')
+          await page.evaluate((scale) => {
+            document.documentElement.style.fontSize = scale
+          }, fontSize)
+          const app = page.locator('[data-catalog-app="containers"]')
+          const open = app.getByRole('link', { name: 'Open' })
+          await open.scrollIntoViewIfNeeded()
+          await expect(open).toBeInViewport({ ratio: 1 })
+          await app.locator('[data-catalog-details]').click()
+          await expect(page.getByRole('heading', { name: 'Requested access' })).toBeVisible()
+          await assertShellGeometry(page)
+          await page.goto('/settings')
+        }
+      }
+    }
   })
 }

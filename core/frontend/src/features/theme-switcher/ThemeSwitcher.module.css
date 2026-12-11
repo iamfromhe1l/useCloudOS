@@ -1,7 +1,6 @@
 /* Layout of the real shared visual selector and its decorative previews. */
 .choices {
   display: grid;
-  container: theme-choices / inline-size;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr));
   max-width: 24rem;
 }
@@ -59,10 +58,4 @@
 }
 .miniContent > span:last-child {
   background: var(--uc-surface-container-highest);
-}
-
-@container theme-choices (min-width: 42rem) {
-  .previewImage {
-    aspect-ratio: 16 / 7;
-  }
 }

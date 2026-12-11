@@ -7,7 +7,8 @@
   min-width: 0;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.75rem;
+  flex-wrap: wrap;
   padding-block: 0.55rem;
   border-bottom: 1px solid var(--uc-outline-variant);
 }
@@ -27,7 +28,8 @@
   font: var(--type-body-sm);
 }
 .control {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
   max-width: 100%;
 }
 .footer {
@@ -39,11 +41,6 @@
   margin-top: 1rem;
   color: var(--uc-on-surface-variant);
   font: var(--type-body-sm);
-}
-@media (max-width: 599px) {
-  .row {
-    flex-wrap: wrap;
-  }
 }
 
 /* Appearance owns only composition; theme selection and other controls use

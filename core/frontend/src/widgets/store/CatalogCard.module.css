@@ -43,6 +43,7 @@
 .actions {
   display: flex;
   min-width: 0;
+  max-width: 100%;
   flex-wrap: wrap;
   gap: 0.5rem;
   align-items: center;
@@ -63,9 +64,9 @@
   inset: -35% -2rem auto auto;
   width: 40%;
   height: 170%;
-  background: var(--uc-surface-container-high);
+  background: var(--uc-primary-container);
   border-radius: 60% 40% 20% 60%;
-  opacity: 0.7;
+  opacity: 0.55;
   content: '';
   pointer-events: none;
 }
@@ -73,7 +74,7 @@
   background: var(--uc-surface-container);
   border-radius: var(--shape-large);
 }
-@container catalog (max-width: 28rem) {
+@container catalog (max-width: 40rem) {
   .card {
     grid-template-columns: minmax(0, 1fr);
     gap: 0.65rem;
@@ -90,7 +91,7 @@
 @container catalog (min-width: 56rem) {
   .card:not(.detail):not(.featured) .information {
     display: grid;
-    grid-template-columns: minmax(12rem, 1fr) minmax(0, 1.3fr) minmax(7rem, auto);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, auto);
     align-items: center;
     gap: 0.75rem;
   }
