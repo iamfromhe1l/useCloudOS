@@ -1,5 +1,7 @@
 # DS3 shell and Home browser evidence
 
+Latest populated Home in both themes and sizes: [installed app shortcut surfaces](shortcut-surfaces/README.md).
+
 The populated Home and launched window at shell source af4a163 are in [populated-window-chrome](populated-window-chrome/README.md). The [keyboard focus images](window-chrome/) use a one-app registry. The evidence below records earlier stages.
 
 Historical source: 30f556387c6b1fa32ad4865ad3d27f43e250dc96. Captures use the Core frontend at its normal browser entry point with the repository's synthetic API fixtures. No user account or NAS was involved.
