@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 
+import { closeApplication } from './compact-shell-fixture'
 import { realSession } from './real-session'
 test.use({ trace: 'off' })
 test('real Files design workflow preserves shell and unrelated files', async ({
@@ -54,7 +55,7 @@ test('real Files design workflow preserves shell and unrelated files', async ({
     await expect(page.getByRole('alertdialog')).toBeVisible()
     await page.getByRole('button', { name: 'Confirm', exact: true }).click()
     await expect(page.getByText('No files here')).toBeVisible()
-    await page.getByRole('button', { name: 'Close Files', exact: true }).click()
+    await closeApplication(page, 'Files')
     await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible()
     expect((await request.get(api + '/api/v1/health')).ok()).toBe(true)
   } finally {

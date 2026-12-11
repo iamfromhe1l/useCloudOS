@@ -176,7 +176,15 @@ export async function assertShellGeometry(page: Page) {
   const windowBox = (await page.locator('[data-app-window]').count())
     ? await page.locator('[data-app-window]').boundingBox()
     : null
-  const dockBox = await page.locator('[data-dock]').boundingBox()
+  const dockBox = (await page.locator('[data-dock]').count())
+    ? await page.locator('[data-dock]').boundingBox()
+    : null
+  if ((page.viewportSize()?.width ?? 1440) < 600) {
+    expect(await page.locator('[data-dock]').count()).toBe(0)
+    expect(await page.locator('[data-window-titlebar]').count()).toBe(0)
+    if (windowBox)
+      expect(windowBox.y + windowBox.height).toBeLessThanOrEqual(page.viewportSize()!.height + 1)
+  }
   if (windowBox && dockBox)
     expect(windowBox.y + windowBox.height).toBeLessThanOrEqual(dockBox.y - 1)
   const systemBar = await page.getByRole('banner', { name: 'System bar' }).boundingBox()

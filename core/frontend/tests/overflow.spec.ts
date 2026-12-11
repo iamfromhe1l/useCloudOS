@@ -92,15 +92,19 @@ test('very long container strings keep row actions reachable', async ({ page }) 
     await control.scrollIntoViewIfNeeded()
     await expect(control).toBeInViewport({ ratio: 1 })
     const box = await control.boundingBox()
-    const dockBox = await page.locator('[data-dock]').boundingBox()
+    const dockBox = (await page.locator('[data-dock]').count())
+      ? await page.locator('[data-dock]').boundingBox()
+      : null
+    expect(Boolean(dockBox)).toBe((page.viewportSize()?.width ?? 1440) >= 600)
     const visibleWindow = await page.locator('[data-app-window]').boundingBox()
     expect(box).not.toBeNull()
-    expect(dockBox).not.toBeNull()
     expect(visibleWindow).not.toBeNull()
     expect(box!.x).toBeGreaterThanOrEqual(visibleWindow!.x)
     expect(box!.x + box!.width).toBeLessThanOrEqual(visibleWindow!.x + visibleWindow!.width)
     expect(box!.y).toBeGreaterThanOrEqual(visibleWindow!.y)
-    expect(box!.y + box!.height).toBeLessThanOrEqual(dockBox!.y)
+    expect(box!.y + box!.height).toBeLessThanOrEqual(
+      dockBox?.y ?? visibleWindow!.y + visibleWindow!.height,
+    )
     // Trial click checks pointer hit-testing, including any sticky overlay,
     // without actually activating the lifecycle operation.
     await control.click({ trial: true })

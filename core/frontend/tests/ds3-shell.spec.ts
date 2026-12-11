@@ -4,6 +4,13 @@ import { join } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
+import {
+  assertCompactChrome,
+  assertCompactCloseMenu,
+  closeApplication,
+  compactLauncher,
+  isCompact,
+} from './compact-shell-fixture'
 import { assertHostedAppHeight, assertShellGeometry, preparePage } from './helpers'
 
 for (const theme of ['dark', 'light']) {
@@ -45,37 +52,42 @@ for (const theme of ['dark', 'light']) {
         .getByRole('navigation', { name: 'Desktop applications' })
         .getByRole('link', { name: 'Containers' })
         .click()
-      await expect(
-        page.getByRole('button', { name: 'Close Containers', exact: true }),
-      ).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Containers', exact: true })).toBeVisible()
+      if (!isCompact(page))
+        await expect(
+          page.getByRole('button', { name: 'Close Containers', exact: true }),
+        ).toBeVisible()
       const row = page.getByText('example-container', { exact: true })
       await expect(row).toBeVisible()
       await assertHostedAppHeight(page, 'containers')
       await expect(row).toBeInViewport({ ratio: 0.99 })
       await assertShellGeometry(page)
-      const compact = info.project.name === 'compact'
-      const plate = page.locator('[data-app-window] [data-size="window"]').first()
-      const dockPlate = page.locator('[data-size="dock"]').first()
-      for (const [icon, rem] of [
-        [plate, compact ? 2.5 : 3],
-        [dockPlate, compact ? 2.3 : 3.6],
-      ] as const) {
-        const expected = await page
-          .locator('html')
-          .evaluate((root, size) => parseFloat(getComputedStyle(root).fontSize) * size, rem)
-        const box = await icon.boundingBox()
-        expect(box?.width).toBeCloseTo(expected, 1)
-        expect(box?.height).toBeCloseTo(expected, 1)
+      if (isCompact(page)) {
+        await assertCompactCloseMenu(page)
+      } else {
+        const plate = page.locator('[data-app-window] [data-size="window"]').first()
+        const dockPlate = page.locator('[data-size="dock"]').first()
+        for (const [icon, rem] of [
+          [plate, 3],
+          [dockPlate, 3.6],
+        ] as const) {
+          const expected = await page
+            .locator('html')
+            .evaluate((root, size) => parseFloat(getComputedStyle(root).fontSize) * size, rem)
+          const box = await icon.boundingBox()
+          expect(box?.width).toBeCloseTo(expected, 1)
+          expect(box?.height).toBeCloseTo(expected, 1)
+        }
+        const close = page.getByRole('button', { name: 'Close Containers', exact: true })
+        for (
+          let index = 0;
+          index < 40 && !(await close.evaluate((button) => button.matches(':focus-visible')));
+          index++
+        ) {
+          await page.keyboard.press('Tab')
+        }
+        await expect(close).toBeFocused()
       }
-      const close = page.getByRole('button', { name: 'Close Containers', exact: true })
-      for (
-        let index = 0;
-        index < 40 && !(await close.evaluate((button) => button.matches(':focus-visible')));
-        index++
-      ) {
-        await page.keyboard.press('Tab')
-      }
-      await expect(close).toBeFocused()
       await capture('window')
       await page.route('**/api/v1/session', (route) =>
         route.fulfill({
@@ -129,6 +141,21 @@ test('keyboard journey through launcher, window and Dock at reflow sizes', async
   const launcher = page.getByRole('navigation', { name: 'Desktop applications' })
   await tabTo(launcher.getByRole('link', { name: 'Containers' }))
   await page.keyboard.press('Enter')
+  if (compact) {
+    await assertCompactChrome(page)
+    await closeApplication(page, 'Containers')
+    await expect(launcher).toBeVisible()
+    await tabTo(compactLauncher(page))
+    await page.keyboard.press('Enter')
+    const menu = page.getByRole('menu', { name: 'Applications' })
+    await page.keyboard.press('Home')
+    await expect(menu.getByRole('menuitem', { name: 'Home', exact: true })).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await expect(menu.getByRole('menuitem', { name: 'Settings', exact: true })).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(compactLauncher(page)).toBeFocused()
+    return
+  }
   const close = page.getByRole('button', { name: 'Close Containers' })
   await expect(close).toBeVisible()
   await assertShellGeometry(page)

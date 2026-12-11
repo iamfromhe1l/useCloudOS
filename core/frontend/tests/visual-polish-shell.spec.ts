@@ -3,6 +3,7 @@ import { join } from 'node:path'
 
 import { expect, type Locator, type Page, test } from '@playwright/test'
 
+import { assertCompactChrome, compactLauncher, openCompactLauncher } from './compact-shell-fixture'
 import { preparePage } from './helpers'
 import { checkWindow } from './window-header-geometry'
 
@@ -63,7 +64,7 @@ function assertMarkerOnly(active: DockGeometry, inactive: DockGeometry) {
 test('marker-only Dock selection and rounded plates preserve actual shell geometry', async ({
   page,
 }, info) => {
-  test.skip(info.project.name !== 'desktop' && info.project.name !== 'compact')
+  test.skip(info.project.name !== 'desktop')
   await preparePage(page, 'dark')
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible()
@@ -111,82 +112,22 @@ test('marker-only Dock selection and rounded plates preserve actual shell geomet
     }),
   )
   await capture(page, 'containers-' + info.project.name)
-  if (info.project.name === 'compact') {
-    await page.addStyleTag({ content: 'html {font-size:200% !important}' })
-    await expect(page.locator('html')).toHaveCSS('font-size', '32px')
-    const enlarged = await checkWindow(page)
-    expect(enlarged.font).toBe('40px')
-    console.log(JSON.stringify({ project: 'compact-200', enlarged }))
-    const enlargedActive = await dockGeometry(containers)
-    const enlargedInactive = await dockGeometry(home)
-    assertMarkerOnly(enlargedActive, enlargedInactive)
-    assertRoundedDockPlate(enlargedActive)
-    assertRoundedDockPlate(enlargedInactive)
-    console.log(
-      JSON.stringify({
-        project: 'compact-200-dock',
-        active: enlargedActive,
-        inactive: enlargedInactive,
-      }),
-    )
-    await capture(page, 'containers-compact-200')
-    await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' })
-    await expect(dock).toHaveCSS('backdrop-filter', 'none')
-    const active = await dockGeometry(containers),
-      inactive = await dockGeometry(home)
-    expect(active.border).toBe(inactive.border)
-    assertMarkerOnly(active, inactive)
-    assertRoundedDockPlate(active)
-    assertRoundedDockPlate(inactive)
-    const highlight = await page.evaluate(() => {
-      const probe = document.createElement('span')
-      probe.style.forcedColorAdjust = 'none'
-      probe.style.backgroundColor = 'Highlight'
-      document.body.append(probe)
-      const color = getComputedStyle(probe).backgroundColor
-      probe.remove()
-      return color
-    })
-    expect(active.markerColor).toBe(highlight)
-    console.log(JSON.stringify({ project: 'compact-200-forced', active, inactive }))
-    await page.keyboard.press('Tab')
-    await home.focus()
-    await page.keyboard.press('ArrowRight')
-    const next = dock.getByRole('link', { name: 'Settings' })
-    await expect(next).toBeFocused()
-    expect(await next.evaluate((el) => el.matches(':focus-visible'))).toBe(true)
-    await expect(next).toHaveCSS('outline-style', 'solid')
-    expect(
-      await next.evaluate((el) => parseFloat(getComputedStyle(el).outlineWidth)),
-    ).toBeGreaterThanOrEqual(2)
-    await page.keyboard.press('ArrowRight')
-    await expect(dock.getByRole('link', { name: 'Store' })).toBeFocused()
-    await page.keyboard.press('ArrowRight')
-    await expect(containers).toBeFocused()
-    await expect(containers).toHaveAttribute('aria-current', 'page')
-    expect(await containers.evaluate((el) => el.matches(':focus-visible'))).toBe(true)
-    await expect(containers).toHaveCSS('outline-style', 'solid')
-    await expect(containers).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)')
-    await page.screenshot({
-      path: info.outputPath('forced-200-selected-focus.png'),
-      animations: 'disabled',
-    })
-    const frame = page.locator('[data-app-window]')
-    const header = frame.locator('header').first()
-    await expect(header).toHaveCSS('background-image', 'none')
-    await expect(header).toHaveCSS('border-bottom-width', '1px')
-    await expect(header).not.toHaveCSS('border-bottom-color', 'rgba(0, 0, 0, 0)')
-    await expect(header).toHaveCSS('backdrop-filter', 'none')
-    expect(await frame.evaluate((el) => getComputedStyle(el, '::before').backdropFilter)).toBe(
-      'none',
-    )
-    await page.emulateMedia({ forcedColors: 'none', reducedMotion: 'reduce' })
-    await page.evaluate(() => localStorage.setItem('usecloudos-reduce-transparency', 'true'))
-    await page.reload()
-    await expect(page.locator('html')).toHaveAttribute('data-reduce-transparency', 'true')
-    await expect(header).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
-    expect(await frame.evaluate((el) => getComputedStyle(el, '::before').backdropFilter)).toBe(
-      'none',
-    )
-  }
+})
+
+test('compact top bar replaces Dock and app titlebar at enlarged text', async ({ page }, info) => {
+  test.skip(info.project.name !== 'compact')
+  await preparePage(page, 'dark')
+  await page.goto('/apps/containers')
+  await assertCompactChrome(page)
+  await page.addStyleTag({ content: 'html {font-size:200% !important}' })
+  await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' })
+  await assertCompactChrome(page)
+  const menu = await openCompactLauncher(page)
+  await expect(menu.getByRole('menuitem', { name: /^Containers/ })).toHaveAttribute(
+    'aria-current',
+    'page',
+  )
+  await page.keyboard.press('Escape')
+  await expect(compactLauncher(page)).toBeFocused()
+  await capture(page, 'containers-compact-200')
 })

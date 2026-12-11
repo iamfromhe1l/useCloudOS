@@ -3,6 +3,7 @@ import { join } from 'node:path'
 
 import { expect, test } from '@playwright/test'
 
+import { assertCompactChrome, isCompact } from './compact-shell-fixture'
 import { assertShellGeometry, preparePage } from './helpers'
 
 for (const theme of ['dark', 'light'] as const) {
@@ -28,6 +29,29 @@ for (const theme of ['dark', 'light'] as const) {
     }
     await assertShellGeometry(page)
     await capture('default')
+    if (isCompact(page)) {
+      await assertCompactChrome(page)
+      await expect(window).toHaveAttribute('data-maximized', 'true')
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await expect(window).toHaveAttribute('data-maximized', 'false')
+      await expect(page.getByRole('button', { name: 'Maximize window' })).toBeVisible()
+      await expect(page.locator('[data-dock]')).toBeVisible()
+      await page.getByRole('button', { name: 'Maximize window' }).focus()
+      await page.keyboard.press('Enter')
+      await expect(window).toHaveAttribute('data-maximized', 'true')
+      await expect(page.getByRole('button', { name: 'Restore window' })).toBeFocused()
+      await page.setViewportSize({ width: 390, height: 844 })
+      await assertCompactChrome(page)
+      await expect(page.getByRole('link', { name: 'Open Home' })).toBeFocused()
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await expect(page.getByRole('button', { name: 'Restore window' })).toBeVisible()
+      await page.getByRole('button', { name: 'Restore window' }).click()
+      await expect(window).toHaveAttribute('data-maximized', 'false')
+      expect(page.url()).toBe(route)
+      expect(await mounted!.evaluate((node) => node.isConnected)).toBe(true)
+      await expect(search).toHaveValue('example')
+      return
+    }
     const maximize = page.getByRole('button', { name: 'Maximize window' })
     for (let n = 0; n < 40 && !(await maximize.evaluate((el) => el.matches(':focus'))); n++)
       await page.keyboard.press('Tab')

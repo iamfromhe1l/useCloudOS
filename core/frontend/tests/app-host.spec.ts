@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 
+import { openShellApplication } from './compact-shell-fixture'
 import { assertShellGeometry, preparePage } from './helpers'
 test.beforeEach(async ({ page }, info) => preparePage(page, info.title))
 test('failed application module leaves shell usable', async ({ page }) => {
@@ -8,7 +9,7 @@ test('failed application module leaves shell usable', async ({ page }) => {
   )
   await page.goto('/apps/containers')
   await expect(page.getByRole('alert')).toContainText('Application failed to load')
-  await page.locator('[data-dock]').getByRole('link', { name: 'Home', exact: true }).click()
+  await openShellApplication(page, 'Home')
   await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible()
   await assertShellGeometry(page)
 })

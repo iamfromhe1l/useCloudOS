@@ -146,9 +146,7 @@ Container metrics use shared `MetricWidget variant="compact"` with a neutral pan
 The transparent AppWindow header has a single semantic glass-edge divider and
 a text-relative horizontal inset of 1rem on desktop / 0.75rem on compact
 (including the window border); the identity plate radius follows that actual
-inline inset. The floating Dock bottom inset is 0.75rem / 0.125rem respectively,
-bounded by the device safe-area inset. Normal window and Files dialog clearances
-use the same Dock token, so lowering it does not put controls behind it.
+inline inset. The desktop floating Dock bottom inset is 0.75rem, bounded by the device safe-area inset. Normal window and Files dialog clearances use the same Dock token, so lowering it does not put controls behind it. On compact (599px and below) the app titlebar and bottom Dock are not mounted; the top OS bar contains Home, a registered-app menu with current selection and shared application actions, and Control Center. App windows already occupy the expanded area to the lower safe area and retain a visually hidden accessible heading. Desktop window state is independent and restored after resizing.
 
 Files capacity is an accessible available-space meter with exact confirmed
 byte values, a proportional semantic track/fill, and a human-readable

@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, type Locator, type Page, test } from '@playwright/test'
 
+import { compactLauncher, isCompact } from './compact-shell-fixture'
 import { preparePage } from './helpers'
 
 async function capture(page: Page, profile: string, theme: string, state: string) {
@@ -95,11 +96,18 @@ export function registerSystemBarReflowTests() {
             (el) => el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth,
           ),
         ).toBe(true)
-        expect(
-          await bar
-            .getByText('Home', { exact: true })
-            .evaluate((el) => el.scrollWidth <= el.clientWidth),
-        ).toBe(true)
+        if (isCompact(page)) {
+          await expect(compactLauncher(page)).toBeInViewport({ ratio: 1 })
+          await expect(compactLauncher(page)).toHaveAccessibleDescription(
+            'Current application: Home',
+          )
+        } else {
+          expect(
+            await bar
+              .getByText('Home', { exact: true })
+              .evaluate((el) => el.scrollWidth <= el.clientWidth),
+          ).toBe(true)
+        }
         if (profile === 'desktop') {
           await expect(resources).toBeVisible()
           await expect(status).toBeVisible()

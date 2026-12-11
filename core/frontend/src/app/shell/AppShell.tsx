@@ -1,7 +1,8 @@
-import { type PropsWithChildren, useEffect, useRef } from 'react'
+import { type PropsWithChildren, useEffect, useLayoutEffect, useRef } from 'react'
 import { useLocation } from 'react-router-dom'
 
 import { useApplicationForPath } from '@/entities/application'
+import { useCompactShell } from '@/shared/lib'
 import { Dock } from '@/widgets/dock'
 import { SystemBar } from '@/widgets/system-bar'
 
@@ -11,6 +12,32 @@ export function AppShell({ children }: PropsWithChildren) {
   const { pathname } = useLocation()
   const application = useApplicationForPath(pathname)
   const main = useRef<HTMLElement>(null)
+  const compact = useCompactShell()
+  const priorCompact = useRef(compact)
+  const chromeFocus = useRef(false)
+  useEffect(() => {
+    const track = (event: FocusEvent) => {
+      if (event.target === document.body) return
+      chromeFocus.current = Boolean(
+        (event.target as HTMLElement | null)?.closest(
+          '[data-dock], [data-window-titlebar], [data-compact-launcher]',
+        ),
+      )
+    }
+    document.addEventListener('focusin', track)
+    return () => document.removeEventListener('focusin', track)
+  }, [])
+  useLayoutEffect(() => {
+    const changed = priorCompact.current !== compact
+    priorCompact.current = compact
+    if (!changed || !chromeFocus.current) return
+    const frame = requestAnimationFrame(() => {
+      if (document.activeElement === document.body || !document.activeElement?.isConnected) {
+        document.querySelector<HTMLElement>('[aria-label="Open Home"]')?.focus()
+      }
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [compact])
   // An embedded app can report its root search as /apps/id/?query=... .
   // The optional root slash is the same view, not a navigation that should
   // steal keyboard focus from the embedded application.
@@ -40,7 +67,7 @@ export function AppShell({ children }: PropsWithChildren) {
           {children}
         </div>
       </main>
-      <Dock />
+      {!compact && <Dock />}
     </div>
   )
 }
