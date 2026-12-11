@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { applyThemeVariables, createThemeVariables, DEFAULT_SEED, resolveThemeMode } from './theme'
@@ -120,6 +123,20 @@ describe('DS3 palette contract', () => {
     },
   )
 
+  it('keeps static default role fallbacks identical to the generated palette', async () => {
+    const css = readFileSync(resolve(process.cwd(), 'styles/theme.css'), 'utf8')
+    const blocks = css.match(/\{[^}]*\}/g) ?? []
+    for (const [index, mode] of ['dark', 'light'].entries()) {
+      const values = await createThemeVariables(DEFAULT_SEED, mode as 'dark' | 'light')
+      const fallback = Object.fromEntries(
+        [...blocks[index].matchAll(/(--uc-[\w-]+): (#[0-9a-f]{6});/g)].map((match) => [
+          match[1],
+          match[2],
+        ]),
+      )
+      expect(fallback).toEqual(values)
+    }
+  })
   it('invalidates old computed palettes without touching persisted mode or seed', async () => {
     const seed = '#9d7172'
     localStorage.setItem('usecloudos-theme-mode', 'light')

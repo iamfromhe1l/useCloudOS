@@ -2,7 +2,6 @@ import * as ToggleGroup from '@radix-ui/react-toggle-group'
 import type { ReactNode } from 'react'
 
 import { Icon } from './Icon'
-
 import { cn } from './lib/cn'
 interface Segment<T extends string> {
   value: T
@@ -51,7 +50,7 @@ export function SegmentedControl<T extends string>({
           className={cn(
             'uc-selectable group min-h-11 max-w-full min-w-0 rounded-shape-medium border border-transparent bg-transparent px-4 py-2 text-label-large font-semibold [overflow-wrap:anywhere] text-on-surface-variant data-[state=on]:rounded-full data-[state=on]:bg-selection data-[state=on]:text-on-selection',
             visual &&
-              'flex min-w-0 flex-1 basis-36 flex-col items-stretch gap-2 rounded-shape-large border-outline-variant bg-surface-container p-3 text-left data-[state=on]:rounded-shape-large data-[state=on]:border-focus-ring',
+              'flex min-w-0 flex-[1_1_9rem] flex-col items-stretch gap-2 rounded-shape-large border-outline-variant bg-surface-container p-3 text-left data-[state=on]:rounded-shape-large data-[state=on]:border-focus-ring',
           )}
         >
           {visual ? (

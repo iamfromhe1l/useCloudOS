@@ -62,3 +62,30 @@ Visuals are decorative/noninteractive (no nested controls, links or meaningful
 text); the consumer supplies actual palette/wallpaper preview content. The
 existing string-only options retain the compact segmented layout. No new
 component or local selection implementation is necessary.
+
+## Shared inventory and retirement
+
+| Existing owner / entrypoint                                   | Decision                                                                  | Consumer note                                                                            |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `theme/src/theme.ts`, `cache.ts`                              | Replace role generation in place; v3 cache                                | Existing mode/seed keys, semantic names and host v1 unchanged                            |
+| `theme/styles/theme.css`                                      | Replace default fallbacks with exact generated values                     | Add only role aliases; no second theme bundle                                            |
+| `theme/styles/tokens.css`, `typography.css`                   | One scale; revise geometry, retain readable type sizes                    | Core retains geometry/safe-area; app layout remains local                                |
+| `@usecloud/theme/css`, `/tailwind`, `/typography`             | Retain exports                                                            | Existing imports resolve; newer roles fall back to established pairs in Tailwind aliases |
+| `PillButton` / `Button`, IconButton, TextField                | Replace styling; retain native APIs                                       | Primary/quiet/neutral/danger, icon-only and accessible names                             |
+| `StatusChip`, MetricWidget, Surface, States, history/feedback | Revise tonal hierarchy and spacing; retain lean primitives                | Unknown progress never fabricated; no domain fetching                                    |
+| `SegmentedControl`, Switch, QuickSettingTile                  | Retain Radix behavior; optional decorative visuals and explicit selection | Use `visual` for B2 appearance previews, no second radio implementation                  |
+| `Icon`, Tooltip, TerminalPanel, OverflowText, PortalProvider  | Retain assets and behavior; default icon size 24                          | AppIcon remains D's registry-based shell primitive                                       |
+| `@usecloud/ui/css`, `/selection`, `/overlays`                 | Retain single compiled source, lazy overlay entry                         | No production Storybook CSS; no new dependencies or package version bump here            |
+| `cn`                                                          | Retain API; recognize named type/radius scale                             | Avoid conflicting radius rules and accidental removal of semantic text size              |
+| `usecloudos-theme-v2`                                         | Retire generated cache namespace                                          | Only migration cleanup/test references remain; never remove settings                     |
+| Historical DS2 snapshots and concept branches                 | Archive by reference; not active build                                    | Do not rebaseline old screenshots here. D/B2/C reconcile accepted route evidence.        |
+
+Core's `src/app/styles/{tokens,theme,typography}.css` and each official app's
+`src/style.css` remain consumer-owned. They import the common theme and retain
+only their layout/host concerns; D/B2 and the later app owners remove remaining
+private duplicated values when migrating their surfaces. No edits to those
+routes, `main`, or held #64/#75/#81/#96/#100/#101 were made in this module.
+If accepted into main, merge normally into integration, retain the new behavior
+and tests, and adapt visual selectors only after comparison. Official installed
+apps require ordinary versioned updates, keeping immutable historical packages
+compatible, not an attempt to overwrite their styles through Shadow DOM.

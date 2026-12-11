@@ -22,7 +22,7 @@ export function QuickSettingTile({ icon, label, detail, active, disabled, onClic
     >
       <Icon name={icon} className="size-6" />
       <span className="min-w-0">
-        <strong className="block text-label-large">{label}</strong>
+        <strong className="block text-label-large [overflow-wrap:anywhere]">{label}</strong>
         {detail && (
           <small className="block text-body-small [overflow-wrap:anywhere]">{detail}</small>
         )}
