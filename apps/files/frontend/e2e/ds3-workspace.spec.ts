@@ -186,6 +186,10 @@ test('Files workspace keeps navigation, complete names and details reachable', a
   await expect(
     dialog.getByText('Last known details; current metadata is not confirmed.'),
   ).toBeVisible()
+  if (desktop) {
+    await page.keyboard.press('Shift+Tab')
+    await expect(page.getByRole('region', { name: 'File metadata' })).toBeFocused()
+  }
   response = 'empty'
   await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
   await expect(dialog).toHaveCount(0)
