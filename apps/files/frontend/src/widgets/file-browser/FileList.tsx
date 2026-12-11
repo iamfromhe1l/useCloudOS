@@ -71,7 +71,9 @@ export function FileList({
     if (!invalid) return
     const root = portal.getRootNode() as Document | ShadowRoot
     const active = root.activeElement
-    const focusedDetails = active?.closest('[data-entry-details]')
+    const focusedDetails =
+      active?.closest('[data-entry-details]') ||
+      (active?.matches('[role="region"]') && active.querySelector('[data-entry-details]'))
     setDetails(null)
     if (focusedDetails) {
       // A compact modal releases its focus scope on close. Only restore if

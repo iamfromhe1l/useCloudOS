@@ -120,14 +120,6 @@
   align-items: flex-start;
 }
 
-/* With enlarged text, keep the whole command/list area scrollable rather
-   than pinning a toolbar that could consume the remaining file viewport. */
-@container files-workspace (max-width: 20rem) {
-  .files-main {
-    overflow-y: auto;
-  }
-}
-
 @media (forced-colors: active) {
   [data-file-tone] {
     forced-color-adjust: none;
