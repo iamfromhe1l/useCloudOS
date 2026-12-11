@@ -81,7 +81,7 @@ for (const theme of ['light', 'dark']) {
       await expect(neighbor).toBeFocused()
       await page.keyboard.press('Enter')
       await expect(neighbor).toBeFocused()
-      const workspace = page.locator('[data-split]')
+      const workspace = page.locator('[data-split]').locator('..')
       // Constrain the actual workspace; host gutters vary with scrollbars and shell breakpoints.
       await workspace.evaluate((el) => {
         ;(el as HTMLElement).style.maxWidth = '877px'
@@ -94,9 +94,13 @@ for (const theme of ['light', 'dark']) {
       await expect(inventory).toBeVisible()
       await page.getByRole('tab', { name: 'Stats' }).click()
       await page.addStyleTag({ content: 'html {font-size:200%}' })
+      await expect(inventory).toHaveCount(0)
+      await expect(page.getByRole('button', { name: /^Stop/ })).toBeVisible()
       const stats = page.getByRole('region', { name: 'Container stats' })
       await expect(stats).toBeVisible()
       expect(await stats.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+      await stats.getByText('CPU', { exact: true }).scrollIntoViewIfNeeded()
+      await capture('stats-reflow-normal')
       await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' })
       await stats.getByText('CPU', { exact: true }).scrollIntoViewIfNeeded()
       await capture('stats-reflow-forced')
