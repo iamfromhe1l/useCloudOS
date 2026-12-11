@@ -43,6 +43,28 @@ for (const mode of ['functional', 'visual']) {
             has: page.getByText('usecloud-dev', { exact: true }),
           })
           await serverCard.scrollIntoViewIfNeeded()
+          if (test.info().project.name === 'medium') {
+            // At this viewport the two cards occupy successive grid rows.
+            // Center the actual union inside the scrollable workspace, leaving
+            // space for fractional layout pixels instead of aligning an edge.
+            const resourcesCard = widgets.locator('section').filter({
+              has: page.getByRole('heading', { name: 'Resources', exact: true }),
+            })
+            const resources = (await resourcesCard.elementHandle())!
+            await serverCard.evaluate((server, resource) => {
+              const workspace = server.closest<HTMLElement>('[data-workspace]')!
+              const a = server.getBoundingClientRect()
+              const b = resource.getBoundingClientRect()
+              const clip = workspace.getBoundingClientRect()
+              const top = Math.min(a.top, b.top)
+              const bottom = Math.max(a.bottom, b.bottom)
+              const fit = bottom - top <= workspace.clientHeight
+              const center = fit ? (top + bottom) / 2 : (a.top + a.bottom) / 2
+              workspace.scrollBy({ top: center - (clip.top + workspace.clientHeight / 2) })
+            }, resources)
+            await resources.dispose()
+            await expect(resourcesCard).toBeInViewport({ ratio: 1 })
+          }
           await expect(serverCard).toBeInViewport({ ratio: 1 })
           await expect.soft(page).toHaveScreenshot(`home-details-${theme}.png`)
         }

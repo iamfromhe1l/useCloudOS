@@ -71,10 +71,9 @@ test('very long system strings', async ({ page }) => {
   await assertTextFits(kernel)
   await assertShellGeometry(page)
   // Supplemental evidence for the wrapped value, without adding a new baseline.
-  await test.info().attach('home-long-kernel', {
-    body: await page.screenshot({ animations: 'disabled' }),
-    contentType: 'image/png',
-  })
+  const path = test.info().outputPath('home-long-kernel.png')
+  await page.screenshot({ path, animations: 'disabled' })
+  await test.info().attach('home-long-kernel', { path, contentType: 'image/png' })
 })
 
 async function openLongContainerList(page: Page) {
