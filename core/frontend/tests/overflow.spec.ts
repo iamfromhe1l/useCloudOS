@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
 
 import { assertShellGeometry, container, preparePage } from './helpers'
+import { assertTextFits } from './household-accessibility-geometry'
 test.beforeEach(async ({ page }, info) => preparePage(page, info.title))
 const long = 'very-long-unbroken-value-'.repeat(18)
 
@@ -21,9 +22,59 @@ test('very long system strings', async ({ page }) => {
   await mockLongSystemInfo(page)
   await page.goto('/')
   await page.getByText('Technical details', { exact: true }).click()
-  await expect(page.getByText(long, { exact: true }).first()).toBeVisible()
+  const widgets = page.getByRole('region', { name: 'System widgets' })
+  const hostname = widgets.getByTitle(long, { exact: true })
+  await expect(hostname).toHaveText(long)
   await assertShellGeometry(page)
-  await expect(page).toHaveScreenshot('home-long-values.png', { fullPage: true })
+
+  // The server widget deliberately ellipsizes long hostnames. Exercise its
+  // real tooltip to prove the complete value can be read in the viewport.
+  await hostname.scrollIntoViewIfNeeded()
+  await expect(hostname).toBeInViewport({ ratio: 1 })
+  await hostname.hover()
+  const tooltip = page.getByRole('tooltip')
+  await expect(tooltip).toHaveText(long)
+  // Radix exposes an accessible tooltip descendant inside the rendered popup.
+  const popup = page.locator('[data-radix-popper-content-wrapper]').filter({ has: tooltip })
+  await expect(popup).toBeInViewport({ ratio: 1 })
+  const fits = await popup.evaluate((wrapper, value) => {
+    const content = wrapper.firstElementChild!
+    const node = Array.from(content.childNodes).find(
+      (child) => child.nodeType === Node.TEXT_NODE && child.textContent === value,
+    )!
+    const range = document.createRange()
+    range.selectNodeContents(node)
+    const bounds = content.getBoundingClientRect()
+    const lines = Array.from(range.getClientRects())
+    return (
+      lines.length > 1 &&
+      lines.every(
+        (line) =>
+          line.left >= bounds.left &&
+          line.right <= bounds.right &&
+          line.top >= bounds.top &&
+          line.bottom <= bounds.bottom,
+      )
+    )
+  }, long)
+  expect(fits).toBe(true)
+  await expect.soft(page).toHaveScreenshot('home-long-values.png', { fullPage: true })
+
+  // The separate System card wraps its kernel value instead of truncating it.
+  await page.keyboard.press('Escape')
+  const system = widgets.locator('section').filter({
+    has: page.getByRole('heading', { name: 'System', exact: true }),
+  })
+  const kernel = system.getByText(long, { exact: true })
+  await kernel.scrollIntoViewIfNeeded()
+  await expect(kernel).toBeInViewport({ ratio: 1 })
+  await assertTextFits(kernel)
+  await assertShellGeometry(page)
+  // Supplemental evidence for the wrapped value, without adding a new baseline.
+  await test.info().attach('home-long-kernel', {
+    body: await page.screenshot({ animations: 'disabled' }),
+    contentType: 'image/png',
+  })
 })
 
 async function openLongContainerList(page: Page) {
