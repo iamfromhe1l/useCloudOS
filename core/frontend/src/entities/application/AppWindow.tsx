@@ -27,7 +27,7 @@ export function WindowTitleBar({
   return (
     <header className={styles.titlebar}>
       {leading}
-      {app && <AppIcon application={app} size="compact" />}
+      {app && <AppIcon application={app} size="window" />}
       <div className={styles.identity}>
         <h1>
           <OverflowText text={windowTitle} />

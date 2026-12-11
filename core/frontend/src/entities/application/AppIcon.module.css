@@ -1,6 +1,8 @@
 .icon {
   display: grid;
-  inline-size: 2.75rem;
+  --plate-size: 2.75rem;
+  inline-size: var(--plate-size);
+  block-size: var(--plate-size);
   aspect-ratio: 1;
   flex: none;
   place-items: center;
@@ -20,10 +22,18 @@
 }
 
 .icon[data-size='compact'] {
-  inline-size: 2.25rem;
+  --plate-size: 2.25rem;
 }
 .icon[data-size='launcher'] {
-  inline-size: 4rem;
+  --plate-size: 4rem;
+}
+.icon[data-size='window'] {
+  --plate-size: 3.25rem;
+}
+.icon[data-size='dock'] {
+  --plate-size: 3.1rem;
+}
+.icon:is([data-size='launcher'], [data-size='dock'], [data-size='window']) {
   background-image: linear-gradient(
     155deg,
     color-mix(in srgb, currentColor 12%, transparent),
@@ -36,11 +46,19 @@
   border-radius: var(--shape-large);
 }
 .icon[data-size='featured'] {
-  inline-size: 4.5rem;
+  --plate-size: 4.5rem;
   border-radius: var(--shape-large);
 }
 .glyph {
   width: 65%;
   height: 65%;
   object-fit: contain;
+}
+@media (max-width: 599px) {
+  .icon[data-size='dock'] {
+    --plate-size: 2.3rem;
+  }
+  .icon[data-size='window'] {
+    --plate-size: 2.5rem;
+  }
 }

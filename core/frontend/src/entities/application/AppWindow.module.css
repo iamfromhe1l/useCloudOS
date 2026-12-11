@@ -8,19 +8,21 @@
   overflow: hidden;
   border: 1px solid var(--uc-outline-variant);
   border-radius: var(--shape-extra-large);
-  color: var(--uc-on-surface);
-  background: var(--uc-surface);
+  color: var(--uc-on-window-surface);
+  background: var(--uc-window-surface);
   box-shadow: var(--elevation-window);
 }
 .titlebar {
   display: flex;
-  min-height: 3.25rem;
+  min-height: 4rem;
   flex: none;
   align-items: center;
   gap: 0.75rem;
   padding: 0.5rem 0.75rem 0.5rem 1rem;
   border-bottom: 1px solid var(--uc-outline-variant);
-  background: var(--uc-surface-container);
+  color: var(--uc-on-shell-surface);
+  background: linear-gradient(175deg, var(--uc-shell-surface), var(--uc-window-surface));
+  box-shadow: inset 0 1px color-mix(in srgb, var(--uc-on-shell-surface) 12%, transparent);
 }
 .identity {
   min-width: 0;
@@ -32,6 +34,7 @@
 .identity h1 {
   letter-spacing: var(--type-tracking-title);
   font: var(--type-title-lg);
+  font-weight: 650;
 }
 .identity p {
   font: var(--type-body-sm);

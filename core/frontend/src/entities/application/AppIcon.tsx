@@ -8,7 +8,7 @@ export function AppIcon({
   className,
 }: {
   application: Application
-  size?: 'compact' | 'list' | 'launcher' | 'featured'
+  size?: 'compact' | 'dock' | 'window' | 'list' | 'launcher' | 'featured'
   className?: string
 }) {
   return (

@@ -50,6 +50,29 @@ for (const theme of ['dark', 'light']) {
       ).toBeVisible()
       await expect(page.getByText('example-container', { exact: true })).toBeVisible()
       await assertShellGeometry(page)
+      const compact = info.project.name === 'compact'
+      const plate = page.locator('[data-app-window] [data-size="window"]').first()
+      const dockPlate = page.locator('[data-size="dock"]').first()
+      for (const [icon, rem] of [
+        [plate, compact ? 2.5 : 3.25],
+        [dockPlate, compact ? 2.3 : 3.1],
+      ] as const) {
+        const expected = await page
+          .locator('html')
+          .evaluate((root, size) => parseFloat(getComputedStyle(root).fontSize) * size, rem)
+        const box = await icon.boundingBox()
+        expect(box?.width).toBeCloseTo(expected, 1)
+        expect(box?.height).toBeCloseTo(expected, 1)
+      }
+      const close = page.getByRole('button', { name: 'Close Containers', exact: true })
+      for (
+        let index = 0;
+        index < 40 && !(await close.evaluate((button) => button.matches(':focus-visible')));
+        index++
+      ) {
+        await page.keyboard.press('Tab')
+      }
+      await expect(close).toBeFocused()
       await capture('window')
       await page.route('**/api/v1/session', (route) =>
         route.fulfill({
