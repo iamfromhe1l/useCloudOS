@@ -1,3 +1,6 @@
+import { Link } from 'react-router-dom'
+
+import { AppIcon, useApplications } from '@/entities/application'
 import { useFilesystems } from '@/entities/storage'
 import { useSystemInfo } from '@/entities/system'
 import { formatBytes } from '@/shared/lib'
@@ -7,6 +10,12 @@ import { QueryRetry } from '@/widgets/desktop'
 import styles from './HomeOverview.module.css'
 
 export function HomeOverview() {
+  const shortcuts = useApplications().filter(
+    (app) =>
+      app.installed?.status === 'running' &&
+      app.route &&
+      (app.id === 'files' || app.id === 'backup'),
+  )
   const server = useSystemInfo()
   const storage = useFilesystems()
   const disk = storage.data?.filesystems.find((item) => item.mount_point === '/data')
@@ -95,6 +104,17 @@ export function HomeOverview() {
           )}
         </div>
       </div>
+      {shortcuts.length > 0 && (
+        <nav aria-label="App shortcuts" className={styles.shortcuts}>
+          {shortcuts.map((app) => (
+            <Link key={app.id} to={app.route!} className={styles.shortcut}>
+              <AppIcon application={app} size="list" />
+              <span>{app.id === 'files' ? 'Browse files' : 'Open Backup'}</span>
+              <Icon name="chevronRight" className="size-5 shrink-0" />
+            </Link>
+          ))}
+        </nav>
+      )}
     </section>
   )
 }

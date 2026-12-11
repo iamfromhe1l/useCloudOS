@@ -67,6 +67,19 @@ for (const theme of ['light', 'dark']) {
       await page.goto('/')
       const apps = page.getByRole('navigation', { name: 'Desktop applications' })
       await expect(apps.getByRole('link')).toHaveCount(populated ? 5 : 2)
+      const quickActions = page.getByRole('navigation', { name: 'App shortcuts' })
+      if (populated) {
+        await expect(quickActions.getByRole('link', { name: 'Browse files' })).toHaveAttribute(
+          'href',
+          '/apps/files',
+        )
+        await expect(quickActions.getByRole('link', { name: 'Open Backup' })).toHaveAttribute(
+          'href',
+          '/apps/backup',
+        )
+      } else {
+        await expect(quickActions).toHaveCount(0)
+      }
       await expect(page.getByRole('meter')).toBeVisible()
       await assertShellGeometry(page)
       const dest = process.env.USECLOUD_DS3_SHELL_EVIDENCE

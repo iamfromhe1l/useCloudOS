@@ -10,21 +10,6 @@
       <stop offset=".55" stop-color="#c9ddae"/>
       <stop offset="1" stop-color="#9bb998"/>
     </linearGradient>
-    <linearGradient id="g2" x1="0%" y1="100%" x2="82%" y2="12%">
-      <stop stop-color="#9eBA93"/>
-      <stop offset=".55" stop-color="#d2e4ae"/>
-      <stop offset="1" stop-color="#93ad86"/>
-    </linearGradient>
-    <linearGradient id="g3" x1="0%" y1="100%" x2="82%" y2="12%">
-      <stop stop-color="#b4cc9b"/>
-      <stop offset=".55" stop-color="#cfdebc"/>
-      <stop offset="1" stop-color="#a9c18d"/>
-    </linearGradient>
-    <linearGradient id="g4" x1="0%" y1="100%" x2="82%" y2="12%">
-      <stop stop-color="#7e9d7b"/>
-      <stop offset=".55" stop-color="#b5cd9e"/>
-      <stop offset="1" stop-color="#799c82"/>
-    </linearGradient>
     <linearGradient id="g5" x1="0%" y1="100%" x2="82%" y2="12%">
       <stop stop-color="#6f9379"/>
       <stop offset=".55" stop-color="#afcba0"/>
@@ -39,13 +24,8 @@
     </linearGradient>
   </defs>
   <rect width="1600" height="1000" fill="url(#g0)"/>
-  <g transform="translate(0 135) scale(1 .88)">
-  <path d="M-120 506 C188 370 193 538 417 652 S827 773 1030 560 S1293 206 1700 175 L1700 1080 H-120Z" fill="url(#g1)"/>
-  <path d="M-120 527 C153 419 225 635 422 731 S844 815 1062 600 S1387 253 1700 246 L1700 1080 H-120Z" fill="url(#g2)"/>
-  <path d="M-120 577 C135 477 221 713 439 807 S891 836 1110 638 S1390 325 1700 317 L1700 1080 H-120Z" fill="url(#g3)"/>
-  <path d="M-120 647 C119 541 224 801 459 881 S954 853 1172 673 S1431 414 1700 398 L1700 1080 H-120Z" fill="url(#g4)"/>
-  <path d="M-120 743 C137 651 238 888 492 951 S1014 872 1221 721 S1497 493 1700 494 L1700 1080 H-120Z" fill="url(#g5)"/>
-  <path d="M-100 893C160 701 259 721 484 817C682 902 826 1003 1107 855C1305 750 1474 635 1700 717L1700 1040H-100Z" fill="url(#fold)"/>
-  <path d="M-100 974C177 735 285 793 484 869C720 959 848 1010 1114 875C1369 744 1529 700 1700 754L1700 1040H-100Z" fill="url(#g5)"/>
-  </g>
+  <path d="M690 0 C1010 145 1220 110 1440 50 Q1510 26 1600 31 V0Z" fill="url(#g1)"/>
+  <path d="M0 552 C210 503 323 740 515 814 C784 921 1020 650 1250 631 Q1435 602 1600 643 V1000 H0Z" fill="url(#g1)"/>
+  <path d="M0 657 C230 560 350 842 592 883 C865 929 1095 674 1340 711 Q1490 735 1600 703 V1000 H0Z" fill="url(#fold)"/>
+  <path d="M0 743 C189 646 372 899 633 930 C930 965 1100 721 1383 759 Q1515 777 1600 741 V1000 H0Z" fill="url(#g5)"/>
 </svg>
