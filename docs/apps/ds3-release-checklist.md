@@ -109,11 +109,11 @@ packaging paths are `artifacts/files-0.4.0.usecloud`,
 `artifacts/containers-0.2.0.usecloud`. Catalog selection is highest strict
 SemVer per app ID (not a checked-in inventory of released artifacts).
 
-| Source → proposed candidate                         | Preparatory old-frontend/new-host evidence                                          |
-| --------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| Files 0.4.0 → #100 0.5.0 candidate (not yet accepted) | PASS: baseline build, fixture route and close/reopen                                |
-| Backup 0.15.0 → TBD                                 | PASS: baseline build, fixture route and close/reopen                                |
-| Containers 0.2.0 → TBD                               | Prior synthetic old-host compatibility smoke reported PASS; not rerun in this gate |
+| Source → proposed candidate                           | Preparatory old-frontend/new-host evidence                                                 |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Files 0.4.0 → #100 0.5.0 candidate (not yet accepted) | PASS: baseline build, fixture route and close/reopen                                       |
+| Backup 0.15.0 → TBD                                   | PASS: baseline build, fixture route and close/reopen                                       |
+| Containers 0.2.0 → TBD                                | Prior synthetic old-app/new-host compatibility smoke reported PASS; not rerun in this gate |
 
 Files and Backup frontends were independently built against baseline
 `6fc74ab4b6bb32cf8924cc2b9404c7a6e3a663fd` dependencies; 180 tracked
