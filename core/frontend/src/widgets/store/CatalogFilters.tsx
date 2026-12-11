@@ -1,5 +1,6 @@
 import { PillButton } from '@/shared/ui'
 
+import { describeNoResults, describeResultCount } from './catalog-count'
 import styles from './CatalogFilters.module.css'
 
 export function CatalogFilters({
@@ -30,5 +31,30 @@ export function CatalogFilters({
         Installed
       </PillButton>
     </div>
+  )
+}
+
+export function CatalogResultCount({
+  visible,
+  count,
+  search,
+  installedOnly,
+}: {
+  visible: boolean
+  count: number
+  search: string
+  installedOnly: boolean
+}) {
+  if (!visible) return null
+  return (
+    <p
+      role="status"
+      data-catalog-count
+      className="ml-auto min-w-0 text-body-small [overflow-wrap:anywhere] text-on-surface-variant"
+    >
+      {count > 0
+        ? describeResultCount(count, search, installedOnly)
+        : describeNoResults(search, installedOnly)}
+    </p>
   )
 }

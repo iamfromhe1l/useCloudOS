@@ -18,7 +18,9 @@ export function ContainerDetailsPage() {
     const observer = new ResizeObserver(([entry]) => {
       if (!entry) return
       const split = entry.contentRect.width > 0
-      if (!split && element.querySelector('nav:focus-within')) {
+      const navigation = element.querySelector('nav[aria-label="Container inventory"]')
+      const region = navigation?.closest('[role="region"]')
+      if (!split && (region ?? navigation)?.matches(':focus-within')) {
         element.querySelector<HTMLAnchorElement>('[data-inventory-back]')?.focus()
       }
       setWide(split)
@@ -29,12 +31,11 @@ export function ContainerDetailsPage() {
   return (
     <div ref={workspace} className={styles.frame}>
       <span aria-hidden="true" ref={signal} className={styles.signal} />
-      <div className={styles.workspace} data-split={wide}>
-        {wide && <ContainerNavigator selected={id} />}
-        <div className={styles.detail}>
-          <ContainerDetailsApp key={id} id={id} wide={wide} />
-        </div>
-      </div>
+      <ContainerDetailsApp
+        id={id}
+        wide={wide}
+        startSidebar={wide ? <ContainerNavigator selected={id} /> : undefined}
+      />
     </div>
   )
 }

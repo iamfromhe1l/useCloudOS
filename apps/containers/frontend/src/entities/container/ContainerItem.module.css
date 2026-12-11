@@ -5,7 +5,7 @@
   min-width: 0;
   padding: 0.9rem 1rem;
 
-  border-radius: var(--shape-small);
+  border-radius: var(--shape-row);
   background: var(--uc-surface-container-low);
 }
 .icon {

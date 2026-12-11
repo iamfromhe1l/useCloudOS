@@ -9,8 +9,8 @@ import { UploadFile } from '@/features/upload-file'
 import { FileList } from './FileList'
 import { FileSearch } from './FileSearch'
 import { FileSelectionBar } from './FileSelectionBar'
+import { FileStorageLocations } from './FileStorageLocations'
 import { FileViewMenu } from './FileViewMenu'
-import { FileWorkspace } from './FileWorkspace'
 import { FolderEmptyState, FolderLoadingState, type StorageState } from './FolderEmptyState'
 import { FolderNavigation } from './FolderNavigation'
 import { useFolderNavigation } from './use-folder-navigation'
@@ -78,169 +78,172 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
     })
   }
   return (
-    <FileWorkspace path={path} navigate={navigate} dropTarget={dropTarget}>
-      <header className="files-toolbar shrink-0 border-b border-outline-variant bg-surface-container-low px-3 py-2 sm:px-5">
-        <FolderNavigation
-          portal={portal}
-          path={path}
-          navigate={navigate}
-          canGoBack={canGoBack}
-          canGoForward={canGoForward}
-          back={() => stepHistory('back')}
-          forward={() => stepHistory('forward')}
-          locationRef={locationRef}
-        />
-        <div className="files-command-row flex min-w-0 flex-wrap items-center gap-2">
-          <FileSearch
-            draft={draft}
-            activeQuery={search}
-            onDraftChange={setDraft}
-            onSearch={submitSearch}
-            onClear={clearSearch}
-            inputRef={searchInput}
+    <FileList
+      context={JSON.stringify([path, search, sort, hidden, offset])}
+      stale={entries.isError || entries.isPlaceholderData}
+      fallback={locationRef}
+      layout={layout}
+      selection={
+        selection
+          ? { paths: selection, onToggle: toggleEntry, disabled: selectionDisabled }
+          : undefined
+      }
+      entries={visible}
+      navigate={navigateFromEntry}
+      writable={writable && !entries.isPlaceholderData}
+      portal={portal}
+      sort={sort}
+      workspace={dropTarget}
+      busy={entries.isFetching}
+      startSidebar={<FileStorageLocations path={path} navigate={navigate} />}
+      bodyHeader={
+        <header className="files-toolbar border-b border-outline-variant pb-2">
+          <FolderNavigation
+            portal={portal}
+            path={path}
+            navigate={navigate}
+            canGoBack={canGoBack}
+            canGoForward={canGoForward}
+            back={() => stepHistory('back')}
+            forward={() => stepHistory('forward')}
+            locationRef={locationRef}
           />
-          <div className="files-command-set flex min-w-0 flex-wrap items-center gap-2">
-            <UploadFile
-              key={path}
-              path={path}
-              writable={writable}
-              startDisabled={entries.isPending || entries.isError}
-              max={root.data?.maxUploadBytes ?? 0}
-              portal={portal}
-              dropTarget={dropTarget}
+          <div className="files-command-row flex min-w-0 flex-wrap items-center gap-2">
+            <FileSearch
+              draft={draft}
+              activeQuery={search}
+              onDraftChange={setDraft}
+              onSearch={submitSearch}
+              onClear={clearSearch}
+              inputRef={searchInput}
             />
-            <CreateFolder path={path} disabled={!writable} portal={portal} />
-            <PillButton
-              ref={selectionToggle}
-              tone="quiet"
-              aria-pressed={selection !== null}
-              disabled={selection === null && (visible.length === 0 || selectionDisabled)}
-              onClick={() => setSelection((current) => (current ? null : new Set()))}
-            >
-              Select items
-            </PillButton>
-            <FileViewMenu
-              layout={layout}
-              setLayout={setLayout}
-              sort={sort}
-              setSort={(value) => {
-                setSort(value)
-                setOffset(0)
-                setSelection(null)
-              }}
-              hidden={hidden}
-              setHidden={(value) => {
-                setHidden(value)
-                setOffset(0)
-                setSelection(null)
-              }}
-            />
+            <div className="files-command-set flex min-w-0 flex-wrap items-center gap-2">
+              <UploadFile
+                key={path}
+                path={path}
+                writable={writable}
+                startDisabled={entries.isPending || entries.isError}
+                max={root.data?.maxUploadBytes ?? 0}
+                portal={portal}
+                dropTarget={dropTarget}
+              />
+              <CreateFolder path={path} disabled={!writable} portal={portal} />
+              <PillButton
+                ref={selectionToggle}
+                tone="quiet"
+                aria-pressed={selection !== null}
+                disabled={selection === null && (visible.length === 0 || selectionDisabled)}
+                onClick={() => setSelection((current) => (current ? null : new Set()))}
+              >
+                Select items
+              </PillButton>
+              <FileViewMenu
+                layout={layout}
+                setLayout={setLayout}
+                sort={sort}
+                setSort={(value) => {
+                  setSort(value)
+                  setOffset(0)
+                  setSelection(null)
+                }}
+                hidden={hidden}
+                setHidden={(value) => {
+                  setHidden(value)
+                  setOffset(0)
+                  setSelection(null)
+                }}
+              />
+            </div>
           </div>
-        </div>
-      </header>
-      {selection && (
-        <FileSelectionBar
-          portal={portal}
-          selected={selected}
-          visible={visible}
-          writable={writable}
-          maxFileBytes={root.data?.maxUploadBytes ?? 0}
-          visibleCount={visible.length}
-          disabled={selectionDisabled}
-          onSelectAll={() => setSelection(new Set(visible.map((entry) => entry.path)))}
-          onClear={() => setSelection(new Set())}
-          onExit={() => {
-            setSelection(null)
-            selectionToggle.current?.focus()
-          }}
+        </header>
+      }
+      bodyFooter={
+        selection && (
+          <FileSelectionBar
+            portal={portal}
+            selected={selected}
+            visible={visible}
+            writable={writable}
+            maxFileBytes={root.data?.maxUploadBytes ?? 0}
+            visibleCount={visible.length}
+            disabled={selectionDisabled}
+            onSelectAll={() => setSelection(new Set(visible.map((entry) => entry.path)))}
+            onClear={() => setSelection(new Set())}
+            onExit={() => {
+              setSelection(null)
+              selectionToggle.current?.focus()
+            }}
+          />
+        )
+      }
+      footer={
+        <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-outline-variant pt-2 text-body-small text-on-surface-variant">
+          <p role="status">
+            {entries.isPending || entries.isError
+              ? search
+                ? 'Search this folder'
+                : 'Shared storage'
+              : search
+                ? `${total} ${total === 1 ? 'match' : 'matches'}`
+                : `${total} ${total === 1 ? 'item' : 'items'}`}
+            {root.data ? ' · ' + formatBytes(root.data.availableBytes) + ' available' : ''}
+          </p>
+          {(offset > 0 || total > 100) && (
+            <div className="flex gap-2">
+              <PillButton
+                tone="quiet"
+                disabled={offset === 0 || entries.isFetching}
+                onClick={() => {
+                  setOffset(Math.max(0, offset - 100))
+                  setSelection(null)
+                }}
+              >
+                Previous
+              </PillButton>
+              <PillButton
+                tone="quiet"
+                disabled={offset + 100 >= total || entries.isFetching}
+                onClick={() => {
+                  setOffset(offset + 100)
+                  setSelection(null)
+                }}
+              >
+                Next
+              </PillButton>
+            </div>
+          )}
+        </footer>
+      }
+    >
+      {(entries.isPlaceholderData || (entries.isError && visible.length > 0)) && (
+        <p role="status" className="py-2 text-body-small text-on-surface-variant">
+          Showing last known entries; the current folder contents are not confirmed.
+        </p>
+      )}
+      {!writable && root.data && (
+        <p role="status" className="py-3 text-body-small text-on-surface-variant">
+          Read-only storage. Write permission is required to change files.
+        </p>
+      )}
+      {root.isError && <ErrorState message={root.error.message} />}
+      {entries.isPending && <FolderLoadingState searching={!!search} />}
+      {entries.isError && (
+        <ErrorState
+          message={entries.error.message}
+          action={<PillButton onClick={() => entries.refetch()}>Retry</PillButton>}
         />
       )}
-      <div
-        className="files-content min-h-0 flex-1 overflow-auto px-3 sm:px-5"
-        aria-busy={entries.isFetching}
-      >
-        {(entries.isPlaceholderData || (entries.isError && visible.length > 0)) && (
-          <p role="status" className="py-2 text-body-small text-on-surface-variant">
-            Showing last known entries; the current folder contents are not confirmed.
-          </p>
-        )}
-        {!writable && root.data && (
-          <p role="status" className="py-3 text-body-small text-on-surface-variant">
-            Read-only storage. Write permission is required to change files.
-          </p>
-        )}
-        {root.isError && <ErrorState message={root.error.message} />}
-        {entries.isPending && <FolderLoadingState searching={!!search} />}
-        {entries.isError && (
-          <ErrorState
-            message={entries.error.message}
-            action={<PillButton onClick={() => entries.refetch()}>Retry</PillButton>}
+      {entries.data && !entries.isError && visible.length === 0 && (
+        <div className="py-12">
+          <FolderEmptyState
+            offset={offset}
+            search={search}
+            storageState={storageState}
+            onRetry={() => void root.refetch()}
+            onClearSearch={clearSearch}
           />
-        )}
-        {entries.data && !entries.isError && visible.length === 0 && (
-          <div className="py-12">
-            <FolderEmptyState
-              offset={offset}
-              search={search}
-              storageState={storageState}
-              onRetry={() => void root.refetch()}
-              onClearSearch={clearSearch}
-            />
-          </div>
-        )}
-        <FileList
-          context={JSON.stringify([path, search, sort, hidden, offset])}
-          stale={entries.isError || entries.isPlaceholderData}
-          fallback={locationRef}
-          layout={layout}
-          selection={
-            selection
-              ? { paths: selection, onToggle: toggleEntry, disabled: selectionDisabled }
-              : undefined
-          }
-          entries={visible}
-          navigate={navigateFromEntry}
-          writable={writable && !entries.isPlaceholderData}
-          portal={portal}
-          sort={sort}
-        />
-      </div>
-      <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-outline-variant bg-surface-container-low px-4 py-2 text-body-small text-on-surface-variant">
-        <p role="status">
-          {entries.isPending || entries.isError
-            ? search
-              ? 'Search this folder'
-              : 'Shared storage'
-            : search
-              ? `${total} ${total === 1 ? 'match' : 'matches'}`
-              : `${total} ${total === 1 ? 'item' : 'items'}`}
-          {root.data ? ' · ' + formatBytes(root.data.availableBytes) + ' available' : ''}
-        </p>
-        {(offset > 0 || total > 100) && (
-          <div className="flex gap-2">
-            <PillButton
-              tone="quiet"
-              disabled={offset === 0 || entries.isFetching}
-              onClick={() => {
-                setOffset(Math.max(0, offset - 100))
-                setSelection(null)
-              }}
-            >
-              Previous
-            </PillButton>
-            <PillButton
-              tone="quiet"
-              disabled={offset + 100 >= total || entries.isFetching}
-              onClick={() => {
-                setOffset(offset + 100)
-                setSelection(null)
-              }}
-            >
-              Next
-            </PillButton>
-          </div>
-        )}
-      </footer>
-    </FileWorkspace>
+        </div>
+      )}
+    </FileList>
   )
 }

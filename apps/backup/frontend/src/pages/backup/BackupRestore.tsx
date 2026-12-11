@@ -46,7 +46,7 @@ export function BackupRestore({
         <label className="grid gap-2">
           Backup date
           <select
-            className="min-w-0 rounded-xl border border-[var(--uc-outline)] bg-[var(--uc-surface)] p-3"
+            className="min-w-0 rounded-shape-control border border-[var(--uc-outline)] bg-[var(--uc-surface)] p-3"
             value={selected}
             onChange={(event) => setSelected(event.target.value)}
           >
@@ -84,7 +84,7 @@ export function BackupRestore({
           />
           {!repositoryBlockedReason && (
             <a
-              className="w-fit rounded-xl bg-[var(--uc-primary)] px-4 py-2 text-[var(--uc-on-primary)]"
+              className="w-fit rounded-shape-control bg-[var(--uc-primary)] px-4 py-2 text-[var(--uc-on-primary)]"
               href={'/api/apps/backup/' + planRoute('restore', planId, { snapshot: selected })}
             >
               {state.sourceKind === 'directory'

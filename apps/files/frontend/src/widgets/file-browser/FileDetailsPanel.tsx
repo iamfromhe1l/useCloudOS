@@ -24,7 +24,7 @@ export function FileDetailsPanel({
     <aside
       aria-label="Entry details"
       data-entry-details
-      className="files-detail-panel min-w-0 rounded-shape-large bg-surface-container p-4 text-on-surface"
+      className="files-detail-panel min-w-0 rounded-shape-panel bg-surface-container p-4 text-on-surface"
     >
       <header className="mb-4 flex min-w-0 flex-wrap items-start justify-between gap-2">
         <div className="files-detail-heading min-w-0 flex-1">

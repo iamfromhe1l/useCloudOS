@@ -69,6 +69,9 @@ for (const theme of ['light', 'dark']) {
       ).toBeVisible()
       await inventory.getByRole('button', { name: 'Reset all' }).click()
       await expect(sidebarSearch).toBeFocused()
+      const sidebarRegion = page.getByRole('region', { name: 'Container navigation' })
+      expect(await sidebarRegion.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+      expect(await inventory.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
       await expect(inventory.getByRole('link')).toHaveCount(6)
       await expect(page.getByRole('region', { name: 'Container stats' })).toBeVisible()
     } else await expect(inventory).toHaveCount(0)
@@ -87,6 +90,18 @@ for (const theme of ['light', 'dark']) {
         ;(el as HTMLElement).style.maxWidth = '877px'
       })
       await expect(inventory).toHaveCount(0)
+      await expect(page.getByRole('link', { name: 'Back to containers' })).toBeFocused()
+      await workspace.evaluate((el) => {
+        ;(el as HTMLElement).style.maxWidth = '883px'
+      })
+      await expect(inventory).toBeVisible()
+      const navigationRegion = page.getByRole('region', { name: 'Container navigation' })
+      await navigationRegion.focus()
+      await expect(navigationRegion).toBeFocused()
+      await workspace.evaluate((el) => {
+        ;(el as HTMLElement).style.maxWidth = '877px'
+      })
+      await expect(navigationRegion).toHaveCount(0)
       await expect(page.getByRole('link', { name: 'Back to containers' })).toBeFocused()
       await workspace.evaluate((el) => {
         ;(el as HTMLElement).style.maxWidth = '883px'
@@ -135,5 +150,61 @@ for (const theme of ['light', 'dark']) {
     await page.getByRole('button', { name: 'Reset all' }).click()
     await expect(search).toBeFocused()
     await expect(page.getByRole('heading', { name: 'example-container' })).toBeVisible()
+  })
+}
+
+for (const theme of ['light', 'dark']) {
+  test('container summary reflows at compact text sizes in ' + theme, async ({ page }, info) => {
+    test.skip(info.project.name !== 'compact')
+    await preparePage(page, theme)
+    await page.goto('/apps/containers')
+    const summary = page.getByRole('region', { name: 'Container states' })
+    await expect(summary).toBeVisible()
+    for (const scale of ['100%', '200%']) {
+      await page.addStyleTag({ content: 'html { font-size: ' + scale + ' }' })
+      if (scale === '200%') {
+        await expect
+          .poll(() =>
+            summary
+              .locator(':scope > div')
+              .evaluateAll(
+                (cards) => new Set(cards.map((card) => card.getBoundingClientRect().top)).size,
+              ),
+          )
+          .toBe(3)
+      }
+      await expect(summary).toContainText('1 Running')
+      await expect(summary).toContainText('0 Stopped')
+      await expect(summary).toContainText('0 Other')
+      const rows = await summary.locator(':scope > div').evaluateAll((cards) =>
+        cards.map((card) => {
+          const label = card.lastChild!
+          const range = document.createRange()
+          range.selectNodeContents(label)
+          const boxes = Array.from(range.getClientRects()).filter((box) => box.width > 0)
+          const rect = card.getBoundingClientRect()
+          return {
+            lineCount: boxes.length,
+            withinCard: boxes.every(
+              (box) => box.left >= rect.left - 1 && box.right <= rect.right + 1,
+            ),
+            top: rect.top,
+          }
+        }),
+      )
+      expect(rows).toHaveLength(3)
+      expect(rows.every((row) => row.lineCount === 1 && row.withinCard)).toBe(true)
+      if (scale === '200%') {
+        expect(new Set(rows.map((row) => row.top)).size).toBe(3)
+        for (const card of await summary.locator(':scope > div').all()) {
+          await card.scrollIntoViewIfNeeded()
+          await expect(card).toBeInViewport({ ratio: 0.99 })
+        }
+      }
+      await page.screenshot({
+        path: info.outputPath('summary-' + scale.replace('%', '') + '.png'),
+        animations: 'disabled',
+      })
+    }
   })
 }

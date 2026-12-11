@@ -1,10 +1,11 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { type RefObject, useLayoutEffect, useRef, useState } from 'react'
 
 /** Decide from the actual work area's width in rem, not device identity. */
-export function useWideFileList() {
-  const area = useRef<HTMLDivElement>(null)
+export function useWideFileList(workspace?: RefObject<HTMLDivElement | null>) {
+  const localArea = useRef<HTMLDivElement>(null)
+  const area = workspace ?? localArea
   const rem = useRef<HTMLSpanElement>(null)
-  const [wide, setWide] = useState(false)
+  const [widthInRem, setWidthInRem] = useState(0)
   useLayoutEffect(() => {
     const box = area.current
     const unit = rem.current
@@ -12,7 +13,7 @@ export function useWideFileList() {
     const read = () => {
       const width = box.getBoundingClientRect().width
       const remWidth = unit.getBoundingClientRect().width
-      setWide(remWidth > 0 && width >= 56 * remWidth)
+      setWidthInRem(remWidth > 0 ? width / remWidth : 0)
     }
     read()
     if (typeof ResizeObserver === 'undefined') return
@@ -20,6 +21,6 @@ export function useWideFileList() {
     observer.observe(box)
     observer.observe(unit)
     return () => observer.disconnect()
-  }, [])
-  return { area, rem, wide }
+  }, [area])
+  return { area, rem, wide: widthInRem >= 64, showSidebar: widthInRem >= 52.5 }
 }

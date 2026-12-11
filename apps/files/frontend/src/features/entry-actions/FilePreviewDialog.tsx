@@ -77,7 +77,7 @@ function PreviewContents({ path, csv }: { path: string; csv: boolean }) {
         role="region"
         tabIndex={0}
         aria-label="File contents"
-        className="min-w-0 overflow-auto rounded-shape-medium bg-surface-container-low p-3 text-on-surface focus-visible:outline-2 focus-visible:outline-primary"
+        className="min-w-0 overflow-auto rounded-shape-row bg-surface-container-low p-3 text-on-surface focus-visible:outline-2 focus-visible:outline-primary"
       >
         {rows ? (
           <table className="w-full border-collapse text-start text-body-small">
@@ -137,7 +137,7 @@ export function FilePreviewDialog({
       <Dialog.Portal container={portal}>
         <Dialog.Overlay className="fixed inset-0 z-90 bg-scrim/60" />
         <Dialog.Content
-          className="files-preview fixed z-100 flex min-w-0 flex-col gap-3 overflow-y-auto rounded-shape-large border border-outline-variant bg-surface-container-high p-4 text-on-surface"
+          className="files-preview fixed z-100 flex min-w-0 flex-col gap-3 overflow-y-auto rounded-shape-overlay border border-outline-variant bg-surface-container-high p-4 text-on-surface"
           onOpenAutoFocus={(event) => {
             event.preventDefault()
             closeButton.current?.focus()

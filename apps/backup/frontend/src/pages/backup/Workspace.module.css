@@ -1,17 +1,12 @@
 .workspace {
   container-type: inline-size;
-  height: 100%;
-  overflow: auto;
   color: var(--uc-on-window-surface, var(--uc-on-surface));
   background: var(--uc-window-surface, var(--uc-surface));
 }
 .body {
   display: grid;
   align-content: start;
-  max-width: 84rem;
-  margin: auto;
   gap: 1rem;
-  padding: clamp(0.75rem, 2.2%, 1.5rem);
   overflow-wrap: anywhere;
 }
 .planPicker {
@@ -36,12 +31,11 @@
   max-width: 100%;
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--uc-outline);
-  border-radius: var(--shape-medium);
+  border-radius: var(--shape-control);
   background: var(--uc-surface-container);
   color: var(--uc-on-surface);
   font: var(--type-title-md);
 }
-.layout,
 .sections,
 .pane,
 .facts,
@@ -72,7 +66,7 @@
 .panel {
   min-width: 0;
   padding: clamp(0.875rem, 2.2cqi, 1.5rem);
-  border-radius: var(--shape-large);
+  border-radius: var(--shape-panel);
   background: var(--uc-surface-container-low);
 }
 .overview {
@@ -104,7 +98,7 @@
   gap: 0.625rem;
   min-width: 0;
   padding: clamp(1rem, 2cqi, 1.5rem);
-  border-radius: var(--shape-expressive, 2rem 2rem 0.75rem 2rem);
+  border-radius: var(--shape-panel);
   background: var(--uc-surface-container-highest);
   color: var(--uc-on-surface);
 }
@@ -127,7 +121,7 @@
   place-items: center;
   width: 3rem;
   height: 3rem;
-  border-radius: var(--shape-large);
+  border-radius: var(--shape-panel);
 }
 .copyEmblem {
   color: var(--uc-on-primary);
@@ -150,7 +144,7 @@
   gap: 0.625rem;
   min-width: 0;
   padding: 1rem;
-  border-radius: var(--shape-large);
+  border-radius: var(--shape-panel);
   background: var(--uc-surface-container);
   color: var(--uc-on-surface);
 }
@@ -169,7 +163,7 @@
   display: block;
   padding: 0.625rem 0.875rem;
   border: 1px solid var(--uc-outline-variant);
-  border-radius: var(--shape-medium);
+  border-radius: var(--shape-control);
   background: var(--uc-surface-container);
   min-width: 0;
 }
@@ -194,7 +188,7 @@
 .activityRow time {
   margin-inline-start: auto;
 }
-@container (min-width: 47rem) {
+@container uc-app-layout (min-width: 52.5rem) {
   .body,
   .overview {
     gap: 0.75rem;
@@ -207,14 +201,8 @@
   .planPicker {
     padding-block-end: 0.625rem;
   }
-  .layout {
-    grid-template-columns: minmax(8rem, 10rem) minmax(0, 1fr);
-    align-items: start;
-  }
   .sections {
     grid-template-columns: 1fr;
-    position: sticky;
-    top: 0.5rem;
   }
   .sectionButton {
     flex-direction: row;
@@ -266,9 +254,8 @@
   }
 }
 
-@container (max-width: 46.99rem) {
+@container uc-app-layout (max-width: 52.49rem) {
   .body,
-  .layout,
   .overview {
     gap: 0.625rem;
   }

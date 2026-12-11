@@ -1,5 +1,5 @@
 import * as Tabs from '@radix-ui/react-tabs'
-import { useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 
 import { containerStatusTone, useContainer } from '@/entities/container'
@@ -19,13 +19,21 @@ import { ContainerLogsView } from './ContainerLogsView'
 import { ContainerOverview, ContainerPorts } from './ContainerOverview'
 import { ContainerStatsView } from './ContainerStatsView'
 const tabs = ['Overview', 'Stats', 'Ports', 'Logs'] as const
-export function ContainerDetailsApp({ id, wide = false }: { id: string; wide?: boolean }) {
+export function ContainerDetailsApp({
+  id,
+  wide = false,
+  startSidebar,
+}: {
+  id: string
+  wide?: boolean
+  startSidebar?: ReactNode
+}) {
   const query = useContainer(id)
   const { search, state } = useLocation()
   const searchParams = new URLSearchParams(search)
   const requestedTab = searchParams.get('tab') === 'logs' ? 'logs' : 'overview'
   const [tab, setTab] = useState(requestedTab)
-  useEffect(() => setTab(requestedTab), [requestedTab])
+  useEffect(() => setTab(requestedTab), [id, requestedTab])
   // The list passes its discovery conditions and the activated container id so
   // the Back control can restore both the conditions and the focus. Conditions
   // also travel in the details URL, which the host preserves across browser
@@ -49,7 +57,7 @@ export function ContainerDetailsApp({ id, wide = false }: { id: string; wide?: b
   const container = query.data
   if (!container)
     return (
-      <AppContent title="Container" leading={back}>
+      <AppContent title="Container" leading={back} split={wide} startSidebar={startSidebar}>
         {query.isPending ? (
           <LoadingState message="Loading container..." />
         ) : (
@@ -64,12 +72,14 @@ export function ContainerDetailsApp({ id, wide = false }: { id: string; wide?: b
   return (
     <AppContent
       title={name}
+      split={wide}
+      startSidebar={startSidebar}
       leading={back}
       actions={
         <StatusChip tone={containerStatusTone(container.state)}>{container.state}</StatusChip>
       }
     >
-      <Tabs.Root value={tab} onValueChange={setTab}>
+      <Tabs.Root key={id} value={tab} onValueChange={setTab}>
         <div className={styles.toolbar}>
           <Tabs.List
             className={styles.tabs}

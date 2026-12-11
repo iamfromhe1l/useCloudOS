@@ -41,7 +41,7 @@ export function BackupScheduleSettings({
         <label className="grid min-w-0 flex-1 gap-2">
           Plan name
           <input
-            className="min-w-0 rounded-xl border border-outline bg-surface p-3"
+            className="min-w-0 rounded-shape-control border border-outline bg-surface p-3"
             value={planName}
             placeholder={source}
             maxLength={120}
@@ -64,7 +64,7 @@ export function BackupScheduleSettings({
         <label className="grid min-w-0 flex-1 gap-2">
           Backup frequency
           <select
-            className="min-w-0 rounded-xl border border-outline bg-surface p-3"
+            className="min-w-0 rounded-shape-control border border-outline bg-surface p-3"
             value={cadence}
             onChange={(event) => setDraft(event.target.value)}
             disabled={pending}

@@ -23,7 +23,7 @@ export function CatalogSearch({
       <label htmlFor={id} className={styles.visibleLabel}>
         Search applications
       </label>
-      <div className="flex min-h-11 min-w-0 items-center gap-2 rounded-full bg-surface-container-high px-4 focus-within:ring-2 focus-within:ring-primary">
+      <div className="flex min-h-11 min-w-0 items-center gap-2 rounded-shape-control bg-surface-container-high px-4 focus-within:ring-2 focus-within:ring-primary">
         <Icon name="search" className="size-5 shrink-0" />
         <input
           id={id}

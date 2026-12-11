@@ -61,7 +61,7 @@ export function BackupRetentionSettings({
         <label className="grid gap-2">
           Retention policy
           <select
-            className="rounded-xl border border-outline bg-surface p-3"
+            className="rounded-shape-control border border-outline bg-surface p-3"
             value={limited ? 'latest' : 'all'}
             disabled={pending}
             onChange={(event) => setLimited(event.target.value === 'latest')}
@@ -74,7 +74,7 @@ export function BackupRetentionSettings({
           <label className="grid gap-2">
             Restore points to keep
             <input
-              className="w-full max-w-48 rounded-xl border border-outline bg-surface p-3"
+              className="w-full max-w-48 rounded-shape-control border border-outline bg-surface p-3"
               type="number"
               min="1"
               max="1000"
