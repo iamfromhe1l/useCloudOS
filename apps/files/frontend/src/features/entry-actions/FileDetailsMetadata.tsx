@@ -16,9 +16,12 @@ export function FileDetailsMetadata({ entry }: { entry: FileEntry }) {
       <div className="min-w-0 space-y-1 pb-3">
         <dt className="text-label-medium text-on-surface-variant">Name</dt>
         <dd className="files-detail-name flex min-w-0 items-center gap-3 font-semibold wrap-anywhere">
-          <span className="files-detail-icon grid size-14 shrink-0 place-items-center rounded-shape-medium bg-primary-container text-on-primary-container">
-            <FileIcon name={entry.name} directory={entry.kind === 'directory'} />
-          </span>
+          <FileIcon
+            name={entry.name}
+            directory={entry.kind === 'directory'}
+            size="details"
+            className="files-detail-icon"
+          />
           <span className="min-w-0 wrap-anywhere">{entry.name}</span>
         </dd>
       </div>

@@ -148,7 +148,7 @@ export function FileListEntries({
             {(menu) =>
               layout === 'grid' ? (
                 <li
-                  className="group relative min-w-0 rounded-shape-medium border border-transparent hover:bg-surface-container data-[selected=true]:border-secondary/30 data-[selected=true]:bg-secondary-container data-[selected=true]:text-on-secondary-container"
+                  className="group relative min-w-0 rounded-shape-medium border border-transparent hover:bg-surface-container data-[selected=true]:border-secondary/30 data-[selected=true]:bg-selection data-[selected=true]:text-on-selection"
                   data-selected={entrySelected(entry.path)}
                 >
                   <button
@@ -158,14 +158,19 @@ export function FileListEntries({
                     onClick={(event) => openEntry(entry, event.currentTarget)}
                     className="flex min-h-11 w-full min-w-0 flex-col items-center gap-2 rounded-shape-medium px-3 pt-4 pb-3 text-center"
                   >
-                    <span className="grid size-12 shrink-0 place-items-center rounded-shape-medium bg-surface-container-high text-primary">
-                      <FileIcon name={entry.name} directory={entry.kind === 'directory'} />
-                    </span>
+                    <FileIcon
+                      name={entry.name}
+                      directory={entry.kind === 'directory'}
+                      size="grid"
+                    />
                     <span className="w-full min-w-0">
-                      <span className="block text-body-medium wrap-anywhere" title={entry.name}>
+                      <span
+                        className="block text-body-medium font-medium wrap-anywhere"
+                        title={entry.name}
+                      >
                         {entry.name}
                       </span>
-                      <span className="block text-body-small wrap-anywhere text-on-surface-variant">
+                      <span className="block text-body-small wrap-anywhere text-on-surface-variant group-data-[selected=true]:text-on-selection">
                         {entry.kind === 'file' ? formatBytes(entry.size) : entry.kind}
                       </span>
                     </span>
@@ -176,7 +181,7 @@ export function FileListEntries({
                 </li>
               ) : (
                 <li
-                  className="files-list-item group flex min-w-0 items-center gap-2 px-2 hover:bg-surface-container-high data-[selected=true]:bg-secondary-container data-[selected=true]:text-on-secondary-container"
+                  className="files-list-item group flex min-w-0 items-center gap-2 px-2 hover:bg-surface-container-high data-[selected=true]:bg-selection data-[selected=true]:text-on-selection"
                   data-selected={entrySelected(entry.path)}
                 >
                   <button
@@ -187,25 +192,26 @@ export function FileListEntries({
                     className="files-list-row grid min-h-14 min-w-0 flex-1 items-center py-2 text-left"
                   >
                     <span className="flex min-w-0 items-center gap-3">
-                      <span className="grid size-10 shrink-0 place-items-center rounded-shape-medium bg-surface-container-high text-primary">
-                        <FileIcon name={entry.name} directory={entry.kind === 'directory'} />
-                      </span>
+                      <FileIcon name={entry.name} directory={entry.kind === 'directory'} />
                       <span className="min-w-0">
-                        <span className="block text-body-medium wrap-anywhere" title={entry.name}>
+                        <span
+                          className="block text-body-medium font-medium wrap-anywhere"
+                          title={entry.name}
+                        >
                           {entry.name}
                         </span>
-                        <span className="files-list-compact-meta block text-body-small text-on-surface-variant">
+                        <span className="files-list-compact-meta block text-body-small text-on-surface-variant group-data-[selected=true]:text-on-selection">
                           {entry.kind === 'file' ? formatBytes(entry.size) : entry.kind}
                         </span>
                       </span>
                     </span>
-                    <span className="files-list-desktop-meta text-body-small text-on-surface-variant">
+                    <span className="files-list-desktop-meta text-body-small text-on-surface-variant group-data-[selected=true]:text-on-selection">
                       {entry.kind === 'file' ? formatBytes(entry.size) : '—'}
                     </span>
                     <time
                       dateTime={entry.modifiedAt}
                       title={new Date(entry.modifiedAt).toLocaleString()}
-                      className="files-list-desktop-meta text-body-small text-on-surface-variant"
+                      className="files-list-desktop-meta text-body-small text-on-surface-variant group-data-[selected=true]:text-on-selection"
                     >
                       {new Date(entry.modifiedAt).toLocaleDateString(undefined, {
                         month: 'short',
