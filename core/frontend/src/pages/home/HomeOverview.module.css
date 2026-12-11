@@ -54,7 +54,7 @@
   position: relative;
   display: grid;
   place-items: center;
-  width: clamp(6.75rem, 15vw, 12rem);
+  width: clamp(8rem, 15vw, 12rem);
   max-width: 100%;
   aspect-ratio: 1;
   flex: none;
@@ -165,15 +165,13 @@
     gap: 1.25rem;
     padding-block: 0.75rem;
   }
-  .storageCard {
-    flex-wrap: nowrap;
-  }
   .storageCard > div:first-child {
-    flex: 1 1 0;
+    flex: 1 1 8rem;
     min-width: 0;
   }
   .capacity {
-    width: min(30%, 6rem);
+    /* Enlarge with text, wrapping below the storage facts when necessary. */
+    width: 8rem;
   }
 }
 @media (forced-colors: active) {
@@ -186,9 +184,6 @@
   }
   .capacityShape {
     display: none;
-  }
-  .actionGroup {
-    border: 1px solid CanvasText;
   }
 }
 
