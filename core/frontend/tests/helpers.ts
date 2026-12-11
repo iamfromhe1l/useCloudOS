@@ -183,3 +183,22 @@ export async function assertShellGeometry(page: Page) {
   expect(systemBar!.y).toBeGreaterThan(0)
   if (windowBox) expect(windowBox.y).toBeGreaterThan(systemBar!.y + systemBar!.height)
 }
+
+/** The app's shadow mount must consume the bounded host rather than size itself
+ * from whichever content arrived first. This checks the actual built artifact. */
+export async function assertHostedAppHeight(page: Page, id: string) {
+  const host = page.locator('[data-app-host="' + id + '"]')
+  await expect
+    .poll(() =>
+      host.evaluate((container) => {
+        const element = container.firstElementChild
+        const mount = element?.shadowRoot?.querySelector('.usecloud-app-root')
+        if (!element || !mount) return Infinity
+        const allocated = container.getBoundingClientRect().height
+        const root = element.getBoundingClientRect().height
+        const react = mount.getBoundingClientRect().height
+        return Math.max(Math.abs(allocated - root), Math.abs(root - react))
+      }),
+    )
+    .toBeLessThanOrEqual(1)
+}

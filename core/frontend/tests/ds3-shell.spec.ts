@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
-import { assertShellGeometry, preparePage } from './helpers'
+import { assertHostedAppHeight, assertShellGeometry, preparePage } from './helpers'
 
 for (const theme of ['dark', 'light']) {
   for (const [palette, seed] of [
@@ -48,7 +48,10 @@ for (const theme of ['dark', 'light']) {
       await expect(
         page.getByRole('button', { name: 'Close Containers', exact: true }),
       ).toBeVisible()
-      await expect(page.getByText('example-container', { exact: true })).toBeVisible()
+      const row = page.getByText('example-container', { exact: true })
+      await expect(row).toBeVisible()
+      await assertHostedAppHeight(page, 'containers')
+      await expect(row).toBeInViewport({ ratio: 0.99 })
       await assertShellGeometry(page)
       const compact = info.project.name === 'compact'
       const plate = page.locator('[data-app-window] [data-size="window"]').first()

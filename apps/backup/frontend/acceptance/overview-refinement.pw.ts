@@ -5,7 +5,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 import { parse } from 'yaml'
 
-import { preparePage } from '../../../../core/frontend/tests/helpers'
+import { assertHostedAppHeight, preparePage } from '../../../../core/frontend/tests/helpers'
 
 // Actual Backup entry rendered through Core, all data deliberately synthetic.
 const manifest = parse(
@@ -81,6 +81,7 @@ for (const theme of ['dark', 'light']) {
     })
     await page.goto('/apps/backup')
     await expect(page.getByRole('heading', { name: 'Restore point available' })).toBeVisible()
+    await assertHostedAppHeight(page, 'backup')
     await expect(page.getByLabel('Backup plan')).toHaveValue('family')
     const backup = page.getByRole('button', { name: 'Back up now', exact: true })
     await expect(backup).toBeEnabled()

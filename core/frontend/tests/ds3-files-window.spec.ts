@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
 import { filesFixture } from './files-fixture'
-import { assertShellGeometry } from './helpers'
+import { assertHostedAppHeight, assertShellGeometry } from './helpers'
 
 const filename = 'House insurance.pdf'
 const entries = [
@@ -86,6 +86,7 @@ for (const theme of ['light', 'dark'] as const) {
     await list.getByRole('button', { name: 'Documents', exact: true }).click()
     const row = list.getByRole('button', { name: filename, exact: true })
     await expect(row).toBeVisible()
+    await assertHostedAppHeight(page, 'files')
     await expect(row.locator('[data-file-tone]')).toHaveAttribute('data-file-tone', 'secondary')
     await row.click()
     await capture('selected-list')
