@@ -17,9 +17,10 @@ Compact is the real 390 × 844 regression viewport; desktop is the real
 1440 × 900 frame. At 200% the compact toolbar dominates the 844px height, so the
 list and the empty state sit below the fold. The compact list is captured at the
 initial scroll, with the list scrolled into view, and in a 1600px-tall review
-frame. The compact empty state is captured at the true 390 × 844 frame with the
-empty state scrolled into view, plus the same tall review frame. Desktop uses the
-real 1440 × 900 frame in both themes.
+frame. The compact empty state is captured at the true 390 × 844 frame after the
+explanation is reached by keyboard alone — Tab into the named scroll region, then
+End — plus the same tall review frame. Desktop uses the real 1440 × 900 frame in
+both themes.
 
 ## Name truncation and discoverability
 
@@ -43,19 +44,23 @@ name may truncate, and its full name remains discoverable as above.
 ## Keyboard reachability
 
 Tab from the document start reaches the first row's Actions button without
-programmatic focus; Enter opens the Radix menu and Escape closes it. The menu
-trigger and items meet the 44px touch target doubled by 200% zoom (at least
-88px). No horizontal overflow is asserted on the document, the list or the
+programmatic focus; Enter opens the Radix menu and Escape closes it. The
+empty-folder explanation is likewise keyboard-reachable: Tab focuses the named
+scroll region and End scrolls the explanation into the visible window — the
+region clips its content, so the explanation is read across scroll positions
+rather than in a single frame. After the menu closes with Escape, focus returns
+to the menu trigger. The menu trigger and items meet the 44px touch target
+doubled by 200% zoom (at least 88px). No horizontal overflow is asserted on the document, the list or the
 content scroll region, and the breadcrumb rail never paints over the search
 field.
 
-| State | Compact light | Compact dark | Desktop light | Desktop dark |
-| --- | --- | --- | --- | --- |
-| List, initial scroll (390 × 844) | [PNG](list-200-compact-light-initial.png) | [PNG](list-200-compact-dark-initial.png) | — | — |
-| List, scrolled into view (390 × 844) | [PNG](list-200-compact-light-list.png) | [PNG](list-200-compact-dark-list.png) | — | — |
-| List, review frame | [PNG](list-200-compact-light.png) | [PNG](list-200-compact-dark.png) | [PNG](list-200-desktop-light.png) | [PNG](list-200-desktop-dark.png) |
-| Empty folder | [PNG](empty-200-compact-light.png) | [PNG](empty-200-compact-dark.png) | [PNG](empty-200-desktop-light.png) | [PNG](empty-200-desktop-dark.png) |
-| Empty folder, review frame | [PNG](empty-200-compact-light-tall.png) | [PNG](empty-200-compact-dark-tall.png) | — | — |
+| State                                | Compact light                             | Compact dark                             | Desktop light                      | Desktop dark                      |
+| ------------------------------------ | ----------------------------------------- | ---------------------------------------- | ---------------------------------- | --------------------------------- |
+| List, initial scroll (390 × 844)     | [PNG](list-200-compact-light-initial.png) | [PNG](list-200-compact-dark-initial.png) | —                                  | —                                 |
+| List, scrolled into view (390 × 844) | [PNG](list-200-compact-light-list.png)    | [PNG](list-200-compact-dark-list.png)    | —                                  | —                                 |
+| List, review frame                   | [PNG](list-200-compact-light.png)         | [PNG](list-200-compact-dark.png)         | [PNG](list-200-desktop-light.png)  | [PNG](list-200-desktop-dark.png)  |
+| Empty folder                         | [PNG](empty-200-compact-light.png)        | [PNG](empty-200-compact-dark.png)        | [PNG](empty-200-desktop-light.png) | [PNG](empty-200-desktop-dark.png) |
+| Empty folder, review frame           | [PNG](empty-200-compact-light-tall.png)   | [PNG](empty-200-compact-dark-tall.png)   | —                                  | —                                 |
 
 Compact initial/list/empty frames are the real 390 × 844 viewport; the compact
 review frames are 390 × 1600. Desktop frames are 1440 × 900.

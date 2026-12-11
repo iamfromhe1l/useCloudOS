@@ -10,6 +10,7 @@ import { FileList } from './FileList'
 import { FileSearch } from './FileSearch'
 import { FileSelectionBar } from './FileSelectionBar'
 import { FileViewMenu } from './FileViewMenu'
+import { FolderContents } from './FolderContents'
 import { FolderEmptyState, type StorageState } from './FolderEmptyState'
 import { FolderNavigation } from './FolderNavigation'
 import { useFolderNavigation } from './use-folder-navigation'
@@ -82,9 +83,7 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
       className="relative flex h-full min-h-0 min-w-0 flex-col bg-surface-container-low"
     >
       <header className="shrink-0 space-y-2 border-b border-outline-variant bg-surface-container-low px-3 py-2 sm:px-5 lg:flex lg:items-center lg:gap-4 lg:space-y-0">
-        {/* At 200% zoom the toolbar's max-content exceeds the row; without a
-            minimum the breadcrumb div collapses to zero and its scroll rail
-            paints over the search field. */}
+        {/* At 200% zoom the toolbar overflows the row; without a minimum the breadcrumb collapses and its scroll rail paints over search. */}
         <div className="min-w-0 lg:min-w-40 lg:flex-1">
           <FolderNavigation
             portal={portal}
@@ -160,7 +159,7 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
           }}
         />
       )}
-      <div className="min-h-0 flex-1 overflow-auto px-2 sm:px-5" aria-busy={entries.isFetching}>
+      <FolderContents busy={entries.isFetching}>
         {!writable && root.data && (
           <p role="status" className="py-3 text-body-small text-on-surface-variant">
             Read-only storage. Write permission is required to change files.
@@ -213,7 +212,7 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
             sort={sort}
           />
         )}
-      </div>
+      </FolderContents>
       <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-outline-variant bg-surface-container-low px-4 py-2 text-body-small text-on-surface-variant">
         <p role="status">
           {entries.isPending || entries.isError
