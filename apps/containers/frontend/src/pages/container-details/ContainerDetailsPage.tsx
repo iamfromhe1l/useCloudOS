@@ -18,7 +18,9 @@ export function ContainerDetailsPage() {
     const observer = new ResizeObserver(([entry]) => {
       if (!entry) return
       const split = entry.contentRect.width > 0
-      if (!split && element.querySelector('nav:focus-within')) {
+      const navigation = element.querySelector('nav[aria-label="Container inventory"]')
+      const region = navigation?.closest('[role="region"]')
+      if (!split && (region ?? navigation)?.matches(':focus-within')) {
         element.querySelector<HTMLAnchorElement>('[data-inventory-back]')?.focus()
       }
       setWide(split)

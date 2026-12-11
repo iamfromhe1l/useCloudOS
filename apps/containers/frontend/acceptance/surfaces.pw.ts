@@ -95,6 +95,18 @@ for (const theme of ['light', 'dark']) {
         ;(el as HTMLElement).style.maxWidth = '883px'
       })
       await expect(inventory).toBeVisible()
+      const navigationRegion = page.getByRole('region', { name: 'Container navigation' })
+      await navigationRegion.focus()
+      await expect(navigationRegion).toBeFocused()
+      await workspace.evaluate((el) => {
+        ;(el as HTMLElement).style.maxWidth = '877px'
+      })
+      await expect(navigationRegion).toHaveCount(0)
+      await expect(page.getByRole('link', { name: 'Back to containers' })).toBeFocused()
+      await workspace.evaluate((el) => {
+        ;(el as HTMLElement).style.maxWidth = '883px'
+      })
+      await expect(inventory).toBeVisible()
       await page.getByRole('tab', { name: 'Stats' }).click()
       await page.addStyleTag({ content: 'html {font-size:200%}' })
       await expect(inventory).toHaveCount(0)
