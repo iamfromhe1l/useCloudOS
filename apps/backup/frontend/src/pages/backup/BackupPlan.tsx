@@ -5,6 +5,7 @@ import { type BackupState, planRoute, request } from '@/shared/api'
 
 import { BackupActivity } from './BackupActivity'
 import { BackupCopyStatus } from './BackupCopyStatus'
+import { BackupFirstSteps } from './BackupFirstSteps'
 import { BackupOverview } from './BackupOverview'
 import { BackupRepositorySettings } from './BackupRepositorySettings'
 import { BackupRestore } from './BackupRestore'
@@ -106,6 +107,12 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
   const check = jobs.find((job) => job.kind === 'check')
   const last = snapshots[0]
   const lastAttempt = jobs.find((job) => job.kind === 'backup')
+  // A confirmed copy is not a tested restore; only a trial that passed for the
+  // latest snapshot counts as verified, matching the overview's wording.
+  const latestSnapshotTrial = last?.snapshot
+    ? state?.trials?.find((trial) => trial.snapshot === last.snapshot)
+    : undefined
+  const restoreVerified = latestSnapshotTrial?.status === 'succeeded'
 
   return (
     <div className="flex flex-col gap-4">
@@ -165,16 +172,25 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
             </div>
           )}
           {tab === 'Overview' && (
-            <BackupOverview
-              state={state}
-              last={last}
-              lastAttempt={lastAttempt}
-              check={check}
-              blocked={Boolean(repositoryBlockedReason)}
-              onBackup={() => void act('backup')}
-              stateUnavailable={Boolean(loadError)}
-              surface={surface}
-            />
+            <>
+              <BackupFirstSteps
+                hasBackup={Boolean(last)}
+                restoreVerified={restoreVerified}
+                schedule={state.schedule}
+                stateUnavailable={Boolean(loadError)}
+                onOpenSection={(section) => setTab(section)}
+              />
+              <BackupOverview
+                state={state}
+                last={last}
+                lastAttempt={lastAttempt}
+                check={check}
+                blocked={Boolean(repositoryBlockedReason)}
+                onBackup={() => void act('backup')}
+                stateUnavailable={Boolean(loadError)}
+                surface={surface}
+              />
+            </>
           )}
           {tab === 'Restore' && (
             <BackupRestore
