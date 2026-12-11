@@ -6,6 +6,7 @@ import { type PlanList, type PlanSummary, request } from '@/shared/api'
 import { BackupPlan } from './BackupPlan'
 import { BackupSetup } from './BackupSetup'
 import { RestoreReadiness } from './RestoreReadiness'
+import styles from './Workspace.module.css'
 
 export function BackupPage() {
   const [catalog, setCatalog] = useState<PlanList>()
@@ -53,85 +54,89 @@ export function BackupPage() {
 
   const showSetup = catalog && (creating || catalog.plans.length === 0)
   return (
-    <main className="mx-auto flex h-full max-w-3xl flex-col gap-4 overflow-auto p-4 sm:p-6">
-      {error && (
-        <p role="alert" className="text-error">
-          {error}
-        </p>
-      )}
-      {!catalog &&
-        (error ? (
-          <div>
-            <Button onClick={() => void loadPlans()}>Retry</Button>
-          </div>
-        ) : (
-          <Skeleton className="h-48 w-full rounded-2xl" />
-        ))}
-      {catalog && catalog.plans.length > 0 && (
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="grid min-w-0 flex-1 basis-full gap-2 sm:basis-0">
-            Backup plan
-            <select
-              className="min-w-0 rounded-xl border border-outline bg-surface p-3"
-              value={planId}
-              onChange={(event) => {
-                setPlanId(event.target.value)
-                setReadiness(false)
+    <div className={styles.workspace}>
+      <div className={styles.body}>
+        {error && (
+          <p role="alert" className="text-error">
+            {error}
+          </p>
+        )}
+        {!catalog &&
+          (error ? (
+            <div>
+              <Button onClick={() => void loadPlans()}>Retry</Button>
+            </div>
+          ) : (
+            <Skeleton className="h-48 w-full rounded-2xl" />
+          ))}
+        {catalog && catalog.plans.length > 0 && (
+          <div className={styles.planPicker}>
+            <label className={styles.planLabel}>
+              <span className="text-label-medium text-on-surface-variant">Backup plan</span>
+              <select
+                className={styles.planSelect}
+                value={planId}
+                onChange={(event) => {
+                  setPlanId(event.target.value)
+                  setReadiness(false)
+                  setCreating(false)
+                  setError('')
+                }}
+                disabled={pending}
+              >
+                {catalog.plans.map((plan) => (
+                  <option key={plan.id} value={plan.id}>
+                    {catalog.plans.some((other) => other.id !== plan.id && other.name === plan.name)
+                      ? `${plan.name} · ${plan.id.slice(0, 6)}`
+                      : plan.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Button
+              tone={readiness ? 'primary' : 'quiet'}
+              disabled={pending}
+              aria-pressed={readiness}
+              onClick={() => {
                 setCreating(false)
+                setReadiness(!readiness)
+              }}
+            >
+              Restore readiness
+            </Button>
+            <Button
+              tone="neutral"
+              disabled={pending}
+              onClick={() => {
+                setReadiness(false)
+                setCreating(!creating)
                 setError('')
               }}
-              disabled={pending}
             >
-              {catalog.plans.map((plan) => (
-                <option key={plan.id} value={plan.id}>
-                  {catalog.plans.some((other) => other.id !== plan.id && other.name === plan.name)
-                    ? `${plan.name} · ${plan.id.slice(0, 6)}`
-                    : plan.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <Button
-            disabled={pending}
-            aria-pressed={readiness}
-            onClick={() => {
-              setCreating(false)
-              setReadiness(!readiness)
-            }}
-          >
-            Restore readiness
-          </Button>
-          <Button
-            disabled={pending}
-            onClick={() => {
+              {creating ? 'Cancel new plan' : 'Add plan'}
+            </Button>
+          </div>
+        )}
+        {showSetup && (
+          <BackupSetup
+            className={styles.panel!}
+            pending={pending}
+            mediaConfigured={catalog.mediaConfigured}
+            onSave={(plan) => void savePlan(plan)}
+          />
+        )}
+        {readiness && (
+          <RestoreReadiness
+            openPlan={(id) => {
+              setPlanId(id)
               setReadiness(false)
-              setCreating(!creating)
-              setError('')
             }}
-          >
-            {creating ? 'Cancel new plan' : 'Add plan'}
-          </Button>
-        </div>
-      )}
-      {showSetup && (
-        <BackupSetup
-          className="rounded-2xl bg-surface-container p-4 sm:p-6"
-          pending={pending}
-          mediaConfigured={catalog.mediaConfigured}
-          onSave={(plan) => void savePlan(plan)}
-        />
-      )}
-      {readiness && (
-        <RestoreReadiness
-          openPlan={(id) => {
-            setPlanId(id)
-            setReadiness(false)
-          }}
-        />
-      )}
-      {!readiness && !showSetup && planId && (
-        <BackupPlan key={planId} planId={planId} reloadPlans={loadPlans} />
-      )}
-    </main>
+          />
+        )}
+        {!readiness && !showSetup && planId && (
+          <BackupPlan key={planId} planId={planId} reloadPlans={loadPlans} />
+        )}
+      </div>
+    </div>
   )
 }

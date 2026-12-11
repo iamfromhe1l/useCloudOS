@@ -41,6 +41,7 @@ export function PackageTrigger({
         />
       )}
       <PillButton
+        tone={candidate && !sameVersion ? 'primary' : 'neutral'}
         disabled={busy || inspecting}
         onClick={() => (candidate ? onReview(candidate, null) : input.current?.click())}
       >

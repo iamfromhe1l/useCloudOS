@@ -35,42 +35,29 @@ export function CatalogCard({
   return (
     <section
       data-catalog-app={m.metadata.id}
-      className={
-        featured
-          ? 'relative grid min-w-0 gap-4 rounded-shape-extra-large bg-tertiary-container p-5 text-on-tertiary-container sm:grid-cols-[1fr_auto] sm:p-6'
-          : 'min-w-0 rounded-shape-large bg-surface-container p-5'
-      }
+      className={cn(styles.card, featured && !detail && styles.featured, detail && styles.detail)}
     >
-      <div className="min-w-0">
-        {featured && !detail && (
-          <p className="mb-5 text-label-medium font-semibold">MADE FOR YOUR CLOUD</p>
-        )}
+      <div className={styles.information}>
         <Identity
           onClick={showDetails}
           data-catalog-details={showDetails ? '' : undefined}
-          className="group flex w-full min-w-0 items-center gap-4 rounded-shape-medium text-left @max-[20rem]/catalog:flex-col @max-[20rem]/catalog:items-start"
+          className={cn(styles.identity, 'group')}
         >
           <AppIcon
             application={manifestIdentity(m)}
-            className={cn(
-              featured && !detail
-                ? '!size-20 !rounded-shape-large [&>span]:!size-10'
-                : '!size-14 [&>span]:!size-7',
-              '@max-[20rem]/catalog:!size-12 @max-[20rem]/catalog:[&>span]:!size-6',
-            )}
+            className={cn(featured && !detail ? 'size-16' : 'size-12')}
           />
           <span className="min-w-0 [overflow-wrap:anywhere]">
             <h2
               className={cn(
                 featured && !detail
-                  ? 'text-headline-large font-semibold'
-                  : 'text-title-large font-semibold',
-                '@max-[20rem]/catalog:text-title-large',
+                  ? 'text-title-large font-semibold'
+                  : 'text-title-medium font-semibold',
               )}
             >
               {m.metadata.name}
             </h2>
-            <span className="mt-1 block text-body-small [overflow-wrap:anywhere] opacity-85">
+            <span className="block text-body-small [overflow-wrap:anywhere] opacity-85">
               {detail ? 'Declared author: ' : 'By '}
               {m.metadata.author}
             </span>
@@ -82,10 +69,8 @@ export function CatalogCard({
             />
           )}
         </Identity>
-        <p className="mt-5 max-w-lg text-body-medium [overflow-wrap:anywhere]">
-          {m.metadata.description}
-        </p>
-        <div className="mt-4">
+        <p className={styles.description}>{m.metadata.description}</p>
+        <div className={styles.metadata}>
           {catalogStale && <p className="mb-1 text-body-small">Last known verification status</p>}
           <TrustBadge
             trust={candidate.trust}
@@ -116,24 +101,13 @@ export function CatalogCard({
       {detailUnconfirmed && (
         <p className="self-end text-body-small">Actions available after status is confirmed.</p>
       )}
-      <div
-        hidden={detailUnconfirmed}
-        className={
-          detailUnconfirmed
-            ? 'hidden'
-            : featured
-              ? detail
-                ? 'mt-5 flex flex-wrap items-end gap-2 sm:mt-0'
-                : 'mt-5 flex items-end gap-2 sm:mt-0'
-              : 'mt-5 flex items-end gap-2'
-        }
-      >
+      <div hidden={detailUnconfirmed} className={detailUnconfirmed ? 'hidden' : styles.actions}>
         {manage || currentVersion === m.metadata.version ? (
           <Link
             to={manage ? '/settings?section=apps' : '/apps/' + m.metadata.id}
             className={cn(
               styles.open,
-              detail && manage && currentVersion !== m.metadata.version
+              manage && currentVersion !== m.metadata.version
                 ? 'inline-flex min-h-11 items-center justify-center rounded-shape-medium bg-secondary-container px-5 text-label-large font-semibold text-on-secondary-container'
                 : 'inline-flex min-h-11 items-center justify-center rounded-shape-medium bg-primary px-5 text-label-large font-semibold text-on-primary',
             )}

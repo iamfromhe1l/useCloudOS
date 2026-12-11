@@ -1,5 +1,5 @@
 import { usePermission } from '@usecloud/app-sdk/react'
-import { ErrorState, PillButton, Skeleton } from '@usecloud/ui'
+import { ErrorState, PillButton } from '@usecloud/ui'
 import { useRef, useState } from 'react'
 
 import { formatBytes, useEntries, useStorageRoot } from '@/entities/file-entry'
@@ -10,7 +10,8 @@ import { FileList } from './FileList'
 import { FileSearch } from './FileSearch'
 import { FileSelectionBar } from './FileSelectionBar'
 import { FileViewMenu } from './FileViewMenu'
-import { FolderEmptyState, type StorageState } from './FolderEmptyState'
+import { FileWorkspace } from './FileWorkspace'
+import { FolderEmptyState, FolderLoadingState, type StorageState } from './FolderEmptyState'
 import { FolderNavigation } from './FolderNavigation'
 import { useFolderNavigation } from './use-folder-navigation'
 
@@ -77,24 +78,19 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
     })
   }
   return (
-    <div
-      ref={dropTarget}
-      className="relative flex h-full min-h-0 min-w-0 flex-col bg-surface-container-low"
-    >
-      <header className="shrink-0 space-y-2 border-b border-outline-variant bg-surface-container-low px-3 py-2 sm:px-5 lg:flex lg:items-center lg:gap-4 lg:space-y-0">
-        <div className="min-w-0 lg:flex-1">
-          <FolderNavigation
-            portal={portal}
-            path={path}
-            navigate={navigate}
-            canGoBack={canGoBack}
-            canGoForward={canGoForward}
-            back={() => stepHistory('back')}
-            forward={() => stepHistory('forward')}
-            locationRef={locationRef}
-          />
-        </div>
-        <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+    <FileWorkspace path={path} navigate={navigate} dropTarget={dropTarget}>
+      <header className="files-toolbar shrink-0 border-b border-outline-variant bg-surface-container-low px-3 py-2 sm:px-5">
+        <FolderNavigation
+          portal={portal}
+          path={path}
+          navigate={navigate}
+          canGoBack={canGoBack}
+          canGoForward={canGoForward}
+          back={() => stepHistory('back')}
+          forward={() => stepHistory('forward')}
+          locationRef={locationRef}
+        />
+        <div className="files-command-row flex min-w-0 flex-wrap items-center gap-2">
           <FileSearch
             draft={draft}
             activeQuery={search}
@@ -103,41 +99,43 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
             onClear={clearSearch}
             inputRef={searchInput}
           />
-          <CreateFolder path={path} disabled={!writable} portal={portal} />
-          <UploadFile
-            key={path}
-            path={path}
-            writable={writable}
-            startDisabled={entries.isPending || entries.isError}
-            max={root.data?.maxUploadBytes ?? 0}
-            portal={portal}
-            dropTarget={dropTarget}
-          />
-          <PillButton
-            ref={selectionToggle}
-            tone="quiet"
-            aria-pressed={selection !== null}
-            disabled={selection === null && (visible.length === 0 || selectionDisabled)}
-            onClick={() => setSelection((current) => (current ? null : new Set()))}
-          >
-            Select items
-          </PillButton>
-          <FileViewMenu
-            layout={layout}
-            setLayout={setLayout}
-            sort={sort}
-            setSort={(value) => {
-              setSort(value)
-              setOffset(0)
-              setSelection(null)
-            }}
-            hidden={hidden}
-            setHidden={(value) => {
-              setHidden(value)
-              setOffset(0)
-              setSelection(null)
-            }}
-          />
+          <div className="files-command-set flex min-w-0 flex-wrap items-center gap-2">
+            <UploadFile
+              key={path}
+              path={path}
+              writable={writable}
+              startDisabled={entries.isPending || entries.isError}
+              max={root.data?.maxUploadBytes ?? 0}
+              portal={portal}
+              dropTarget={dropTarget}
+            />
+            <CreateFolder path={path} disabled={!writable} portal={portal} />
+            <PillButton
+              ref={selectionToggle}
+              tone="quiet"
+              aria-pressed={selection !== null}
+              disabled={selection === null && (visible.length === 0 || selectionDisabled)}
+              onClick={() => setSelection((current) => (current ? null : new Set()))}
+            >
+              Select items
+            </PillButton>
+            <FileViewMenu
+              layout={layout}
+              setLayout={setLayout}
+              sort={sort}
+              setSort={(value) => {
+                setSort(value)
+                setOffset(0)
+                setSelection(null)
+              }}
+              hidden={hidden}
+              setHidden={(value) => {
+                setHidden(value)
+                setOffset(0)
+                setSelection(null)
+              }}
+            />
+          </div>
         </div>
       </header>
       {selection && (
@@ -157,27 +155,22 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
           }}
         />
       )}
-      <div className="min-h-0 flex-1 overflow-auto px-3 sm:px-5" aria-busy={entries.isFetching}>
+      <div
+        className="files-content min-h-0 flex-1 overflow-auto px-3 sm:px-5"
+        aria-busy={entries.isFetching}
+      >
+        {(entries.isPlaceholderData || (entries.isError && visible.length > 0)) && (
+          <p role="status" className="py-2 text-body-small text-on-surface-variant">
+            Showing last known entries; the current folder contents are not confirmed.
+          </p>
+        )}
         {!writable && root.data && (
           <p role="status" className="py-3 text-body-small text-on-surface-variant">
             Read-only storage. Write permission is required to change files.
           </p>
         )}
         {root.isError && <ErrorState message={root.error.message} />}
-        {entries.isPending && (
-          <div
-            role="status"
-            aria-label={search ? 'Searching folder' : 'Reading folder'}
-            className="space-y-3 py-5"
-          >
-            <p className="text-body-medium text-on-surface-variant">
-              {search ? 'Searching this folder…' : 'Reading this folder…'}
-            </p>
-            {[1, 2, 3, 4, 5].map((n) => (
-              <Skeleton key={n} className="h-14 w-full" />
-            ))}
-          </div>
-        )}
+        {entries.isPending && <FolderLoadingState searching={!!search} />}
         {entries.isError && (
           <ErrorState
             message={entries.error.message}
@@ -195,21 +188,22 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
             />
           </div>
         )}
-        {visible.length > 0 && (
-          <FileList
-            layout={layout}
-            selection={
-              selection
-                ? { paths: selection, onToggle: toggleEntry, disabled: selectionDisabled }
-                : undefined
-            }
-            entries={visible}
-            navigate={navigateFromEntry}
-            writable={writable && !entries.isPlaceholderData}
-            portal={portal}
-            sort={sort}
-          />
-        )}
+        <FileList
+          context={JSON.stringify([path, search, sort, hidden, offset])}
+          stale={entries.isError || entries.isPlaceholderData}
+          fallback={locationRef}
+          layout={layout}
+          selection={
+            selection
+              ? { paths: selection, onToggle: toggleEntry, disabled: selectionDisabled }
+              : undefined
+          }
+          entries={visible}
+          navigate={navigateFromEntry}
+          writable={writable && !entries.isPlaceholderData}
+          portal={portal}
+          sort={sort}
+        />
       </div>
       <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-outline-variant bg-surface-container-low px-4 py-2 text-body-small text-on-surface-variant">
         <p role="status">
@@ -247,6 +241,6 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
           </div>
         )}
       </footer>
-    </div>
+    </FileWorkspace>
   )
 }

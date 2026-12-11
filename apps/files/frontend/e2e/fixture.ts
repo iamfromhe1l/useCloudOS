@@ -7,7 +7,7 @@ import styles from '../src/style.css?url'
 
 const params = new URLSearchParams(location.search)
 const mode = params.get('theme') === 'light' ? 'light' : 'dark'
-const seed = '#7659ab'
+const seed = params.get('seed') === 'moss' ? '#a7c957' : '#7659ab'
 applyThemeVariables(document.documentElement, await createThemeVariables(seed, mode), mode, seed)
 
 const el = document.createElement('usecloud-files-v0-4-0') as ApplicationElement

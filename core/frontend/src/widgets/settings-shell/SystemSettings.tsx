@@ -44,7 +44,7 @@ export function SystemSettings() {
   const paused = query.fetchStatus === 'paused'
   const busy = query.isFetching || query.isPending || paused
   return (
-    <div>
+    <div className="min-w-0 space-y-3">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <h2 className="text-title-large">Device information</h2>
         <PillButton
@@ -118,7 +118,7 @@ export function SystemSettings() {
 export function AccessibilitySettings() {
   const { reduceTransparency } = useTheme()
   return (
-    <div>
+    <div className="min-w-0">
       <h2 className={styles.heading}>Accessibility</h2>
       <SettingsSection title="Interaction">
         <dl>
@@ -175,7 +175,7 @@ export function AboutSettings() {
     </dl>
   )
   return (
-    <div>
+    <div className="min-w-0">
       <h2 className={styles.heading}>About useCloudOS</h2>
       <SettingsSection title="Personal cloud operating environment">
         <dl>

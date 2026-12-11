@@ -30,6 +30,8 @@ it('keeps selection, folder navigation and reachable actions across layouts', ()
           navigate={navigate}
           writable={false}
           portal={document.body}
+          context="root"
+          fallback={{ current: null }}
           layout={layout}
         />
       </QueryClientProvider>
@@ -68,6 +70,8 @@ it('describes the active sort column and direction for assistive technology', ()
           navigate={vi.fn()}
           writable={false}
           portal={document.body}
+          context="root"
+          fallback={{ current: null }}
           sort={sort}
         />
       </QueryClientProvider>

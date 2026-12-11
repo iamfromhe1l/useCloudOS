@@ -42,9 +42,9 @@ export function PackageReview({
           <p className="text-mono-small break-all">{selected.signature.keyId}</p>
         </details>
       )}
-      <ul className="space-y-2">
+      <ul className="divide-y divide-outline-variant">
         {selected.manifest.permissions.map((p) => (
-          <li key={p} className="space-y-1">
+          <li key={p} className="min-w-0 space-y-1 py-3 wrap-anywhere first:pt-0 last:pb-0">
             <p>
               {permissionMetadata[p].title}
               {previous && !previous.manifest.permissions.includes(p) && ' — NEW access'}{' '}

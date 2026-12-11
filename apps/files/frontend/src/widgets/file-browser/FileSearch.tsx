@@ -20,13 +20,13 @@ export function FileSearch({
   return (
     <form
       aria-label="Search this folder"
-      className="flex min-w-36 basis-full items-center gap-2 sm:min-w-64 sm:flex-1 sm:basis-auto lg:w-80 lg:flex-none"
+      className="files-search flex min-w-0 basis-full flex-wrap items-center gap-2"
       onSubmit={(e) => {
         e.preventDefault()
         onSearch(draft.trim())
       }}
     >
-      <label className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-shape-medium bg-surface-container-high px-3 focus-within:outline-2 focus-within:outline-primary">
+      <label className="flex min-h-11 min-w-24 flex-1 items-center gap-2 rounded-shape-medium bg-surface-container-high px-3 focus-within:outline-2 focus-within:outline-primary">
         <Icon name="search" className="size-5 shrink-0 text-on-surface-variant" />
         <input
           ref={inputRef}
