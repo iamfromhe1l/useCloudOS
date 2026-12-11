@@ -38,7 +38,7 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
   overflow-wrap: anywhere;
   border-radius: var(--shape-panel);
-  background: var(--uc-surface-container);
+  border: 1px solid var(--uc-outline-variant);
   padding: var(--shape-panel-gap);
 }
 .overviewGroup {

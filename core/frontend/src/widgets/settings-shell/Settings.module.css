@@ -88,6 +88,7 @@
   min-width: 0;
   padding: 1rem;
   border-radius: var(--shape-panel);
+  border: 1px solid var(--uc-outline-variant);
   background: var(--uc-surface-container-low);
 }
 .appearanceGroup > p {

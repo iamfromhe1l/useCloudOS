@@ -126,11 +126,13 @@ export function BackupOverview({
       </header>
 
       <div className={styles.facts}>
-        <ExpressiveSurface
-          shape="hero"
-          tone={confirmedAt && !stateUnavailable ? 'primary' : 'neutral'}
-          className={styles.copy}
-        >
+        <ExpressiveSurface shape="hero" tone="neutral" className={styles.copy}>
+          {confirmedAt && !stateUnavailable && (
+            <div aria-hidden="true" className={styles.copyArtwork}>
+              <i />
+              <i />
+            </div>
+          )}
           <div className={styles.copyEmblem}>
             <Icon name="backup" className="size-8" />
           </div>

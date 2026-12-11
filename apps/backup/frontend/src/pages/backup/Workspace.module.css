@@ -1,7 +1,7 @@
 .workspace {
   container-type: inline-size;
   color: var(--uc-on-window-surface, var(--uc-on-surface));
-  background: var(--uc-window-surface, var(--uc-surface));
+  background: transparent;
 }
 .body {
   display: grid;
@@ -91,6 +91,10 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .copy {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid var(--uc-outline-variant);
   display: grid;
   align-content: start;
   gap: 0.625rem;
@@ -271,5 +275,40 @@
   }
   .copyClock {
     font: var(--type-title-md);
+  }
+}
+
+.copyArtwork {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset: 0 0 0 auto;
+  inline-size: 35%;
+  overflow: hidden;
+}
+.copyArtwork i {
+  position: absolute;
+  display: block;
+  inline-size: 6rem;
+  block-size: 11rem;
+  border-radius: 50%;
+  background: var(--uc-secondary-container);
+  transform: rotate(-35deg);
+  opacity: 0.75;
+}
+.copyArtwork i:first-child {
+  inset: -28% 0 auto auto;
+}
+.copyArtwork i:last-child {
+  inset: 47% 35% auto auto;
+}
+@container uc-app-layout (max-width: 52.49rem) {
+  .copyArtwork {
+    display: none;
+  }
+}
+@media (forced-colors: active) {
+  .copyArtwork {
+    display: none;
   }
 }

@@ -90,7 +90,7 @@ export function StoreApp() {
         bodyLabel="Store content"
         bodyHeader={
           !localView && !detail ? (
-            <div className="@container/catalog mx-auto max-w-6xl space-y-3">
+            <div className="@container/catalog mx-auto max-w-[88rem] space-y-3">
               <header className="flex flex-wrap items-center gap-3">
                 <div className="mr-auto min-w-0">
                   <h2 className="text-headline-small font-semibold">Discover your cloud</h2>
@@ -138,7 +138,7 @@ export function StoreApp() {
         ) : detail ? (
           <CatalogDetail candidate={detail} back={backToCatalog} />
         ) : (
-          <div ref={rootRef} className="@container/catalog mx-auto max-w-6xl space-y-3">
+          <div ref={rootRef} className="@container/catalog mx-auto max-w-[88rem] space-y-3">
             {sideload && (
               <section className="rounded-shape-panel border border-outline-variant p-4">
                 <p className="mb-3 text-body-small text-on-surface-variant">
@@ -237,7 +237,7 @@ export function StoreApp() {
                       ? 'Installed apps in the catalog'
                       : 'More applications'}
                 </h3>
-                <div className="grid gap-1 rounded-shape-panel bg-surface-container-low p-[var(--shape-panel-gap)]">
+                <div className="grid gap-1 rounded-shape-panel border border-outline-variant p-[var(--shape-panel-gap)]">
                   {results.map((candidate) => (
                     <CatalogCard
                       key={candidate.manifest.metadata.id}

@@ -10,7 +10,7 @@
 }
 .card:not(.featured) {
   border-radius: var(--shape-panel-inner);
-  background: var(--uc-surface-container);
+  border-block-end: 1px solid var(--uc-outline-variant);
 }
 .information {
   min-width: 0;
@@ -45,8 +45,12 @@
   justify-content: flex-end;
 }
 .featured {
-  padding: 1.25rem;
-  min-block-size: 11rem;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 1.5rem;
+  min-block-size: 11.5rem;
+  border: 1px solid var(--uc-outline-variant);
 }
 .featuredLabel {
   font: var(--type-label-lg);
@@ -85,5 +89,44 @@
   .card:not(.detail):not(.featured) .description,
   .card:not(.detail):not(.featured) .metadata {
     margin-top: 0;
+  }
+}
+
+.heroArtwork {
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  inset: 0 0 0 auto;
+  inline-size: 40%;
+  overflow: hidden;
+}
+.heroArtwork i {
+  position: absolute;
+  display: block;
+  inline-size: 10rem;
+  block-size: 15rem;
+  border-radius: 50%;
+  background: var(--uc-secondary-container);
+  transform: rotate(35deg);
+  opacity: 0.65;
+}
+.heroArtwork i:nth-child(1) {
+  inset: -45% 4% auto auto;
+}
+.heroArtwork i:nth-child(2) {
+  inset: 20% 29% auto auto;
+}
+.heroArtwork i:nth-child(3) {
+  inset: 42% -10% auto auto;
+  background: var(--uc-tertiary-container);
+}
+@container catalog (max-width: 56rem) {
+  .heroArtwork {
+    display: none;
+  }
+}
+@media (forced-colors: active) {
+  .heroArtwork {
+    display: none;
   }
 }

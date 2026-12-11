@@ -63,7 +63,7 @@ export function AppContent({
           split === undefined ? (
             heading
           ) : (
-            <ExpressiveSurface shape="callout" tone="secondary" className="p-3">
+            <ExpressiveSurface shape="callout" tone="neutral" className="p-3">
               {heading}
             </ExpressiveSurface>
           )

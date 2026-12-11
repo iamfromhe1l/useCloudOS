@@ -119,11 +119,12 @@ export function CatalogCard({
   return (
     <section data-catalog-app={m.metadata.id}>
       {featuredCard ? (
-        <ExpressiveSurface
-          shape="hero"
-          tone="secondary"
-          className={cn(styles.card, styles.featured)}
-        >
+        <ExpressiveSurface shape="hero" tone="neutral" className={cn(styles.card, styles.featured)}>
+          <div aria-hidden="true" className={styles.heroArtwork}>
+            <i />
+            <i />
+            <i />
+          </div>
           {content}
         </ExpressiveSurface>
       ) : (

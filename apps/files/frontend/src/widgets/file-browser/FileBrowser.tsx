@@ -7,12 +7,12 @@ import { CreateFolder } from '@/features/create-folder'
 import { UploadFile } from '@/features/upload-file'
 
 import { FileList } from './FileList'
-import { FileSearch } from './FileSearch'
+import { FileLocationRow } from './FileLocationRow'
 import { FileSelectionBar } from './FileSelectionBar'
 import { FileStorageLocations } from './FileStorageLocations'
 import { FileViewMenu } from './FileViewMenu'
 import { FolderEmptyState, FolderLoadingState, type StorageState } from './FolderEmptyState'
-import { FolderNavigation } from './FolderNavigation'
+import { FolderPagination } from './FolderPagination'
 import { useFolderNavigation } from './use-folder-navigation'
 
 export function FileBrowser({ portal }: { portal: HTMLElement }) {
@@ -95,69 +95,75 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
       sort={sort}
       workspace={dropTarget}
       busy={entries.isFetching}
-      startSidebar={<FileStorageLocations path={path} navigate={navigate} />}
+      startSidebar={
+        <FileStorageLocations
+          path={path}
+          navigate={navigate}
+          capacity={root.isError ? undefined : root.data}
+        />
+      }
       bodyHeader={
         <header className="files-toolbar">
-          <FolderNavigation
-            portal={portal}
-            path={path}
-            navigate={navigate}
-            canGoBack={canGoBack}
-            canGoForward={canGoForward}
-            back={() => stepHistory('back')}
-            forward={() => stepHistory('forward')}
-            locationRef={locationRef}
+          <FileLocationRow
+            navigation={{
+              portal,
+              path,
+              navigate,
+              canGoBack,
+              canGoForward,
+              back: () => stepHistory('back'),
+              forward: () => stepHistory('forward'),
+              locationRef,
+            }}
+            search={{
+              draft,
+              activeQuery: search,
+              onDraftChange: setDraft,
+              onSearch: submitSearch,
+              onClear: clearSearch,
+              inputRef: searchInput,
+            }}
           />
-          <div className="files-command-row flex min-w-0 flex-wrap items-center gap-2">
-            <FileSearch
-              draft={draft}
-              activeQuery={search}
-              onDraftChange={setDraft}
-              onSearch={submitSearch}
-              onClear={clearSearch}
-              inputRef={searchInput}
+          <ActionGroup
+            aria-label="File commands"
+            className="files-command-set min-w-0 items-center"
+          >
+            <UploadFile
+              key={path}
+              path={path}
+              writable={writable}
+              startDisabled={entries.isPending || entries.isError}
+              max={root.data?.maxUploadBytes ?? 0}
+              portal={portal}
+              dropTarget={dropTarget}
             />
-            <ActionGroup
-              aria-label="File commands"
-              className="files-command-set min-w-0 items-center"
+            <CreateFolder path={path} disabled={!writable} portal={portal} />
+            <PillButton
+              ref={selectionToggle}
+              tone="quiet"
+              aria-pressed={selection !== null}
+              disabled={selection === null && (visible.length === 0 || selectionDisabled)}
+              onClick={() => setSelection((current) => (current ? null : new Set()))}
             >
-              <UploadFile
-                key={path}
-                path={path}
-                writable={writable}
-                startDisabled={entries.isPending || entries.isError}
-                max={root.data?.maxUploadBytes ?? 0}
-                portal={portal}
-                dropTarget={dropTarget}
-              />
-              <CreateFolder path={path} disabled={!writable} portal={portal} />
-              <PillButton
-                ref={selectionToggle}
-                tone="quiet"
-                aria-pressed={selection !== null}
-                disabled={selection === null && (visible.length === 0 || selectionDisabled)}
-                onClick={() => setSelection((current) => (current ? null : new Set()))}
-              >
-                Select items
-              </PillButton>
-              <FileViewMenu
-                layout={layout}
-                setLayout={setLayout}
-                sort={sort}
-                setSort={(value) => {
-                  setSort(value)
-                  setOffset(0)
-                  setSelection(null)
-                }}
-                hidden={hidden}
-                setHidden={(value) => {
-                  setHidden(value)
-                  setOffset(0)
-                  setSelection(null)
-                }}
-              />
-            </ActionGroup>
-          </div>
+              Select items
+            </PillButton>
+            <FileViewMenu
+              layout={layout}
+              setLayout={setLayout}
+              sort={sort}
+              setSort={(value) => {
+                setSort(value)
+                setOffset(0)
+                setSelection(null)
+              }}
+              hidden={hidden}
+              setHidden={(value) => {
+                setHidden(value)
+                setOffset(0)
+                setSelection(null)
+              }}
+            />
+          </ActionGroup>
         </header>
       }
       bodyFooter={
@@ -190,30 +196,15 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
                   : `${total} ${total === 1 ? 'item' : 'items'}`}
               {root.data ? ' · ' + formatBytes(root.data.availableBytes) + ' available' : ''}
             </p>
-            {(offset > 0 || total > 100) && (
-              <div className="flex gap-2">
-                <PillButton
-                  tone="quiet"
-                  disabled={offset === 0 || entries.isFetching}
-                  onClick={() => {
-                    setOffset(Math.max(0, offset - 100))
-                    setSelection(null)
-                  }}
-                >
-                  Previous
-                </PillButton>
-                <PillButton
-                  tone="quiet"
-                  disabled={offset + 100 >= total || entries.isFetching}
-                  onClick={() => {
-                    setOffset(offset + 100)
-                    setSelection(null)
-                  }}
-                >
-                  Next
-                </PillButton>
-              </div>
-            )}
+            <FolderPagination
+              offset={offset}
+              total={total}
+              busy={entries.isFetching}
+              onChange={(next) => {
+                setOffset(next)
+                setSelection(null)
+              }}
+            />
           </footer>
         </>
       }
