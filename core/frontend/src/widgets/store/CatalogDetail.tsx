@@ -55,7 +55,7 @@ export function CatalogDetail({
         : 'Review and grant requested access before installing.'
   const backRef = useRef<HTMLButtonElement>(null)
   useEffect(() => {
-    if (backLabel === 'Back to setup plan') backRef.current?.focus()
+    if (backLabel !== 'All applications') backRef.current?.focus()
   }, [backLabel])
   const catalogRetryIntent = useRef<{ origin: Element | null } | null>(null)
   const registryRetryIntent = useRef<{ origin: Element | null } | null>(null)

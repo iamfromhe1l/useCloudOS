@@ -1,9 +1,8 @@
-import { DropdownMenu, MenuContent, menuItemClass } from '@usecloud/ui/overlays'
 import { useEffect, useRef, useState } from 'react'
 
 import { AppWindow, useApplicationRegistry, useCatalog } from '@/entities/application'
 import { InstallApp } from '@/features/install-app'
-import { EmptyState, ErrorState, Icon, PillButton, Skeleton } from '@/shared/ui'
+import { EmptyState, ErrorState, PillButton, Skeleton } from '@/shared/ui'
 
 import { describeNoResults, describeResultCount } from './catalog-count'
 import { selectCatalog } from './catalog-discovery'
@@ -11,9 +10,14 @@ import { CatalogCard } from './CatalogCard'
 import { CatalogDetail } from './CatalogDetail'
 import { CatalogFilters } from './CatalogFilters'
 import { CatalogSearch } from './CatalogSearch'
+import type { MigrationReview } from './migrationReview'
+import { StoreMigrationView } from './StoreMigrationView'
+import { StoreOptions } from './StoreOptions'
 import { type SetupPlan, StoreProfileView } from './StoreProfileView'
 import { StoreRecipesView } from './StoreRecipesView'
 import { useRetrySearchFocus } from './use-retry-search-focus'
+
+type LocalView = 'recipes' | 'profiles' | 'migration'
 
 export function StoreApp() {
   const catalog = useCatalog()
@@ -22,11 +26,13 @@ export function StoreApp() {
   const [installedOnly, setInstalledOnly] = useState(false)
   const [selected, setSelected] = useState<string | null>(null)
   const [sideload, setSideload] = useState(false)
-  const [localView, setLocalView] = useState<'recipes' | 'profiles' | null>(null)
+  const [localView, setLocalView] = useState<LocalView | null>(null)
   const [plan, setPlan] = useState<SetupPlan>({ profileId: '', selected: [], reviewing: false })
+  const [migration, setMigration] = useState<MigrationReview>({ status: 'empty' })
+  const optionsRef = useRef<HTMLButtonElement>(null)
   const recipesRef = useRef<HTMLButtonElement>(null)
   const profilesRef = useRef<HTMLButtonElement>(null)
-  const restoreLocalFocus = useRef<'recipes' | 'profiles' | null>(null)
+  const restoreLocalFocus = useRef<LocalView | null>(null)
   const rootRef = useRef<HTMLDivElement | null>(null)
   const searchRef = useRef<HTMLInputElement | null>(null)
   const restoreFocus = useRef<string | null>(null)
@@ -66,10 +72,11 @@ export function StoreApp() {
     const previous = restoreLocalFocus.current
     if (localView || !previous) return
     restoreLocalFocus.current = null
-    const target = previous === 'recipes' ? recipesRef : profilesRef
+    const target =
+      previous === 'recipes' ? recipesRef : previous === 'profiles' ? profilesRef : optionsRef
     target.current?.focus()
   }, [localView])
-  const openLocalView = (view: 'recipes' | 'profiles') => {
+  const openLocalView = (view: LocalView) => {
     catalogRetry.cancel()
     registryRetry.cancel()
     setLocalView(view)
@@ -84,6 +91,8 @@ export function StoreApp() {
         <StoreRecipesView back={backFromLocalView} />
       ) : localView === 'profiles' ? (
         <StoreProfileView back={backFromLocalView} plan={plan} setPlan={setPlan} />
+      ) : localView === 'migration' ? (
+        <StoreMigrationView back={backFromLocalView} review={migration} setReview={setMigration} />
       ) : detail ? (
         <CatalogDetail candidate={detail} back={backToCatalog} />
       ) : (
@@ -96,21 +105,11 @@ export function StoreApp() {
               </p>
             </div>
             <CatalogSearch value={search} onChange={setSearch} inputRef={searchRef} />
-            <DropdownMenu.Root>
-              <DropdownMenu.Trigger asChild>
-                <PillButton iconOnly tone="quiet" aria-label="Store options">
-                  <Icon name="moreHoriz" className="size-5" />
-                </PillButton>
-              </DropdownMenu.Trigger>
-              <MenuContent align="end">
-                <DropdownMenu.Item
-                  className={menuItemClass}
-                  onSelect={() => setSideload(!sideload)}
-                >
-                  Install from .usecloud file
-                </DropdownMenu.Item>
-              </MenuContent>
-            </DropdownMenu.Root>
+            <StoreOptions
+              triggerRef={optionsRef}
+              toggleSideload={() => setSideload(!sideload)}
+              openMigration={() => openLocalView('migration')}
+            />
           </header>
           <div className="flex flex-wrap items-center gap-2">
             <CatalogFilters installedOnly={installedOnly} onChange={setInstalledOnly} />
