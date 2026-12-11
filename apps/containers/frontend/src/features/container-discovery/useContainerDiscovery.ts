@@ -33,7 +33,10 @@ export function useContainerDiscovery(containers: ContainerSummary[]) {
       if (value) next.set(key, value)
       else next.delete(key)
     }
-    setSearchParams(next, { replace: true, state: { ...location.state, discovery: { ...conditions, ...patch } } })
+    setSearchParams(next, {
+      replace: true,
+      state: { ...location.state, discovery: { ...conditions, ...patch } },
+    })
   }
   const setQuery = (query: string) => update({ query })
   const setFilter = (filter: ContainerStateFilter) => update({ filter })

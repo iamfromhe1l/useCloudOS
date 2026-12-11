@@ -79,6 +79,7 @@ for (const theme of ['light', 'dark']) {
     await page.keyboard.press('End')
     await expect(page.getByRole('region', { name: 'Container logs' })).toBeVisible()
     await page.getByRole('link', { name: 'Back to containers' }).click()
+    await expect(page.getByRole('region', { name: 'Container states' })).toBeVisible()
     const search = page.getByRole('textbox', { name: 'Search containers by name or image' })
     await search.fill('missing')
     await expect(page.getByRole('heading', { name: 'No matches' })).toBeVisible()
