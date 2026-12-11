@@ -5,6 +5,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
 import { container, preparePage } from '../../../../core/frontend/tests/helpers'
+import { assertOpaqueLegacySurface } from '../../../../core/frontend/tests/legacy-glass-fixture'
 
 for (const theme of ['light', 'dark']) {
   test('container workspace in ' + theme, async ({ page }, info) => {
@@ -79,6 +80,9 @@ for (const theme of ['light', 'dark']) {
         'aria-valuenow',
         '3.2',
       )
+      await assertOpaqueLegacySurface(page.locator('usecloud-containers-v0-2-0'), [
+        '.uc-metric-compact',
+      ])
       const geometry = await controls.evaluate((rail) => {
         const grid = rail.closest('[data-profile]')!
         const columns = getComputedStyle(grid).gridTemplateColumns.split(' ').map(parseFloat)

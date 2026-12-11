@@ -6,6 +6,7 @@ import { expect, test } from '@playwright/test'
 import { parse } from 'yaml'
 
 import { assertHostedAppHeight, preparePage } from '../../../../core/frontend/tests/helpers'
+import { assertOpaqueLegacySurface } from '../../../../core/frontend/tests/legacy-glass-fixture'
 
 // Actual Backup entry rendered through Core, all data deliberately synthetic.
 const manifest = parse(
@@ -114,6 +115,10 @@ for (const theme of ['dark', 'light']) {
     const rail = page.getByRole('region', { name: 'Backup navigation' })
     await expect(rail).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
     if (info.project.name === 'desktop') {
+      await assertOpaqueLegacySurface(page.locator('usecloud-backup-v0-15-0'), [
+        'select',
+        '[data-shape=hero]',
+      ])
       const context = rail.getByLabel('Plan context')
       await expect(context).toContainText(plan.source)
       const railBox = await rail.boundingBox()
