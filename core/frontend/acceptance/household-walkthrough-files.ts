@@ -1,5 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 
+import { closeApplication } from '../tests/compact-shell-fixture'
+
 export const note = 'Household walkthrough synthetic note.'
 export const notePath = 'Documents/Family/pilot-note.txt'
 
@@ -59,5 +61,5 @@ export async function observeFiles(page: Page, capture: (name: string) => Promis
   )
   await expect(list.getByRole('button', { name: 'Family', exact: true })).toBeVisible()
   await capture('03d-files-return')
-  await page.getByRole('button', { name: 'Close Files' }).click()
+  await closeApplication(page, 'Files')
 }
