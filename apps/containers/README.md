@@ -46,3 +46,20 @@ This is a read-only preview, not full Compose validation, installation or
 execution. No declaration is sent to the application backend or saved.
 See the [preview contract](../../docs/design/compose-preview.md) for supported
 fields, bounds and test evidence.
+
+## List and detail hierarchy
+
+The detail header shows the container name and its reported state once. The
+Overview starts with Activity (created, last started, restarts), followed by
+Technical details (full image reference and container ID). Long names and
+technical values wrap without requiring horizontal scrolling. The existing
+Overview, Stats, Ports and Logs tabs retain arrow/Home/End keyboard navigation
+within the app's Shadow DOM. Lifecycle, menu and Back actions are unchanged.
+
+An empty reported list is distinct from no matches for the current search and
+filter. Reset all clears the search, filter and sort and restores search focus.
+Cached empty or no-match results after a failed refresh are explicitly qualified
+as the last loaded list, not current state.
+
+[Synthetic browser evidence](../../docs/design/evidence/containers-friendly-hierarchy/README.md)
+covers compact and desktop in both themes. No live Docker operations are used.

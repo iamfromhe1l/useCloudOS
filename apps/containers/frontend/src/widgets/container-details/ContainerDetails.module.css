@@ -32,26 +32,6 @@
   padding: 1rem;
   min-width: 0;
 }
-.identity {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 1rem;
-  margin-bottom: 0.75rem;
-}
-.identity > div {
-  min-width: 0;
-}
-.identity h2 {
-  font: var(--type-title-lg);
-  overflow-wrap: anywhere;
-}
-.identity p {
-  margin-top: 0.25rem;
-  font: var(--type-mono-sm);
-  overflow-wrap: anywhere;
-  color: var(--uc-on-surface-variant);
-}
 .metrics {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
