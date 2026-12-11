@@ -36,6 +36,24 @@ new semantic names map to that scale. Tailwind aliases `rounded-shape-window`,
 only where the component actually represents a pill. Use the existing 44px
 minimum interaction size, not fixed height; labels may wrap.
 
+## Canonical component geometry
+
+- Buttons and text fields use control radius; primary and icon-only buttons,
+  true status chips and switch tracks use pill. Switch thumb travel uses
+  logical inline-start rather than a physical translation.
+- TonalSurface, metric, quick-setting tile, feedback panel and technical panel
+  use the panel radius. Compact skeleton/tooltip uses row radius.
+- Compact SegmentedControl is a panel with the standard 8px inset and panel-inner
+  buttons in both states. The visual variant uses panel cards with the same
+  concentric preview radius. Do not change radius merely to signal selection.
+- Menu/ContextMenu use panel plus panel-inner rows; their 1px border is included
+  in the 8px inset. Substantial Popover uses overlay radius (same inset rule).
+  App-specific dialogs use overlay radius and apply the corresponding inset
+  calculation where a child surface actually meets the outer edge.
+- Forced colors use explicit system ButtonText/ButtonFace for enabled shared
+  buttons, independent selected edge and focus ring; do not force color pairs
+  from ordinary theme into an OS high-contrast palette.
+
 ## Public AppLayout API
 
 Named export `AppLayout` and type `AppLayoutProps` from `@usecloud/ui`.
@@ -86,6 +104,9 @@ Existing package entrypoints, exported component signatures and HostContext v1
 remain stable; no new manifest capability, registry, route, style-injection or
 portal contract. CSS stays scoped to the compiled UI stylesheet / app Shadow root.
 SDK docs explain how to mount within existing root, not a new SDK runtime.
+The new compiled UI utility aliases fall back to the corresponding legacy shape
+values when a v1 host has not yet supplied new semantic tokens. This is not a
+second theme, and does not require changing HostContext or a registered element.
 Versions remain unchanged on this development branch; packaging owner chooses
 new package/app versions later. Existing immutable independently installed apps
 retain their compiled appearance until an approved versioned update.

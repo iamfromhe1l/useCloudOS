@@ -134,6 +134,27 @@ try {
     await capture(page, 'compact-' + mode)
     await page.getByRole('button', { name: 'Footer action' }).scrollIntoViewIfNeeded()
     await expect(page.getByRole('button', { name: 'Footer action' })).toBeInViewport()
+    if (mode === 'dark') {
+      await page.evaluate(() => (globalThis.document.documentElement.style.fontSize = '200%'))
+      const contentAction = page.getByRole('button', { name: 'Count 0' })
+      await contentAction.scrollIntoViewIfNeeded()
+      await expect(contentAction).toBeInViewport()
+      expect(
+        await page.getByLabel('Fixture layout').evaluate((el) => el.scrollWidth - el.clientWidth),
+      ).toBeLessThanOrEqual(1)
+      await capture(page, 'compact-200')
+      await page.emulateMedia({ forcedColors: 'active' })
+      const primary = page.getByRole('button', { name: 'Primary action' })
+      for (
+        let i = 0;
+        i < 10 && !(await primary.evaluate((el) => el.matches(':focus-visible')));
+        i++
+      )
+        await page.keyboard.press('Tab')
+      await expect(primary).toBeFocused()
+      await capture(page, 'compact-200-forced')
+      results.push({ name: 'compact-200-and-forced', pass: true })
+    }
     await page.close()
   }
   for (const slots of ['body', 'start', 'end', 'both']) {
