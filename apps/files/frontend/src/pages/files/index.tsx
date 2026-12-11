@@ -14,6 +14,7 @@ const areas = [
 export function FilesPage({ portal }: { portal: HTMLElement }) {
   const family = usePermission('files.family')
   const storage = usePermission('storage.shared.read')
+  const [familyPending, setFamilyPending] = useState(false)
   const [area, setArea] = useState<(typeof areas)[number]['value']>(storage ? 'storage' : 'mine')
   // Keep current Shared storage UI exactly as before when family is not offered.
   if (!family) return <FileBrowser portal={portal} />
@@ -26,22 +27,39 @@ export function FilesPage({ portal }: { portal: HTMLElement }) {
             <PillButton
               key={item.value}
               type="button"
-              tone={current === item.value ? 'primary' : 'quiet'}
+              tone={current === item.value ? 'primary' : 'neutral'}
               aria-pressed={current === item.value}
+              disabled={familyPending}
               className="focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-primary focus-visible:outline-solid"
-              onClick={() => setArea(item.value)}
+              onClick={() => {
+                if (!familyPending) setArea(item.value)
+              }}
             >
               {item.label}
             </PillButton>
           ))}
         </div>
+        {familyPending && (
+          <p role="status" className="mt-2 text-body-small text-on-surface-variant">
+            Finish the current family change before switching file areas.
+          </p>
+        )}
       </header>
       <div className="min-h-0 flex-1">
         {current === 'storage' ? (
           <FileBrowser portal={portal} />
         ) : (
-          <div className="h-full min-h-0 overflow-y-auto">
-            <ConnectedFamilySpace key={current} section={current} />
+          <div
+            className="h-full min-h-0 overflow-y-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary focus-visible:outline-solid"
+            tabIndex={familyPending ? 0 : undefined}
+            role={familyPending ? 'region' : undefined}
+            aria-label={familyPending ? 'Family change progress' : undefined}
+          >
+            <ConnectedFamilySpace
+              key={current}
+              section={current}
+              onPendingChange={setFamilyPending}
+            />
           </div>
         )}
       </div>

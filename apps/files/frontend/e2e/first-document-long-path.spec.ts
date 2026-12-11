@@ -114,7 +114,7 @@ test('long destination remains readable and unconfirmed upload may already be sa
   const capture = async (state: string) => {
     await page.evaluate(async () => {
       await document.fonts.ready
-      const root = document.querySelector('usecloud-files-v0-4-0')?.shadowRoot
+      const root = document.querySelector('usecloud-files-v0-5-0')?.shadowRoot
       await Promise.allSettled(
         (root?.getAnimations() ?? [])
           .filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime))
@@ -126,8 +126,8 @@ test('long destination remains readable and unconfirmed upload may already be sa
     const axe = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     const result = await (
       compact
-        ? axe.include([['usecloud-files-v0-4-0', '[role="dialog"]']])
-        : axe.include('usecloud-files-v0-4-0')
+        ? axe.include([['usecloud-files-v0-5-0', '[role="dialog"]']])
+        : axe.include('usecloud-files-v0-5-0')
     ).analyze()
     expect(result.violations).toEqual([])
     if (compact)

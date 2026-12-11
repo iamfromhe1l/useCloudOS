@@ -33,7 +33,6 @@ function props(): FamilySpaceProps {
     onUpload: vi.fn(),
     onOpenDirectory: vi.fn(),
     onUp: vi.fn(),
-    onOpenDocument: vi.fn(),
     onDownload: vi.fn(),
     changePending: false,
     onBack: vi.fn(),

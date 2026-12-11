@@ -7,12 +7,12 @@ are retained by ordinary merge: backend
 `de44c82ed2e642dc0c6aa0faa8f1eb87d6257a07`.
 
 The controlled family presentation and typed SDK client connect through the
-top-level Files page. No change to existing FileBrowser, FileList or their
-application e2e fixtures. New areas are conditional on the existing host
+top-level Files page. No change to existing FileBrowser or FileList. Current-version e2e selectors
+follow the 0.5.0 registration. New areas are conditional on the existing host
 capability: Shared storage remains the default and renders as before when
 family is not offered. Folder list, contents, members/grants and explicit
 operations depend on confirmed responses. Pending/unavailable is not empty.
-The current attachment response is a browser download; no inline/active
+The single Download action matches the attachment response; no inline/active
 document preview, overwrite, permanent deletion or onward sharing is offered.
 
 ## Keyboard correction
@@ -26,6 +26,14 @@ removed arrow test for a tab widget. A scoped explicit solid 2px focus-visible
 outline makes the focus state visible within the shadow root. The test checks
 real focus, visible outline and viewport, current selection and return to
 Shared storage.
+
+## Review correction
+
+The candidate version is 0.5.0. Explicit family changes hold the area selector
+until the response and refresh finish, with visible progress. The held synthetic
+upload verifies the confirmed result and return to the folder. The compact-light
+[pending state](pending-area-compact-light.png) is additional evidence. Neutral
+DS2 buttons for inactive areas retain contrast even during hover transitions.
 
 ## Synthetic acceptance
 
@@ -63,6 +71,10 @@ Historical earlier matrices:
 [connected synthetic Files](../family-files-ui-connected/README.md),
 [Settings Storybook](../family-settings-ui/README.md).
 
+The review delta refreshes all 32 Files captures because the area-selector
+contrast changed in every state, plus one held-upload image (33 total).
+Settings captures remain historical.
+
 ## Checks and reproduction
 
 - Initial merged code: Files 62/62 unit, build/typecheck; Core 188/188 unit,
@@ -81,6 +93,14 @@ npm run build -w @usecloud/files
 npm run build -w @usecloud/core-frontend
 USECLOUD_CHROMIUM=/usr/bin/chromium npm run visual:test -w @usecloud/core-frontend -- --config playwright.family-space-integrated.config.ts --project=compact --project=desktop --workers=2
 ```
+
+Review delta: Files 62/62 unit, Files build, Core typecheck, scoped format/lint,
+ordinary nested navigation and isolated family content (1/1 each). The first
+integrated run had 8 passed, one skipped, one desktop-light contrast failure;
+fixed using neutral DS2 area buttons and reran the affected four unified
+journeys (4/4, including axe). The official historical CI log was Forbidden;
+the fixture correction follows the exact review finding. Local Go test was
+not available (Go: Unknown option: test); backend CI remains required.
 
 ## Runtime limits
 

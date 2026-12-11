@@ -87,7 +87,7 @@ test('marks the active sort column and announces the sort direction', async ({
   }
 
   const axe = await new AxeBuilder({ page })
-    .include('usecloud-files-v0-4-0')
+    .include('usecloud-files-v0-5-0')
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze()
   expect(axe.violations).toEqual([])

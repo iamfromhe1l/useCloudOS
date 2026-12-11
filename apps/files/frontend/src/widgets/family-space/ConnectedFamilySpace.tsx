@@ -12,7 +12,13 @@ import { useFamilyOperations } from './use-family-operations'
 const pageSize = 100
 const unavailable = 'Current family folder information is unavailable. Try again.'
 
-export function ConnectedFamilySpace({ section }: { section: FamilySection }) {
+export function ConnectedFamilySpace({
+  section,
+  onPendingChange,
+}: {
+  section: FamilySection
+  onPendingChange?: (pending: boolean) => void
+}) {
   const [folderId, setFolderId] = useState<string>()
   const [path, setPath] = useState('')
   const [offset, setOffset] = useState(0)
@@ -24,7 +30,7 @@ export function ConnectedFamilySpace({ section }: { section: FamilySection }) {
     runContent,
     runSharing,
     clearShareError,
-  } = useFamilyOperations()
+  } = useFamilyOperations(onPendingChange)
   const folders = useQuery({
     queryKey: ['family', 'folders'],
     queryFn: ({ signal }) => familyApi.folders(signal),
@@ -192,7 +198,6 @@ export function ConnectedFamilySpace({ section }: { section: FamilySection }) {
       }}
       onCreateDirectory={add}
       onUpload={(file) => add(file.name, file)}
-      onOpenDocument={attachment}
       onDownload={attachment}
       onRetryFolders={() => {
         void folders.refetch()

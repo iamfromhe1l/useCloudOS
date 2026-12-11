@@ -54,7 +54,7 @@ export function FamilySharingPanel({
       </h3>
       <p className="text-body-small text-on-surface-variant">
         Only people you explicitly choose can access this folder. No public links. View means
-        opening or downloading; Edit also includes adding new files and creating folders. No
+        downloading attachments; Edit also includes adding new files and creating folders. No
         overwrite or permanent deletion is available here. Recipients cannot share onward.
       </p>
       {!!inactiveCount && (

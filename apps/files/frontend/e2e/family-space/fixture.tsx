@@ -230,12 +230,6 @@ function Fixture() {
         onUp={() => navigate(path.split('/').slice(0, -1).join('/'))}
         onCreateDirectory={(name) => addEntry(name, 'directory')}
         onUpload={(file) => addEntry(file.name, 'file')}
-        onOpenDocument={(entry) =>
-          setChange({
-            status: 'success',
-            message: 'Fictional open requested: ' + entry.name + '. No real document opened.',
-          })
-        }
         onDownload={(entry) =>
           setChange({
             status: 'success',

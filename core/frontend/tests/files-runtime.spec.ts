@@ -20,7 +20,7 @@ test('signed Files install, real login and filesystem UI lifecycle', async ({ pa
     ),
     'Refusing to remove a pre-existing app',
   ).toBe(false)
-  const data = await readFile(new URL('../../../artifacts/files-0.4.0.usecloud', import.meta.url))
+  const data = await readFile(new URL('../../../artifacts/files-0.5.0.usecloud', import.meta.url))
   const folder = 'browser-proof-' + Date.now()
   let installed = false
   try {
@@ -34,7 +34,7 @@ test('signed Files install, real login and filesystem UI lifecycle', async ({ pa
     await expect(page.getByRole('dialog')).toHaveCount(0)
     installed = true
     await page.goto('/apps/files')
-    await expect(page.locator('usecloud-files-v0-4-0')).toBeVisible()
+    await expect(page.locator('usecloud-files-v0-5-0')).toBeVisible()
     await page.getByRole('button', { name: 'New folder' }).click()
     await page.getByLabel('Folder name').fill(folder)
     await page.getByRole('button', { name: 'Create', exact: true }).click()

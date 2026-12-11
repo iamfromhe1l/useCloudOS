@@ -7,7 +7,7 @@ const idle: ContentChange = { status: 'idle' }
 
 // State belongs to the current visible location; asynchronous responses from
 // prior locations never become a success notice for a different folder.
-export function useFamilyOperations() {
+export function useFamilyOperations(onPendingChange?: (pending: boolean) => void) {
   const [contentChange, setContentChange] = useState<ContentChange>(idle)
   const [sharePending, setSharePending] = useState(false)
   const [shareError, setShareError] = useState<string>()
@@ -33,6 +33,7 @@ export function useFamilyOperations() {
   ) => {
     if (contentBusy.current || sharingBusy.current) return
     contentBusy.current = true
+    onPendingChange?.(true)
     const started = epoch.current
     const current = () => mounted.current && epoch.current === started
     setContentChange({ status: 'pending' })
@@ -61,6 +62,7 @@ export function useFamilyOperations() {
       }
     } finally {
       contentBusy.current = false
+      onPendingChange?.(false)
     }
   }
   const runSharing = async (
@@ -69,6 +71,7 @@ export function useFamilyOperations() {
   ) => {
     if (sharingBusy.current || contentBusy.current) return
     sharingBusy.current = true
+    onPendingChange?.(true)
     const started = epoch.current
     const current = () => mounted.current && epoch.current === started
     setSharePending(true)
@@ -89,6 +92,7 @@ export function useFamilyOperations() {
       }
     } finally {
       sharingBusy.current = false
+      onPendingChange?.(false)
       if (mounted.current) setSharePending(false)
     }
   }

@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, type Locator, type Page, test } from '@playwright/test'
 
-import { familySpaceFixture } from './family-space-fixture'
+import { checkPendingAreaUpload, familySpaceFixture } from './family-space-fixture'
 import { assertShellGeometry } from './helpers'
 
 async function focused(locator: Locator) {
@@ -133,8 +133,10 @@ for (const theme of ['light', 'dark'] as const) {
       mimeType: 'text/plain',
       buffer: Buffer.from('Fictional content only'),
     })
-    await region.getByRole('button', { name: 'Upload new file' }).click()
-    const open = region.getByRole('button', { name: 'Open Fictional.txt' })
+    if (info.project.name === 'compact' && theme === 'light')
+      await checkPendingAreaUpload(page, region, state, capture)
+    else await region.getByRole('button', { name: 'Upload new file' }).click()
+    const open = region.getByRole('button', { name: 'Download Fictional.txt' })
     await expect(open).toBeVisible()
     await open.scrollIntoViewIfNeeded()
     await capture('member-upload')
@@ -207,7 +209,7 @@ for (const theme of ['light', 'dark'] as const) {
     await files('sam')
     await openPersonal()
     await region.getByRole('button', { name: 'Open folder Documents' }).click()
-    await expect(region.getByRole('button', { name: 'Open Fictional.txt' })).toBeVisible()
+    await expect(region.getByRole('button', { name: 'Download Fictional.txt' })).toBeVisible()
     await capture('rejoin-own')
     await region.getByRole('button', { name: 'Manage sharing' }).click()
     await expect(sharing.getByText(/Previously inactive sharing entries/)).toBeVisible()

@@ -60,7 +60,10 @@ func TestPrivateMetadataReopen(t *testing.T) {
 }
 
 func TestPriorDevelopmentCatalogRemainsUntouched(t *testing.T) {
-	root := t.TempDir()
+	root := filepath.Join(t.TempDir(), "metadata")
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
 	path := filepath.Join(root, metadataName)
 	old := []byte(`{"version":2,"snapshot":{"folders":[]}}`)
 	if err := os.WriteFile(path, old, 0600); err != nil {

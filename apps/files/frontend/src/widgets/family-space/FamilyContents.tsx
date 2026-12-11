@@ -11,7 +11,6 @@ export function FamilyContents({
   onRetry,
   onUp,
   onOpenDirectory,
-  onOpenDocument,
   onDownload,
   onCreate,
   onUpload,
@@ -22,7 +21,6 @@ export function FamilyContents({
   onRetry: () => void
   onUp: () => void
   onOpenDirectory: (entry: FamilyEntry) => void
-  onOpenDocument: (entry: FamilyEntry) => void
   onDownload: (entry: FamilyEntry) => void
   onCreate: (name: string) => void
   onUpload: (file: File) => void
@@ -62,8 +60,8 @@ export function FamilyContents({
             <FamilyAddControls change={change} create={onCreate} upload={onUpload} />
           )}
           <p className="text-body-small text-on-surface-variant">
-            Open uses the browser attachment response and may download the file. No in-app preview
-            is provided.
+            Downloads use an attachment. Open the downloaded file in your device’s viewer; no in-app
+            preview is provided.
           </p>
           {entries.value.length === 0 ? (
             <EmptyState
@@ -92,13 +90,6 @@ export function FamilyContents({
                     </PillButton>
                   ) : entry.kind === 'file' ? (
                     <>
-                      <PillButton
-                        tone="quiet"
-                        aria-label={'Open ' + entry.name}
-                        onClick={() => onOpenDocument(entry)}
-                      >
-                        Open
-                      </PillButton>
                       <PillButton
                         tone="quiet"
                         aria-label={'Download ' + entry.name}

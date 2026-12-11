@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 
 import { filesFixture } from './files-fixture'
 
@@ -31,7 +31,13 @@ const corePath = '/api/v1/family/members'
 export async function familySpaceFixture(page: Page, baseURL: string | undefined, theme: string) {
   const unexpected: string[] = []
   const calls: string[] = []
-  const state = { actor: 'admin' as Actor, enrolled: false, incoming: true, unavailable: false }
+  const state = {
+    actor: 'admin' as Actor,
+    enrolled: false,
+    incoming: true,
+    unavailable: false,
+    holdUpload: undefined as Promise<void> | undefined,
+  }
   let personal: ReturnType<typeof folder> | undefined
   const entries: Entry[] = []
   let share: { member: string; access: Access; active: boolean } | undefined
@@ -84,7 +90,7 @@ export async function familySpaceFixture(page: Page, baseURL: string | undefined
     }
     return route.fulfill({ status: 204 })
   })
-  await page.route('**/api/apps/files/family/**', (route) => {
+  await page.route('**/api/apps/files/family/**', async (route) => {
     const request = route.request()
     const url = new URL(request.url())
     const method = request.method()
@@ -146,6 +152,7 @@ export async function familySpaceFixture(page: Page, baseURL: string | undefined
     }
     if (resource === 'content') {
       if (method === 'PUT') {
+        await state.holdUpload
         entries.push(entry(path, 'file'))
         return route.fulfill({ status: 204 })
       }
@@ -162,4 +169,40 @@ export async function familySpaceFixture(page: Page, baseURL: string | undefined
     return route.abort()
   })
   return { state, calls, unexpected }
+}
+
+export async function checkPendingAreaUpload(
+  page: Page,
+  region: Locator,
+  state: { holdUpload: Promise<void> | undefined },
+  capture: (name: string) => Promise<void>,
+) {
+  const area = page.getByRole('group', { name: 'File area' })
+  const my = area.getByRole('button', { name: 'My files', exact: true })
+  const shared = area.getByRole('button', { name: 'Shared with me', exact: true })
+  const storage = area.getByRole('button', { name: 'Shared storage', exact: true })
+  let release!: () => void
+  state.holdUpload = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  try {
+    await region.getByRole('button', { name: 'Upload new file' }).click()
+    await expect(
+      page.getByText('Finish the current family change before switching file areas.'),
+    ).toBeVisible()
+    for (const control of [storage, shared, my]) await expect(control).toBeDisabled()
+    await expect(my).toHaveAttribute('aria-pressed', 'true')
+    await capture('pending-area')
+  } finally {
+    release()
+    state.holdUpload = undefined
+  }
+  await expect(region.getByText('New file confirmed.')).toBeVisible()
+  await expect(storage).toBeEnabled()
+  await shared.click()
+  await expect(region.getByRole('button', { name: 'River shared' })).toBeVisible()
+  await my.click()
+  await region.getByRole('button', { name: 'Recipe archive' }).click()
+  await region.getByRole('button', { name: 'Open folder Documents' }).click()
+  await expect(region.getByRole('button', { name: 'Download Fictional.txt' })).toBeVisible()
 }

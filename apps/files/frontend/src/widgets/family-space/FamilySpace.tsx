@@ -35,7 +35,6 @@ export interface FamilySpaceProps {
   onUpload: (file: File) => void
   onOpenDirectory: (entry: FamilyEntry) => void
   onUp: () => void
-  onOpenDocument: (entry: FamilyEntry) => void
   onDownload: (entry: FamilyEntry) => void
   changePending: boolean
   changeError?: string
@@ -179,8 +178,8 @@ export function FamilySpace(props: FamilySpaceProps) {
               {selected.folder.access === 'owner'
                 ? 'Folder ownership is separate from server ownership. Sharing controls are available only when confirmed.'
                 : selected.folder.access === 'view'
-                  ? 'You can open or download files. You cannot add files or share this folder onward.'
-                  : 'You can open or download files, add new files and create folders. Overwriting, deletion and onward sharing are not available.'}
+                  ? 'You can download files. You cannot add files or share this folder onward.'
+                  : 'You can download files, add new files and create folders. Overwriting, deletion and onward sharing are not available.'}
             </p>
             {selected.folder.canShare && selected.sharing && !showSharing && (
               <PillButton
@@ -230,7 +229,6 @@ export function FamilySpace(props: FamilySpaceProps) {
               }}
               onUp={props.onUp}
               onOpenDirectory={props.onOpenDirectory}
-              onOpenDocument={props.onOpenDocument}
               onDownload={props.onDownload}
               onCreate={props.onCreateDirectory}
               onUpload={props.onUpload}
