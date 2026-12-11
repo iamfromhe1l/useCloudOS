@@ -11,7 +11,7 @@ import { CatalogCard } from './CatalogCard'
 import { CatalogDetail } from './CatalogDetail'
 import { CatalogFilters } from './CatalogFilters'
 import { CatalogSearch } from './CatalogSearch'
-import { StoreProfileView } from './StoreProfileView'
+import { type SetupPlan, StoreProfileView } from './StoreProfileView'
 import { StoreRecipesView } from './StoreRecipesView'
 import { useRetrySearchFocus } from './use-retry-search-focus'
 
@@ -23,6 +23,7 @@ export function StoreApp() {
   const [selected, setSelected] = useState<string | null>(null)
   const [sideload, setSideload] = useState(false)
   const [localView, setLocalView] = useState<'recipes' | 'profiles' | null>(null)
+  const [plan, setPlan] = useState<SetupPlan>({ profileId: '', selected: [], reviewing: false })
   const recipesRef = useRef<HTMLButtonElement>(null)
   const profilesRef = useRef<HTMLButtonElement>(null)
   const restoreLocalFocus = useRef<'recipes' | 'profiles' | null>(null)
@@ -82,7 +83,7 @@ export function StoreApp() {
       {localView === 'recipes' ? (
         <StoreRecipesView back={backFromLocalView} />
       ) : localView === 'profiles' ? (
-        <StoreProfileView back={backFromLocalView} />
+        <StoreProfileView back={backFromLocalView} plan={plan} setPlan={setPlan} />
       ) : detail ? (
         <CatalogDetail candidate={detail} back={backToCatalog} />
       ) : (

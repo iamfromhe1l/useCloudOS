@@ -1,15 +1,15 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 
-import { renderPage } from '@/shared/test/render'
+import { jsonResponse, renderPage } from '@/shared/test/render'
 
 import { counter, installedEntry, storeFetch } from './store.test.fixtures'
 import { StoreApp } from './StoreApp'
 
 afterEach(() => vi.unstubAllGlobals())
 
-it('opens local profiles and restores the query, filter and focus without applying a profile', async () => {
+it('keeps optional choices, ordinary package navigation, search, filter and focus', async () => {
   vi.stubGlobal('fetch', storeFetch({ installed: [installedEntry('containers', 'Containers')] }))
   const user = userEvent.setup()
   renderPage(<StoreApp />)
@@ -23,27 +23,89 @@ it('opens local profiles and restores the query, filter and focus without applyi
   expect(back).toHaveFocus()
   expect(screen.getByText('Choose a setup profile')).toBeVisible()
   await user.click(screen.getByRole('radio', { name: 'Family' }))
-  expect(screen.getByRole('group', { name: 'Files' })).toBeVisible()
-  await user.click(back)
+  const include = (name: string) => screen.getByRole('switch', { name: 'Include ' + name })
+  expect(include('Files')).not.toBeChecked()
+  await user.click(screen.getByRole('button', { name: 'Review plan' }))
+  expect(screen.getByText('No apps selected')).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Edit choices' }))
+  await user.click(include('Files'))
+  await user.click(include('Containers'))
+  await user.click(screen.getByRole('button', { name: 'Review plan' }))
+  expect(await screen.findByText('1 of 2 installed · 1 not installed')).toBeVisible()
+  expect(screen.queryByRole('group', { name: 'Backup' })).not.toBeInTheDocument()
+  const files = screen.getByRole('button', { name: 'Review Files in Store' })
+  await user.click(files)
+  expect(screen.getByText('Requested access')).toBeVisible()
+  const returnToPlan = screen.getByRole('button', { name: 'Back to setup plan' })
+  expect(returnToPlan).toHaveFocus()
+  await user.click(returnToPlan)
+  expect(await screen.findByRole('button', { name: 'Review Files in Store' })).toHaveFocus()
+  await user.click(screen.getByRole('button', { name: 'All applications' }))
   const profiles = screen.getByRole('button', { name: 'Setup profiles' })
   expect(profiles).toHaveFocus()
   expect(screen.getByRole('textbox', { name: 'Search applications' })).toHaveValue('containers')
   expect(screen.getByRole('button', { name: 'Installed' })).toHaveAttribute('aria-pressed', 'true')
   expect(counter()).toHaveTextContent('1 result for "containers"')
   await user.click(profiles)
-  expect(screen.getByText('Choose a setup profile')).toBeVisible()
+  expect(screen.getByText('Review your setup plan')).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Edit choices' }))
+  expect(include('Files')).toBeChecked()
+  await user.click(screen.getByRole('radio', { name: 'Home Server' }))
+  expect(include('Files')).not.toBeChecked()
 })
 
-it('allows browsing a local profile with a confirmed empty catalog without claiming availability', async () => {
-  vi.stubGlobal('fetch', storeFetch({ catalog: [], installed: [] }))
+it('distinguishes confirmed empty catalog from unavailable registry and recovers via read-only refresh', async () => {
+  let registryAvailable = false
+  let installed = false
+  const fetch = vi.fn((input: RequestInfo | URL) => {
+    if (String(input).endsWith('/api/v1/catalog'))
+      return jsonResponse({ applications: [], source: 'local' })
+    if (String(input).endsWith('/api/v1/apps'))
+      return registryAvailable
+        ? jsonResponse({
+            applications: installed ? [installedEntry('backup', 'Backup')] : [],
+            systemApplications: [],
+          })
+        : jsonResponse({ error: { message: 'unavailable' } }, 503)
+    throw new Error('Unexpected request')
+  })
+  vi.stubGlobal('fetch', fetch)
   const user = userEvent.setup()
   renderPage(<StoreApp />)
   expect(await screen.findByText('Local catalog is empty')).toBeVisible()
   await user.click(screen.getByRole('button', { name: 'Setup profiles' }))
   await user.click(screen.getByRole('radio', { name: 'Home Server' }))
-  expect(screen.getByRole('group', { name: 'Containers' })).toBeVisible()
-  expect(screen.getByText(/Package availability and installed status are unknown/)).toBeVisible()
-  expect(screen.queryByRole('switch')).not.toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: 'All applications' }))
-  expect(screen.getByText('Local catalog is empty')).toBeVisible()
+  await user.click(screen.getByRole('switch', { name: 'Include Backup' }))
+  await user.click(screen.getByRole('button', { name: 'Review plan' }))
+  const backup = screen.getByRole('group', { name: 'Backup' })
+  expect(within(backup).getByText('Installed status unknown')).toBeVisible()
+  expect(within(backup).getByText('Not offered in the current catalog.')).toBeVisible()
+  expect(within(backup).queryByRole('button')).not.toBeInTheDocument()
+  registryAvailable = true
+  installed = true
+  await user.click(screen.getByRole('button', { name: 'Refresh installed apps' }))
+  expect(await within(backup).findByText('Installed', { exact: true })).toBeVisible()
+  expect(screen.getByText('1 of 1 installed · 0 not installed')).toBeVisible()
+})
+
+it('does not offer a package when catalog status is unknown', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL) =>
+      String(input).endsWith('/api/v1/catalog')
+        ? jsonResponse({ error: { message: 'unavailable' } }, 503)
+        : jsonResponse({ applications: [], systemApplications: [] }),
+    ),
+  )
+  const user = userEvent.setup()
+  renderPage(<StoreApp />)
+  await screen.findByText('Catalog unavailable. Installed applications remain usable.')
+  await user.click(screen.getByRole('button', { name: 'Setup profiles' }))
+  await user.click(screen.getByRole('radio', { name: 'Family' }))
+  await user.click(screen.getByRole('switch', { name: 'Include Files' }))
+  await user.click(screen.getByRole('button', { name: 'Review plan' }))
+  const files = screen.getByRole('group', { name: 'Files' })
+  expect(within(files).getByText('Catalog availability unknown.')).toBeVisible()
+  expect(within(files).queryByRole('button')).not.toBeInTheDocument()
+  expect(within(files).getByText('Not installed')).toBeVisible()
 })
