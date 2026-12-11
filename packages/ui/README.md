@@ -80,3 +80,8 @@ extract ContainerRow, DockerStatus or FileBreadcrumbs into this package.
 
 Build: `npm run build -w @usecloud/ui`. Check distribution: `npm pack --dry-run`.
 The package is not published; licensing/publication must be approved by the owner.
+
+`SegmentedControl` options may include optional `visual: ReactNode` for decorative,
+noninteractive previews. Use the label for the accessible choice; the selected
+card has a visible edge/check, while the same Radix keyboard interaction and
+string-only compact layout are preserved.

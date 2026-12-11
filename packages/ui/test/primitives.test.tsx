@@ -56,6 +56,32 @@ describe('public UI behavior', () => {
     )
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
   })
+  it('allows decorative visual segments without changing the named radio choices', async () => {
+    function VisualChoices() {
+      const [value, setValue] = useState('light')
+      return (
+        <SegmentedControl
+          label="Mode"
+          value={value}
+          onChange={setValue}
+          options={[
+            { value: 'light', label: 'Light', visual: <span>Preview only</span> },
+            { value: 'dark', label: 'Dark', visual: <span>Preview only</span> },
+          ]}
+        />
+      )
+    }
+    render(<VisualChoices />)
+    const light = screen.getByRole('radio', { name: 'Light' })
+    const dark = screen.getByRole('radio', { name: 'Dark' })
+    expect(light).toHaveAttribute('aria-checked', 'true')
+    await userEvent.click(dark)
+    expect(dark).toHaveAttribute('aria-checked', 'true')
+    await userEvent.keyboard('{ArrowLeft}')
+    expect(light).toHaveFocus()
+    await userEvent.keyboard(' ')
+    expect(light).toHaveAttribute('aria-checked', 'true')
+  })
   it('delegates switch/selection state to accessible primitives', async () => {
     function Controls() {
       const [checked, setChecked] = useState(false)

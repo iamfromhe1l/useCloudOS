@@ -119,6 +119,44 @@ function SharedControls() {
   )
 }
 export const Overview: Story = { render: () => <SharedControls /> }
+function VisualSelectionExample() {
+  const [mode, setMode] = useState('system')
+  return (
+    <div className="max-w-2xl space-y-4">
+      <h1 className="text-title-large font-semibold">Decorative selection</h1>
+      <SegmentedControl
+        label="Preview style"
+        value={mode}
+        onChange={setMode}
+        options={[
+          {
+            value: 'light',
+            label: 'Solid',
+            visual: (
+              <span className="block h-20 rounded-shape-medium border border-outline bg-surface-container-highest" />
+            ),
+          },
+          {
+            value: 'dark',
+            label: 'Outline',
+            visual: <span className="block h-20 rounded-shape-medium bg-secondary-container" />,
+          },
+          {
+            value: 'system',
+            label: 'Split',
+            visual: (
+              <span className="grid h-20 grid-cols-2 overflow-hidden rounded-shape-medium border border-outline">
+                <span className="bg-surface-container-highest" />
+                <span className="bg-secondary-container" />
+              </span>
+            ),
+          },
+        ]}
+      />
+    </div>
+  )
+}
+export const VisualSelection: Story = { render: () => <VisualSelectionExample /> }
 export const ObjectMenus: Story = {
   render: () => (
     <ContextMenu.Root>

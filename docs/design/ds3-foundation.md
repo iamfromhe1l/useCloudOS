@@ -52,3 +52,13 @@ system applications. Tell B1 about missing generic roles; don't create copies.
 Canonical DS3 values replace DS2 at source. Keep old installed app contracts
 working; immutable packages require normal versioned updates, not rewriting
 Shadow DOM. No API/permission changes. Strict existing checks and budgets stay.
+
+### Shared visual selection (B2 handoff)
+
+`SegmentedControl.options` accepts optional `visual?: ReactNode` per `{ value,
+label }`. Any visual option enables the wrapping preview layout, with a selected
+edge and check, stable text label and unchanged Radix single-selection behavior.
+Visuals are decorative/noninteractive (no nested controls, links or meaningful
+text); the consumer supplies actual palette/wallpaper preview content. The
+existing string-only options retain the compact segmented layout. No new
+component or local selection implementation is necessary.
