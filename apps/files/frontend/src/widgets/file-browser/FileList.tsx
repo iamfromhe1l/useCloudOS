@@ -111,7 +111,7 @@ export function FileList({
       {layout === 'list' && (
         <div
           aria-hidden="true"
-          className="hidden grid-cols-[minmax(0,1fr)_7rem_12rem_3rem] gap-4 border-b border-outline-variant px-3 py-3 text-label-medium text-on-surface-variant sm:grid"
+          className="files-list-head border-b border-outline-variant px-3 py-3 text-label-medium text-on-surface-variant"
         >
           <ColumnLabel
             label="Name"
@@ -139,8 +139,8 @@ export function FileList({
         aria-describedby={sortDescriptionId}
         className={
           layout === 'grid'
-            ? 'grid min-w-0 grid-cols-2 gap-3 py-3 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-7'
-            : 'min-w-0 py-1'
+            ? 'files-grid grid min-w-0 gap-3 py-3'
+            : 'min-w-0 divide-y divide-outline-variant'
         }
       >
         {entries.map((entry) => (
@@ -168,10 +168,10 @@ export function FileList({
                       <FileIcon name={entry.name} directory={entry.kind === 'directory'} />
                     </span>
                     <span className="w-full min-w-0">
-                      <span className="block truncate text-body-medium" title={entry.name}>
+                      <span className="block text-body-medium wrap-anywhere" title={entry.name}>
                         {entry.name}
                       </span>
-                      <span className="block truncate text-body-small text-on-surface-variant">
+                      <span className="block text-body-small wrap-anywhere text-on-surface-variant">
                         {entry.kind === 'file' ? formatBytes(entry.size) : entry.kind}
                       </span>
                     </span>
@@ -182,7 +182,7 @@ export function FileList({
                 </li>
               ) : (
                 <li
-                  className="group flex min-w-0 items-center gap-2 rounded-shape-small border border-transparent px-2 hover:bg-surface-container data-[selected=true]:border-secondary/30 data-[selected=true]:bg-secondary-container data-[selected=true]:text-on-secondary-container"
+                  className="files-list-item group flex min-w-0 items-center gap-2 px-2 hover:bg-surface-container-low data-[selected=true]:bg-secondary-container data-[selected=true]:text-on-secondary-container"
                   data-selected={entrySelected(entry.path)}
                 >
                   <button
@@ -190,28 +190,28 @@ export function FileList({
                     aria-pressed={entrySelected(entry.path)}
                     disabled={selection?.disabled}
                     onClick={() => openEntry(entry)}
-                    className="grid min-h-16 min-w-0 flex-1 grid-cols-[minmax(0,1fr)] items-center gap-x-4 text-left sm:min-h-14 sm:grid-cols-[minmax(0,1fr)_7rem_12rem]"
+                    className="files-list-row grid min-h-14 min-w-0 flex-1 items-center py-2 text-left"
                   >
                     <span className="flex min-w-0 items-center gap-3">
                       <span className="grid size-10 shrink-0 place-items-center rounded-shape-small bg-surface-container-high text-primary">
                         <FileIcon name={entry.name} directory={entry.kind === 'directory'} />
                       </span>
                       <span className="min-w-0">
-                        <span className="block truncate text-body-medium" title={entry.name}>
+                        <span className="block text-body-medium wrap-anywhere" title={entry.name}>
                           {entry.name}
                         </span>
-                        <span className="block text-body-small text-on-surface-variant sm:hidden">
+                        <span className="files-list-compact-meta block text-body-small text-on-surface-variant">
                           {entry.kind === 'file' ? formatBytes(entry.size) : entry.kind}
                         </span>
                       </span>
                     </span>
-                    <span className="hidden text-body-small text-on-surface-variant sm:block">
+                    <span className="files-list-desktop-meta text-body-small text-on-surface-variant">
                       {entry.kind === 'file' ? formatBytes(entry.size) : '—'}
                     </span>
                     <time
                       dateTime={entry.modifiedAt}
                       title={new Date(entry.modifiedAt).toLocaleString()}
-                      className="hidden text-body-small text-on-surface-variant sm:block"
+                      className="files-list-desktop-meta text-body-small text-on-surface-variant"
                     >
                       {new Date(entry.modifiedAt).toLocaleDateString(undefined, {
                         month: 'short',

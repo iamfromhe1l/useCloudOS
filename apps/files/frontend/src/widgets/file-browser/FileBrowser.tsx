@@ -1,5 +1,5 @@
 import { usePermission } from '@usecloud/app-sdk/react'
-import { ErrorState, PillButton, Skeleton } from '@usecloud/ui'
+import { ErrorState, PillButton } from '@usecloud/ui'
 import { useRef, useState } from 'react'
 
 import { formatBytes, useEntries, useStorageRoot } from '@/entities/file-entry'
@@ -10,7 +10,8 @@ import { FileList } from './FileList'
 import { FileSearch } from './FileSearch'
 import { FileSelectionBar } from './FileSelectionBar'
 import { FileViewMenu } from './FileViewMenu'
-import { FolderEmptyState, type StorageState } from './FolderEmptyState'
+import { FileWorkspace } from './FileWorkspace'
+import { FolderEmptyState, FolderLoadingState, type StorageState } from './FolderEmptyState'
 import { FolderNavigation } from './FolderNavigation'
 import { useFolderNavigation } from './use-folder-navigation'
 
@@ -77,12 +78,9 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
     })
   }
   return (
-    <div
-      ref={dropTarget}
-      className="relative flex h-full min-h-0 min-w-0 flex-col bg-surface-container-low"
-    >
-      <header className="shrink-0 space-y-2 border-b border-outline-variant bg-surface-container-low px-3 py-2 sm:px-5 lg:flex lg:items-center lg:gap-4 lg:space-y-0">
-        <div className="min-w-0 lg:flex-1">
+    <FileWorkspace path={path} navigate={navigate} dropTarget={dropTarget}>
+      <header className="files-toolbar shrink-0 border-b border-outline-variant bg-surface-container-low px-3 py-2 sm:px-5">
+        <div className="min-w-0">
           <FolderNavigation
             portal={portal}
             path={path}
@@ -94,7 +92,7 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
             locationRef={locationRef}
           />
         </div>
-        <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <FileSearch
             draft={draft}
             activeQuery={search}
@@ -103,7 +101,6 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
             onClear={clearSearch}
             inputRef={searchInput}
           />
-          <CreateFolder path={path} disabled={!writable} portal={portal} />
           <UploadFile
             key={path}
             path={path}
@@ -113,6 +110,7 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
             portal={portal}
             dropTarget={dropTarget}
           />
+          <CreateFolder path={path} disabled={!writable} portal={portal} />
           <PillButton
             ref={selectionToggle}
             tone="quiet"
@@ -157,27 +155,22 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
           }}
         />
       )}
-      <div className="min-h-0 flex-1 overflow-auto px-3 sm:px-5" aria-busy={entries.isFetching}>
+      <div
+        className="files-content min-h-0 flex-1 overflow-auto px-3 sm:px-5"
+        aria-busy={entries.isFetching}
+      >
+        {(entries.isPlaceholderData || (entries.isError && visible.length > 0)) && (
+          <p role="status" className="py-2 text-body-small text-on-surface-variant">
+            Showing last known entries; the current folder contents are not confirmed.
+          </p>
+        )}
         {!writable && root.data && (
           <p role="status" className="py-3 text-body-small text-on-surface-variant">
             Read-only storage. Write permission is required to change files.
           </p>
         )}
         {root.isError && <ErrorState message={root.error.message} />}
-        {entries.isPending && (
-          <div
-            role="status"
-            aria-label={search ? 'Searching folder' : 'Reading folder'}
-            className="space-y-3 py-5"
-          >
-            <p className="text-body-medium text-on-surface-variant">
-              {search ? 'Searching this folder…' : 'Reading this folder…'}
-            </p>
-            {[1, 2, 3, 4, 5].map((n) => (
-              <Skeleton key={n} className="h-14 w-full" />
-            ))}
-          </div>
-        )}
+        {entries.isPending && <FolderLoadingState searching={!!search} />}
         {entries.isError && (
           <ErrorState
             message={entries.error.message}
@@ -247,6 +240,6 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
           </div>
         )}
       </footer>
-    </div>
+    </FileWorkspace>
   )
 }

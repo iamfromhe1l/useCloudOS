@@ -2,7 +2,7 @@ import { PillButton } from '@usecloud/ui'
 import { Dialog } from '@usecloud/ui/overlays'
 import { useRef } from 'react'
 
-import { type FileEntry, formatBytes } from '@/entities/file-entry'
+import { type FileEntry, FileIcon, formatBytes } from '@/entities/file-entry'
 
 interface Props {
   entry: FileEntry
@@ -21,7 +21,7 @@ const kindLabels: Record<FileEntry['kind'], string> = {
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
 const contentClass =
-  'fixed top-1/2 left-1/2 z-100 max-h-[85dvh] w-[min(90vw,480px)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-shape-extra-large border border-outline-variant bg-surface-container-high p-6 text-on-surface'
+  'files-details fixed z-100 flex min-w-0 flex-col gap-4 overflow-y-auto rounded-shape-large border border-outline-variant bg-surface-container-high p-4 text-on-surface'
 
 export function FileDetailsDialog({ entry, open, onClose, portal, returnFocus }: Props) {
   const closeButton = useRef<HTMLButtonElement>(null)
@@ -46,28 +46,42 @@ export function FileDetailsDialog({ entry, open, onClose, portal, returnFocus }:
             returnFocus()
           }}
         >
-          <Dialog.Title className="text-title-large font-semibold">Entry details</Dialog.Title>
-          <Dialog.Description className="text-body-small text-on-surface-variant">
-            Metadata for this entry in Shared storage.
-          </Dialog.Description>
-          <dl className="mt-5 space-y-3 text-body-medium">
-            <div>
-              <dt className="text-label-medium text-on-surface-variant">Name</dt>
-              <dd className="wrap-anywhere">{entry.name}</dd>
+          <header className="flex shrink-0 flex-wrap items-start justify-between gap-2">
+            <div className="files-detail-heading min-w-0 flex-1">
+              <Dialog.Title className="text-title-large font-semibold">Entry details</Dialog.Title>
+              <Dialog.Description className="text-body-small text-on-surface-variant">
+                Metadata for this entry in Shared storage.
+              </Dialog.Description>
             </div>
-            <div>
+            <Dialog.Close asChild>
+              <PillButton ref={closeButton} tone="quiet">
+                Close
+              </PillButton>
+            </Dialog.Close>
+          </header>
+          <dl className="min-w-0 divide-y divide-outline-variant text-body-medium">
+            <div className="min-w-0 space-y-1 pb-3">
+              <dt className="text-label-medium text-on-surface-variant">Name</dt>
+              <dd className="files-detail-name flex min-w-0 items-center gap-3 font-semibold wrap-anywhere">
+                <span className="files-detail-icon grid size-14 shrink-0 place-items-center rounded-shape-medium bg-primary-container text-on-primary-container">
+                  <FileIcon name={entry.name} directory={entry.kind === 'directory'} />
+                </span>
+                <span className="min-w-0 wrap-anywhere">{entry.name}</span>
+              </dd>
+            </div>
+            <div className="min-w-0 space-y-1 py-3">
               <dt className="text-label-medium text-on-surface-variant">Relative path</dt>
               <dd className="wrap-anywhere">{entry.path}</dd>
             </div>
-            <div>
+            <div className="min-w-0 space-y-1 py-3">
               <dt className="text-label-medium text-on-surface-variant">Kind</dt>
               <dd>{kindLabels[entry.kind]}</dd>
             </div>
-            <div>
+            <div className="min-w-0 space-y-1 py-3">
               <dt className="text-label-medium text-on-surface-variant">Size</dt>
               <dd>{entry.kind === 'file' ? formatBytes(entry.size) : 'Not applicable'}</dd>
             </div>
-            <div>
+            <div className="min-w-0 space-y-1 py-3">
               <dt className="text-label-medium text-on-surface-variant">Modified</dt>
               <dd>
                 {modifiedValid ? (
@@ -78,13 +92,6 @@ export function FileDetailsDialog({ entry, open, onClose, portal, returnFocus }:
               </dd>
             </div>
           </dl>
-          <div className="mt-5 flex justify-end">
-            <Dialog.Close asChild>
-              <PillButton ref={closeButton} tone="quiet">
-                Close
-              </PillButton>
-            </Dialog.Close>
-          </div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
