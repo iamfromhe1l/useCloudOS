@@ -62,7 +62,7 @@ for (const theme of ['dark', 'light'] as const) {
     const animated = await maximize.evaluate((button) => {
       const frame = button.closest('[data-app-window]')!
       return new Promise<boolean>((resolve) => {
-        button.click()
+        ;(button as HTMLButtonElement).click()
         requestAnimationFrame(() =>
           requestAnimationFrame(() => resolve(frame.getAnimations().length > 0)),
         )

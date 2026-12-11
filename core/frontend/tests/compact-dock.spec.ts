@@ -17,7 +17,7 @@ for (const scale of [100, 200]) {
     const links = toolbar.getByRole('link')
     const frame = await toolbar.boundingBox()
     for (const link of await links.all()) {
-      const label = link.getByText(await link.getAttribute('aria-label')!, { exact: true })
+      const label = link.getByText((await link.getAttribute('aria-label'))!, { exact: true })
       const bounds = await link.boundingBox()
       const text = await label.boundingBox()
       const icon = await link.locator('[data-size=dock]').boundingBox()

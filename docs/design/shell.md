@@ -13,7 +13,7 @@ Active destination has a secondary tonal inset tile and elongated indicator;
 running services have a dot independently of the active route. Hover lifts 3px,
 press scales subtly; reduced motion removes both. Radix Toolbar provides
 arrow/Home/End navigation, Tooltip names and aria-current identify destinations.
-Compact turns into labelled bottom navigation. In normal mode it never covers content; maximized windows retain the Dock above the window.
+Compact turns into labelled bottom navigation. In normal mode it never covers content; the Dock is temporarily hidden in maximized windows and reappears on restore.
 An explicit Application actions button and right-click share a lazy Radix menu
 anchored to the Dock. Open, Close view and installed-app management are real;
 Close never implies stopping a backend service. Management opens Settings Apps
