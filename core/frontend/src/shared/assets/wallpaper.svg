@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
   <defs>
     <radialGradient id="ground" cx="55%" cy="68%" r="82%"><stop stop-color="#142a20"/><stop offset=".58" stop-color="#101e18"/><stop offset="1" stop-color="#07100d"/></radialGradient>
-    <linearGradient id="upper" x1=".05" y1=".0" x2=".9" y2=".85"><stop stop-color="#244832"/><stop offset=".42" stop-color="#77965f"/><stop offset=".75" stop-color="#547748"/><stop offset="1" stop-color="#1a392a"/></linearGradient>
-    <linearGradient id="upperfold" x1=".25" y1=".0" x2=".9" y2="1"><stop stop-color="#94ae76"/><stop offset=".55" stop-color="#5b8250"/><stop offset="1" stop-color="#355b39"/></linearGradient>
-    <linearGradient id="left" x1="0" y1="1" x2=".8" y2="0"><stop stop-color="#18352a"/><stop offset=".48" stop-color="#304b38"/><stop offset="1" stop-color="#536b48"/></linearGradient>
-    <linearGradient id="leftfold" x1=".0" y1=".2" x2=".9" y2="1"><stop stop-color="#62805a"/><stop offset=".5" stop-color="#3a5942"/><stop offset="1" stop-color="#1f3a30"/></linearGradient>
-    <linearGradient id="right" x1=".18" y1=".05" x2=".87" y2=".85"><stop stop-color="#203e2c"/><stop offset=".35" stop-color="#4a754d"/><stop offset=".7" stop-color="#91b46f"/><stop offset="1" stop-color="#486b41"/></linearGradient>
-    <linearGradient id="rightfold" x1=".2" y1="0" x2=".65" y2="1"><stop stop-color="#bdd49b"/><stop offset=".38" stop-color="#8eaf6e"/><stop offset=".85" stop-color="#587b4d"/><stop offset="1" stop-color="#2c4b33"/></linearGradient>
+    <linearGradient id="upper" x1=".05" y1=".0" x2=".9" y2=".85"><stop stop-color="#315439"/><stop offset=".42" stop-color="#9ab77c"/><stop offset=".75" stop-color="#6c9258"/><stop offset="1" stop-color="#1a392a"/></linearGradient>
+    <linearGradient id="upperfold" x1=".25" y1=".0" x2=".9" y2="1"><stop stop-color="#a4c487"/><stop offset=".55" stop-color="#779e5f"/><stop offset="1" stop-color="#355b39"/></linearGradient>
+    <linearGradient id="left" x1="0" y1="1" x2=".8" y2="0"><stop stop-color="#18352a"/><stop offset=".48" stop-color="#304b38"/><stop offset="1" stop-color="#415b40"/></linearGradient>
+    <linearGradient id="leftfold" x1=".0" y1=".2" x2=".9" y2="1"><stop stop-color="#526e4b"/><stop offset=".5" stop-color="#3a5942"/><stop offset="1" stop-color="#1f3a30"/></linearGradient>
+    <linearGradient id="right" x1=".18" y1=".05" x2=".87" y2=".85"><stop stop-color="#203e2c"/><stop offset=".35" stop-color="#4a754d"/><stop offset=".7" stop-color="#9bc47c"/><stop offset="1" stop-color="#486b41"/></linearGradient>
+    <linearGradient id="rightfold" x1=".2" y1="0" x2=".65" y2="1"><stop stop-color="#c5dca0"/><stop offset=".38" stop-color="#8eaf6e"/><stop offset=".85" stop-color="#587b4d"/><stop offset="1" stop-color="#2c4b33"/></linearGradient>
     <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".75" numOctaves="2" stitchTiles="stitch"/></filter>
   </defs>
   <rect width="1600" height="1000" fill="url(#ground)"/>
