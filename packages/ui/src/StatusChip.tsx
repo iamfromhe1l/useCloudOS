@@ -4,7 +4,7 @@ import type { PropsWithChildren } from 'react'
 import { cn } from './lib/cn'
 
 const variants = cva(
-  'status-chip inline-flex min-h-7 max-w-full items-center gap-2 rounded-full px-2.5 py-1 text-label-medium font-semibold [overflow-wrap:anywhere]',
+  'status-chip inline-flex min-h-7 max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-label-medium font-semibold [overflow-wrap:anywhere]',
   {
     variants: {
       tone: {
