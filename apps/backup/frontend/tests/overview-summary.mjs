@@ -138,10 +138,13 @@ try {
       await expect(page.getByText('Last backup attempt')).toBeVisible()
       await expect(page.getByText('Failed', { exact: true })).toBeVisible()
       await expect(page.locator('time[datetime="2026-12-05T09:00:00.000Z"]')).toBeVisible()
-      await expect(page.getByText('Backed up from')).toBeVisible()
-      await expect(page.getByText(source, { exact: true })).toBeVisible()
-      await expect(page.getByText('Backed up to')).toBeVisible()
-      await expect(page.getByText('Configured backup drive')).toBeVisible()
+      const planDetails = page
+        .getByRole('region', { name: 'Backup content' })
+        .locator('dl[aria-label="Plan details"]')
+      await expect(planDetails.getByText('Backed up from')).toBeVisible()
+      await expect(planDetails.getByText(source, { exact: true })).toBeVisible()
+      await expect(planDetails.getByText('Backed up to')).toBeVisible()
+      await expect(planDetails.getByText('Configured backup drive')).toBeVisible()
       // A confirmed copy is not a tested restore: without a passed trial the
       // overview keeps the restore readiness explicitly unverified.
       await expect(page.getByText('Tested restore', { exact: true })).toBeVisible()
@@ -200,8 +203,8 @@ try {
       await expect(page.getByText('No backup yet')).toBeVisible()
       await expect(page.getByText('No backup attempts yet')).toBeVisible()
       await expect(page.locator('time')).toHaveCount(0)
-      await expect(page.getByText('Source')).toBeVisible()
-      await expect(page.getByText('Destination')).toBeVisible()
+      await expect(planDetails.getByText('Source', { exact: true })).toBeVisible()
+      await expect(planDetails.getByText('Destination', { exact: true })).toBeVisible()
       await expect(backup).toBeVisible()
       await runAxe(page)
       if (screenshots)

@@ -154,6 +154,10 @@ test('ordinary nested browsing and search recovery', async ({
   await page.getByRole('menuitemradio', { name: 'Grid', exact: true }).click()
   await expect(view).toBeFocused()
   const gridFolder = list.getByRole('button', { name: 'Empty album', exact: true })
+  // AppLayout exposes the scrollable body as an explicit keyboard stop.
+  // Verify both the named region and the first actual grid entry are reachable.
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('region', { name: 'Files content' })).toBeFocused()
   await page.keyboard.press('Tab')
   await expect(gridFolder).toBeFocused()
   await capture('grid')
