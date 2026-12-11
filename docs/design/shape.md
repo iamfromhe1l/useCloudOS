@@ -12,3 +12,6 @@
 
 Tokens live in @usecloud/theme/styles/tokens.css. Primary action and icon-only controls use full radius; supporting actions use
 medium radius. Use the expressive role once in a meaningful group. Compact windows lose outer floating radius, not interior shape.
+
+Geometry refinement: see [DS3 geometry and application layout contract](ds3-geometry-contract.md)
+for semantic inset relationships and the public grid API.
