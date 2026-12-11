@@ -81,7 +81,7 @@ function schemeValues(utilities: MaterialColorUtilities, seed: string, mode: Res
   const anchor = utilities.Hct.fromInt(utilities.argbFromHex('#24674a'))
   const delta = ((forest.hue - anchor.hue + 540) % 360) - 180
   const hue = dark ? (anchor.hue + delta / 2 + 360) % 360 : forest.hue
-  const neutral = utilities.TonalPalette.fromHueAndChroma(hue, dark ? 23 : 11)
+  const neutral = utilities.TonalPalette.fromHueAndChroma(hue, dark ? 15 : 11)
   const sage = utilities.TonalPalette.fromHueAndChroma(hue, dark ? 27 : 23)
   const accent = utilities.TonalPalette.fromHueAndChroma(source.hue, 48)
   const set = (
@@ -98,11 +98,11 @@ function schemeValues(utilities: MaterialColorUtilities, seed: string, mode: Res
           surfaceDim: 13,
           surfaceBright: 32,
           onSurface: 94,
-          surfaceContainerLowest: 11,
-          surfaceContainerLow: 18,
+          surfaceContainerLowest: 8,
+          surfaceContainerLow: 17,
           surfaceContainer: 22,
           surfaceContainerHigh: 27,
-          surfaceContainerHighest: 31,
+          surfaceContainerHighest: 33,
           inverseSurface: 90,
           inverseOnSurface: 20,
         }
@@ -144,6 +144,11 @@ function schemeValues(utilities: MaterialColorUtilities, seed: string, mode: Res
           outlineVariant: 78,
         },
   )
+  if (dark) {
+    // Warm low-chroma ink keeps reading surfaces neutral while actions retain their seed.
+    const ink = utilities.TonalPalette.fromHueAndChroma(85, 6)
+    set(ink, { onSurface: 96, onSurfaceVariant: 84 })
+  }
   set(
     accent,
     dark

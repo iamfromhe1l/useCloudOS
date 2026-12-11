@@ -170,7 +170,7 @@ describe('DS3 palette contract', () => {
       JSON.stringify({ '--uc-primary': '#654321' }),
     )
     await createThemeVariables(seed, 'light')
-    expect(localStorage.getItem(`usecloudos-theme-v4:light:${seed}`)).not.toBeNull()
+    expect(localStorage.getItem(`usecloudos-theme-v5:light:${seed}`)).not.toBeNull()
     expect(localStorage.getItem(`usecloudos-theme-v3:light:${seed}`)).toBeNull()
     expect(localStorage.getItem(`usecloudos-theme-v2:light:${seed}`)).toBeNull()
     expect(localStorage.getItem('usecloudos-theme-mode')).toBe('light')

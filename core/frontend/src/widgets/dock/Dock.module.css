@@ -18,7 +18,7 @@
   padding: 0.5rem 0.65rem;
   border: 1px solid var(--uc-outline-variant);
   border-radius: var(--shape-pill);
-  background: color-mix(in srgb, var(--uc-shell-surface) 94%, transparent);
+  background: linear-gradient(170deg, var(--uc-shell-surface), var(--uc-window-surface));
   box-shadow:
     inset 0 1px color-mix(in srgb, var(--uc-on-shell-surface) 12%, transparent),
     var(--elevation-window);
