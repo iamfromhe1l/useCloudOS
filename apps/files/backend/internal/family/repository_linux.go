@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"io"
 	"os"
+	"path/filepath"
 
 	"golang.org/x/sys/unix"
 )
@@ -26,10 +27,14 @@ type storedSnapshot struct {
 // metadata directory. Never supply a Shared storage or client-controlled root.
 // It has a single Catalog writer and is not yet connected to Files startup.
 type FileRepository struct {
-	root *os.File
+	root      *os.File
+	directory string
 }
 
 func OpenFileRepository(directory string) (*FileRepository, error) {
+	if !filepath.IsAbs(directory) || filepath.Clean(directory) != directory || directory == "/" {
+		return nil, ErrUnavailable
+	}
 	fd, err := unix.Open(directory, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
 	if err != nil {
 		return nil, ErrUnavailable
@@ -40,7 +45,7 @@ func OpenFileRepository(directory string) (*FileRepository, error) {
 		root.Close()
 		return nil, ErrUnavailable
 	}
-	return &FileRepository{root: root}, nil
+	return &FileRepository{root: root, directory: directory}, nil
 }
 
 func (r *FileRepository) Close() error { return r.root.Close() }
@@ -82,7 +87,7 @@ func (r *FileRepository) Load() (Snapshot, error) {
 	decoder := json.NewDecoder(io.LimitReader(f, maxMetadata+1))
 	decoder.DisallowUnknownFields()
 	var stored storedSnapshot
-	if decoder.Decode(&stored) != nil || decoder.Decode(new(any)) != io.EOF || stored.Version != 1 || stored.Snapshot.Folders == nil {
+	if decoder.Decode(&stored) != nil || decoder.Decode(new(any)) != io.EOF || stored.Version != 2 || stored.Snapshot.Folders == nil {
 		return Snapshot{}, ErrUnavailable
 	}
 	return stored.Snapshot, nil
@@ -98,7 +103,7 @@ func (r *FileRepository) Save(snapshot Snapshot) error {
 }
 
 func (r *FileRepository) write(snapshot Snapshot, renameFlags uint) error {
-	data, err := json.Marshal(storedSnapshot{Version: 1, Snapshot: snapshot})
+	data, err := json.Marshal(storedSnapshot{Version: 2, Snapshot: snapshot})
 	if err != nil || len(data) > maxMetadata || snapshot.Folders == nil {
 		return ErrUnavailable
 	}

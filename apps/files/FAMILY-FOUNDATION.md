@@ -154,3 +154,74 @@ Family package vet passed. Existing Files service tests passed with race
 detector. No real services, users, shared data, systemd or host permission
 changes. Production gateway and the user-facing browser entry point have
 not yet been validated because no runtime integration is exposed.
+
+## Backend integration checkpoint — synthetic HTTP contract (2026-12-11)
+
+The Files domain now binds its metadata catalog to real document operations
+in a separately provisioned, private storage directory. The metadata and
+document roots must be distinct, private sibling directories. Existing
+Files safe relative operations are reused (the old upload API is unchanged);
+names and IDs never choose host paths. A newly created folder obtains a
+document directory before metadata publication. An uncertain commit retains
+any unreferenced directory; no automatic cleanup or deletion is attempted.
+The document adapter and metadata repository assume one service/catalog
+writer. No runtime provisioning, real data or Shared storage is used.
+
+The Core-side `auth.ResolveFamilyIdentity` binds the existing authenticated
+principal to an explicit trusted member directory. It does not reinterpret
+global roles or bypass normal gateway authorization. The directory must
+return a current bounded snapshot with a stable member ID, display name
+and a lifecycle generation. No default fallback to all Core accounts.
+Files requires eligibility and generation in a single confirmed member
+record. Metadata format 2 records the owner generation and each grant's
+recipient generation. Format 1 is not automatically interpreted or removed.
+A retired or replaced account cannot automatically reactivate an earlier
+grant; the verified owner must explicitly grant again. Owner retirement
+does not delete or transfer document bytes. An explicit recovery/ownership
+decision is still required before reactivating retired owner data.
+
+The following **in-process synthetic HTTP handler** was exercised; it is
+not a registered Core gateway endpoint. It requires trusted integration
+callbacks for identity and eligible-member selection, not browser-provided
+identity. The existing Files service routes/manifest remain untouched.
+
+| Method and handler route                               | Request / response                                                                            |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| GET /family/folders                                    | Listing: `{myFolders, sharedWithMe}`.                                                         |
+| POST /family/folders                                   | `{name}` → 201 FolderView.                                                                    |
+| GET /family/members                                    | `{members:[{id,name}]}`; excludes actor.                                                      |
+| GET /family/grants?folder=ID                           | Owner-only `{grants:[{member,access,active}]}`. Inactive prior grants remain distinguishable. |
+| PUT /family/grants?folder=ID                           | Owner `{member,access:"view"                                                                  | "edit"}` → 204. |
+| DELETE /family/grants?folder=ID&member=ID              | Owner explicit revoke → 204.                                                                  |
+| GET /family/entries?folder=ID&path=&offset=0&limit=100 | `{entries,total,offset,limit}`; folder-relative listing, ordinary Files Entry shape.          |
+| POST /family/directories?folder=ID                     | `{path}` relative to folder → 204.                                                            |
+| PUT /family/content?folder=ID&path=relative            | Existing bounded streaming upload, no overwrite → 204.                                        |
+| GET /family/content?folder=ID&path=relative            | Attachment read using the existing safe operation, no active content rendering.               |
+
+FolderView remains `{id,name,owned,capabilities:{view,edit,share,delete}}`.
+Edit covers nested directory creation and new file upload at this checkpoint.
+Share is owner-only; Delete is always false because permanent deletion has
+not been implemented. Other edits and deletion require further review.
+Capability flags are display data, not tokens. A domain operation uses current
+access and holds the catalog grant stable during an in-flight operation;
+subsequent operations observe revoke. No network, import, public sharing,
+Backup compatibility or actual browser access is claimed. Unknown state
+returns an error rather than a confirmed empty list.
+
+**Validation:** Go 1.27.5, race tests for all Files backend packages and Core
+auth passed; vet passed. The HTTP journey used in-process requests and
+fictional identities, no real network listener. Verified create, upload,
+read, picker, View/Edit, nested folder creation, relative listing, retained
+inactive generation, explicit renewal, revoke, and reopening document bytes
+from disposable sibling roots. Existing shared Files tests remain green.
+
+**Activation blocker:** existing Core has authenticated IDs and roles but
+does not yet supply a confirmed family eligibility lifecycle generation source.
+The current native runtime provisions app-private data and Shared storage, not
+a separate durable family document root with the required independent
+lifecycle. Registration of production routes requires a separately reviewed
+Core family-only capability/provider and durable root provisioning contract;
+it cannot rely on the current broad shared-write grant or app-private purge
+semantics. Therefore no production route, manifest, platform permissions,
+systemd config, frontend, real accounts or host changes are made here.
+The handler contract above is suitable for B2 synthetic integration only.

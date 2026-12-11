@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"sort"
 	"strings"
 	"sync"
 	"unicode"
@@ -27,10 +28,12 @@ var (
 )
 
 type Folder struct {
-	ID     string            `json:"id"`
-	Owner  string            `json:"owner"`
-	Name   string            `json:"name"`
-	Grants map[string]Access `json:"grants"`
+	ID               string            `json:"id"`
+	Owner            string            `json:"owner"`
+	Name             string            `json:"name"`
+	Grants           map[string]Access `json:"grants"`
+	OwnerGeneration  string            `json:"ownerGeneration"`
+	GrantGenerations map[string]string `json:"grantGenerations"`
 }
 
 type Snapshot struct {
@@ -48,7 +51,9 @@ type Repository interface {
 // Members is a trusted, current Core identity source supplied by integration.
 // It is not a browser field, a locally asserted role, or a user database.
 type Members interface {
-	Eligible(id string) (bool, error)
+	// Current returns eligibility and its generation from one confirmed
+	// member record, not independently cached values.
+	Current(id string) (generation string, eligible bool, err error)
 }
 
 type Capabilities struct {
@@ -88,12 +93,15 @@ func New(repository Repository, members Members) (*Catalog, error) {
 	}
 	seen := map[string]bool{}
 	for _, folder := range state.Folders {
-		if !validID(folder.ID) || seen[folder.ID] || folder.Owner == "" || !validName(folder.Name) {
+		if !validID(folder.ID) || seen[folder.ID] || folder.Owner == "" || folder.OwnerGeneration == "" || !validName(folder.Name) {
 			return nil, ErrUnavailable
 		}
 		seen[folder.ID] = true
+		if len(folder.GrantGenerations) != len(folder.Grants) {
+			return nil, ErrUnavailable
+		}
 		for id, access := range folder.Grants {
-			if id == "" || id == folder.Owner || !validAccess(access) {
+			if id == "" || id == folder.Owner || !validAccess(access) || folder.GrantGenerations[id] == "" {
 				return nil, ErrUnavailable
 			}
 		}
@@ -118,6 +126,10 @@ func clone(state Snapshot) Snapshot {
 	for i, folder := range state.Folders {
 		result.Folders[i] = folder
 		result.Folders[i].Grants = make(map[string]Access, len(folder.Grants))
+		result.Folders[i].GrantGenerations = make(map[string]string, len(folder.GrantGenerations))
+		for id, generation := range folder.GrantGenerations {
+			result.Folders[i].GrantGenerations[id] = generation
+		}
 		for id, access := range folder.Grants {
 			result.Folders[i].Grants[id] = access
 		}
@@ -125,26 +137,60 @@ func clone(state Snapshot) Snapshot {
 	return result
 }
 
-func (c *Catalog) eligible(id string) error {
+func (c *Catalog) current(id string) (string, error) {
 	if c.unavailable {
-		return ErrUnavailable
+		return "", ErrUnavailable
 	}
 	if id == "" {
-		return ErrDenied
+		return "", ErrDenied
 	}
-	eligible, err := c.members.Eligible(id)
+	generation, eligible, err := c.members.Current(id)
 	if err != nil {
-		return ErrUnavailable
+		return "", ErrUnavailable
 	}
 	if !eligible {
-		return ErrDenied
+		return "", ErrDenied
 	}
-	return nil
+	if generation == "" {
+		return "", ErrUnavailable
+	}
+	return generation, nil
+}
+
+func (c *Catalog) eligible(id string) error { _, err := c.current(id); return err }
+
+func (c *Catalog) confirmedView(folder Folder, actor string) (FolderView, error) {
+	generation, err := c.current(actor)
+	if err != nil {
+		return FolderView{}, err
+	}
+	if folder.Owner == actor {
+		if generation != folder.OwnerGeneration {
+			return FolderView{}, ErrDenied
+		}
+	} else {
+		if folder.GrantGenerations[actor] != generation {
+			return FolderView{}, ErrDenied
+		}
+		ownerGeneration, err := c.current(folder.Owner)
+		if err != nil {
+			return FolderView{}, err
+		}
+		if ownerGeneration != folder.OwnerGeneration {
+			return FolderView{}, ErrDenied
+		}
+	}
+	result := view(folder, actor)
+	if !result.Capabilities.View {
+		return FolderView{}, ErrDenied
+	}
+	return result, nil
 }
 
 func capabilities(folder Folder, actor string) Capabilities {
 	if folder.Owner == actor {
-		return Capabilities{View: true, Edit: true, Share: true, Delete: true}
+		// Permanent deletion is not implemented in this backend milestone.
+		return Capabilities{View: true, Edit: true, Share: true}
 	}
 	switch folder.Grants[actor] {
 	case View:
@@ -170,19 +216,20 @@ func (c *Catalog) List(actor string) (Listing, error) {
 	}
 	result := Listing{MyFolders: []FolderView{}, SharedWithMe: []FolderView{}}
 	for _, folder := range c.state.Folders {
-		item := view(folder, actor)
+		if folder.Owner != actor && !validAccess(folder.Grants[actor]) {
+			continue
+		}
+		item, err := c.confirmedView(folder, actor)
+		if errors.Is(err, ErrDenied) {
+			continue
+		}
+		if err != nil {
+			return Listing{}, err
+		}
 		if item.Owned {
 			result.MyFolders = append(result.MyFolders, item)
-		} else if item.Capabilities.View {
-			// Retain the metadata when an owner is no longer eligible,
-			// but do not present a private folder as available.
-			eligible, err := c.members.Eligible(folder.Owner)
-			if err != nil {
-				return Listing{}, ErrUnavailable
-			}
-			if eligible {
-				result.SharedWithMe = append(result.SharedWithMe, item)
-			}
+		} else {
+			result.SharedWithMe = append(result.SharedWithMe, item)
 		}
 	}
 	return result, nil
@@ -199,9 +246,14 @@ func (c *Catalog) save(next Snapshot) error {
 }
 
 func (c *Catalog) Create(actor, name string) (FolderView, error) {
+	return c.create(actor, name, nil)
+}
+
+func (c *Catalog) create(actor, name string, provision func(string) error) (FolderView, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if err := c.eligible(actor); err != nil {
+	generation, err := c.current(actor)
+	if err != nil {
 		return FolderView{}, err
 	}
 	if !validName(name) {
@@ -217,7 +269,12 @@ func (c *Catalog) Create(actor, name string) (FolderView, error) {
 			return FolderView{}, ErrUnavailable
 		}
 	}
-	folder := Folder{ID: id, Owner: actor, Name: name, Grants: map[string]Access{}}
+	folder := Folder{ID: id, Owner: actor, Name: name, OwnerGeneration: generation, Grants: map[string]Access{}, GrantGenerations: map[string]string{}}
+	if provision != nil {
+		if err := provision(id); err != nil {
+			return FolderView{}, ErrUnavailable
+		}
+	}
 	next := clone(c.state)
 	next.Folders = append(next.Folders, folder)
 	if err := c.save(next); err != nil {
@@ -252,18 +309,24 @@ func (c *Catalog) changeGrant(actor, folderID, member string, access Access, rev
 		if folder.ID != folderID {
 			continue
 		}
-		if folder.Owner != actor {
+		if item, err := c.confirmedView(*folder, actor); err != nil || !item.Owned {
+			if err != nil {
+				return err
+			}
 			return ErrDenied
 		}
 		if revoke {
 			delete(folder.Grants, member)
+			delete(folder.GrantGenerations, member)
 		} else {
 			// Revocation of an inactive recipient remains possible;
 			// new or changed grants require current eligibility.
-			if err := c.eligible(member); err != nil {
+			generation, err := c.current(member)
+			if err != nil {
 				return err
 			}
 			folder.Grants[member] = access
+			folder.GrantGenerations[member] = generation
 		}
 		return c.save(next)
 	}
@@ -280,6 +343,9 @@ func (c *Catalog) Grants(actor, folderID string) (map[string]Access, error) {
 	}
 	for _, folder := range c.state.Folders {
 		if folder.ID == folderID && folder.Owner == actor {
+			if _, err := c.confirmedView(folder, actor); err != nil {
+				return nil, err
+			}
 			result := make(map[string]Access, len(folder.Grants))
 			for id, access := range folder.Grants {
 				result[id] = access
@@ -304,16 +370,66 @@ func (c *Catalog) Get(actor, folderID string) (FolderView, error) {
 		if folder.ID != folderID {
 			continue
 		}
-		result := view(folder, actor)
-		if !result.Capabilities.View {
-			return FolderView{}, ErrDenied
-		}
-		if !result.Owned {
-			if err := c.eligible(folder.Owner); err != nil {
-				return FolderView{}, err
-			}
-		}
-		return result, nil
+		return c.confirmedView(folder, actor)
 	}
 	return FolderView{}, ErrDenied
+}
+
+// withFolder keeps metadata access stable for the duration of one operation.
+// A subsequent operation observes the updated access. It is not a token.
+func (c *Catalog) withFolder(actor, id string, edit bool, operation func(FolderView) error) error {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	if err := c.eligible(actor); err != nil {
+		return err
+	}
+	for _, folder := range c.state.Folders {
+		if folder.ID != id {
+			continue
+		}
+		item, err := c.confirmedView(folder, actor)
+		if err != nil {
+			return err
+		}
+		if edit && !item.Capabilities.Edit {
+			return ErrDenied
+		}
+		return operation(item)
+	}
+	return ErrDenied
+}
+
+type GrantView struct {
+	Member string `json:"member"`
+	Access Access `json:"access"`
+	Active bool   `json:"active"`
+}
+
+// GrantStatus exposes retained grants to their confirmed owner, distinguishing
+// a current sharing decision from an earlier membership generation.
+func (c *Catalog) GrantStatus(actor, folderID string) ([]GrantView, error) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	if err := c.eligible(actor); err != nil {
+		return nil, err
+	}
+	for _, folder := range c.state.Folders {
+		if folder.ID != folderID || folder.Owner != actor {
+			continue
+		}
+		if _, err := c.confirmedView(folder, actor); err != nil {
+			return nil, err
+		}
+		result := []GrantView{}
+		for member, access := range folder.Grants {
+			generation, err := c.current(member)
+			if err != nil && !errors.Is(err, ErrDenied) {
+				return nil, err
+			}
+			result = append(result, GrantView{Member: member, Access: access, Active: err == nil && generation == folder.GrantGenerations[member]})
+		}
+		sort.Slice(result, func(i, j int) bool { return result[i].Member < result[j].Member })
+		return result, nil
+	}
+	return nil, ErrDenied
 }

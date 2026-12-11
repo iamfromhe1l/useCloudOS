@@ -9,13 +9,20 @@ import (
 type fixtureMembers struct {
 	eligible    map[string]bool
 	unavailable bool
+	generations map[string]string
 }
 
-func (m *fixtureMembers) Eligible(id string) (bool, error) {
+func (m *fixtureMembers) Current(id string) (string, bool, error) {
 	if m.unavailable {
-		return false, ErrUnavailable
+		return "", false, ErrUnavailable
 	}
-	return m.eligible[id], nil
+	if !m.eligible[id] {
+		return "", false, nil
+	}
+	if value := m.generations[id]; value != "" {
+		return value, true, nil
+	}
+	return "fixture-generation-1", true, nil
 }
 
 type fixtureRepository struct {
@@ -180,5 +187,26 @@ func TestRetiredOwnerRetainsFolderWithoutAvailableShare(t *testing.T) {
 	}
 	if len(repository.state.Folders) != 1 || repository.state.Folders[0].Grants["sam"] != View {
 		t.Fatal("retained metadata changed")
+	}
+}
+
+func TestNewMembershipRequiresExplicitGrant(t *testing.T) {
+	c, _, members := newFixture(t)
+	folder, err := c.Create("alex", "Family notes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.SetGrant("alex", folder.ID, "sam", View); err != nil {
+		t.Fatal(err)
+	}
+	members.generations = map[string]string{"sam": "fixture-generation-2"}
+	if got := mustList(t, c, "sam"); len(got.SharedWithMe) != 0 {
+		t.Fatal("previous generation is not current")
+	}
+	if err := c.SetGrant("alex", folder.ID, "sam", Edit); err != nil {
+		t.Fatal(err)
+	}
+	if got := mustList(t, c, "sam"); len(got.SharedWithMe) != 1 || !got.SharedWithMe[0].Capabilities.Edit {
+		t.Fatalf("explicit renewed grant: %+v", got)
 	}
 }
