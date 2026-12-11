@@ -15,7 +15,7 @@ import {
 } from './household-accessibility-geometry'
 import {
   LONG_DESCRIPTION,
-  LONG_HOSTNAME,
+  LONG_HOSTNAME as HOST,
   LONG_NAME,
   mockHouseholdBackend,
 } from './household-fixtures'
@@ -112,7 +112,7 @@ test.describe('Household accessibility', () => {
       await expect(details).toBeFocused()
       await page.keyboard.press('Enter')
       await expect(page.getByRole('region', { name: 'System widgets' })).toBeVisible()
-      await expect(page.getByText(LONG_HOSTNAME)).toBeVisible()
+      await expect(page.getByLabel('System widgets').getByText(HOST, { exact: true })).toBeVisible()
       await assertNoHorizontalOverflow(page)
       await runAxe(page)
       await captureEvidence(page, `home-details-${theme}`)
@@ -181,7 +181,7 @@ test.describe('Household accessibility', () => {
     await page.keyboard.press('Enter')
     await expect(page.getByRole('region', { name: 'System widgets' })).toBeVisible()
     await runAxe(page)
-    await assertContentReachable(page.getByText(LONG_HOSTNAME))
+    await assertContentReachable(page.getByLabel('System widgets').getByText(HOST, { exact: true }))
     await captureEvidence(page, 'home-zoom-200-details')
     await page.keyboard.press('Enter')
     if (isCompact(page)) {

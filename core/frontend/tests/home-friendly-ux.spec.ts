@@ -37,7 +37,15 @@ for (const mode of ['functional', 'visual']) {
         await page.keyboard.press('Enter')
         await expect(page.getByRole('region', { name: 'System widgets' })).toBeVisible()
         await expect(page.getByText('4 logical cores')).toBeVisible()
-        if (mode === 'visual') await expect.soft(page).toHaveScreenshot(`home-details-${theme}.png`)
+        if (mode === 'visual') {
+          const widgets = page.getByRole('region', { name: 'System widgets' })
+          const serverCard = widgets.locator('section').filter({
+            has: page.getByText('usecloud-dev', { exact: true }),
+          })
+          await serverCard.scrollIntoViewIfNeeded()
+          await expect(serverCard).toBeInViewport({ ratio: 1 })
+          await expect.soft(page).toHaveScreenshot(`home-details-${theme}.png`)
+        }
         await page.keyboard.press('Enter')
         await expect(page.getByRole('region', { name: 'System widgets' })).toBeHidden()
         await installed.click()
