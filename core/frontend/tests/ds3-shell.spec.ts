@@ -1,6 +1,7 @@
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 
+import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
 import { assertShellGeometry, preparePage } from './helpers'
@@ -81,4 +82,120 @@ test('expanded text, forced colors and keyboard keep shell actions reachable', a
   await expect(dialog.getByRole('button', { name: 'Close control center' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(control).toBeFocused()
+})
+
+test('keyboard journey through launcher, window and Dock at reflow sizes', async ({
+  page,
+}, info) => {
+  const compact = info.project.name === 'compact'
+  if (compact) await page.setViewportSize({ width: 320, height: 844 })
+  await preparePage(page, 'dark')
+  await page.goto('/')
+  if (!compact) await page.addStyleTag({ content: 'html { font-size: 200%; }' })
+  const tabTo = async (target: import('@playwright/test').Locator) => {
+    for (let steps = 0; steps < 30; steps++) {
+      await page.keyboard.press('Tab')
+      if (await target.evaluate((element) => element.matches(':focus'))) break
+    }
+    await expect(target).toBeFocused()
+  }
+  await assertShellGeometry(page)
+  const launcher = page.getByRole('navigation', { name: 'Desktop applications' })
+  await tabTo(launcher.getByRole('link', { name: 'Containers' }))
+  await page.keyboard.press('Enter')
+  const close = page.getByRole('button', { name: 'Close Containers' })
+  await expect(close).toBeVisible()
+  await assertShellGeometry(page)
+  await tabTo(close)
+  await page.keyboard.press('Enter')
+  await expect(launcher).toBeVisible()
+  const dock = page.getByRole('navigation', { name: 'Primary navigation' })
+  const home = dock.getByRole('link', { name: 'Home', exact: true })
+  await tabTo(home)
+  await page.keyboard.press('Shift+Tab')
+  await expect(home).not.toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(home).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await expect(dock.getByRole('link', { name: 'Settings' })).toBeFocused()
+})
+
+for (const theme of ['light', 'dark']) {
+  test('saved wallpaper reading surfaces in ' + theme, async ({ page, context }) => {
+    await preparePage(page, theme)
+    await page.goto('/settings')
+    await expect(page.getByRole('button', { name: 'Choose image' })).toBeEnabled()
+    const pixels = await page.evaluate(() => {
+      const canvas = document.createElement('canvas')
+      const ctx = canvas.getContext('2d')!
+      ctx.fillStyle = 'white'
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+      ctx.fillStyle = 'black'
+      ctx.fillRect(0, 0, canvas.width / 2, canvas.height)
+      return canvas.toDataURL().split(',')[1]!
+    })
+    await page.getByLabel('Wallpaper image file').setInputFiles({
+      name: 'contrast.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(pixels, 'base64'),
+    })
+    await expect(page.getByText('contrast.png', { exact: true })).toBeVisible()
+    await page.goto('/')
+    const wallpaper = page.locator('[data-wallpaper-kind="image"]')
+    await expect(wallpaper).toHaveCSS('background-image', /blob:/)
+    const session = await context.newCDPSession(page)
+    for (const features of [
+      [],
+      [{ name: 'prefers-reduced-transparency', value: 'reduce' }],
+      [{ name: 'forced-colors', value: 'active' }],
+    ]) {
+      await session.send('Emulation.setEmulatedMedia', { features })
+      for (const feature of features) {
+        expect(
+          await page.evaluate(
+            ({ name, value }) => matchMedia('(' + name + ': ' + value + ')').matches,
+            feature,
+          ),
+        ).toBe(true)
+      }
+      for (const section of ['Your apps', 'Your cloud at home']) {
+        await expect(page.getByRole('region', { name: section })).toHaveCSS(
+          'background-color',
+          /^rgb\(/,
+        )
+      }
+      if (!features.some(({ name }) => name === 'forced-colors')) {
+        const audit = await new AxeBuilder({ page })
+          .include('[data-workspace]')
+          .withRules(['color-contrast'])
+          .analyze()
+        expect(audit.violations).toEqual([])
+      }
+    }
+  })
+}
+
+test('capacity meter waits for a valid current filesystem', async ({ page }) => {
+  await preparePage(page, 'dark')
+  let total = 0
+  let available = 0
+  await page.route('**/api/v1/storage/filesystems', (route) =>
+    route.fulfill({
+      json: {
+        filesystems: [{ mount_point: '/data', total_bytes: total, available_bytes: available }],
+      },
+    }),
+  )
+  await page.goto('/')
+  const meter = page.getByRole('meter', { name: 'Available data storage' })
+  await expect(page.getByText('Data space unknown')).toBeVisible()
+  await expect(meter).toHaveCount(0)
+  total = 1024
+  available = 1025
+  await page.reload()
+  await expect(page.getByText('Data space unknown')).toBeVisible()
+  await expect(meter).toHaveCount(0)
+  available = 0
+  await page.reload()
+  await expect(meter).toHaveAttribute('aria-valuenow', '0')
 })

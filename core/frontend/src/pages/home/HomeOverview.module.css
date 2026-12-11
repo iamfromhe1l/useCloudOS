@@ -101,3 +101,11 @@
     display: inline;
   }
 }
+
+/* Keep uploaded imagery intact. Only text-bearing groups receive a solid reading surface. */
+:global(body:has([data-wallpaper-kind='image'])) .workspace > section {
+  padding: 0.875rem;
+  border-radius: var(--shape-large);
+  color: var(--uc-on-surface);
+  background: var(--uc-surface);
+}

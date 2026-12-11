@@ -18,10 +18,10 @@ export function SystemBar({ controlCenter }: { controlCenter: ReactNode }) {
   const resources = useSystemResources()
   const registry = useApplicationRegistry()
   const [resourcesRequested, setResourcesRequested] = useState(false)
-  const dockerStatus =
-    registry.isError || !registry.data
-      ? 'Installed applications unavailable'
-      : 'Installed applications: ' + registry.data.applications.length
+  const confirmedRegistry = registry.isError ? undefined : registry.data
+  const registryStatus = confirmedRegistry
+    ? 'Installed applications: ' + confirmedRegistry.applications.length
+    : 'Installed applications unavailable'
   return (
     <header className={styles.bar} aria-label="System bar">
       <SystemBarSection>
@@ -49,10 +49,10 @@ export function SystemBar({ controlCenter }: { controlCenter: ReactNode }) {
           />
         </ResourceModule>
         <div className={styles.docker}>
-          <Tooltip label={dockerStatus}>
-            <span className={styles.status} role="img" aria-label={dockerStatus}>
+          <Tooltip label={registryStatus}>
+            <span className={styles.status} role="img" aria-label={registryStatus}>
               <Icon name="apps" className="size-4" />
-              <span className={styles.dot} data-online={!!registry.data} />
+              <span className={styles.dot} data-online={!!confirmedRegistry} />
             </span>
           </Tooltip>
         </div>
