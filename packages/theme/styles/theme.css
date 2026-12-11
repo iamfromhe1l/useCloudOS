@@ -120,7 +120,8 @@
   --uc-glass-blur: none;
 }
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-  :root {
+  :root,
+  :root[data-theme='light'] {
     --uc-glass-fill: var(--uc-glass-surface);
     --uc-glass-pane: var(--uc-surface-container);
     --uc-glass-blur: none;
