@@ -1,31 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
   <defs>
-    <linearGradient id="g0" x1="0%" y1="100%" x2="82%" y2="12%">
-      <stop stop-color="#10271f"/>
-      <stop offset=".55" stop-color="#233b2a"/>
-      <stop offset="1" stop-color="#081a17"/>
+    <linearGradient id="ground" x1="0" y1="1" x2="1" y2="0">
+      <stop stop-color="#0b1813"/><stop offset=".55" stop-color="#11231a"/><stop offset="1" stop-color="#080e0c"/>
     </linearGradient>
-    <linearGradient id="g1" x1="0%" y1="100%" x2="82%" y2="12%">
-      <stop stop-color="#1b372e"/>
-      <stop offset=".55" stop-color="#456349"/>
-      <stop offset="1" stop-color="#182e25"/>
+    <linearGradient id="leaf" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#b5ce92"/><stop offset=".48" stop-color="#80a76c"/><stop offset="1" stop-color="#234b34"/>
     </linearGradient>
-    <linearGradient id="g5" x1="0%" y1="100%" x2="82%" y2="12%">
-      <stop stop-color="#18382e"/>
-      <stop offset=".55" stop-color="#4c7151"/>
-      <stop offset="1" stop-color="#11291f"/>
-    </linearGradient>
-    <linearGradient id="fold" x1="10%" y1="85%" x2="80%" y2="12%">
-      <stop stop-color="#10251e"/>
-      <stop offset=".42" stop-color="#36583f"/>
-      <stop offset=".71" stop-color="#76976b"/>
-      <stop offset=".91" stop-color="#98ae89"/>
-      <stop offset="1" stop-color="#293e30"/>
+    <linearGradient id="fold" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#d1e3ab"/><stop offset=".44" stop-color="#9dba80"/><stop offset="1" stop-color="#35523b"/>
     </linearGradient>
   </defs>
-  <rect width="1600" height="1000" fill="url(#g0)"/>
-  <path d="M690 0 C1010 145 1220 110 1440 50 Q1510 26 1600 31 V0Z" fill="url(#g1)"/>
-  <path d="M0 552 C210 503 323 740 515 814 C784 921 1020 650 1250 631 Q1435 602 1600 643 V1000 H0Z" fill="url(#g1)"/>
-  <path d="M0 657 C230 560 350 842 592 883 C865 929 1095 674 1340 711 Q1490 735 1600 703 V1000 H0Z" fill="url(#fold)"/>
-  <path d="M0 743 C189 646 372 899 633 930 C930 965 1100 721 1383 759 Q1515 777 1600 741 V1000 H0Z" fill="url(#g5)"/>
+  <rect width="1600" height="1000" fill="url(#ground)"/>
+  <path d="M-180 -150H530C475-6 350 125 201 171C70 211-23 184-180 253Z" fill="url(#leaf)"/>
+  <path d="M-120 -54H325C238 51 192 92 85 126C23 145-55 179-120 229Z" fill="url(#fold)"/>
+  <path d="M1140 -170H1760V330C1590 292 1526 138 1391 104C1278 75 1205 25 1140-170Z" fill="url(#leaf)"/>
+  <path d="M-170 843C-11 695 175 674 304 785C440 899 592 944 736 1130H-170Z" fill="url(#leaf)"/>
+  <path d="M-150 972C25 792 178 774 308 875C409 951 506 985 559 1090H-150Z" fill="url(#fold)"/>
+  <path d="M1080 1180C1117 946 1264 793 1433 704C1533 652 1630 682 1780 577V1180Z" fill="url(#leaf)"/>
+  <path d="M1274 1180C1262 1000 1413 851 1523 802C1613 762 1685 716 1780 664V1180Z" fill="url(#fold)"/>
 </svg>

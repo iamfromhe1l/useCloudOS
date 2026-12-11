@@ -58,7 +58,7 @@ for (const theme of ['dark', 'light']) {
       const dockPlate = page.locator('[data-size="dock"]').first()
       for (const [icon, rem] of [
         [plate, 2.5],
-        [dockPlate, compact ? 2.3 : 3.1],
+        [dockPlate, compact ? 2.3 : 3.6],
       ] as const) {
         const expected = await page
           .locator('html')

@@ -1,14 +1,14 @@
 @import '@usecloud/theme/tailwind';
 :root {
-  --system-bar-height: 2.875rem;
+  --system-bar-height: 3.25rem;
   --shell-top: max(0.375rem, env(safe-area-inset-top));
   --shell-edge: 0.375rem;
-  --dock-height: 4rem;
-  --dock-bottom: max(0.25rem, env(safe-area-inset-bottom));
-  --workspace-inline: 1rem;
+  --dock-height: 6rem;
+  --dock-bottom: max(1.7rem, env(safe-area-inset-bottom));
+  --workspace-inline: 1.75rem;
   --workspace-window-max-inline: 110rem;
-  --workspace-top-gap: calc(var(--shell-top) + 0.5rem);
-  --workspace-bottom-gap: 0.5rem;
+  --workspace-top-gap: 1.125rem;
+  --workspace-bottom-gap: 0.75rem;
   --workspace-height: calc(
     100dvh - var(--system-bar-height) - var(--workspace-top-gap) - var(--dock-height) -
       var(--dock-bottom) - var(--workspace-bottom-gap)
@@ -18,11 +18,12 @@
 }
 @media (min-width: 1440px) {
   :root {
-    --workspace-inline: 1.125rem;
+    --workspace-inline: 1.75rem;
   }
 }
 @media (max-width: 599px) {
   :root {
+    --system-bar-height: 2.875rem;
     --workspace-inline: var(--shell-edge);
     --workspace-top-gap: calc(var(--shell-top) + 0.375rem);
     --workspace-bottom-gap: 0.5rem;

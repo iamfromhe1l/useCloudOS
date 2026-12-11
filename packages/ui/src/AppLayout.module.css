@@ -112,7 +112,7 @@
 .end {
   padding: var(--app-layout-pane-padding);
   border-radius: var(--shape-panel, var(--shape-large, 1.25rem));
-  background: var(--uc-surface-container, var(--uc-surface));
+  background: var(--uc-glass-pane, var(--uc-surface-container, var(--uc-surface)));
 }
 .start,
 .end,

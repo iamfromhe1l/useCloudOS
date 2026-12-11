@@ -210,8 +210,8 @@ test('compact shell target and concentric Dock geometry remain reachable at 200%
     console.log(JSON.stringify({ scale, ...value }))
     await capture(page, 'compact-' + scale)
   }
-  await expect(bar).toHaveCSS('backdrop-filter', 'blur(8px)')
-  await expect(dock).toHaveCSS('backdrop-filter', 'blur(8px)')
+  await expect(bar).toHaveCSS('backdrop-filter', 'blur(28px)')
+  await expect(dock).toHaveCSS('backdrop-filter', 'blur(28px)')
   await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' })
   await expect(bar).toHaveCSS('backdrop-filter', 'none')
   await expect(dock).toHaveCSS('backdrop-filter', 'none')

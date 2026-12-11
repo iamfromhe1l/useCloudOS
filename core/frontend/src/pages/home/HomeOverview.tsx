@@ -33,8 +33,29 @@ export function HomeOverview() {
       <h2 id="home-overview">
         Your cloud <span>at home</span>
       </h2>
+      <ExpressiveSurface shape="callout" tone="neutral" className={styles.serverCard}>
+        <Icon name="cloud" className="size-6 shrink-0" />
+        <div>
+          <h3>Server</h3>
+          <p role="status">
+            {server.isError
+              ? 'Server status unavailable'
+              : server.isPending
+                ? 'Checking server…'
+                : 'Server responding'}
+          </p>
+          {server.isSuccess && server.data.hostname && <small>{server.data.hostname}</small>}
+          {server.isError && <small>Could not refresh server information.</small>}
+          <QueryRetry
+            label="Retry server"
+            failed={server.isError}
+            fetching={server.isFetching}
+            retry={() => void server.refetch()}
+          />
+        </div>
+      </ExpressiveSurface>
       <div className={styles.cards}>
-        <ExpressiveSurface shape="hero" tone="primary" className={styles.storageCard}>
+        <ExpressiveSurface shape="hero" tone="neutral" className={styles.storageCard}>
           <div>
             <h3>Data storage</h3>
             <p role="status">
@@ -95,27 +116,19 @@ export function HomeOverview() {
             </div>
           )}
         </ExpressiveSurface>
-        <ExpressiveSurface shape="callout" tone="neutral" className={styles.serverCard}>
-          <Icon name="cloud" className="size-6 shrink-0" />
-          <div>
-            <h3>Server</h3>
-            <p role="status">
-              {server.isError
-                ? 'Server status unavailable'
-                : server.isPending
-                  ? 'Checking server…'
-                  : 'Server responding'}
-            </p>
-            {server.isSuccess && server.data.hostname && <small>{server.data.hostname}</small>}
-            {server.isError && <small>Could not refresh server information.</small>}
-            <QueryRetry
-              label="Retry server"
-              failed={server.isError}
-              fetching={server.isFetching}
-              retry={() => void server.refetch()}
-            />
-          </div>
-        </ExpressiveSurface>
+        {valid && !storage.isError && !storage.isPending && (
+          <ExpressiveSurface shape="callout" tone="neutral" className={styles.usageCard}>
+            <Icon name="hardDrive" className="size-8" />
+            <div>
+              <h3>Space not available</h3>
+              <p>{formatBytes(disk.total_bytes - disk.available_bytes)}</p>
+              <small>Of {formatBytes(disk.total_bytes)} total</small>
+            </div>
+            <div className={styles.usageTrack} aria-hidden="true">
+              <span style={{ width: 100 - percent! + '%' }} />
+            </div>
+          </ExpressiveSurface>
+        )}
       </div>
       {shortcuts.length > 0 && (
         <nav aria-label="App shortcuts" className={styles.shortcuts}>

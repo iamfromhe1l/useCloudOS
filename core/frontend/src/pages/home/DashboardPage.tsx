@@ -20,22 +20,22 @@ export function DashboardPage() {
       <div className={styles.workspace}>
         <DesktopApplications />
         <HomeOverview />
+        <details
+          className={styles.details}
+          onToggle={(event) => setExpanded(event.currentTarget.open)}
+        >
+          <summary>Technical details</summary>
+          {expanded && (
+            <DesktopGrid
+              server={<ServerWidget />}
+              resources={<ResourceWidget />}
+              storage={<StorageWidget />}
+              docker={<ApplicationsWidget />}
+              system={<SystemWidget />}
+            />
+          )}
+        </details>
       </div>
-      <details
-        className={styles.details}
-        onToggle={(event) => setExpanded(event.currentTarget.open)}
-      >
-        <summary>Technical details</summary>
-        {expanded && (
-          <DesktopGrid
-            server={<ServerWidget />}
-            resources={<ResourceWidget />}
-            storage={<StorageWidget />}
-            docker={<ApplicationsWidget />}
-            system={<SystemWidget />}
-          />
-        )}
-      </details>
     </Desktop>
   )
 }
