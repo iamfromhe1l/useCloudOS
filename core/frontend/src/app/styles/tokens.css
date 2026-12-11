@@ -3,8 +3,8 @@
   --system-bar-height: 3.25rem;
   --shell-top: max(0.375rem, env(safe-area-inset-top));
   --shell-edge: 0.375rem;
-  --dock-height: 5.5rem;
-  --dock-bottom: max(0.9rem, env(safe-area-inset-bottom));
+  --dock-height: 6rem;
+  --dock-bottom: max(1.7rem, env(safe-area-inset-bottom));
   --workspace-inline: 1.75rem;
   --workspace-window-max-inline: 110rem;
   --workspace-top-gap: 1.125rem;

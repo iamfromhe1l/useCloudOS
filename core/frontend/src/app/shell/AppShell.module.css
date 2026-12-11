@@ -57,3 +57,14 @@
     border: 1px solid LinkText;
   }
 }
+
+/* Retain the pale corner shapes while ensuring desktop text sits on a dark
+   reading region. Uploaded images keep their existing reading surfaces. */
+:global([data-theme='dark']) .wallpaper[data-wallpaper-kind='default']::after {
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--uc-shadow) 65%, transparent) 0,
+    color-mix(in srgb, var(--uc-shadow) 45%, transparent) 8rem,
+    transparent 12rem
+  );
+}

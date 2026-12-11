@@ -40,7 +40,8 @@ async function checkWindow(page: Page) {
       i = icon.getBoundingClientRect()
     const block = title.getBoundingClientRect()
     return {
-      centerError: Math.abs((r.left + r.right) / 2 - (t.left + t.right) / 2),
+      titleAdjacent: t.left >= i.right - 1 && t.left - i.right <= 24,
+      titleSeparate: t.bottom <= i.top + 1 && t.left >= r.left,
       textInside:
         t.left >= block.left - 1 &&
         t.right <= block.right + 1 &&
@@ -55,7 +56,7 @@ async function checkWindow(page: Page) {
       title: { x: t.x, y: t.y, width: t.width, height: t.height },
     }
   })
-  expect(value.centerError).toBeLessThanOrEqual(1)
+  expect(value.titleAdjacent || value.titleSeparate).toBe(true)
   expect(value.textInside).toBe(true)
   expect(value.outer - value.icon).toBeCloseTo(value.inset, 1)
   for (const action of [
@@ -77,7 +78,7 @@ async function checkWindow(page: Page) {
   return value
 }
 
-test('outline Dock selection and truly centered title preserve actual shell geometry', async ({
+test('outline Dock selection and left-aligned title preserve actual shell geometry', async ({
   page,
 }, info) => {
   test.skip(info.project.name !== 'desktop' && info.project.name !== 'compact')

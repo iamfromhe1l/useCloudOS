@@ -218,3 +218,11 @@
     color: CanvasText;
   }
 }
+
+/* User imagery can be any luminance; keep the reading surface localized to
+   the system bar instead of introducing an opaque overlay on the wallpaper. */
+:global(body:has([data-wallpaper-kind='image'])) .bar {
+  background: var(--uc-glass-fill);
+  backdrop-filter: var(--uc-glass-blur);
+  border-color: var(--uc-glass-edge);
+}

@@ -16,13 +16,17 @@ test('glass tokens are actually opaque under system or explicit reduced transpar
       probe.style.forcedColorAdjust = 'none'
       probe.style.backdropFilter = 'var(--uc-glass-blur)'
       document.body.append(probe)
-      const context = document.createElement('canvas').getContext('2d')!
       const alpha = (token: string) => {
-        probe.style.backgroundColor = 'var(' + token + ')'
-        context.clearRect(0, 0, 1, 1)
-        context.fillStyle = getComputedStyle(probe).backgroundColor
+        const swatch = document.createElement('div')
+        swatch.style.forcedColorAdjust = 'none'
+        swatch.style.backgroundColor = 'var(' + token + ')'
+        probe.append(swatch)
+        const context = document.createElement('canvas').getContext('2d')!
+        context.fillStyle = getComputedStyle(swatch).backgroundColor
         context.fillRect(0, 0, 1, 1)
-        return context.getImageData(0, 0, 1, 1).data[3]
+        const value = context.getImageData(0, 0, 1, 1).data[3]
+        swatch.remove()
+        return value
       }
       const result = {
         fill: alpha('--uc-glass-fill'),
@@ -41,8 +45,8 @@ test('glass tokens are actually opaque under system or explicit reduced transpar
     await page.reload()
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
     const normal = await read()
-    expect(normal.fill).toBeLessThan(255)
-    expect(normal.pane).toBeLessThan(255)
+    expect(normal.fill).toBe(theme === 'light' ? 230 : 219)
+    expect(normal.pane).toBe(theme === 'light' ? 209 : 184)
     expect(normal.blur).toBe('blur(28px)')
     await media([{ name: 'prefers-reduced-transparency', value: 'reduce' }])
     expect(
