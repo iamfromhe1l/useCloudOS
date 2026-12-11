@@ -94,6 +94,6 @@
   background: var(--uc-surface-container-highest);
 }
 .navigator a[aria-current='page'] {
-  background: var(--uc-secondary-container);
-  color: var(--uc-on-secondary-container);
+  background: var(--uc-selection);
+  color: var(--uc-on-selection);
 }

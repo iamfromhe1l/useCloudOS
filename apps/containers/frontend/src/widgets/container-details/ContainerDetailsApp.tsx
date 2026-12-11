@@ -19,7 +19,7 @@ import { ContainerLogsView } from './ContainerLogsView'
 import { ContainerOverview, ContainerPorts } from './ContainerOverview'
 import { ContainerStatsView } from './ContainerStatsView'
 const tabs = ['Overview', 'Stats', 'Ports', 'Logs'] as const
-export function ContainerDetailsApp({ id }: { id: string }) {
+export function ContainerDetailsApp({ id, wide = false }: { id: string; wide?: boolean }) {
   const query = useContainer(id)
   const { search, state } = useLocation()
   const searchParams = new URLSearchParams(search)
@@ -108,6 +108,14 @@ export function ContainerDetailsApp({ id }: { id: string }) {
         <div className={styles.content}>
           <Tabs.Content value="overview">
             <ContainerOverview container={container} />
+            {wide && (
+              <div className={styles.resources}>
+                <h3>Resource usage</h3>
+                <ContainerStatsView id={id} />
+                <h3>Published ports</h3>
+                <ContainerPorts container={container} />
+              </div>
+            )}
           </Tabs.Content>
           <Tabs.Content value="stats">
             <ContainerStatsView id={id} />

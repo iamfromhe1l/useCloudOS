@@ -23,7 +23,7 @@ export function ContainerDetailsPage() {
     <div ref={workspace} className={styles.workspace} data-split={wide}>
       {wide && <ContainerNavigator selected={id} />}
       <div className={styles.detail}>
-        <ContainerDetailsApp key={id} id={id} />
+        <ContainerDetailsApp key={id} id={id} wide={wide} />
       </div>
     </div>
   )

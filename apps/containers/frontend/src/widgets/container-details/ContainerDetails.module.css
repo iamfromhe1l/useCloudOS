@@ -89,3 +89,15 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.resources {
+  display: grid;
+  gap: 0.625rem;
+  margin-top: 1rem;
+}
+.resources h3 {
+  font: var(--type-title-md);
+}
+.resources .metrics {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+}
