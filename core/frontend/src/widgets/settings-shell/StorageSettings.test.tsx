@@ -39,6 +39,10 @@ describe('Storage overview', () => {
     renderPage(<StorageSettings />)
     const system = within(await screen.findByRole('group', { name: 'System space (filesystem /)' }))
     const storage = within(screen.getByRole('group', { name: 'Data space (filesystem /data)' }))
+    expect(screen.getAllByRole('group').map((row) => row.getAttribute('aria-label'))).toEqual([
+      'Data space (filesystem /data)',
+      'System space (filesystem /)',
+    ])
     expect(system.getByRole('heading', { name: 'System space' })).toBeVisible()
     expect(system.getByText('Path / · ext4')).toBeVisible()
     expect(storage.getByRole('heading', { name: 'Data space' })).toBeVisible()

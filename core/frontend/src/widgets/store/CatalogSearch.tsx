@@ -1,6 +1,6 @@
 import { type RefObject, useId } from 'react'
 
-import { Icon } from '@/shared/ui'
+import { Icon, IconButton } from '@/shared/ui'
 
 import styles from './CatalogSearch.module.css'
 
@@ -35,14 +35,12 @@ export function CatalogSearch({
           className="w-44 min-w-0 bg-transparent text-body-medium outline-none"
         />
         {value.length > 0 && (
-          <button
+          <IconButton
             type="button"
-            aria-label="Clear search"
+            label="Clear search"
             onClick={clear}
-            className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-surface-container-highest hover:text-on-surface focus-visible:outline-2 focus-visible:outline-primary"
-          >
-            <Icon name="close" className="size-4" />
-          </button>
+            icon={<Icon name="close" className="size-4" />}
+          />
         )}
       </div>
     </div>

@@ -5,6 +5,7 @@ import { InstalledApplications } from '@/features/manage-apps'
 import { SettingsSection } from '@/shared/ui'
 
 import { MigrationSettings } from './MigrationSettings'
+import styles from './Settings.module.css'
 
 export function AppsSettings() {
   const [params] = useSearchParams()
@@ -28,7 +29,8 @@ export function AppsSettings() {
 
   if (migration) return <MigrationSettings headingRef={heading} backRef={back} />
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 space-y-3">
+      <h2 className={styles.heading}>Apps</h2>
       <SettingsSection title="Moving to a new server?">
         <p className="text-body-small text-on-surface-variant">
           Review your installed applications and plan what needs a separate backup.

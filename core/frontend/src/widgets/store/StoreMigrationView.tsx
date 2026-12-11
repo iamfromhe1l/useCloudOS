@@ -109,7 +109,7 @@ function InventoryReview({
     back()
   }
   return (
-    <div className="mx-auto max-w-4xl min-w-0 space-y-5 p-4 sm:p-8">
+    <div className="mx-auto max-w-4xl min-w-0 space-y-4 p-3 sm:p-6">
       <PillButton
         ref={backRef}
         tone="quiet"
@@ -118,7 +118,7 @@ function InventoryReview({
       >
         All applications
       </PillButton>
-      <section aria-label="Migration inventory review" className="space-y-4">
+      <section aria-label="Migration inventory review" className="space-y-3">
         <header>
           <h2 ref={heading} tabIndex={-1} className="text-title-large font-semibold">
             Review application inventory
@@ -216,18 +216,20 @@ function InventoryReview({
                     Refresh catalog
                   </PillButton>
                 </div>
-                {apps.map((app) => (
-                  <MigrationAppRow
-                    key={app.id}
-                    app={app}
-                    status={localStatus(app, installed)}
-                    localVersion={installed?.get(app.id)}
-                    offered={offered.has(app.id)}
-                    catalogConfirmed={catalogConfirmed}
-                    reviewRef={rememberPlanPackage(packageRefs, heading, app.id)}
-                    openPackage={() => openPackage(app.id)}
-                  />
-                ))}
+                <TonalSurface className="divide-y divide-outline-variant py-0">
+                  {apps.map((app) => (
+                    <MigrationAppRow
+                      key={app.id}
+                      app={app}
+                      status={localStatus(app, installed)}
+                      localVersion={installed?.get(app.id)}
+                      offered={offered.has(app.id)}
+                      catalogConfirmed={catalogConfirmed}
+                      reviewRef={rememberPlanPackage(packageRefs, heading, app.id)}
+                      openPackage={() => openPackage(app.id)}
+                    />
+                  ))}
+                </TonalSurface>
               </>
             )}
           </>

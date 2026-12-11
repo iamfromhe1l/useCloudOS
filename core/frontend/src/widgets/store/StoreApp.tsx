@@ -96,13 +96,10 @@ export function StoreApp() {
       ) : detail ? (
         <CatalogDetail candidate={detail} back={backToCatalog} />
       ) : (
-        <div ref={rootRef} className="@container/catalog mx-auto max-w-6xl space-y-6 p-4 sm:p-8">
+        <div ref={rootRef} className="@container/catalog mx-auto max-w-6xl space-y-3 p-3 sm:p-4">
           <header className="flex flex-wrap items-center gap-3">
-            <div className="mr-auto">
+            <div className="mr-auto min-w-0">
               <h2 className="text-title-large font-semibold">Discover your cloud</h2>
-              <p className="mt-1 text-body-small text-on-surface-variant">
-                Useful applications. Running on your terms.
-              </p>
             </div>
             <CatalogSearch value={search} onChange={setSearch} inputRef={searchRef} />
             <StoreOptions
@@ -111,12 +108,12 @@ export function StoreApp() {
               openMigration={() => openLocalView('migration')}
             />
           </header>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 border-b border-outline-variant pb-2">
             <CatalogFilters installedOnly={installedOnly} onChange={setInstalledOnly} />
-            <PillButton ref={recipesRef} tone="neutral" onClick={() => openLocalView('recipes')}>
+            <PillButton ref={recipesRef} tone="quiet" onClick={() => openLocalView('recipes')}>
               Recipes
             </PillButton>
-            <PillButton ref={profilesRef} tone="neutral" onClick={() => openLocalView('profiles')}>
+            <PillButton ref={profilesRef} tone="quiet" onClick={() => openLocalView('profiles')}>
               Setup profiles
             </PillButton>
             {showStatus && (
@@ -141,7 +138,7 @@ export function StoreApp() {
           )}
           {catalog.isPending && (
             <div role="status" aria-label="Loading catalog" className="space-y-4">
-              <Skeleton className="h-64" />
+              <Skeleton className="h-36" />
               <div className="grid grid-cols-2 gap-4">
                 <Skeleton className="h-40" />
                 <Skeleton className="h-40" />
@@ -222,14 +219,14 @@ export function StoreApp() {
           )}
           {showResults && results.length > 0 && (
             <section>
-              <h3 className="mb-4 text-title-medium font-semibold">
+              <h3 className="mb-1 text-title-medium font-semibold">
                 {filtered
                   ? 'Search results'
                   : installedOnly
                     ? 'Installed apps in the catalog'
-                    : 'For your personal cloud'}
+                    : 'More applications'}
               </h3>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="divide-y divide-outline-variant overflow-hidden rounded-shape-large bg-surface-container-low">
                 {results.map((candidate) => (
                   <CatalogCard
                     key={candidate.manifest.metadata.id}

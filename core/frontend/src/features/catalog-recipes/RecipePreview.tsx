@@ -6,12 +6,10 @@ export function RecipePreview({ source }: { source: unknown }) {
   const result = source == null ? null : validateRecipe(source)
   return (
     <section aria-label="Catalog recipe preview" className="mx-auto max-w-3xl min-w-0 space-y-4">
-      <header>
-        <h2 className="text-title-large font-semibold">Catalog recipe preview</h2>
-        <p className="mt-1 text-body-small text-on-surface-variant">
-          Read-only metadata. No packages will be downloaded or installed.
-        </p>
-      </header>
+      <h2 className="sr-only">Catalog recipe preview</h2>
+      <p className="text-body-small text-on-surface-variant">
+        Read-only metadata. No packages will be downloaded or installed.
+      </p>
       {!result ? (
         <EmptyState
           title="No recipe selected"
@@ -33,44 +31,46 @@ export function RecipePreview({ source }: { source: unknown }) {
             Upstream names and versions are declarations only. Publisher trust, compatibility and
             availability have not been verified. Requirements are informational, not granted access.
           </p>
-          {result.recipe.applications.map((app) => (
-            <TonalSurface key={app.id} className="space-y-3" role="group" aria-label={app.name}>
-              <div className="min-w-0">
-                <h3 className="text-title-medium font-semibold wrap-anywhere">{app.name}</h3>
-                <p className="text-body-small wrap-anywhere text-on-surface-variant">
-                  {app.id} · {app.version}
-                </p>
+          <TonalSurface className="divide-y divide-outline-variant py-0">
+            {result.recipe.applications.map((app) => (
+              <div key={app.id} className="space-y-2 py-3" role="group" aria-label={app.name}>
+                <div className="min-w-0">
+                  <h3 className="text-title-medium font-semibold wrap-anywhere">{app.name}</h3>
+                  <p className="text-body-small wrap-anywhere text-on-surface-variant">
+                    {app.id} · {app.version}
+                  </p>
+                </div>
+                <dl className="grid gap-2 text-body-medium sm:grid-cols-2">
+                  <div>
+                    <dt className="text-label-medium text-on-surface-variant">Declared upstream</dt>
+                    <dd className="wrap-anywhere">{app.upstream}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-label-medium text-on-surface-variant">Dependencies</dt>
+                    <dd className="wrap-anywhere">
+                      {app.dependencies.length ? app.dependencies.join(', ') : 'None declared'}
+                    </dd>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <dt className="text-label-medium text-on-surface-variant">Requirements</dt>
+                    <dd>
+                      {app.requirements.length ? (
+                        <ul className="list-disc space-y-1 pl-5">
+                          {app.requirements.map((requirement, index) => (
+                            <li key={index} className="wrap-anywhere">
+                              {requirement}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        'None declared'
+                      )}
+                    </dd>
+                  </div>
+                </dl>
               </div>
-              <dl className="space-y-3 text-body-medium">
-                <div>
-                  <dt className="text-label-medium text-on-surface-variant">Declared upstream</dt>
-                  <dd className="wrap-anywhere">{app.upstream}</dd>
-                </div>
-                <div>
-                  <dt className="text-label-medium text-on-surface-variant">Dependencies</dt>
-                  <dd className="wrap-anywhere">
-                    {app.dependencies.length ? app.dependencies.join(', ') : 'None declared'}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-label-medium text-on-surface-variant">Requirements</dt>
-                  <dd>
-                    {app.requirements.length ? (
-                      <ul className="list-disc space-y-1 pl-5">
-                        {app.requirements.map((requirement, index) => (
-                          <li key={index} className="wrap-anywhere">
-                            {requirement}
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      'None declared'
-                    )}
-                  </dd>
-                </div>
-              </dl>
-            </TonalSurface>
-          ))}
+            ))}
+          </TonalSurface>
         </>
       )}
     </section>
