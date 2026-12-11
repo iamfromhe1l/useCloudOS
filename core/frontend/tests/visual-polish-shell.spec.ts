@@ -62,6 +62,17 @@ async function checkWindow(page: Page) {
   const frame = page.locator('[data-app-window]')
   const title = frame.getByRole('heading', { name: 'Containers', exact: true })
   await expect(title).toBeVisible()
+  const header = frame.locator('header').first()
+  await expect(header).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await expect(header).toHaveCSS('background-image', 'none')
+  await expect(header).toHaveCSS('border-bottom-width', '0px')
+  await expect(header).toHaveCSS('box-shadow', 'none')
+  await expect(header).toHaveCSS('backdrop-filter', 'none')
+  await expect(frame).toHaveCSS('border-top-width', '1px')
+  await expect(frame).toHaveCSS('backdrop-filter', 'none')
+  expect(await frame.evaluate((el) => getComputedStyle(el, '::before').backdropFilter)).toBe(
+    'blur(28px)',
+  )
   const value = await frame.evaluate((el) => {
     const r = el.getBoundingClientRect(),
       title = el.querySelector('h1 span')!,
@@ -221,5 +232,21 @@ test('marker-only Dock selection and rounded plates preserve actual shell geomet
       path: info.outputPath('forced-200-selected-focus.png'),
       animations: 'disabled',
     })
+    const frame = page.locator('[data-app-window]')
+    const header = frame.locator('header').first()
+    await expect(header).toHaveCSS('background-image', 'none')
+    await expect(header).toHaveCSS('border-bottom-width', '0px')
+    await expect(header).toHaveCSS('backdrop-filter', 'none')
+    expect(await frame.evaluate((el) => getComputedStyle(el, '::before').backdropFilter)).toBe(
+      'none',
+    )
+    await page.emulateMedia({ forcedColors: 'none', reducedMotion: 'reduce' })
+    await page.evaluate(() => localStorage.setItem('usecloudos-reduce-transparency', 'true'))
+    await page.reload()
+    await expect(page.locator('html')).toHaveAttribute('data-reduce-transparency', 'true')
+    await expect(header).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    expect(await frame.evaluate((el) => getComputedStyle(el, '::before').backdropFilter)).toBe(
+      'none',
+    )
   }
 })
