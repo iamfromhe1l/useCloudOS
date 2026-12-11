@@ -27,6 +27,11 @@ export function HomeOverview() {
     disk.available_bytes >= 0 &&
     disk.available_bytes <= disk.total_bytes
 
+  const validUsed =
+    valid &&
+    Number.isFinite(disk.used_bytes) &&
+    disk.used_bytes >= 0 &&
+    disk.used_bytes <= disk.total_bytes
   const percent = valid ? Math.round((100 * disk.available_bytes) / disk.total_bytes) : undefined
   return (
     <section aria-labelledby="home-overview" className={styles.overview}>
@@ -116,16 +121,16 @@ export function HomeOverview() {
             </div>
           )}
         </ExpressiveSurface>
-        {valid && !storage.isError && !storage.isPending && (
+        {validUsed && !storage.isError && !storage.isPending && (
           <ExpressiveSurface shape="callout" tone="neutral" className={styles.usageCard}>
             <Icon name="hardDrive" className="size-8" />
             <div>
-              <h3>Space not available</h3>
-              <p>{formatBytes(disk.total_bytes - disk.available_bytes)}</p>
+              <h3>Used space</h3>
+              <p>{formatBytes(disk.used_bytes)}</p>
               <small>Of {formatBytes(disk.total_bytes)} total</small>
             </div>
             <div className={styles.usageTrack} aria-hidden="true">
-              <span style={{ width: 100 - percent! + '%' }} />
+              <span style={{ width: (100 * disk.used_bytes) / disk.total_bytes + '%' }} />
             </div>
           </ExpressiveSurface>
         )}

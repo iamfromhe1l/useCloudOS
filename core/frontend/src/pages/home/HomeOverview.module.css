@@ -12,10 +12,10 @@
 }
 .overview h2 {
   font: var(--type-display);
-  font-size: clamp(2.5rem, 4.8vw, 4.5rem);
-  font-weight: 570;
+  font-size: clamp(2.25rem, 3.45vw, 3.375rem);
+  font-weight: 590;
   letter-spacing: -0.045em;
-  line-height: 1.03;
+  line-height: 1.08;
   align-self: center;
   padding-inline: 1rem;
 }
@@ -37,7 +37,12 @@
   overflow: hidden;
   color: var(--uc-on-window-surface);
   background:
-    linear-gradient(135deg, color-mix(in srgb, currentColor 5%, transparent), transparent 55%),
+    linear-gradient(
+      145deg,
+      color-mix(in srgb, currentColor 6%, transparent),
+      transparent 44%,
+      color-mix(in srgb, var(--uc-shadow) 16%, transparent)
+    ),
     var(--uc-glass-fill);
   border: 1px solid var(--uc-glass-edge);
   backdrop-filter: var(--uc-glass-blur);
@@ -62,24 +67,59 @@
   position: absolute;
   pointer-events: none;
   z-index: -1;
-  inline-size: 60%;
-  block-size: 125%;
-  inset-inline-end: -12%;
-  inset-block-end: -62%;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--uc-secondary) 18%, transparent);
-  transform: rotate(-25deg);
+  inset: 0;
+  border-radius: inherit;
 }
 .serverCard::before {
-  inline-size: 65%;
-  block-size: 135%;
-  inset-block-end: -72%;
-  background: color-mix(in srgb, var(--uc-primary) 22%, transparent);
+  background:
+    radial-gradient(
+      ellipse at 90% 115%,
+      color-mix(in srgb, var(--uc-secondary) 26%, transparent),
+      transparent 62%
+    ),
+    radial-gradient(
+      ellipse at 55% 0%,
+      color-mix(in srgb, var(--uc-primary) 9%, transparent),
+      transparent 70%
+    );
+}
+.storageCard::before {
+  background:
+    radial-gradient(
+      ellipse at 88% 55%,
+      color-mix(in srgb, var(--uc-secondary) 18%, transparent),
+      transparent 54%
+    ),
+    radial-gradient(
+      ellipse at -10% 100%,
+      color-mix(in srgb, var(--uc-secondary) 10%, transparent),
+      transparent 55%
+    );
 }
 .usageCard::before {
-  inset-inline-end: -9%;
-  inset-block-end: -85%;
-  background: color-mix(in srgb, var(--uc-secondary) 22%, transparent);
+  background: radial-gradient(
+    ellipse at 70% 120%,
+    color-mix(in srgb, var(--uc-secondary) 22%, transparent),
+    transparent 65%
+  );
+}
+/* A small organic accent, away from text and controls. */
+.serverCard::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  inset-block-start: 17%;
+  inset-inline-end: 9%;
+  width: 4rem;
+  height: 2.375rem;
+  border-radius: 90% 20% 90% 20%;
+  transform: rotate(-27deg);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--uc-primary) 30%, transparent),
+    transparent
+  );
 }
 .cards h3,
 .serverCard h3 {
@@ -142,12 +182,10 @@
   border-start-end-radius: 1.5rem;
   border-end-start-radius: 1.5rem;
 }
-.serverCard > svg {
-  box-sizing: content-box;
-  padding: 1rem;
-  border-radius: var(--shape-pill);
-  color: var(--uc-on-secondary-container);
-  background: var(--uc-secondary-container);
+.serverCard > span:first-child {
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  color: var(--uc-secondary);
 }
 .serverCard p {
   font: var(--type-title-lg);
@@ -159,7 +197,7 @@
   align-content: center;
   gap: 0.875rem;
 }
-.usageCard > svg {
+.usageCard > span:first-child {
   color: var(--uc-primary);
 }
 .usageTrack {
@@ -204,18 +242,24 @@
   color: var(--uc-on-surface);
 }
 .shortcut::before {
-  border-radius: 70% 30% 64% 36% / 60% 45% 55% 40%;
-  inset-block-end: -86%;
-  transform: rotate(20deg);
+  background:
+    radial-gradient(
+      ellipse at 8% 4%,
+      color-mix(in srgb, var(--uc-tertiary) 15%, transparent),
+      transparent 55%
+    ),
+    radial-gradient(
+      ellipse at 100% 120%,
+      color-mix(in srgb, var(--uc-secondary) 24%, transparent),
+      transparent 66%
+    );
 }
 .shortcut:last-child::before {
-  inline-size: 80%;
-  block-size: 145%;
-  inset-inline-end: -28%;
-  inset-block-end: -77%;
-  border-radius: 42% 58% 30% 70% / 40% 38% 62% 60%;
-  transform: rotate(-35deg);
-  background: color-mix(in srgb, var(--uc-secondary) 20%, transparent);
+  background: radial-gradient(
+    ellipse at 95% 50%,
+    color-mix(in srgb, var(--uc-secondary) 28%, transparent),
+    transparent 65%
+  );
 }
 .shortcut:last-child {
   border-radius: var(--shape-hero-major);
@@ -287,6 +331,17 @@
   .usageCard {
     min-height: 12rem;
   }
+  .serverCard {
+    border-radius: 4.5rem 8rem 5.5rem 2.25rem / 3.25rem 5.5rem 4.5rem 2.25rem;
+    padding-inline: 2.5rem;
+  }
+  .storageCard {
+    border-radius: 4rem 6rem 2rem 5.5rem / 3.5rem 5rem 2rem 4.75rem;
+  }
+  .usageCard {
+    border-radius: 6rem 3rem 5.25rem 2.5rem / 4.75rem 3rem 4.25rem 2.5rem;
+    padding-inline: 2.75rem;
+  }
   .shortcuts {
     grid-column: 1 / -1;
   }
@@ -295,10 +350,14 @@
     gap: 1rem;
   }
   .shortcut {
+    border-radius: 5rem 2.5rem 6rem 3.75rem / 4rem 2.5rem 4.75rem 3rem;
     min-height: 14rem;
     flex-direction: column;
     align-items: flex-start;
     justify-content: space-between;
+  }
+  .shortcut:last-child {
+    border-radius: 2.75rem 5.75rem 3.75rem 6rem / 2.75rem 4.75rem 3.75rem 5rem;
   }
   .shortcut > span:first-child {
     width: 4.25rem;
@@ -341,6 +400,7 @@
   .storageCard::before,
   .usageCard::before,
   .serverCard::before,
+  .serverCard::after,
   .shortcut::before {
     display: none;
   }
