@@ -118,6 +118,8 @@ test('compact top bar replaces Dock and app titlebar at enlarged text', async ({
   test.skip(info.project.name !== 'compact')
   await preparePage(page, 'dark')
   await page.goto('/apps/containers')
+  await expect(compactLauncher(page)).toBeEnabled()
+  await page.evaluate(() => document.fonts.ready)
   await assertCompactChrome(page)
   await page.addStyleTag({ content: 'html {font-size:200% !important}' })
   await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' })

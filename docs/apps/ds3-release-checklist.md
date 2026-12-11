@@ -220,3 +220,29 @@ any further visual changes; no production signing, publish or release.
 Final manifest-derived Backup and Containers selectors: targeted ESLint
 PASS (zero warnings); same production-preview dark desktop/compact
 acceptance rerun 4/4 PASS including actual legacy surface and axe scopes.
+
+### Mobile navigation / Files meter combined delta
+
+Normal merge `5d8cdff7976c3092d176f1df9b769111864cd8b0` of version
+checkpoint `ca33706931d6a7b6d95c1382c23abfd1c24a15f3` and B2 UI
+`3aade3695329f0c9e76ea2753bd6f97549fe56a2`: no conflicts, manifests,
+workspace versions and manifest-derived Backup/Containers fixtures unchanged.
+
+- Build, release identities, changed-path ESLint and Files
+  `storage-capacity-refresh.test.tsx` (1/1) PASS. Core budgets JS
+  147.4/150 KiB, CSS 16.7/40, fonts 73/150.
+- Production Vite preview, Chromium synthetic fixtures: compact top launcher
+  at 100% and 200% (keyboard, axe, forced colors, switching/closing), Files
+  actual window dark desktop and compact, desktop Dock/header geometry:
+  five cases PASS. Files desktop available ratio 0.467995 vs 0.46875 expected.
+  Window/Dock gap and Dock lower inset both 12px, header divider 1px.
+- The separate compact-200 visual test initially failed during lazy startup
+  (disabled Applications button, Loading page, inconsistent sampled bar
+  geometry). A diagnostic rerun passed; fixture now awaits the actual enabled
+  launcher and font readiness before identical geometry assertions. Final
+  focused rerun PASS, including forced colors. This tests the ready shell;
+  transient cold-loading geometry has not been certified.
+
+Shared npm packages unchanged from previous qualification; native Go/archives
+and real signed Debian clean-install/update still NOT RUN, CI applicability
+unchanged. No privileged operations, external publication or signing.
