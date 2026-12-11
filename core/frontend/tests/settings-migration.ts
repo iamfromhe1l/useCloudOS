@@ -153,4 +153,72 @@ export function registerMigrationTests(evidence: Evidence) {
       await evidence(page, info.project.name, theme, 'migration-empty')
     })
   }
+  test('Settings migration retains keyboard focus during registry refresh', async ({
+    page,
+  }, info) => {
+    await preparePage(page, 'light')
+    await registryFixture(page)
+    let outcome: 'ready' | 'held' | 'failed' = 'ready'
+    let release!: () => void
+    const hold = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let failures = 0
+    await page.route('**/api/v1/apps', async (route) => {
+      if (outcome === 'ready') return route.fallback()
+      if (outcome === 'held') await hold
+      failures++
+      return route.fulfill({
+        status: 503,
+        json: { error: { message: 'Synthetic registry unavailable' } },
+      })
+    })
+    const downloads: string[] = []
+    page.on('download', (file) => downloads.push(file.suggestedFilename()))
+    await page.goto('/settings?section=apps&view=migration')
+    const pane = page.getByRole('tabpanel')
+    const download = pane.getByRole('button', { name: 'Download application inventory' })
+    const back = pane.getByRole('link', { name: 'Back to Apps' })
+    await expect(download).toBeEnabled()
+    await back.focus()
+    await page.keyboard.press('Tab')
+    await expect(download).toBeFocused()
+    await expect(pane.getByText(/App names and IDs may be sensitive/)).toBeVisible()
+    outcome = 'held'
+    await page.clock.setFixedTime(new Date('2026-10-14T20:43:10Z'))
+    await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
+    try {
+      await expect(pane.getByText('Last known inventory')).toBeVisible()
+      await expect(download).toBeDisabled()
+      await expect(download).toBeFocused()
+      await expect(download).toBeInViewport({ ratio: 1 })
+      expect(await download.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid')
+      await page.keyboard.press('Enter')
+      await expect(download).toBeFocused()
+      expect(downloads).toEqual([])
+      await evidence(page, info.project.name, 'light', 'migration-refresh')
+    } finally {
+      outcome = 'failed'
+      release()
+    }
+    await expect.poll(() => failures).toBeGreaterThanOrEqual(2)
+    await expect(download).toBeDisabled()
+    await expect(download).toBeFocused()
+    await expect(download).toBeInViewport({ ratio: 1 })
+    await page.keyboard.press('Space')
+    expect(downloads).toEqual([])
+    await page.keyboard.press('Shift+Tab')
+    await expect(back).toBeFocused()
+    outcome = 'ready'
+    await page.clock.setFixedTime(new Date('2026-10-14T20:43:20Z'))
+    await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
+    await expect(download).toBeEnabled()
+    await expect(back).toBeFocused()
+    expect(downloads).toEqual([])
+    await page.keyboard.press('Tab')
+    await expect(download).toBeFocused()
+    const pending = page.waitForEvent('download')
+    await page.keyboard.press('Enter')
+    expect((await pending).suggestedFilename()).toBe('usecloudos-app-inventory.json')
+  })
 }

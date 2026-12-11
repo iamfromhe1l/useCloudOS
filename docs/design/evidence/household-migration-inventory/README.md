@@ -39,9 +39,11 @@ marked on screen and in the suggested filename. No registry, manifest or
 configuration objects are serialized wholesale. Display names and IDs are
 still user-visible metadata: review the list before sharing it.
 
-The user-activated JSON download contains only the projected app identities,
-never app settings, credentials, URLs, filesystem paths, environment
-variables, permissions, publisher material, error strings or personal files.
+The user-activated JSON download projects only the displayed app identity
+fields, not configuration, access or credential records, URLs, paths,
+environment variables, publisher material, error strings or personal files.
+The interface warns immediately before Download that names and IDs may
+themselves be sensitive and should be reviewed before sharing.
 There is no import. No download from unconfirmed, missing or empty inventory.
 Cached or paused/error/refetch states show last-known values with a warning.
 The screen is not a live availability/compatibility or data-backup check.
@@ -61,3 +63,15 @@ contained the reserved application action word "Open". The entry now reads
 The four updated entry PNGs were reviewed, and all twelve other captures
 matched the previous run byte-for-byte. The 28 focused migration, Store
 details and OCI lifecycle browser cases passed on the final label.
+
+C follow-up: Download remains keyboard-focusable with aria-disabled and a
+strict handler guard during unconfirmed registry states. The currently
+focused button is scrolled into view when its availability changes; no
+focus is moved from another element. A real keyboard case holds a refresh,
+presses Enter/Space during unavailable states without a download, observes
+failure and recovery, confirms another focus target is not stolen, and
+finally downloads after recovery. A visible semantic focus outline remains
+on the disabled action. The privacy warning sits immediately before Download.
+[Compact held refresh](compact-light-migration-refresh.png) and
+[desktop held refresh](desktop-light-migration-refresh.png) are new.
+Only affected evidence was replaced; six original PNGs were byte-identical.

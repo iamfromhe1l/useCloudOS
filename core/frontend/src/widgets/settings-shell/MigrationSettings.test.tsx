@@ -31,10 +31,12 @@ it('observes an existing registry without requesting it or mistaking unavailable
   const { client, fetch } = renderInventory()
   const download = screen.getByRole('button', { name: 'Download application inventory' })
   expect(screen.getByText(/Application inventory unavailable/)).toBeVisible()
-  expect(download).toBeDisabled()
+  expect(download).toHaveAttribute('aria-disabled', 'true')
+  expect(download).not.toHaveAttribute('disabled')
   act(() => client.setQueryData(applicationKeys.all, { applications: [], systemApplications: [] }))
   expect(await screen.findByText('No installed optional applications')).toBeVisible()
-  expect(download).toBeDisabled()
+  expect(download).toHaveAttribute('aria-disabled', 'true')
+  expect(download).not.toHaveAttribute('disabled')
   expect(fetch).not.toHaveBeenCalled()
 })
 
@@ -48,19 +50,21 @@ it('keeps cached inventory visibly unconfirmed while updating, paused or failed,
     }),
   )
   expect(await screen.findByText('Files', { exact: true })).toBeVisible()
-  expect(download).toBeEnabled()
+  expect(download).not.toHaveAttribute('aria-disabled')
   const query = client.getQueryCache().find({ queryKey: applicationKeys.all })!
   for (const fetchStatus of ['fetching', 'paused'] as const) {
     act(() => query.setState({ fetchStatus }))
     expect(await screen.findByText('Last known inventory')).toBeVisible()
-    expect(download).toBeDisabled()
+    expect(download).toHaveAttribute('aria-disabled', 'true')
+    expect(download).not.toHaveAttribute('disabled')
     expect(screen.getByText('Files', { exact: true })).toBeVisible()
   }
   act(() =>
     query.setState({ fetchStatus: 'idle', status: 'error', error: new Error('Synthetic failure') }),
   )
   expect(await screen.findByText('Last known inventory')).toBeVisible()
-  expect(download).toBeDisabled()
+  expect(download).toHaveAttribute('aria-disabled', 'true')
+  expect(download).not.toHaveAttribute('disabled')
   act(() =>
     client.setQueryData(applicationKeys.all, {
       applications: [
@@ -71,6 +75,6 @@ it('keeps cached inventory visibly unconfirmed while updating, paused or failed,
   )
   expect(await screen.findByText('Backup', { exact: true })).toBeVisible()
   expect(screen.queryByText('Last known inventory')).not.toBeInTheDocument()
-  expect(download).toBeEnabled()
+  expect(download).not.toHaveAttribute('aria-disabled')
   expect(fetch).not.toHaveBeenCalled()
 })

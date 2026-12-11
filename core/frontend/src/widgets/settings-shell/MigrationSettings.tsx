@@ -1,4 +1,4 @@
-import { type Ref, useState } from 'react'
+import { type Ref, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { useApplicationRegistry } from '@/entities/application'
@@ -41,10 +41,18 @@ export function MigrationSettings({
   const registry = Array.isArray(query.data?.applications) ? query.data.applications : undefined
   const inventory = registry ? migrationInventory(registry) : undefined
   const confirmed = query.isSuccess && query.fetchStatus === 'idle' && inventory !== undefined
+  const downloadAvailable = confirmed && Boolean(inventory?.apps.length)
   const [downloadMessage, setDownloadMessage] = useState('')
+  const downloadRef = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => {
+    // The warning above the list can shift a focused button out of view.
+    // Scroll only if the user is already focused on it; never steal focus.
+    const button = downloadRef.current
+    if (button && document.activeElement === button) button.scrollIntoView({ block: 'nearest' })
+  }, [downloadAvailable])
 
   function download() {
-    if (!confirmed || !inventory?.apps.length) return
+    if (!downloadAvailable || !inventory) return
     let url: string | undefined
     try {
       url = URL.createObjectURL(
@@ -148,13 +156,16 @@ export function MigrationSettings({
               be incomplete.
             </p>
           )}
-          <p className="text-body-small text-on-surface-variant">
-            The JSON file contains only the displayed app names, IDs and known portable versions. It
-            does not contain app settings, access details, credentials, files or backups.
+          <p id="migration-download-note" className="text-body-small text-on-surface-variant">
+            JSON: shown app names, IDs and versions only, not settings, access records or backups.
+            App names and IDs may be sensitive; review before sharing.
           </p>
           <PillButton
+            ref={downloadRef}
             tone="primary"
-            disabled={!confirmed || !inventory?.apps.length}
+            aria-disabled={!downloadAvailable || undefined}
+            aria-describedby="migration-download-note"
+            className="scroll-my-3 aria-disabled:cursor-not-allowed aria-disabled:border-outline-variant aria-disabled:bg-surface-container-highest aria-disabled:text-on-surface-variant aria-disabled:focus:outline-2 aria-disabled:focus:outline-offset-3 aria-disabled:focus:outline-primary aria-disabled:focus:outline-solid"
             onClick={download}
           >
             Download application inventory
