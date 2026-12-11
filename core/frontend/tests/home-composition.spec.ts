@@ -101,6 +101,18 @@ for (const theme of ['light', 'dark']) {
           })
         }
       }
+      if (populated) {
+        for (const [label, app] of [
+          ['Browse files', 'Files'],
+          ['Open Backup', 'Backup'],
+        ]) {
+          await page.goto('/')
+          await quickActions.getByRole('link', { name: label }).click()
+          await expect(page).toHaveURL(new RegExp('/apps/' + app.toLowerCase() + '$'))
+          await page.getByRole('button', { name: 'Close ' + app, exact: true }).click()
+          await expect(quickActions).toBeVisible()
+        }
+      }
     }
   })
 }
