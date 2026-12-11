@@ -14,12 +14,19 @@ import { Icon, LoadingState, PillButton, RetryAction, StatusChip } from '@/share
 
 import styles from './ContainersApp.module.css'
 
-export function ContainerNavigator({ selected }: { selected: string }) {
-  const inventory = useContainers()
+export function useContainerNavigator(selected: string, enabled: boolean) {
+  const inventory = useContainers(enabled)
   const search = useRef<HTMLInputElement>(null)
   const { conditions, visible, hasConditions, setQuery, setFilter, setSort, reset } =
     useContainerDiscovery(inventory.data?.containers ?? [])
-  return (
+  const navigation = (
+    <div className={styles.navigator}>
+      <h2>Filter and sort</h2>
+      <ContainerFilters value={conditions.filter} onChange={setFilter} />
+      <ContainerSort value={conditions.sort} onChange={setSort} />
+    </div>
+  )
+  const list = (
     <nav aria-label="Container inventory" className={styles.navigator}>
       <h2>Containers</h2>
       <ContainerSearch
@@ -31,8 +38,6 @@ export function ContainerNavigator({ selected }: { selected: string }) {
         }}
         inputRef={search}
       />
-      <ContainerFilters value={conditions.filter} onChange={setFilter} />
-      <ContainerSort value={conditions.sort} onChange={setSort} />
       {inventory.isPending && <LoadingState />}
       {inventory.isError && (
         <div role="alert">
@@ -79,4 +84,5 @@ export function ContainerNavigator({ selected }: { selected: string }) {
       </ul>
     </nav>
   )
+  return { navigation, list }
 }

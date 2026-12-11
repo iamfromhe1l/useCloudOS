@@ -23,10 +23,12 @@ export function ContainerDetailsApp({
   id,
   wide = false,
   startSidebar,
+  navigationSidebar,
 }: {
   id: string
   wide?: boolean
   startSidebar?: ReactNode
+  navigationSidebar?: ReactNode
 }) {
   const query = useContainer(id)
   const { search, state } = useLocation()
@@ -57,7 +59,13 @@ export function ContainerDetailsApp({
   const container = query.data
   if (!container)
     return (
-      <AppContent title="Container" leading={back} split={wide} startSidebar={startSidebar}>
+      <AppContent
+        title="Container"
+        leading={back}
+        split={wide}
+        startSidebar={startSidebar}
+        navigationSidebar={navigationSidebar}
+      >
         {query.isPending ? (
           <LoadingState message="Loading container..." />
         ) : (
@@ -74,6 +82,7 @@ export function ContainerDetailsApp({
       title={name}
       split={wide}
       startSidebar={startSidebar}
+      navigationSidebar={navigationSidebar}
       leading={back}
       actions={
         <StatusChip tone={containerStatusTone(container.state)}>{container.state}</StatusChip>
@@ -118,13 +127,17 @@ export function ContainerDetailsApp({
         </div>
         <div className={styles.content}>
           <Tabs.Content value="overview">
+            {wide && (
+              <div className={styles.resources}>
+                <h3>Resource usage</h3>
+                <ContainerStatsView id={id} />
+              </div>
+            )}
             <ContainerOverview container={container} />
             {wide && (
               <div className={styles.resources}>
                 <h3>Published ports</h3>
                 <ContainerPorts container={container} />
-                <h3>Resource usage</h3>
-                <ContainerStatsView id={id} />
               </div>
             )}
           </Tabs.Content>

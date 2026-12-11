@@ -59,4 +59,28 @@ describe('opt-in AppLayout', () => {
       expect(document.activeElement).toHaveAccessibleName(name)
     }
   })
+  it('keeps discovery, inventory and detail regions in keyboard reading order', async () => {
+    render(
+      <AppLayout
+        profile="inventory-detail"
+        navigationSidebar={<button>Filter</button>}
+        startSidebar={<button>Item</button>}
+        startSidebarLabel="Inventory"
+        bodyLabel="Detail"
+      >
+        <button>Open details</button>
+      </AppLayout>,
+    )
+    for (const name of [
+      'Inventory controls',
+      'Filter',
+      'Inventory',
+      'Item',
+      'Detail',
+      'Open details',
+    ]) {
+      await userEvent.tab()
+      expect(document.activeElement).toHaveAccessibleName(name)
+    }
+  })
 })

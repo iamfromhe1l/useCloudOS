@@ -32,7 +32,7 @@
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--uc-outline);
   border-radius: var(--shape-control);
-  background: var(--uc-surface-container);
+  background: var(--uc-glass-pane);
   color: var(--uc-on-surface);
   font: var(--type-title-md);
 }
@@ -91,6 +91,7 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .copy {
+  background: var(--uc-glass-pane);
   position: relative;
   isolation: isolate;
   overflow: hidden;

@@ -55,6 +55,7 @@
 }
 
 .navigator {
+  container: inventory-list / inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
@@ -111,5 +112,16 @@
 @container uc-app-layout (min-width: 52.5rem) {
   .summary {
     grid-template-columns: minmax(0, 1.6fr) repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container inventory-list (min-width: 22rem) {
+  .navigator a {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    min-height: 3.75rem;
+  }
+  .navigator a > :last-child {
+    grid-column: 3;
+    justify-self: end;
   }
 }

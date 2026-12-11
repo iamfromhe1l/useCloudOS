@@ -89,7 +89,7 @@
   padding: 1rem;
   border-radius: var(--shape-panel);
   border: 1px solid var(--uc-outline-variant);
-  background: var(--uc-surface-container-low);
+  background: var(--uc-glass-pane);
 }
 .appearanceGroup > p {
   margin-block: 0.25rem 0.75rem;

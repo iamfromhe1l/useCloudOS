@@ -1,2 +1,2 @@
-export { ContainerNavigator } from './ContainerNavigator'
+export { useContainerNavigator } from './ContainerNavigator'
 export { ContainersApp } from './ContainersApp'

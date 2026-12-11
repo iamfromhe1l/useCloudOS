@@ -50,6 +50,7 @@
 .footer,
 .start,
 .end,
+.navigation,
 .central,
 .bodyHeader,
 .body,
@@ -109,19 +110,23 @@
 /* The side pane itself is the single tonal surface and scroll owner, not
    a card wrapper around another consumer-owned padded card. */
 .start,
-.end {
+.end,
+.navigation {
   padding: var(--app-layout-pane-padding);
   border-radius: var(--shape-panel, var(--shape-large, 1.25rem));
   background: var(--uc-glass-pane, var(--uc-surface-container, var(--uc-surface)));
+  box-shadow: inset 0 0 0 1px var(--uc-glass-edge, var(--uc-outline-variant));
 }
 .start,
 .end,
+.navigation,
 .body {
   overflow: var(--layout-overflow, visible);
   scroll-padding: var(--app-layout-pane-padding);
 }
 .start:focus-visible,
 .end:focus-visible,
+.navigation:focus-visible,
 .body:focus-visible {
   outline: 2px solid var(--uc-focus-ring, var(--uc-primary));
   outline-offset: -2px;
@@ -161,7 +166,40 @@
 @media (forced-colors: active) {
   .start:focus-visible,
   .end:focus-visible,
+  .navigation:focus-visible,
   .body:focus-visible {
     outline-color: Highlight;
+  }
+}
+
+/* Inventory-detail uses the same layout/scroll owners, with a separate discovery rail. */
+@container uc-app-layout (min-width: 55rem) {
+  .grid[data-profile='inventory-detail'][data-sidebars='start'] {
+    --layout-columns: minmax(0, 17fr) minmax(0, 35fr) minmax(0, 48fr);
+  }
+  .grid[data-profile='inventory-detail'] > .navigation {
+    grid-area: 2 / 1;
+  }
+  .grid[data-profile='inventory-detail'][data-sidebars='start'] > .start {
+    grid-column: 2;
+  }
+  .grid[data-profile='inventory-detail'][data-sidebars='start'] > .central {
+    grid-column: 3;
+    border-radius: var(--shape-panel);
+    background: var(--uc-glass-pane, var(--uc-surface-container));
+    box-shadow: inset 0 0 0 1px var(--uc-glass-edge, var(--uc-outline-variant));
+  }
+}
+@container uc-app-layout (min-width: 70rem) {
+  .grid[data-profile='inventory-detail'][data-sidebars='start'] {
+    --layout-columns: minmax(0, 15fr) minmax(0, 38fr) minmax(0, 47fr);
+  }
+}
+
+@container uc-app-layout (max-width: 54.99rem) {
+  .grid[data-profile='inventory-detail'][data-sidebars='start'] {
+    --layout-display: flex;
+    --layout-height: auto;
+    --layout-overflow: visible;
   }
 }

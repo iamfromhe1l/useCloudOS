@@ -70,6 +70,19 @@ for (const theme of ['light', 'dark']) {
       await inventory.getByRole('button', { name: 'Reset all' }).click()
       await expect(sidebarSearch).toBeFocused()
       const sidebarRegion = page.getByRole('region', { name: 'Container navigation' })
+      const controls = page.getByRole('region', { name: 'Container discovery controls' })
+      const geometry = await controls.evaluate((rail) => {
+        const grid = rail.closest('[data-profile]')!
+        const columns = getComputedStyle(grid).gridTemplateColumns.split(' ').map(parseFloat)
+        const total = columns.reduce((sum, column) => sum + column, 0)
+        return { columns, proportions: columns.map((column) => column / total) }
+      })
+      expect(geometry.columns).toHaveLength(3)
+      expect(geometry.proportions[0]).toBeCloseTo(0.15, 2)
+      expect(geometry.proportions[1]).toBeCloseTo(0.38, 2)
+      expect(geometry.proportions[2]).toBeCloseTo(0.47, 2)
+      console.log('Containers split', JSON.stringify(geometry))
+      expect(await controls.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
       expect(await sidebarRegion.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
       expect(await inventory.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
       await expect(inventory.getByRole('link')).toHaveCount(6)
@@ -102,6 +115,18 @@ for (const theme of ['light', 'dark']) {
         ;(el as HTMLElement).style.maxWidth = '877px'
       })
       await expect(navigationRegion).toHaveCount(0)
+      await expect(page.getByRole('link', { name: 'Back to containers' })).toBeFocused()
+      await workspace.evaluate((el) => {
+        ;(el as HTMLElement).style.maxWidth = '883px'
+      })
+      await expect(inventory).toBeVisible()
+      const controls = page.getByRole('region', { name: 'Container discovery controls' })
+      await controls.focus()
+      await expect(controls).toBeFocused()
+      await workspace.evaluate((el) => {
+        ;(el as HTMLElement).style.maxWidth = '877px'
+      })
+      await expect(controls).toHaveCount(0)
       await expect(page.getByRole('link', { name: 'Back to containers' })).toBeFocused()
       await workspace.evaluate((el) => {
         ;(el as HTMLElement).style.maxWidth = '883px'

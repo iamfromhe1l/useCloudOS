@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 
 import { ContainerDetailsApp } from '@/widgets/container-details'
-import { ContainerNavigator } from '@/widgets/containers-app'
+import { useContainerNavigator } from '@/widgets/containers-app'
 
 import styles from './Workspace.module.css'
 
@@ -11,6 +11,7 @@ export function ContainerDetailsPage() {
   const workspace = useRef<HTMLDivElement>(null)
   const signal = useRef<HTMLSpanElement>(null)
   const [wide, setWide] = useState(false)
+  const navigator = useContainerNavigator(id, wide)
   useEffect(() => {
     const element = workspace.current
     const indicator = signal.current
@@ -20,7 +21,11 @@ export function ContainerDetailsPage() {
       const split = entry.contentRect.width > 0
       const navigation = element.querySelector('nav[aria-label="Container inventory"]')
       const region = navigation?.closest('[role="region"]')
-      if (!split && (region ?? navigation)?.matches(':focus-within')) {
+      const filters = element.querySelector('[aria-label="Container discovery controls"]')
+      if (
+        !split &&
+        ((region ?? navigation)?.matches(':focus-within') || filters?.matches(':focus-within'))
+      ) {
         element.querySelector<HTMLAnchorElement>('[data-inventory-back]')?.focus()
       }
       setWide(split)
@@ -34,7 +39,8 @@ export function ContainerDetailsPage() {
       <ContainerDetailsApp
         id={id}
         wide={wide}
-        startSidebar={wide ? <ContainerNavigator selected={id} /> : undefined}
+        startSidebar={wide ? navigator.list : undefined}
+        navigationSidebar={wide ? navigator.navigation : undefined}
       />
     </div>
   )

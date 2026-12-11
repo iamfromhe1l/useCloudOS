@@ -8,6 +8,7 @@ interface Props extends PropsWithChildren {
   leading?: ReactNode
   actions?: ReactNode
   startSidebar?: ReactNode
+  navigationSidebar?: ReactNode
   split?: boolean
 }
 /** Interior view only. Core owns outer window identity, bounds and chrome. */
@@ -18,6 +19,7 @@ export function AppContent({
   leading,
   actions,
   startSidebar,
+  navigationSidebar,
   split,
   children,
 }: Props) {
@@ -57,6 +59,9 @@ export function AppContent({
       bodyLabel="Container content"
       startSidebarLabel="Container navigation"
       startSidebar={startSidebar}
+      navigationSidebar={navigationSidebar}
+      navigationSidebarLabel="Container discovery controls"
+      profile={navigationSidebar ? 'inventory-detail' : undefined}
       data-split={split}
       bodyHeader={
         title || subtitle || actions || leading ? (

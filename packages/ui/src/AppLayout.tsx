@@ -5,6 +5,10 @@ import { cn } from './lib/cn'
 
 export interface AppLayoutProps extends HTMLAttributes<HTMLDivElement> {
   header?: ReactNode
+  /** Discovery rail for inventory-detail with a start inventory and no end sidebar. */
+  navigationSidebar?: ReactNode
+  navigationSidebarLabel?: string
+  profile?: 'inventory-detail'
   startSidebar?: ReactNode
   bodyHeader?: ReactNode
   bodyFooter?: ReactNode
@@ -42,6 +46,9 @@ function ScrollRegion({
  */
 export function AppLayout({
   header,
+  navigationSidebar,
+  navigationSidebarLabel = 'Inventory controls',
+  profile,
   startSidebar,
   bodyHeader,
   bodyFooter,
@@ -63,10 +70,21 @@ export function AppLayout({
         : hasSlot(endSidebar)
           ? 'end'
           : 'none'
+  const inventoryProfile =
+    profile === 'inventory-detail' && sidebars === 'start' && hasSlot(navigationSidebar)
   return (
     <div {...props} className={cn(styles.frame, className)}>
-      <div className={styles.grid} data-sidebars={sidebars}>
+      <div
+        className={styles.grid}
+        data-sidebars={sidebars}
+        data-profile={inventoryProfile ? profile : undefined}
+      >
         {hasSlot(header) && <div className={styles.header}>{header}</div>}
+        {inventoryProfile && (
+          <ScrollRegion className={styles.navigation} label={navigationSidebarLabel}>
+            {navigationSidebar}
+          </ScrollRegion>
+        )}
         {hasSlot(startSidebar) && (
           <ScrollRegion className={styles.start} label={startSidebarLabel}>
             {startSidebar}
