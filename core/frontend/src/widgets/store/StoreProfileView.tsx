@@ -94,7 +94,7 @@ function SetupPlanView({
   }
 
   return (
-    <div className="mx-auto max-w-4xl min-w-0 space-y-4 p-3 sm:p-6">
+    <div className="mx-auto max-w-4xl min-w-0 space-y-4">
       <PillButton
         ref={backRef}
         tone="quiet"

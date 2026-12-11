@@ -2,13 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 
 import { AppWindow, useApplicationRegistry, useCatalog } from '@/entities/application'
 import { InstallApp } from '@/features/install-app'
-import { EmptyState, ErrorState, PillButton, Skeleton } from '@/shared/ui'
+import { AppLayout, EmptyState, ErrorState, PillButton, Skeleton } from '@/shared/ui'
 
-import { describeNoResults, describeResultCount } from './catalog-count'
 import { selectCatalog } from './catalog-discovery'
 import { CatalogCard } from './CatalogCard'
 import { CatalogDetail } from './CatalogDetail'
-import { CatalogFilters } from './CatalogFilters'
+import { CatalogFilters, CatalogResultCount } from './CatalogFilters'
 import { CatalogSearch } from './CatalogSearch'
 import type { MigrationReview } from './migrationReview'
 import { StoreMigrationView } from './StoreMigrationView'
@@ -87,158 +86,171 @@ export function StoreApp() {
   }
   return (
     <AppWindow appId="store">
-      {localView === 'recipes' ? (
-        <StoreRecipesView back={backFromLocalView} />
-      ) : localView === 'profiles' ? (
-        <StoreProfileView back={backFromLocalView} plan={plan} setPlan={setPlan} />
-      ) : localView === 'migration' ? (
-        <StoreMigrationView back={backFromLocalView} review={migration} setReview={setMigration} />
-      ) : detail ? (
-        <CatalogDetail candidate={detail} back={backToCatalog} />
-      ) : (
-        <div ref={rootRef} className="@container/catalog mx-auto max-w-6xl space-y-3 p-3 sm:p-4">
-          <header className="flex flex-wrap items-center gap-3">
-            <div className="mr-auto min-w-0">
-              <h2 className="text-title-large font-semibold">Discover your cloud</h2>
+      <AppLayout
+        bodyLabel="Store content"
+        bodyHeader={
+          !localView && !detail ? (
+            <div className="@container/catalog mx-auto max-w-6xl space-y-3">
+              <header className="flex flex-wrap items-center gap-3">
+                <div className="mr-auto min-w-0">
+                  <h2 className="text-title-large font-semibold">Discover your cloud</h2>
+                </div>
+                <CatalogSearch value={search} onChange={setSearch} inputRef={searchRef} />
+                <StoreOptions
+                  triggerRef={optionsRef}
+                  toggleSideload={() => setSideload(!sideload)}
+                  openMigration={() => openLocalView('migration')}
+                />
+              </header>
+              <div className="flex min-w-0 flex-wrap items-center gap-2 border-b border-outline-variant pb-2">
+                <CatalogFilters installedOnly={installedOnly} onChange={setInstalledOnly} />
+                <PillButton ref={recipesRef} tone="quiet" onClick={() => openLocalView('recipes')}>
+                  Recipes
+                </PillButton>
+                <PillButton
+                  ref={profilesRef}
+                  tone="quiet"
+                  onClick={() => openLocalView('profiles')}
+                >
+                  Setup profiles
+                </PillButton>
+                <CatalogResultCount
+                  visible={showStatus}
+                  count={visibleCount}
+                  search={search}
+                  installedOnly={installedOnly}
+                />
+              </div>
             </div>
-            <CatalogSearch value={search} onChange={setSearch} inputRef={searchRef} />
-            <StoreOptions
-              triggerRef={optionsRef}
-              toggleSideload={() => setSideload(!sideload)}
-              openMigration={() => openLocalView('migration')}
-            />
-          </header>
-          <div className="flex min-w-0 flex-wrap items-center gap-2 border-b border-outline-variant pb-2">
-            <CatalogFilters installedOnly={installedOnly} onChange={setInstalledOnly} />
-            <PillButton ref={recipesRef} tone="quiet" onClick={() => openLocalView('recipes')}>
-              Recipes
-            </PillButton>
-            <PillButton ref={profilesRef} tone="quiet" onClick={() => openLocalView('profiles')}>
-              Setup profiles
-            </PillButton>
-            {showStatus && (
-              <p
-                role="status"
-                data-catalog-count
-                className="ml-auto min-w-0 text-body-small [overflow-wrap:anywhere] text-on-surface-variant"
-              >
-                {visibleCount > 0
-                  ? describeResultCount(visibleCount, search, installedOnly)
-                  : describeNoResults(search, installedOnly)}
-              </p>
+          ) : undefined
+        }
+      >
+        {localView === 'recipes' ? (
+          <StoreRecipesView back={backFromLocalView} />
+        ) : localView === 'profiles' ? (
+          <StoreProfileView back={backFromLocalView} plan={plan} setPlan={setPlan} />
+        ) : localView === 'migration' ? (
+          <StoreMigrationView
+            back={backFromLocalView}
+            review={migration}
+            setReview={setMigration}
+          />
+        ) : detail ? (
+          <CatalogDetail candidate={detail} back={backToCatalog} />
+        ) : (
+          <div ref={rootRef} className="@container/catalog mx-auto max-w-6xl space-y-3">
+            {sideload && (
+              <section className="rounded-shape-panel border border-outline-variant p-4">
+                <p className="mb-3 text-body-small text-on-surface-variant">
+                  Advanced: install a package from a publisher you trust.
+                </p>
+                <InstallApp />
+              </section>
+            )}
+            {catalog.isPending && (
+              <div role="status" aria-label="Loading catalog" className="space-y-4">
+                <Skeleton className="h-36" />
+                <div className="grid grid-cols-2 gap-4">
+                  <Skeleton className="h-40" />
+                  <Skeleton className="h-40" />
+                </div>
+              </div>
+            )}
+            {catalog.isError && (
+              <ErrorState
+                title={catalog.data ? 'Could not refresh the catalog' : 'Unable to load'}
+                message={
+                  catalog.data
+                    ? 'Showing last known results.'
+                    : 'Catalog unavailable. Installed applications remain usable.'
+                }
+                action={
+                  <PillButton disabled={catalog.isFetching} onClick={catalogRetry.retry}>
+                    {catalog.isFetching ? 'Retrying…' : 'Retry'}
+                  </PillButton>
+                }
+              />
+            )}
+            {awaitingRegistry && registry.isPending && (
+              <div role="status" aria-label="Loading installed applications">
+                <Skeleton className="h-40" />
+              </div>
+            )}
+            {installedOnly && registry.isError && (
+              <ErrorState
+                title={
+                  registry.data ? 'Could not refresh installed apps' : 'Installed apps unavailable'
+                }
+                message={
+                  registry.data ? 'Showing last known results.' : 'You can still browse all apps.'
+                }
+                action={
+                  <PillButton disabled={registry.isFetching} onClick={registryRetry.retry}>
+                    {registry.isFetching ? 'Retrying…' : 'Retry installed apps'}
+                  </PillButton>
+                }
+              />
+            )}
+            {showResults && featured && (
+              <CatalogCard
+                candidate={featured}
+                showDetails={() => setSelected(featured.manifest.metadata.id)}
+                featured
+              />
+            )}
+            {showResults && !showStatus && visibleCount === 0 && (
+              <EmptyState
+                title={
+                  filtered ? 'No matches in last known results' : 'No apps in last known results'
+                }
+                message={
+                  catalog.isError && installedOnly && registry.isError
+                    ? 'Current results are unknown. Retry both unavailable lists above before deciding an app is missing.'
+                    : 'Current results are unknown. Retry the unavailable list above before deciding an app is missing.'
+                }
+              />
+            )}
+            {showStatus && !featured && results.length === 0 && (
+              <EmptyState
+                title={
+                  filtered
+                    ? 'No matching applications'
+                    : installedOnly
+                      ? 'No installed applications in the catalog'
+                      : 'Local catalog is empty'
+                }
+                message={
+                  filtered
+                    ? 'Try another name, description, or author.'
+                    : installedOnly
+                      ? 'See Settings for installed apps that are not in the catalog.'
+                      : 'Your installed applications are still available from Home.'
+                }
+              />
+            )}
+            {showResults && results.length > 0 && (
+              <section>
+                <h3 className="mb-1 text-title-medium font-semibold">
+                  {filtered
+                    ? 'Search results'
+                    : installedOnly
+                      ? 'Installed apps in the catalog'
+                      : 'More applications'}
+                </h3>
+                <div className="divide-y divide-outline-variant overflow-hidden rounded-shape-panel bg-surface-container-low">
+                  {results.map((candidate) => (
+                    <CatalogCard
+                      key={candidate.manifest.metadata.id}
+                      candidate={candidate}
+                      showDetails={() => setSelected(candidate.manifest.metadata.id)}
+                    />
+                  ))}
+                </div>
+              </section>
             )}
           </div>
-          {sideload && (
-            <section className="rounded-shape-medium border border-outline-variant p-4">
-              <p className="mb-3 text-body-small text-on-surface-variant">
-                Advanced: install a package from a publisher you trust.
-              </p>
-              <InstallApp />
-            </section>
-          )}
-          {catalog.isPending && (
-            <div role="status" aria-label="Loading catalog" className="space-y-4">
-              <Skeleton className="h-36" />
-              <div className="grid grid-cols-2 gap-4">
-                <Skeleton className="h-40" />
-                <Skeleton className="h-40" />
-              </div>
-            </div>
-          )}
-          {catalog.isError && (
-            <ErrorState
-              title={catalog.data ? 'Could not refresh the catalog' : 'Unable to load'}
-              message={
-                catalog.data
-                  ? 'Showing last known results.'
-                  : 'Catalog unavailable. Installed applications remain usable.'
-              }
-              action={
-                <PillButton disabled={catalog.isFetching} onClick={catalogRetry.retry}>
-                  {catalog.isFetching ? 'Retrying…' : 'Retry'}
-                </PillButton>
-              }
-            />
-          )}
-          {awaitingRegistry && registry.isPending && (
-            <div role="status" aria-label="Loading installed applications">
-              <Skeleton className="h-40" />
-            </div>
-          )}
-          {installedOnly && registry.isError && (
-            <ErrorState
-              title={
-                registry.data ? 'Could not refresh installed apps' : 'Installed apps unavailable'
-              }
-              message={
-                registry.data ? 'Showing last known results.' : 'You can still browse all apps.'
-              }
-              action={
-                <PillButton disabled={registry.isFetching} onClick={registryRetry.retry}>
-                  {registry.isFetching ? 'Retrying…' : 'Retry installed apps'}
-                </PillButton>
-              }
-            />
-          )}
-          {showResults && featured && (
-            <CatalogCard
-              candidate={featured}
-              showDetails={() => setSelected(featured.manifest.metadata.id)}
-              featured
-            />
-          )}
-          {showResults && !showStatus && visibleCount === 0 && (
-            <EmptyState
-              title={
-                filtered ? 'No matches in last known results' : 'No apps in last known results'
-              }
-              message={
-                catalog.isError && installedOnly && registry.isError
-                  ? 'Current results are unknown. Retry both unavailable lists above before deciding an app is missing.'
-                  : 'Current results are unknown. Retry the unavailable list above before deciding an app is missing.'
-              }
-            />
-          )}
-          {showStatus && !featured && results.length === 0 && (
-            <EmptyState
-              title={
-                filtered
-                  ? 'No matching applications'
-                  : installedOnly
-                    ? 'No installed applications in the catalog'
-                    : 'Local catalog is empty'
-              }
-              message={
-                filtered
-                  ? 'Try another name, description, or author.'
-                  : installedOnly
-                    ? 'See Settings for installed apps that are not in the catalog.'
-                    : 'Your installed applications are still available from Home.'
-              }
-            />
-          )}
-          {showResults && results.length > 0 && (
-            <section>
-              <h3 className="mb-1 text-title-medium font-semibold">
-                {filtered
-                  ? 'Search results'
-                  : installedOnly
-                    ? 'Installed apps in the catalog'
-                    : 'More applications'}
-              </h3>
-              <div className="divide-y divide-outline-variant overflow-hidden rounded-shape-large bg-surface-container-low">
-                {results.map((candidate) => (
-                  <CatalogCard
-                    key={candidate.manifest.metadata.id}
-                    candidate={candidate}
-                    showDetails={() => setSelected(candidate.manifest.metadata.id)}
-                  />
-                ))}
-              </div>
-            </section>
-          )}
-        </div>
-      )}
+        )}
+      </AppLayout>
     </AppWindow>
   )
 }

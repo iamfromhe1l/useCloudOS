@@ -16,7 +16,7 @@ interface Props {
 }
 
 const contentClass =
-  'files-details fixed z-100 flex min-w-0 flex-col gap-4 overflow-y-auto rounded-shape-large border border-outline-variant bg-surface-container-high p-4 text-on-surface'
+  'files-details fixed z-100 flex min-w-0 flex-col gap-4 overflow-y-auto rounded-shape-overlay border border-outline-variant bg-surface-container-high p-4 text-on-surface'
 
 export function FileDetailsDialog({
   entry,

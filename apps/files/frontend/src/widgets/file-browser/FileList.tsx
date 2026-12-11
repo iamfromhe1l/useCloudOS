@@ -1,4 +1,5 @@
-import { type RefObject, useLayoutEffect, useState } from 'react'
+import { AppLayout } from '@usecloud/ui'
+import { type ReactNode, type RefObject, useLayoutEffect, useState } from 'react'
 
 import type { FileEntry } from '@/entities/file-entry'
 import { FileDetailsDialog } from '@/features/entry-actions'
@@ -26,6 +27,13 @@ export function FileList({
   context,
   stale = false,
   fallback,
+  workspace,
+  busy,
+  startSidebar,
+  bodyHeader,
+  bodyFooter,
+  footer,
+  children,
 }: {
   entries: FileEntry[]
   navigate: (path: string) => void
@@ -37,10 +45,17 @@ export function FileList({
   context: string
   stale?: boolean
   fallback: RefObject<HTMLButtonElement | null>
+  busy?: boolean
+  workspace?: RefObject<HTMLDivElement | null>
+  startSidebar?: ReactNode
+  bodyHeader?: ReactNode
+  bodyFooter?: ReactNode
+  footer?: ReactNode
+  children?: ReactNode
 }) {
   const [selected, setSelected] = useState<{ path: string; context: string } | null>(null)
   const [details, setDetails] = useState<DetailSelection | null>(null)
-  const { area, rem, wide } = useWideFileList()
+  const { area, rem, wide, showSidebar } = useWideFileList(workspace)
   const currentEntry = details && entries.find((entry) => entry.path === details.path)
   const invalid = !!details && (details.context !== context || !currentEntry)
   // Retain the mounted panel until layout cleanup can inspect its actual focus.
@@ -109,49 +124,58 @@ export function FileList({
     restore?.()
   }
   return (
-    <div
-      ref={area}
-      className="files-list-workspace relative min-w-0"
-      data-details={wide && !!detailEntry}
-    >
+    <div ref={area} className="files-workspace relative h-full min-h-0 min-w-0 bg-surface">
       <span
         ref={rem}
         className="pointer-events-none invisible absolute h-0 w-[1rem]"
         aria-hidden="true"
       />
-      {entries.length > 0 && (
-        <FileListEntries
-          entries={entries}
-          navigate={navigate}
-          writable={writable}
+      <AppLayout
+        aria-busy={busy}
+        bodyLabel="Files content"
+        startSidebarLabel="Storage navigation"
+        endSidebarLabel="File metadata"
+        startSidebar={showSidebar ? startSidebar : undefined}
+        bodyHeader={bodyHeader}
+        bodyFooter={bodyFooter}
+        footer={footer}
+        endSidebar={
+          wide && details && detailEntry ? (
+            <FileDetailsPanel
+              entry={detailEntry}
+              stale={stale}
+              focusRequest={details.focusRequest}
+              close={closePanel}
+            />
+          ) : undefined
+        }
+      >
+        {children}
+        {entries.length > 0 && (
+          <FileListEntries
+            entries={entries}
+            navigate={navigate}
+            writable={writable}
+            portal={portal}
+            layout={layout}
+            selectionDisabled={selection?.disabled}
+            sort={sort}
+            entrySelected={entrySelected}
+            openEntry={openEntry}
+            onDetails={openDetails}
+          />
+        )}
+      </AppLayout>
+      {details && detailEntry && !wide && (
+        <FileDetailsDialog
+          entry={detailEntry}
+          stale={stale}
+          open
+          onClose={() => setDetails(null)}
           portal={portal}
-          layout={layout}
-          selectionDisabled={selection?.disabled}
-          sort={sort}
-          entrySelected={entrySelected}
-          openEntry={openEntry}
-          onDetails={openDetails}
+          returnFocus={details.returnFocus}
         />
       )}
-      {details &&
-        detailEntry &&
-        (wide ? (
-          <FileDetailsPanel
-            entry={detailEntry}
-            stale={stale}
-            focusRequest={details.focusRequest}
-            close={closePanel}
-          />
-        ) : (
-          <FileDetailsDialog
-            entry={detailEntry}
-            stale={stale}
-            open
-            onClose={() => setDetails(null)}
-            portal={portal}
-            returnFocus={details.returnFocus}
-          />
-        ))}
     </div>
   )
 }
