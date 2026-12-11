@@ -82,12 +82,15 @@ for (const theme of ['light', 'dark']) {
       await page.keyboard.press('Enter')
       await expect(neighbor).toBeFocused()
       const workspace = page.locator('[data-split]')
-      const width = await workspace.evaluate((el) => el.clientWidth)
-      const edge = 1440 - width + 880
-      await page.setViewportSize({ width: edge - 3, height: 900 })
+      // Constrain the actual workspace; host gutters vary with scrollbars and shell breakpoints.
+      await workspace.evaluate((el) => {
+        ;(el as HTMLElement).style.maxWidth = '877px'
+      })
       await expect(inventory).toHaveCount(0)
       await expect(page.getByRole('link', { name: 'Back to containers' })).toBeFocused()
-      await page.setViewportSize({ width: edge + 3, height: 900 })
+      await workspace.evaluate((el) => {
+        ;(el as HTMLElement).style.maxWidth = '883px'
+      })
       await expect(inventory).toBeVisible()
       await page.getByRole('tab', { name: 'Stats' }).click()
       await page.addStyleTag({ content: 'html {font-size:200%}' })
@@ -99,7 +102,9 @@ for (const theme of ['light', 'dark']) {
       await capture('stats-reflow-forced')
       await page.emulateMedia({ forcedColors: 'none' })
       await page.addStyleTag({ content: 'html {font-size:100%}' })
-      await page.setViewportSize({ width: 1440, height: 900 })
+      await workspace.evaluate((el) => {
+        ;(el as HTMLElement).style.removeProperty('max-width')
+      })
       await expect(page).toHaveURL(/family-media$/)
       await page.goBack()
       await expect(inventory.locator('a[aria-current=page]')).toContainText('example-container')
