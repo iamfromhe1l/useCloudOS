@@ -70,3 +70,9 @@ USECLOUD_CHROMIUM=/usr/bin/chromium npm run test:e2e -w @usecloud/files -- --con
 
 See [Settings Family evidence](../family-settings-ui/README.md) for the
 separate controlled Core membership presentation.
+
+
+The next B checkpoint adds the nonactivated typed
+[Files client and integrated Settings handoff](../family-settings-integrated/README.md).
+Folder sharing IDs are opaque Files member-picker IDs, never Core Settings
+account IDs; the earlier fixtures have been updated to distinguish those domains.

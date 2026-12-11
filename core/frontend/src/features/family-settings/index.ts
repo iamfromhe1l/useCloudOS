@@ -1,3 +1,4 @@
+export { ConnectedFamilySettings } from './ConnectedFamilySettings'
 export {
   type FamilyAccount,
   type FamilyAccountsState,

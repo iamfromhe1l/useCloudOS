@@ -1,5 +1,7 @@
 # UC-113 B · Settings Family presentation
 
+Historical Storybook checkpoint. The component now lives in the Family feature; see the [integrated Settings entry](../family-settings-integrated/README.md). The original captures are unchanged.
+
 The isolated Storybook entry **Settings / Family (synthetic) → Preview**
 uses invented existing accounts and a fixture-controlled confirmation
 result. No production Settings route, Core API client, account change,

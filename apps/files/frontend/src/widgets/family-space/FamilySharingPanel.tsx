@@ -44,7 +44,9 @@ export function FamilySharingPanel({
     )
   const { members, shares, inactiveCount } = state.value
   const selectedMember = members.find((candidate) => candidate.id === member)
-  const removal = shares.find((share) => share.id === remove)
+  const removal = shares.find(
+    (share) => share.id === remove && members.some((person) => person.id === share.id),
+  )
   return (
     <section aria-label="Folder sharing" className="min-w-0 space-y-4">
       <h3 ref={heading} tabIndex={-1} className="text-title-medium font-semibold">
@@ -76,10 +78,16 @@ export function FamilySharingPanel({
                 <p className="text-body-small text-on-surface-variant">
                   {share.access === 'view' ? 'Can view' : 'Can edit'}
                 </p>
+                {!members.some((person) => person.id === share.id) && (
+                  <p className="text-body-small text-on-surface-variant">
+                    Member details are not confirmed. Refresh the sharing list before changing
+                    access.
+                  </p>
+                )}
                 <div className="flex flex-wrap gap-2">
                   <PillButton
                     aria-label={'Change access for ' + share.name}
-                    disabled={busy}
+                    disabled={busy || !members.some((person) => person.id === share.id)}
                     onClick={() => {
                       setMember(share.id)
                       setAccess(share.access)
@@ -92,7 +100,7 @@ export function FamilySharingPanel({
                   <PillButton
                     tone="quiet"
                     aria-label={'Remove access for ' + share.name}
-                    disabled={busy}
+                    disabled={busy || !members.some((person) => person.id === share.id)}
                     onClick={() => {
                       setRemove(share.id)
                     }}

@@ -1,30 +1,9 @@
-import type {
-  FamilyEntry,
-  FamilyFolderSummary,
-  FamilyMember,
-  FamilyShare,
-  SharedAccess,
-} from './types'
+import type { EntryViewData, FolderViewData, GrantViewData } from '@/shared/api/family'
 
-// Shapes from FAMILY-FOUNDATION.md at 8e82879. Pure presentation mapping,
-// not an HTTP client or a substitute for the server's access decision.
-export interface FolderViewData {
-  id: string
-  name: string
-  owned: boolean
-  capabilities: { view: boolean; edit: boolean; share: boolean; delete: boolean }
-}
-export interface EntryViewData {
-  name: string
-  path: string
-  kind: 'file' | 'directory' | 'symlink'
-}
-export interface GrantViewData {
-  member: string
-  access: SharedAccess
-  active: boolean
-}
+import type { FamilyEntry, FamilyFolderSummary, FamilyMember, FamilyShare } from './types'
+export type { EntryViewData, FolderViewData, GrantViewData } from '@/shared/api/family'
 
+// Pure presentation mapping, not an HTTP client or a substitute for the server's access decision.
 export function folderSummary(folder: FolderViewData): FamilyFolderSummary | undefined {
   if (!folder.capabilities.view) return undefined
   return {

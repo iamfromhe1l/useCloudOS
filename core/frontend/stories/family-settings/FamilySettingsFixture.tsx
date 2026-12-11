@@ -1,11 +1,11 @@
 import { useState } from 'react'
 
-import { SegmentedControl } from '@/shared/ui/selection'
 import {
   type FamilyAccount,
   type FamilyAccountsState,
   FamilySettings,
-} from '@/widgets/family-settings'
+} from '@/features/family-settings'
+import { SegmentedControl } from '@/shared/ui/selection'
 
 const scenarios = [
   { value: 'ready', label: 'Ready' },

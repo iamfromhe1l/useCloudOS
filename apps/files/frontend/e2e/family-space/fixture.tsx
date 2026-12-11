@@ -36,8 +36,8 @@ const grant = (id: string, name: string, edit: boolean): FolderViewData => ({
 })
 const shared = [grant('photos', 'Summer photos', false), grant('recipes', 'Recipe ideas', true)]
 const members = [
-  { id: 'river', name: 'River Example' },
-  { id: 'sam', name: 'Sam Example' },
+  { id: 'picker-river', name: 'River Example' },
+  { id: 'picker-sam', name: 'Sam Example' },
 ]
 const options = [
   { value: 'ready', label: 'Ready' },
@@ -62,7 +62,7 @@ function Fixture() {
   const [path, setPath] = useState('')
   const [scenario, setScenario] = useState<Scenario>('ready')
   const [grants, setGrants] = useState<Record<string, GrantViewData[]>>({
-    travel: [{ member: 'river', access: 'view', active: true }],
+    travel: [{ member: 'picker-river', access: 'view', active: true }],
   })
   const [contents, setContents] = useState<Record<string, EntryViewData[]>>({
     'travel|': exampleEntries,
