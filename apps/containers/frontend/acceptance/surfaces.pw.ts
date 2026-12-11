@@ -7,7 +7,6 @@ import { expect, test } from '@playwright/test'
 import { assertBodySurface } from '../../../../core/frontend/tests/body-surface-fixture'
 import { container, preparePage } from '../../../../core/frontend/tests/helpers'
 import { assertOpaqueLegacySurface } from '../../../../core/frontend/tests/legacy-glass-fixture'
-
 import { manifest } from './manifest-fixture'
 
 for (const theme of ['light', 'dark']) {
