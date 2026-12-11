@@ -18,13 +18,14 @@ export function HomeOverview() {
     disk.available_bytes >= 0 &&
     disk.available_bytes <= disk.total_bytes
 
+  const percent = valid ? Math.round((100 * disk.available_bytes) / disk.total_bytes) : undefined
   return (
     <section aria-labelledby="home-overview" className={styles.overview}>
       <h2 id="home-overview">
         Your cloud <span>at home</span>
       </h2>
       <div className={styles.cards}>
-        <div className={styles.card}>
+        <div className={styles.serverCard}>
           <Icon name="cloud" className="size-6 shrink-0" />
           <div>
             <h3>Server</h3>
@@ -35,6 +36,7 @@ export function HomeOverview() {
                   ? 'Checking server…'
                   : 'Server responding'}
             </p>
+            {server.isSuccess && server.data.hostname && <small>{server.data.hostname}</small>}
             {server.isError && <small>Could not refresh server information.</small>}
             <QueryRetry
               label="Retry server"
@@ -44,8 +46,7 @@ export function HomeOverview() {
             />
           </div>
         </div>
-        <div className={styles.card}>
-          <Icon name="hardDrive" className="size-6 shrink-0" />
+        <div className={styles.storageCard}>
           <div>
             <h3>Data storage</h3>
             <p role="status">
@@ -76,7 +77,7 @@ export function HomeOverview() {
               aria-label="Available data storage"
               aria-valuemin={0}
               aria-valuemax={100}
-              aria-valuenow={Math.round((100 * disk.available_bytes) / disk.total_bytes)}
+              aria-valuenow={percent}
               aria-valuetext={formatBytes(disk.available_bytes) + ' available'}
             >
               <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
@@ -89,6 +90,7 @@ export function HomeOverview() {
                   strokeDasharray={`${(100 * disk.available_bytes) / disk.total_bytes} 100`}
                 />
               </svg>
+              <span aria-hidden="true">{percent}%</span>
             </div>
           )}
         </div>

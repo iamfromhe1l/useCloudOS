@@ -2,12 +2,10 @@ import { lazy, type ReactNode, Suspense, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 
 import { useApplicationForPath, useApplicationRegistry } from '@/entities/application'
-import { useSystemResources } from '@/entities/system'
-import { formatBytes, formatPercentage } from '@/shared/lib'
 import { Icon, Tooltip } from '@/shared/ui'
 
 import styles from './SystemBar.module.css'
-import { SystemBarItem, SystemBarSection, SystemMetric } from './SystemBarItem'
+import { SystemBarItem, SystemBarSection } from './SystemBarItem'
 import { SystemClock } from './SystemClock'
 const ResourcePopover = lazy(() =>
   import('./ResourcePopover').then((m) => ({ default: m.ResourcePopover })),
@@ -15,7 +13,6 @@ const ResourcePopover = lazy(() =>
 export function SystemBar({ controlCenter }: { controlCenter: ReactNode }) {
   const { pathname } = useLocation()
   const app = useApplicationForPath(pathname)
-  const resources = useSystemResources()
   const registry = useApplicationRegistry()
   const [resourcesRequested, setResourcesRequested] = useState(false)
   const confirmedRegistry = registry.isError ? undefined : registry.data
@@ -37,16 +34,7 @@ export function SystemBar({ controlCenter }: { controlCenter: ReactNode }) {
       </SystemBarSection>
       <SystemBarSection>
         <ResourceModule requested={resourcesRequested} request={() => setResourcesRequested(true)}>
-          <SystemMetric
-            icon="memory"
-            label="CPU"
-            value={resources.data ? formatPercentage(resources.data.cpu.usage_percent) : '—'}
-          />
-          <SystemMetric
-            icon="storage"
-            label="RAM"
-            value={resources.data ? formatBytes(resources.data.memory.used_bytes) : '—'}
-          />
+          <Icon name="memory" className="size-4" />
         </ResourceModule>
         <div className={styles.docker}>
           <Tooltip label={registryStatus}>

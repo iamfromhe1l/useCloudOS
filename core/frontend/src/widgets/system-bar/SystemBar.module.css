@@ -62,9 +62,6 @@
   background: var(--uc-surface-container-high);
   border-radius: var(--shape-pill);
 }
-.metricLabel {
-  color: var(--uc-on-surface-variant);
-}
 .status {
   display: flex;
   align-items: center;
@@ -92,8 +89,7 @@
   background: var(--uc-surface-container);
 }
 @media (max-width: 839px) {
-  .identity,
-  .metricLabel {
+  .identity {
     display: none;
   }
 }
@@ -112,8 +108,7 @@
 
 /* Available space relative to enlarged text, independent of CSS viewport mode. */
 @container (max-width: 40rem) {
-  .identity,
-  .metricLabel {
+  .identity {
     display: none;
   }
 }

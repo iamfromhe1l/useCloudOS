@@ -1,0 +1,82 @@
+import { mkdir, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+
+import { expect, test } from '@playwright/test'
+import { parse } from 'yaml'
+
+import { assertShellGeometry, preparePage } from './helpers'
+
+for (const theme of ['light', 'dark']) {
+  test('installed applications shape Home in ' + theme, async ({ page }, info) => {
+    await preparePage(page, theme)
+    const installed = await Promise.all(
+      ['files', 'backup', 'containers'].map(async (id) => ({
+        manifest: parse(
+          await readFile(
+            new URL('../../../apps/' + id + '/manifest/manifest.yaml', import.meta.url),
+            'utf8',
+          ),
+        ),
+        status: 'running',
+        trust: 'unsigned',
+        grants: [],
+        installedAt: '',
+        updatedAt: '',
+        digest: 'fixture',
+      })),
+    )
+    let populated = false
+    await page.route('**/api/v1/apps', (route) =>
+      route.fulfill({
+        json: {
+          systemApplications: [
+            {
+              id: 'home',
+              name: 'Home',
+              route: '/',
+              icon: 'home',
+              colorRole: 'primary',
+              desktop: false,
+              dock: true,
+            },
+            {
+              id: 'settings',
+              name: 'Settings',
+              route: '/settings',
+              icon: 'settings',
+              colorRole: 'secondary',
+              desktop: true,
+              dock: true,
+            },
+            {
+              id: 'store',
+              name: 'Store',
+              route: '/store',
+              icon: 'apps',
+              colorRole: 'tertiary',
+              desktop: true,
+              dock: true,
+            },
+          ],
+          applications: populated ? installed : [],
+        },
+      }),
+    )
+    for (const state of ['clean', 'populated']) {
+      populated = state === 'populated'
+      await page.goto('/')
+      const apps = page.getByRole('navigation', { name: 'Desktop applications' })
+      await expect(apps.getByRole('link')).toHaveCount(populated ? 5 : 2)
+      await expect(page.getByRole('meter')).toBeVisible()
+      await assertShellGeometry(page)
+      const dest = process.env.USECLOUD_DS3_SHELL_EVIDENCE
+      if (dest) {
+        await mkdir(dest, { recursive: true })
+        await page.evaluate(() => document.fonts.ready)
+        await page.screenshot({
+          path: join(dest, info.project.name + '-' + theme + '-' + state + '.png'),
+        })
+      }
+    }
+  })
+}

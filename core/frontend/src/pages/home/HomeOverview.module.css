@@ -1,17 +1,19 @@
 .workspace {
   display: grid;
-  grid-template-columns: minmax(12rem, 0.55fr) minmax(0, 2fr);
+  grid-template-columns: minmax(12rem, 1fr) minmax(0, 3.3fr);
   gap: clamp(1rem, 4vw, 5rem);
   align-items: start;
-  padding-block: clamp(1rem, 5vh, 3rem) 1rem;
+  padding-block: clamp(1.5rem, 7vh, 5rem) 1rem;
 }
 .overview {
   min-width: 0;
 }
 .overview h2 {
-  margin-bottom: 1.25rem;
+  margin-bottom: clamp(1rem, 3.5vh, 2.5rem);
   font: var(--type-display);
-  font-weight: 650;
+  font-size: clamp(3rem, 5vw, 5rem);
+  letter-spacing: -0.045em;
+  font-weight: 580;
   line-height: 1.05;
 }
 .overview h2 span {
@@ -20,50 +22,85 @@
 }
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  align-items: end;
   gap: 0.75rem;
 }
-.card {
+.serverCard,
+.storageCard {
   min-width: 0;
   display: flex;
   align-items: center;
   gap: 1rem;
   padding: clamp(1rem, 2vw, 1.75rem);
   border: 1px solid var(--uc-outline-variant);
-  border-radius: var(--shape-extra-large) var(--shape-large) var(--shape-extra-large)
-    var(--shape-small);
+  border-radius: var(--shape-large);
   background: var(--uc-surface-container);
   color: var(--uc-on-surface);
 }
-.card h3,
-.card small {
+.cards h3,
+.cards small {
   color: var(--uc-on-surface-variant);
 }
-.card h3 {
+.cards h3 {
   font: var(--type-label-lg);
 }
-.card p {
+.cards p {
   font: var(--type-title-lg);
   overflow-wrap: anywhere;
 }
-.card small {
+.cards small {
   font: var(--type-body-sm);
 }
+.serverCard {
+  align-self: start;
+  flex-direction: column;
+  align-items: start;
+  background: var(--uc-secondary-container);
+  color: var(--uc-on-secondary-container);
+}
+.serverCard h3,
+.serverCard small {
+  color: inherit;
+}
+.storageCard {
+  flex-direction: row-reverse;
+  justify-content: start;
+  flex-wrap: wrap;
+  min-height: clamp(10rem, 19vh, 14rem);
+  background: var(--uc-primary);
+  color: var(--uc-on-primary);
+  border-radius: 4rem var(--shape-extra-large) 4rem var(--shape-large);
+}
+.storageCard h3,
+.storageCard small {
+  color: inherit;
+}
+.storageCard > div:first-child {
+  flex: 1 1 8rem;
+}
 .capacity {
-  width: clamp(2.5rem, 5vw, 4.5rem);
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(3.75rem, 7vw, 7rem);
   flex: none;
-  margin-inline-start: auto;
+}
+.capacity span {
+  position: absolute;
+  font: var(--type-label-lg);
+  font-variant-numeric: tabular-nums;
 }
 .capacity svg {
   display: block;
   width: 100%;
   fill: none;
-  stroke: var(--uc-primary);
+  stroke: var(--uc-on-primary);
   stroke-width: 5;
   transform: rotate(-90deg);
 }
 .track {
-  stroke: var(--uc-outline-variant);
+  stroke: color-mix(in srgb, var(--uc-on-primary) 22%, transparent);
 }
 @media (forced-colors: active) {
   .capacity svg {
@@ -88,7 +125,57 @@
 .details[open] summary {
   margin-bottom: 1rem;
 }
+@media (min-width: 840px) {
+  .overview {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.85fr);
+    align-items: start;
+    gap: clamp(0.875rem, 2vw, 2rem);
+  }
+  .overview h2 {
+    grid-column: 1;
+    margin: 0;
+  }
+  .cards {
+    display: contents;
+  }
+  .serverCard {
+    grid-column: 1;
+    grid-row: 2;
+    flex-direction: row;
+    align-items: center;
+    width: fit-content;
+    max-width: 100%;
+  }
+  .storageCard {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    flex-direction: column-reverse;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    justify-content: space-between;
+    min-height: clamp(14rem, 27vh, 18rem);
+    margin-top: 1.75rem;
+  }
+  .storageCard .capacity {
+    align-self: end;
+  }
+  .storageCard > div:first-child {
+    flex: none;
+  }
+}
 @media (max-width: 839px) {
+  .cards {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  }
+  .storageCard {
+    min-height: 0;
+    border-radius: 2.25rem var(--shape-large);
+  }
+  .serverCard {
+    flex-direction: row;
+    align-items: center;
+  }
   .workspace {
     grid-template-columns: minmax(0, 1fr);
     gap: 1rem;

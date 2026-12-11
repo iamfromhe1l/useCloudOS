@@ -1,16 +1,49 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
   <defs>
-    <linearGradient id="forest" x2="1" y2="1" gradientUnits="objectBoundingBox">
-      <stop stop-color="#172e24"/><stop offset=".55" stop-color="#10221c"/><stop offset="1" stop-color="#0a1915"/>
+    <linearGradient id="g0" x1="0%" y1="100%" x2="82%" y2="12%">
+      <stop stop-color="#10271f"/>
+      <stop offset=".55" stop-color="#233b2a"/>
+      <stop offset="1" stop-color="#081a17"/>
     </linearGradient>
-    <linearGradient id="leaf" x2="1" y2="1">
-      <stop stop-color="#334d3c"/><stop offset=".68" stop-color="#78955d"/><stop offset="1" stop-color="#bad68b"/>
+    <linearGradient id="g1" x1="0%" y1="100%" x2="82%" y2="12%">
+      <stop stop-color="#1b372e"/>
+      <stop offset=".55" stop-color="#456349"/>
+      <stop offset="1" stop-color="#182e25"/>
+    </linearGradient>
+    <linearGradient id="g2" x1="0%" y1="100%" x2="82%" y2="12%">
+      <stop stop-color="#344f36"/>
+      <stop offset=".55" stop-color="#799565"/>
+      <stop offset="1" stop-color="#223e30"/>
+    </linearGradient>
+    <linearGradient id="g3" x1="0%" y1="100%" x2="82%" y2="12%">
+      <stop stop-color="#69865b"/>
+      <stop offset=".55" stop-color="#b4cd8b"/>
+      <stop offset="1" stop-color="#456543"/>
+    </linearGradient>
+    <linearGradient id="g4" x1="0%" y1="100%" x2="82%" y2="12%">
+      <stop stop-color="#293e2e"/>
+      <stop offset=".55" stop-color="#648255"/>
+      <stop offset="1" stop-color="#192e26"/>
+    </linearGradient>
+    <linearGradient id="g5" x1="0%" y1="100%" x2="82%" y2="12%">
+      <stop stop-color="#18382e"/>
+      <stop offset=".55" stop-color="#4c7151"/>
+      <stop offset="1" stop-color="#11291f"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="10%" y1="85%" x2="80%" y2="12%">
+      <stop stop-color="#10251e"/>
+      <stop offset=".42" stop-color="#36583f"/>
+      <stop offset=".71" stop-color="#76976b"/>
+      <stop offset=".91" stop-color="#b5cc90"/>
+      <stop offset="1" stop-color="#293e30"/>
     </linearGradient>
   </defs>
-  <rect width="1600" height="1000" fill="url(#forest)"/>
-  <g fill="url(#leaf)">
-    <path d="M590 0h396c-38 196-130 242-232 108C703 42 650 10 590 0Z"/>
-    <path d="M0 693c133 22 275 113 353 307H0Z"/>
-    <path d="M1127 1000c143-119 311-175 473-169v169Z"/>
-  </g>
+  <rect width="1600" height="1000" fill="url(#g0)"/>
+  <path d="M-120 506 C188 370 193 538 417 652 S827 773 1030 560 S1293 206 1700 175 L1700 1080 H-120Z" fill="url(#g1)"/>
+  <path d="M-120 527 C153 419 225 635 422 731 S844 815 1062 600 S1387 253 1700 246 L1700 1080 H-120Z" fill="url(#g2)"/>
+  <path d="M-120 577 C135 477 221 713 439 807 S891 836 1110 638 S1390 325 1700 317 L1700 1080 H-120Z" fill="url(#g3)"/>
+  <path d="M-120 647 C119 541 224 801 459 881 S954 853 1172 673 S1431 414 1700 398 L1700 1080 H-120Z" fill="url(#g4)"/>
+  <path d="M-120 743 C137 651 238 888 492 951 S1014 872 1221 721 S1497 493 1700 494 L1700 1080 H-120Z" fill="url(#g5)"/>
+  <path d="M-100 893C160 701 259 721 484 817C682 902 826 1003 1107 855C1305 750 1474 635 1700 717L1700 1040H-100Z" fill="url(#fold)"/>
+  <path d="M-100 974C177 735 285 793 484 869C720 959 848 1010 1114 875C1369 744 1529 700 1700 754L1700 1040H-100Z" fill="url(#g5)"/>
 </svg>
