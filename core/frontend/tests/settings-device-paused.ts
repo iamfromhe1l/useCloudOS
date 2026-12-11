@@ -38,7 +38,7 @@ export function registerPausedDeviceTests(evidence: Evidence) {
         ),
       ).toBeVisible()
       await expect(waiting).toHaveAttribute('aria-disabled', 'true')
-      await expect(pane.getByText('Technical details')).toHaveCount(0)
+      await expect(pane.getByRole('switch', { name: 'Developer mode' })).toHaveCount(0)
       await waiting.focus()
       await page.keyboard.press('Enter')
       expect(requests).toBe(0)
@@ -49,7 +49,7 @@ export function registerPausedDeviceTests(evidence: Evidence) {
       await expect(refresh).toBeFocused()
       expect(requests).toBe(1)
 
-      const details = pane.getByText('Technical details', { exact: true })
+      const details = pane.getByRole('switch', { name: 'Developer mode' })
       await details.focus()
       await page.keyboard.press('Enter')
       await expect(pane.getByText(device.kernel.release)).toBeVisible()
