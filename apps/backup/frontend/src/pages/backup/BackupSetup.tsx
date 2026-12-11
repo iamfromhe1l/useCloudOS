@@ -13,6 +13,10 @@ export function BackupSetup({ className, pending, mediaConfigured, onSave }: Bac
   const [source, setSource] = useState('')
   const [sourceKind, setSourceKind] = useState('file')
   const [destination, setDestination] = useState('local')
+  // The preview reflects the destination that is actually available: without a
+  // configured drive the copy lands in App storage even if a media selection is
+  // stale, so the preview never promises a drive that is no longer configured.
+  const useMedia = mediaConfigured && destination === 'media'
 
   function createPlan(event: FormEvent) {
     event.preventDefault()
@@ -114,7 +118,7 @@ export function BackupSetup({ className, pending, mediaConfigured, onSave }: Bac
           </span>
           <p className="min-w-0 [overflow-wrap:anywhere]">
             {sourceKind === 'directory' ? 'Folder' : 'File'} {source.trim()}{' '}
-            {destination === 'media' ? 'on the configured backup drive' : 'in App storage'}
+            {useMedia ? 'on the configured backup drive' : 'in App storage'}
           </p>
         </div>
       )}

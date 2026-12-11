@@ -31,6 +31,7 @@ let createFails = false
 let backupDone = false
 let trialDone = false
 let scheduleDone = false
+let stateFails = false
 const unexpected = []
 
 function planState() {
@@ -200,8 +201,15 @@ try {
               ],
             },
           })
-        if (url.pathname === '/api/apps/backup/state' && url.searchParams.get('plan') === createdId)
+        if (url.pathname === '/api/apps/backup/state' && url.searchParams.get('plan') === createdId) {
+          if (stateFails)
+            return route.fulfill({
+              status: 500,
+              contentType: 'text/plain',
+              body: 'Backup state is unavailable.',
+            })
           return route.fulfill({ json: planState() })
+        }
         unexpected.push(request.method() + ' ' + url.pathname)
         return route.abort()
       })
@@ -425,8 +433,9 @@ try {
           animations: 'disabled',
         })
 
-      // Regular protection is configured through the existing schedule control;
-      // the checklist then reflects it without forcing the step.
+      // Regular protection is configured through the existing schedule control.
+      // The checklist reports the schedule as scheduled, not as completed
+      // protection, and states the confirmed facts without a guarantee.
       await sections.getByRole('button', { name: 'Settings', exact: true }).click()
       await waitForMotionSettled(page)
       await page.getByLabel('Backup frequency').selectOption('daily')
@@ -436,16 +445,52 @@ try {
       await waitForMotionSettled(page)
       await expect(
         steps.getByRole('listitem').filter({ hasText: 'Regular backups' }),
-      ).toContainText('Done')
+      ).toContainText('Scheduled')
       await expect(
-        steps.getByText('Your files are backed up and regularly protected.'),
+        steps.getByText(
+          'Your last copy and restore check passed, and regular backups are scheduled.',
+        ),
       ).toBeVisible()
+      await expect(steps.getByText('regularly protected')).toHaveCount(0)
       await runAxe(page)
       if (screenshots)
         await page.screenshot({
           path: `${screenshots}/regular-protection-${layout}-${theme}.png`,
           animations: 'disabled',
         })
+
+      // A held refresh failure must not present the last-known state as current:
+      // completed steps become last known and the checklist stops claiming a
+      // current success until the state is confirmed again.
+      stateFails = true
+      await expect(steps.getByText('Last known').first()).toBeVisible()
+      await expect(
+        steps.getByText(
+          'Current state is unconfirmed. Wait for Backup to confirm before acting.',
+        ),
+      ).toBeVisible()
+      await expect(
+        steps.getByText(
+          'Your last copy and restore check passed, and regular backups are scheduled.',
+        ),
+      ).toHaveCount(0)
+      await waitForMotionSettled(page)
+      await runAxe(page)
+      if (screenshots)
+        await page.screenshot({
+          path: `${screenshots}/stale-state-${layout}-${theme}.png`,
+          animations: 'disabled',
+        })
+
+      // Recovery: once the state read succeeds again the confirmed facts return
+      // and the schedule is reported as scheduled once more.
+      stateFails = false
+      await expect(
+        steps.getByText(
+          'Your last copy and restore check passed, and regular backups are scheduled.',
+        ),
+      ).toBeVisible()
+      await expect(steps.getByText('Last known')).toHaveCount(0)
 
       assert.deepEqual(unexpected, [], 'unexpected requests were made')
       passed++

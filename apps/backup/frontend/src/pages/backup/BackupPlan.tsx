@@ -177,6 +177,7 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
                 hasBackup={Boolean(last)}
                 restoreVerified={restoreVerified}
                 schedule={state.schedule}
+                stateUnavailable={Boolean(loadError)}
                 onOpenSection={(section) => setTab(section)}
               />
               <BackupOverview
