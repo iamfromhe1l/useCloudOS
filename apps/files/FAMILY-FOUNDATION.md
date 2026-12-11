@@ -1,6 +1,6 @@
 # UC-113 — Family Files foundation checkpoint
 
-**Status: BLOCKED at the integration boundary / not implemented.** Reviewed
+**Initial checkpoint: integration boundary blocked.** Reviewed
 against `b38de7cc73bf9b41ca9d51fbfae995adf36851c1`. This is a domain
 contract and dependency record for the coordinated family-space milestone,
 not a new API, operational implementation, or security qualification.
@@ -98,3 +98,59 @@ backend, manifests, permissions, API, frontend or host state changed;
 the running product and future family operations have not been tested.
 No fabricated implementation or integration evidence. Await the coordinated
 Core/storage contract before proceeding with the production Files foundation.
+
+## Approved private-contour follow-up — 2026-12-11
+
+The owner approved a separate private family contour. The first bounded
+implementation is in `apps/files/backend/internal/family`. It is **not
+connected to production routes**. Existing Shared storage, global Core
+roles, installed app grants, manifest, service startup and frontend remain
+unchanged.
+
+- `family.New(Repository, Members)` accepts an explicit Files-owned metadata
+  repository and a trusted current Core member eligibility source. Unknown
+  identity or repository errors are not empty results. Error during a save
+  makes the catalog unavailable until reopened.
+- `Create(actor, name)`, `List(actor)` and `Get(actor, folderID)` model
+  private top-level folders, using an opaque server-created ID and a display
+  label. Labels do not select host paths. `Listing` separates
+  `myFolders` from `sharedWithMe`; views expose ID, name, owned and
+  confirmed capability flags. The list contains no other people's grants.
+- `SetGrant(actor, folderID, member, View|Edit)`, `Revoke` and owner-only
+  `Grants` model explicit folder sharing. Edit includes read but never
+  onward sharing or permanent deletion in this stage. Inactive recipients'
+  metadata is retained; inactive owners' shares are not presented as
+  available, without deleting metadata. Account removal never moves or
+  deletes data.
+- The Linux metadata adapter requires an already provisioned private,
+  service-owned directory, fixed metadata filename, explicit initialization
+  (never replaces an existing catalog), versioned JSON, bounded read,
+  private file modes and atomic synchronized publication. It is exercised
+  only in a synthetic temporary directory; it assumes one Catalog writer.
+  No root path is selected by user input. It stores no actual document bytes.
+
+**Contract for B2:** semantic model only, not a registered HTTP API:
+`FolderView = {id, name, owned, capabilities:{view, edit, share, delete}}`,
+`Listing = {myFolders, sharedWithMe}`. Fields reflect confirmed metadata;
+not an authorization token. Any UI prototype must remain explicitly
+synthetic until actual endpoint integration and receiver operations are
+reviewed. No frontend changes in this branch.
+
+**Remaining integration boundary:** Core must expose an approved narrow
+member identity/eligibility contract and family-only operation authorization,
+separate from existing shared-write permissions. A separately provisioned
+durable private document root and integration of existing safe file
+operations with current domain authorization are still required. No
+public runtime route, account creation, real permission changes, document
+access, Backup integration, or end-to-end user entrance claimed. The
+disconnected implementation is not deployable as a family-space feature.
+Confirm retirement/reactivation policy for retained grants before production.
+
+**Actual validation:** Go 1.27.5 linux/amd64 installed in user-owned scratch
+from the official distribution with SHA-256 verified. Five synthetic family
+tests passed with race detector, including persistent metadata reopen,
+View/Edit/revoke, retired member/owner, and uncertain save handling.
+Family package vet passed. Existing Files service tests passed with race
+detector. No real services, users, shared data, systemd or host permission
+changes. Production gateway and the user-facing browser entry point have
+not yet been validated because no runtime integration is exposed.
