@@ -104,17 +104,22 @@
   }
   .surface {
     width: 100%;
-    justify-content: space-around;
+    justify-content: flex-start;
+    overflow-x: auto;
+    scrollbar-width: none;
     gap: 0;
-    padding: 0.3rem;
+    padding: 0.25rem;
   }
   .item {
-    flex: 1;
-    min-width: 0;
-    padding: 0.2rem;
+    flex: 1 0 auto;
+    min-width: 44px;
+    min-height: 44px;
+    gap: 0.0625rem;
+    padding: 0 0.2rem 0.3125rem;
   }
   .label {
     display: block;
+    flex: none;
     font-size: 0.6875rem;
   }
   .indicator {
@@ -137,23 +142,8 @@
   }
 }
 
-/* Preserve the ordinary compact dock. When text grows relative to its panel,
-   let the toolbar scroll horizontally instead of squeezing its controls. */
+/* Keep keyboard focus inside the scrollport at enlarged text sizes. */
 @container (max-width: 20rem) {
-  .surface {
-    justify-content: flex-start;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .item {
-    flex: 1 0 3.4rem;
-    gap: 0.1rem;
-    padding-block: 0.1rem;
-  }
-  .label {
-    flex: none;
-    line-height: 1.5;
-  }
   .item:focus-visible,
   .surface > button:focus-visible {
     outline: 2px solid var(--uc-primary);
