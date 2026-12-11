@@ -17,7 +17,7 @@
   gap: 0.45rem;
   padding: 0.5rem 0.65rem;
   border: 1px solid var(--uc-outline-variant);
-  border-radius: var(--shape-extra-large);
+  border-radius: var(--shape-pill);
   background: color-mix(in srgb, var(--uc-surface-container) 94%, transparent);
   box-shadow: var(--elevation-panel);
   backdrop-filter: blur(12px);

@@ -18,13 +18,16 @@ export function SystemBar({ controlCenter }: { controlCenter: ReactNode }) {
   const resources = useSystemResources()
   const registry = useApplicationRegistry()
   const [resourcesRequested, setResourcesRequested] = useState(false)
-  const dockerStatus = 'Installed applications: ' + (registry.data?.applications.length ?? 0)
+  const dockerStatus =
+    registry.isError || !registry.data
+      ? 'Installed applications unavailable'
+      : 'Installed applications: ' + registry.data.applications.length
   return (
     <header className={styles.bar} aria-label="System bar">
       <SystemBarSection>
         <Tooltip label="Home · useCloudOS">
           <Link to="/" className={styles.launcher} aria-label="Open Home">
-            <Icon name="gridView" className="size-5" />
+            <Icon name="cloud" className="size-5" />
           </Link>
         </Tooltip>
         <SystemBarItem>

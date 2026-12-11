@@ -34,8 +34,8 @@ function SignIn() {
   return (
     <main className="grid min-h-dvh place-items-center p-5">
       <section className="w-full max-w-sm space-y-7 rounded-shape-extra-large border border-outline-variant bg-surface-container-low p-7 shadow-[var(--elevation-window)] sm:p-8">
-        <header className="text-center">
-          <span className="mx-auto mb-5 grid size-16 place-items-center rounded-shape-large bg-primary-container text-on-primary-container">
+        <header>
+          <span className="mb-4 grid size-14 place-items-center rounded-shape-large bg-primary-container text-on-primary-container">
             <Icon name="cloud" className="size-9" />
           </span>
           <p className="mb-2 text-label-large text-on-surface-variant">useCloudOS</p>
@@ -80,6 +80,13 @@ function SignIn() {
             />
           )}
         </form>
+        <details className="text-body-small text-on-surface-variant">
+          <summary className="min-h-11 cursor-pointer py-3">First sign-in</summary>
+          <p>
+            Use the owner credentials provided during local setup. For an existing cloud, ask its
+            owner for your account details.
+          </p>
+        </details>
       </section>
     </main>
   )

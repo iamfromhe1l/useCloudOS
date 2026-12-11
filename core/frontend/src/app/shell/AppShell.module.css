@@ -15,7 +15,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: color-mix(in srgb, var(--uc-surface) 48%, transparent);
+  background: color-mix(in srgb, var(--uc-surface) 18%, transparent);
 }
 .workspace {
   height: 100dvh;

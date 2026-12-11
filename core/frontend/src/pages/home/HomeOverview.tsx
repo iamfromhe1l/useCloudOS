@@ -20,7 +20,9 @@ export function HomeOverview() {
 
   return (
     <section aria-labelledby="home-overview" className={styles.overview}>
-      <h2 id="home-overview">Your cloud</h2>
+      <h2 id="home-overview">
+        Your cloud <span>at home</span>
+      </h2>
       <div className={styles.cards}>
         <div className={styles.card}>
           <Icon name="cloud" className="size-6 shrink-0" />
@@ -33,11 +35,7 @@ export function HomeOverview() {
                   ? 'Checking server…'
                   : 'Server responding'}
             </p>
-            <small>
-              {server.isError
-                ? 'Could not refresh server information.'
-                : 'Based on system information.'}
-            </small>
+            {server.isError && <small>Could not refresh server information.</small>}
             <QueryRetry
               label="Retry server"
               failed={server.isError}
@@ -71,6 +69,28 @@ export function HomeOverview() {
               retry={() => void storage.refetch()}
             />
           </div>
+          {valid && !storage.isError && !storage.isPending && (
+            <div
+              className={styles.capacity}
+              role="meter"
+              aria-label="Available data storage"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round((100 * disk.available_bytes) / disk.total_bytes)}
+              aria-valuetext={formatBytes(disk.available_bytes) + ' available'}
+            >
+              <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+                <circle cx="24" cy="24" r="19" className={styles.track} />
+                <circle
+                  cx="24"
+                  cy="24"
+                  r="19"
+                  pathLength="100"
+                  strokeDasharray={`${(100 * disk.available_bytes) / disk.total_bytes} 100`}
+                />
+              </svg>
+            </div>
+          )}
         </div>
       </div>
     </section>

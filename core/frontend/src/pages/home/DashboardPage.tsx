@@ -14,8 +14,10 @@ export function DashboardPage() {
   return (
     <Desktop>
       <h1 className="sr-only">Home</h1>
-      <DesktopApplications />
-      <HomeOverview />
+      <div className={styles.workspace}>
+        <DesktopApplications />
+        <HomeOverview />
+      </div>
       <details className={styles.details}>
         <summary>Technical details</summary>
         <DesktopGrid
