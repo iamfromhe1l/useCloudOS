@@ -10,8 +10,8 @@ import { BackupRepositorySettings } from './BackupRepositorySettings'
 import { BackupRestore } from './BackupRestore'
 import { BackupRetentionSettings } from './BackupRetentionSettings'
 import { BackupScheduleSettings } from './BackupScheduleSettings'
-
-const surface = 'rounded-2xl bg-[var(--uc-surface-container)] p-4 sm:p-6'
+import { BackupSectionNavigation } from './BackupSectionNavigation'
+import styles from './Workspace.module.css'
 
 type BackupPlanProps = { planId: string; reloadPlans: () => Promise<void> }
 
@@ -22,6 +22,13 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
   const [pending, setPending] = useState('')
   const [selected, setSelected] = useState('')
   const [tab, setTab] = useState('Overview')
+  const sectionButtons = useRef<Record<string, HTMLButtonElement | null>>({})
+  const requestedFocus = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    if (requestedFocus.current !== tab) return
+    requestedFocus.current = undefined
+    sectionButtons.current[tab]?.focus()
+  }, [tab])
 
   const scope = useRef<AbortController | null>(null)
   const nextRead = useRef(0)
@@ -102,7 +109,9 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
   } else if (pending) {
     repositoryBlockedReason = 'Wait for the current request to finish.'
   }
-  const snapshots = jobs.filter((job) => job.snapshot && job.status === 'succeeded')
+  const snapshots = jobs.filter(
+    (job) => job.kind === 'backup' && job.snapshot && job.status === 'succeeded',
+  )
   const check = jobs.find((job) => job.kind === 'check')
   const last = snapshots[0]
   const lastAttempt = jobs.find((job) => job.kind === 'backup')
@@ -134,101 +143,106 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
         </p>
       )}
       {state?.source && (
-        <>
-          <nav className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" aria-label="Backup sections">
-            {['Overview', 'Restore', 'Activity', 'Settings'].map((section) => (
-              <Button
-                className="rounded-xl"
-                key={section}
-                tone={tab === section ? 'primary' : 'neutral'}
-                aria-pressed={tab === section}
-                onClick={() => setTab(section)}
-              >
-                {section}
-              </Button>
-            ))}
-          </nav>
-          {running && (
-            <div className={surface + ' flex flex-wrap items-center gap-3'}>
-              <BackupCopyStatus
-                progress={state.copyProgress}
-                checking={jobs[0]?.kind === 'check'}
-              />
-              <Button
-                className="rounded-xl"
-                tone="neutral"
-                disabled={Boolean(pending)}
-                onClick={() => void act('cancel')}
-              >
-                Cancel
-              </Button>
-            </div>
-          )}
-          {tab === 'Overview' && (
-            <BackupOverview
-              state={state}
-              last={last}
-              lastAttempt={lastAttempt}
-              check={check}
-              blocked={Boolean(repositoryBlockedReason)}
-              onBackup={() => void act('backup')}
-              stateUnavailable={Boolean(loadError)}
-              surface={surface}
-            />
-          )}
-          {tab === 'Restore' && (
-            <BackupRestore
-              planId={planId}
-              state={state}
-              snapshots={snapshots}
-              repositoryBlockedReason={repositoryBlockedReason}
-              selected={selected}
-              setSelected={setSelected}
-              surface={surface}
-            />
-          )}
-          {tab === 'Activity' && (
-            <BackupActivity
-              jobs={jobs}
-              stateUnavailable={Boolean(loadError)}
-              className={surface}
-              latestOperation={
-                loadError && state.latestOperation
-                  ? { kind: state.latestOperation.kind, status: 'unknown' }
-                  : state.latestOperation
-              }
-            />
-          )}
-          {tab === 'Settings' && (
-            <>
-              <BackupScheduleSettings
-                schedule={state.schedule}
-                name={state.name ?? ''}
-                source={state.source}
-                manage={(patch) => act('plan', patch, { manage: '1' })}
-                pending={Boolean(pending)}
-                save={(cadence) => act('plan', { cadence }, { schedule: '1' })}
-              />
-              <BackupRetentionSettings
-                keepLast={state.keepLast ?? 0}
-                points={state.retentionPreview ?? []}
-                revision={repositoryBlockedReason ? undefined : state.retentionRevision}
-                planId={planId}
-                pending={Boolean(pending)}
-                save={(keepLast) => act('plan', { keepLast }, { retention: '1' })}
-              />
-              <BackupRepositorySettings
-                className={surface}
-                planId={planId}
-                external={state.destination === 'media'}
-                hasSnapshot={Boolean(last)}
+        <div className={styles.layout}>
+          <BackupSectionNavigation
+            selected={tab}
+            onSelect={setTab}
+            registerButton={(section, button) => {
+              sectionButtons.current[section] = button
+            }}
+          />
+          <div className={styles.pane}>
+            {running && (
+              <div className={styles.panel + ' flex flex-wrap items-center gap-3'}>
+                <BackupCopyStatus
+                  progress={state.copyProgress}
+                  checking={jobs[0]?.kind === 'check'}
+                />
+                <Button
+                  className="rounded-xl"
+                  tone="neutral"
+                  disabled={Boolean(pending)}
+                  onClick={() => void act('cancel')}
+                >
+                  Cancel
+                </Button>
+              </div>
+            )}
+            {tab === 'Overview' && (
+              <BackupOverview
+                state={state}
+                last={last}
+                lastAttempt={lastAttempt}
                 check={check}
-                disabled={!last || Boolean(repositoryBlockedReason)}
-                runCheck={() => void act('check')}
+                blocked={Boolean(repositoryBlockedReason)}
+                onBackup={() => void act('backup')}
+                onReviewRestore={() => {
+                  if (last?.snapshot) setSelected(last.snapshot)
+                  requestedFocus.current = 'Restore'
+                  setTab('Restore')
+                }}
+                onActivity={() => {
+                  requestedFocus.current = 'Activity'
+                  setTab('Activity')
+                }}
+                stateUnavailable={Boolean(loadError)}
               />
-            </>
-          )}
-        </>
+            )}
+            {tab === 'Restore' && (
+              <BackupRestore
+                planId={planId}
+                state={state}
+                snapshots={snapshots}
+                repositoryBlockedReason={repositoryBlockedReason}
+                selected={snapshots.some((point) => point.snapshot === selected) ? selected : ''}
+                setSelected={setSelected}
+                surface={styles.panel!}
+              />
+            )}
+            {tab === 'Activity' && (
+              <BackupActivity
+                jobs={jobs}
+                stateUnavailable={Boolean(loadError)}
+                className={styles.panel!}
+                latestOperation={
+                  loadError && state.latestOperation
+                    ? { kind: state.latestOperation.kind, status: 'unknown' }
+                    : state.latestOperation
+                }
+              />
+            )}
+            {tab === 'Settings' && (
+              <>
+                <BackupScheduleSettings
+                  schedule={state.schedule}
+                  stale={Boolean(loadError)}
+                  name={state.name ?? ''}
+                  source={state.source}
+                  manage={(patch) => act('plan', patch, { manage: '1' })}
+                  pending={Boolean(pending)}
+                  save={(cadence) => act('plan', { cadence }, { schedule: '1' })}
+                />
+                <BackupRetentionSettings
+                  keepLast={state.keepLast ?? 0}
+                  points={state.retentionPreview ?? []}
+                  revision={repositoryBlockedReason ? undefined : state.retentionRevision}
+                  planId={planId}
+                  pending={Boolean(pending)}
+                  save={(keepLast) => act('plan', { keepLast }, { retention: '1' })}
+                />
+                <BackupRepositorySettings
+                  className={styles.panel!}
+                  planId={planId}
+                  external={state.destination === 'media'}
+                  hasSnapshot={Boolean(last)}
+                  check={check}
+                  disabled={!last || Boolean(repositoryBlockedReason)}
+                  runCheck={() => void act('check')}
+                />
+              </>
+            )}
+          </div>
+        </div>
       )}
     </div>
   )

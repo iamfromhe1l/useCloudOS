@@ -3,6 +3,8 @@ import { useId, useState } from 'react'
 
 import { planRoute, request, type RetentionPoint, type RetentionValidation } from '@/shared/api'
 
+import styles from './Workspace.module.css'
+
 export function BackupRetentionSettings({
   keepLast,
   points,
@@ -44,10 +46,7 @@ export function BackupRetentionSettings({
   const eligible = points.filter((point) => !point.keep).length
 
   return (
-    <section
-      className="grid gap-4 rounded-2xl bg-surface-container p-4 sm:p-6"
-      aria-labelledby={id}
-    >
+    <section className={styles.panel + ' grid gap-4'} aria-labelledby={id}>
       <h2 className="text-xl font-medium" id={id}>
         Retention preview
       </h2>
