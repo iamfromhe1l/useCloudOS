@@ -4,7 +4,12 @@ import type { Page } from '@playwright/test'
 import { parse } from 'yaml'
 
 import { preparePage } from './helpers'
-export async function filesFixture(page: Page, title: string) {
+export async function filesFixture(
+  page: Page,
+  title: string,
+  family: boolean | (() => boolean) = false,
+  effectivePermissions?: () => string[],
+) {
   await preparePage(page, title)
   const manifest = parse(
     await readFile(new URL('../../../apps/files/manifest/manifest.yaml', import.meta.url), 'utf8'),
@@ -13,7 +18,7 @@ export async function filesFixture(page: Page, title: string) {
     manifest,
     trust: 'verified',
     status: 'running',
-    grants: manifest.permissions,
+
     installedAt: '2026-10-17T00:00:00Z',
     updatedAt: '2026-10-17T00:00:00Z',
     publisherName: 'Test publisher',
@@ -22,7 +27,15 @@ export async function filesFixture(page: Page, title: string) {
   await page.route('**/api/v1/apps', (route) =>
     route.fulfill({
       json: {
-        applications: [application],
+        applications: [
+          {
+            ...application,
+            ...(effectivePermissions ? { effectivePermissions: effectivePermissions() } : {}),
+            grants: (typeof family === 'function' ? family() : family)
+              ? manifest.permissions
+              : manifest.permissions.filter((permission: string) => permission !== 'files.family'),
+          },
+        ],
         systemApplications: [
           {
             id: 'home',

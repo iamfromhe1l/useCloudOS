@@ -1,3 +1,4 @@
+export { ConnectedFamilySpace } from './ConnectedFamilySpace'
 export {
   entrySummary,
   type EntryViewData,

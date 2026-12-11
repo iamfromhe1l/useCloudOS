@@ -15,6 +15,7 @@ export function FamilyContents({
   onDownload,
   onCreate,
   onUpload,
+  onPageChange,
 }: {
   selected: FamilyFolderView
   change: ContentChange
@@ -25,8 +26,10 @@ export function FamilyContents({
   onDownload: (entry: FamilyEntry) => void
   onCreate: (name: string) => void
   onUpload: (file: File) => void
+  onPageChange?: (offset: number) => void
 }) {
-  const { path, entries, folder } = selected
+  const { path, entries, folder, page } = selected
+  const pending = change.status === 'pending'
   return (
     <section aria-label="Folder contents" className="min-w-0 space-y-3">
       <h4 className="text-title-medium">Folder contents</h4>
@@ -35,7 +38,12 @@ export function FamilyContents({
         {path ? ' / ' + path : ''}
       </p>
       {path && (
-        <PillButton tone="quiet" icon={<Icon name="arrowBack" className="size-5" />} onClick={onUp}>
+        <PillButton
+          tone="quiet"
+          icon={<Icon name="arrowBack" className="size-5" />}
+          disabled={pending}
+          onClick={onUp}
+        >
           Up one folder
         </PillButton>
       )}
@@ -53,8 +61,15 @@ export function FamilyContents({
           {folder.canAdd && (
             <FamilyAddControls change={change} create={onCreate} upload={onUpload} />
           )}
+          <p className="text-body-small text-on-surface-variant">
+            Open uses the browser attachment response and may download the file. No in-app preview
+            is provided.
+          </p>
           {entries.value.length === 0 ? (
-            <EmptyState title="This folder is empty" message="No entries in the confirmed list." />
+            <EmptyState
+              title={page && page.total > 0 ? 'No entries on this page' : 'This folder is empty'}
+              message="No entries in the confirmed list."
+            />
           ) : (
             <ul aria-label="Entries" className="space-y-2">
               {entries.value.map((entry) => (
@@ -70,6 +85,7 @@ export function FamilyContents({
                     <PillButton
                       tone="quiet"
                       aria-label={'Open folder ' + entry.name}
+                      disabled={pending}
                       onClick={() => onOpenDirectory(entry)}
                     >
                       Open folder
@@ -97,6 +113,27 @@ export function FamilyContents({
                 </li>
               ))}
             </ul>
+          )}
+          {page && onPageChange && (page.total > page.limit || page.offset > 0) && (
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-body-small">
+                {entries.value.length > 0
+                  ? `Showing ${page.offset + 1}–${Math.min(page.offset + page.limit, page.total)} of ${page.total}`
+                  : `${page.total} total entries`}
+              </p>
+              <PillButton
+                disabled={pending || page.offset === 0}
+                onClick={() => onPageChange(Math.max(0, page.offset - page.limit))}
+              >
+                Previous page
+              </PillButton>
+              <PillButton
+                disabled={pending || page.offset + page.limit >= page.total}
+                onClick={() => onPageChange(page.offset + page.limit)}
+              >
+                Next page
+              </PillButton>
+            </div>
           )}
         </>
       )}

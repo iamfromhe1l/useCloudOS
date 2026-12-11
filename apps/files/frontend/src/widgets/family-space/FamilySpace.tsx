@@ -24,6 +24,8 @@ const accessLabels = { owner: 'You own this folder', view: 'View only', edit: 'C
 
 export interface FamilySpaceProps {
   section: FamilySection
+  hideSectionSelector?: boolean
+  onPageChange?: (offset: number) => void
   folders: ViewState<readonly FamilyFolderSummary[]>
   selected?: FamilyFolderView
   canCreatePersonal: boolean
@@ -88,18 +90,20 @@ export function FamilySpace(props: FamilySpaceProps) {
       </header>
       {!selected ? (
         <>
-          <SegmentedControl
-            label="File section"
-            options={sections}
-            value={section}
-            onChange={props.onSectionChange}
-          />
+          {!props.hideSectionSelector && (
+            <SegmentedControl
+              label="File section"
+              options={sections}
+              value={section}
+              onChange={props.onSectionChange}
+            />
+          )}
           <h3 ref={title} tabIndex={-1} className="text-title-medium font-semibold">
             {section === 'mine' ? 'My files' : 'Shared with me'}
           </h3>
+          <ContentOutcome change={props.contentChange} />
           {section === 'mine' && folders.status === 'ready' && props.canCreatePersonal && (
             <>
-              <ContentOutcome change={props.contentChange} />
               <FamilyAddControls
                 personal
                 change={props.contentChange}
@@ -161,6 +165,7 @@ export function FamilySpace(props: FamilySpaceProps) {
           <PillButton
             tone="quiet"
             icon={<Icon name="arrowBack" className="size-5" />}
+            disabled={props.contentChange.status === 'pending' || props.changePending}
             onClick={back}
           >
             {section === 'mine' ? 'My files' : 'Shared with me'}
@@ -178,7 +183,11 @@ export function FamilySpace(props: FamilySpaceProps) {
                   : 'You can open or download files, add new files and create folders. Overwriting, deletion and onward sharing are not available.'}
             </p>
             {selected.folder.canShare && selected.sharing && !showSharing && (
-              <PillButton ref={shareButton} onClick={() => setSharingFolderId(selected.folder.id)}>
+              <PillButton
+                ref={shareButton}
+                disabled={props.contentChange.status === 'pending'}
+                onClick={() => setSharingFolderId(selected.folder.id)}
+              >
                 Manage sharing
               </PillButton>
             )}
@@ -225,6 +234,7 @@ export function FamilySpace(props: FamilySpaceProps) {
               onDownload={props.onDownload}
               onCreate={props.onCreateDirectory}
               onUpload={props.onUpload}
+              onPageChange={props.onPageChange}
             />
           )}
         </>

@@ -27,6 +27,7 @@ export interface FamilyShare extends FamilyMember {
 export interface FamilyFolderView {
   folder: FamilyFolderSummary
   path: string
+  page?: { total: number; offset: number; limit: number }
   entries: ViewState<readonly FamilyEntry[]>
   // A missing sharing view is not evidence of an empty membership list.
   sharing?: ViewState<{
