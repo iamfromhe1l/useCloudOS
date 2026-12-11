@@ -45,6 +45,8 @@
        measurable for independently bundled buttons inside a Shadow root. */
     color: ButtonText;
     background-color: ButtonFace;
+  }
+  .pill-button:not(:disabled):not(.uc-selectable) {
     border: 1px solid ButtonText;
   }
   .uc-selectable,

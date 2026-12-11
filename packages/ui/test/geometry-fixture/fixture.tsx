@@ -37,6 +37,7 @@ function Application({ portalContainer }: { portalContainer: HTMLElement }) {
   const [count, setCount] = useState(0)
   const [choice, setChoice] = useState('list')
   const [checked, setChecked] = useState(false)
+  const [selected, setSelected] = useState(false)
   return (
     <PortalProvider container={portalContainer}>
       <AppLayout
@@ -108,6 +109,13 @@ function Application({ portalContainer }: { portalContainer: HTMLElement }) {
               </PopoverContent>
             </Popover.Root>
             <Switch label="Example switch" checked={checked} onCheckedChange={setChecked} />
+            <Button
+              className="uc-selectable"
+              aria-pressed={selected}
+              onClick={() => setSelected(!selected)}
+            >
+              Selectable action
+            </Button>
           </div>
           {Array.from({ length: 18 }, (_, index) => (
             <p key={index}>
