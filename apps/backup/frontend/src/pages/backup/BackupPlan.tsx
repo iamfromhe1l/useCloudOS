@@ -1,4 +1,4 @@
-import { Button, Icon, Skeleton } from '@usecloud/ui'
+import { Button, Skeleton } from '@usecloud/ui'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { type BackupState, planRoute, request } from '@/shared/api'
@@ -10,16 +10,8 @@ import { BackupRepositorySettings } from './BackupRepositorySettings'
 import { BackupRestore } from './BackupRestore'
 import { BackupRetentionSettings } from './BackupRetentionSettings'
 import { BackupScheduleSettings } from './BackupScheduleSettings'
+import { BackupSectionNavigation } from './BackupSectionNavigation'
 import styles from './Workspace.module.css'
-
-const sections = {
-  Overview: 'gridView',
-  Restore: 'restartAlt',
-  Activity: 'info',
-  Settings: 'settings',
-} as const
-
-const surface = styles.panel!
 
 type BackupPlanProps = { planId: string; reloadPlans: () => Promise<void> }
 
@@ -30,6 +22,13 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
   const [pending, setPending] = useState('')
   const [selected, setSelected] = useState('')
   const [tab, setTab] = useState('Overview')
+  const sectionButtons = useRef<Record<string, HTMLButtonElement | null>>({})
+  const requestedFocus = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    if (requestedFocus.current !== tab) return
+    requestedFocus.current = undefined
+    sectionButtons.current[tab]?.focus()
+  }, [tab])
 
   const scope = useRef<AbortController | null>(null)
   const nextRead = useRef(0)
@@ -145,23 +144,16 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
       )}
       {state?.source && (
         <div className={styles.layout}>
-          <nav className={styles.sections} aria-label="Backup sections">
-            {Object.entries(sections).map(([section, icon]) => (
-              <Button
-                className="rounded-xl"
-                key={section}
-                tone={tab === section ? 'primary' : 'neutral'}
-                aria-pressed={tab === section}
-                onClick={() => setTab(section)}
-              >
-                <Icon name={icon} className="size-5 shrink-0" />
-                {section}
-              </Button>
-            ))}
-          </nav>
+          <BackupSectionNavigation
+            selected={tab}
+            onSelect={setTab}
+            registerButton={(section, button) => {
+              sectionButtons.current[section] = button
+            }}
+          />
           <div className={styles.pane}>
             {running && (
-              <div className={surface + ' flex flex-wrap items-center gap-3'}>
+              <div className={styles.panel + ' flex flex-wrap items-center gap-3'}>
                 <BackupCopyStatus
                   progress={state.copyProgress}
                   checking={jobs[0]?.kind === 'check'}
@@ -184,8 +176,16 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
                 check={check}
                 blocked={Boolean(repositoryBlockedReason)}
                 onBackup={() => void act('backup')}
+                onReviewRestore={() => {
+                  if (last?.snapshot) setSelected(last.snapshot)
+                  requestedFocus.current = 'Restore'
+                  setTab('Restore')
+                }}
+                onActivity={() => {
+                  requestedFocus.current = 'Activity'
+                  setTab('Activity')
+                }}
                 stateUnavailable={Boolean(loadError)}
-                surface={surface}
               />
             )}
             {tab === 'Restore' && (
@@ -196,14 +196,14 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
                 repositoryBlockedReason={repositoryBlockedReason}
                 selected={snapshots.some((point) => point.snapshot === selected) ? selected : ''}
                 setSelected={setSelected}
-                surface={surface}
+                surface={styles.panel!}
               />
             )}
             {tab === 'Activity' && (
               <BackupActivity
                 jobs={jobs}
                 stateUnavailable={Boolean(loadError)}
-                className={surface}
+                className={styles.panel!}
                 latestOperation={
                   loadError && state.latestOperation
                     ? { kind: state.latestOperation.kind, status: 'unknown' }
@@ -231,7 +231,7 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
                   save={(keepLast) => act('plan', { keepLast }, { retention: '1' })}
                 />
                 <BackupRepositorySettings
-                  className={surface}
+                  className={styles.panel!}
                   planId={planId}
                   external={state.destination === 'media'}
                   hasSnapshot={Boolean(last)}

@@ -207,4 +207,29 @@ describe('Backup overview', () => {
     expect(render({ blocked: true })).toContain('disabled=""')
     expect(render({ blocked: false })).not.toContain('disabled=""')
   })
+  it('keeps the primary action ahead of the copy and activity and offers only actual restore navigation', () => {
+    const last = succeeded('2026-12-01T10:00:00Z', 'snap-1')
+    const markup = render({ last, lastAttempt: last })
+    expect(markup.indexOf('Back up now')).toBeLessThan(markup.indexOf('Last confirmed backup'))
+    expect(markup).toContain('Review restore')
+    expect(markup).toContain('View activity')
+    expect(markup).toContain('Same as the confirmed copy')
+    expect((markup.match(/dateTime="2026-12-01T10:00:00.000Z"/g) ?? []).length).toBe(1)
+    expect(render({ last, blocked: true })).not.toContain('Review restore')
+  })
+  it('previews recorded earlier backups without exposing a scheduled failure', () => {
+    const last = succeeded('2026-12-01T10:00:00Z', 'snap-1')
+    const previous = succeeded('2026-11-10T09:00:00Z', 'older')
+    const failed: Job = {
+      kind: 'backup',
+      status: 'failed',
+      time: '2026-11-11T09:00:00Z',
+      scheduled: true,
+      error: 'Scheduled failure private to Activity',
+    }
+    const markup = render({ last, lastAttempt: last, jobs: [last, failed, previous] })
+    expect(markup).toContain('dateTime="2026-11-10T09:00:00.000Z"')
+    expect(markup).not.toContain('2026-11-11T09:00:00.000Z')
+    expect(markup).not.toContain('Scheduled failure private to Activity')
+  })
 })
