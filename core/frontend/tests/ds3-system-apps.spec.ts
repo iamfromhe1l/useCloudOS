@@ -53,7 +53,12 @@ for (const theme of ['light', 'dark'] as const) {
           css.borderBottomLeftRadius,
         ]
       })
-    expect(await radius(open)).toEqual(await radius(install))
+    const openRadius = await radius(open)
+    expect(openRadius).toEqual(await radius(install))
+    console.log(
+      'Store action radii',
+      JSON.stringify({ theme, project: info.project.name, radius: openRadius }),
+    )
     await capture('store-catalog')
     await page.goto('/settings')
     await expect(

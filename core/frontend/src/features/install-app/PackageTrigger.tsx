@@ -42,6 +42,7 @@ export function PackageTrigger({
       )}
       <PillButton
         tone={candidate && !sameVersion ? 'primary' : 'neutral'}
+        shape={candidate ? 'pill' : 'control'}
         disabled={busy || inspecting}
         onClick={() => (candidate ? onReview(candidate, null) : input.current?.click())}
       >

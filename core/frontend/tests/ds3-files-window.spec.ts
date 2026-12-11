@@ -88,6 +88,23 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(row).toBeVisible()
     await assertHostedAppHeight(page, 'files')
     await expect(row.locator('[data-file-tone]')).toHaveAttribute('data-file-tone', 'secondary')
+    const content = page.getByRole('region', { name: 'Files content' })
+    const layout = await content.evaluate((element) => {
+      const grid = element.closest('[data-sidebars]')!
+      const css = getComputedStyle(grid)
+      return {
+        gap: css.columnGap,
+        inset: css.paddingLeft,
+        bodyPadding: getComputedStyle(element).paddingLeft,
+      }
+    })
+    const expanded = info.project.name === 'desktop'
+    expect(layout).toEqual(
+      expanded
+        ? { gap: '16px', inset: '12px', bodyPadding: '16px' }
+        : { gap: '12px', inset: '8px', bodyPadding: '12px' },
+    )
+    console.log('Files layout', JSON.stringify({ theme, project: info.project.name, ...layout }))
     await row.click()
     await capture('selected-list')
     const action = list.getByRole('button', { name: 'Actions for ' + filename })
@@ -106,9 +123,44 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(page.getByRole('dialog', { name: 'Entry details' })).toHaveCount(0)
       const listBox = await list.boundingBox()
       const panelBox = await detail.boundingBox()
-      const metadataRegion = await page.getByRole('region', { name: 'File metadata' }).boundingBox()
+      const metadata = page.getByRole('region', { name: 'File metadata' })
+      const metadataRegion = await metadata.boundingBox()
+      const metrics = await metadata.evaluate((element) => {
+        const css = getComputedStyle(element)
+        const pane = element.querySelector('[data-entry-details]')!
+        const child = getComputedStyle(pane)
+        return {
+          padding: parseFloat(css.paddingTop) + parseFloat(css.paddingBottom),
+          paddingInline: parseFloat(css.paddingLeft),
+          childPadding: parseFloat(child.paddingTop),
+          childBorder: parseFloat(child.borderTopWidth),
+          childBackground: child.backgroundColor,
+          background: css.backgroundColor,
+          radius: css.borderTopLeftRadius,
+        }
+      })
       expect(listBox!.x + listBox!.width).toBeLessThanOrEqual(panelBox!.x)
-      expect(panelBox!.height).toBeGreaterThanOrEqual(metadataRegion!.height - 1)
+      expect(panelBox!.height).toBeGreaterThanOrEqual(metadataRegion!.height - metrics.padding - 1)
+      const footer = await content.locator('..').locator('footer').boundingBox()
+      expect(metadataRegion!.y + metadataRegion!.height).toBeGreaterThanOrEqual(
+        footer!.y + footer!.height,
+      )
+      expect(metrics.paddingInline).toBe(16)
+      expect(metadataRegion!.width).toBeCloseTo(288, 1)
+      expect(metrics.childPadding).toBe(0)
+      expect(metrics.childBorder).toBe(0)
+      expect(metrics.childBackground).toBe('rgba(0, 0, 0, 0)')
+      expect(metrics.background).not.toBe('rgba(0, 0, 0, 0)')
+      expect(metrics.radius).toBe('20px')
+      console.log(
+        'Files supporting pane',
+        JSON.stringify({
+          width: metadataRegion!.width,
+          height: metadataRegion!.height,
+          contentHeight: panelBox!.height,
+          ...metrics,
+        }),
+      )
     }
     await capture('entry-details', info.project.name === 'compact')
     await page.keyboard.press('Escape')

@@ -5,18 +5,11 @@
 
 /* Files owns only window content geometry. Shared colors, shapes and actions
    continue to come from the theme/UI contract. */
-.files-workspace {
-  container: files-workspace / inline-size;
-}
 .files-rail {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
   min-width: 0;
-  background: var(--uc-surface-container-low);
-  border-radius: var(--shape-panel);
-  min-block-size: 100%;
-  padding: 1rem;
 }
 .files-toolbar {
   container: files-toolbar / inline-size;
@@ -98,7 +91,6 @@
 
 .files-detail-panel {
   min-block-size: 100%;
-  border: 1px solid var(--uc-outline-variant);
 }
 .files-list-item[data-selected='true'] {
   border-radius: var(--shape-panel-inner);

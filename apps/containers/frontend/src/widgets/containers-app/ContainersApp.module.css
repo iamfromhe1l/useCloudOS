@@ -60,10 +60,6 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
   min-width: 0;
-  min-block-size: 100%;
-  padding: var(--shape-panel-gap);
-  border-radius: var(--shape-panel);
-  background: var(--uc-surface-container);
 }
 .navigator h2 {
   font: var(--type-title-lg);
@@ -84,7 +80,7 @@
   min-height: 3.5rem;
   padding: 0.625rem;
   border: 1px solid transparent;
-  border-radius: var(--shape-panel-inner);
+  border-radius: var(--shape-row);
   text-decoration: none;
   color: var(--uc-on-surface);
   font: var(--type-label-lg);

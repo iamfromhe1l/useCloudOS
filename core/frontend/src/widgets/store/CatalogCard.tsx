@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 
 import { AppIcon, manifestIdentity, TrustBadge, useApplication } from '@/entities/application'
 import { InstallApp } from '@/features/install-app'
-import { cn, Icon, StatusChip } from '@/shared/ui'
+import { buttonClassName, cn, Icon, StatusChip } from '@/shared/ui'
 
 import styles from './CatalogCard.module.css'
 
@@ -105,13 +105,11 @@ export function CatalogCard({
         {manage || currentVersion === m.metadata.version ? (
           <Link
             to={manage ? '/settings?section=apps' : '/apps/' + m.metadata.id}
-            className={cn(
-              styles.open,
-              'inline-flex min-h-11 max-w-full min-w-0 items-center justify-center rounded-shape-pill border px-[clamp(0.5rem,3vw,1rem)] py-2 text-center text-label-large font-semibold [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-focus-ring',
-              manage && currentVersion !== m.metadata.version
-                ? 'border-transparent bg-secondary-container text-on-secondary-container'
-                : 'border-primary bg-primary text-on-primary',
-            )}
+            className={buttonClassName({
+              tone: manage && currentVersion !== m.metadata.version ? 'neutral' : 'primary',
+              shape: 'pill',
+              className: styles.open,
+            })}
           >
             {manage ? 'Manage application' : 'Open'}
           </Link>

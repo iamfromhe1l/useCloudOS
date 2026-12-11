@@ -48,16 +48,13 @@
 .sections {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.5rem), 1fr));
   gap: 0.5rem;
-  padding: var(--shape-panel-gap);
-  border-radius: var(--shape-panel);
-  background: var(--uc-surface-container-low);
 }
 .sections button {
   min-width: 0;
   white-space: normal;
 }
 .sectionButton {
-  border-radius: var(--shape-panel-inner);
+  border-radius: var(--shape-row);
   flex-direction: column;
   gap: 0.25rem;
   padding: 0.4rem;
@@ -206,7 +203,6 @@
     padding-block-end: 0.625rem;
   }
   .sections {
-    min-block-size: 100%;
     grid-template-columns: 1fr;
   }
   .sectionButton {
