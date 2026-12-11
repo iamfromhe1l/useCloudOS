@@ -118,7 +118,8 @@ separate surface use their own panel. The central column remains flat, with
 bodyHeader/body/footer sharing the same inline inset. A header/footer consumes
 the adjoining body padding, so a toolbar-to-body gap is not doubled.
 Global header/footer must be reserved for genuinely app-wide controls.
-No new AppLayout props; layout is opt-in and the HostContext stays v1.
+Optional AppLayout profiles keep the default geometry and HostContext v1 unchanged.
+The `inventory-detail` profile combines a named navigationSidebar, start inventory and regular body without an end slot; at 55rem columns are 17:35:48 and at 70rem 15:38:47. The `document-browser` profile at 70rem uses 18:82 or 18:58:24 with a full-height inspector. The `section-navigation` profile at 70rem uses 20:80. All default thresholds and compact stacking remain unchanged.
 
 Use public `buttonClassName({ tone, shape, iconOnly, className })` for native links
 that represent the same kind of action as a Button. Button itself uses that

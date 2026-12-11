@@ -1,6 +1,8 @@
 import { Icon } from '@usecloud/ui'
 
-import { formatBytes, type StorageRoot } from '@/entities/file-entry'
+import { formatBytes } from '@/entities/file-entry'
+
+import type { StorageCapacity } from './storage-capacity'
 
 /** One confirmed location, not a catalogue of unsupported destinations. */
 export function FileStorageLocations({
@@ -9,16 +11,9 @@ export function FileStorageLocations({
   capacity,
 }: {
   path: string
-  capacity?: StorageRoot
+  capacity: StorageCapacity
   navigate: (path: string) => void
 }) {
-  const valid =
-    capacity &&
-    Number.isFinite(capacity.totalBytes) &&
-    capacity.totalBytes > 0 &&
-    Number.isFinite(capacity.availableBytes) &&
-    capacity.availableBytes >= 0 &&
-    capacity.availableBytes <= capacity.totalBytes
   return (
     <aside className="files-rail" aria-label="Storage locations">
       <p className="text-label-medium text-on-surface-variant">Storage</p>
@@ -38,11 +33,19 @@ export function FileStorageLocations({
           <p className="text-body-medium wrap-anywhere">{path}</p>
         </div>
       )}
-      {valid && capacity && (
+      {capacity.status !== 'unknown' ? (
         <div className="files-capacity">
-          <p className="text-label-medium text-on-surface-variant">Available shared storage</p>
+          <p className="text-label-medium text-on-surface-variant">
+            {capacity.status === 'last-known'
+              ? 'Last known shared storage'
+              : 'Available shared storage'}
+          </p>
           <meter
-            aria-label="Available shared storage"
+            aria-label={
+              capacity.status === 'last-known'
+                ? 'Last known shared storage'
+                : 'Available shared storage'
+            }
             min={0}
             max={capacity.totalBytes}
             value={capacity.availableBytes}
@@ -51,6 +54,8 @@ export function FileStorageLocations({
             {formatBytes(capacity.availableBytes)} of {formatBytes(capacity.totalBytes)} available
           </p>
         </div>
+      ) : (
+        <p className="files-capacity text-body-small">Storage capacity unknown</p>
       )}
     </aside>
   )

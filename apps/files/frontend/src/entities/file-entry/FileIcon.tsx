@@ -31,7 +31,7 @@ const tones = {
   tertiary: 'bg-tertiary-container text-on-tertiary-container',
   neutral: 'bg-surface-container-highest text-on-surface',
 }
-const sizes = { list: 'size-10', grid: 'size-12', details: 'size-14' }
+const sizes = { list: 'size-11', grid: 'size-12', details: 'size-14' }
 
 export function FileIcon({
   name,

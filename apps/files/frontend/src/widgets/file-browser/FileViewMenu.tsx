@@ -24,7 +24,7 @@ export function FileViewMenu({
   return (
     <Menu.Root>
       <Menu.Trigger asChild>
-        <PillButton tone="quiet" icon={<Icon name="tune" className="size-5" />}>
+        <PillButton tone="neutral" shape="pill" icon={<Icon name="tune" className="size-5" />}>
           View
         </PillButton>
       </Menu.Trigger>

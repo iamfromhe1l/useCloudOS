@@ -124,6 +124,7 @@ export function BackupPlan({ planId, reloadPlans, header, pageError }: BackupPla
 
   return (
     <AppLayout
+      profile="section-navigation"
       className={styles.workspace}
       bodyClassName={styles.body}
       bodyLabel="Backup content"

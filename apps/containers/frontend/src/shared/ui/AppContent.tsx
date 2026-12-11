@@ -60,7 +60,7 @@ export function AppContent({
       startSidebarLabel="Container navigation"
       startSidebar={startSidebar}
       navigationSidebar={navigationSidebar}
-      navigationSidebarLabel="Container discovery controls"
+      navigationSidebarLabel="Container destinations"
       profile={navigationSidebar ? 'inventory-detail' : undefined}
       data-split={split}
       bodyHeader={

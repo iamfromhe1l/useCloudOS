@@ -71,6 +71,7 @@ export function SettingsShell({ sections }: { sections: Record<string, ReactNode
       >
         <span ref={unit} aria-hidden="true" className={styles.measure} />
         <AppLayout
+          profile="section-navigation"
           bodyLabel="Settings content"
           startSidebarLabel="Settings navigation"
           startSidebar={

@@ -8,7 +8,7 @@ export interface AppLayoutProps extends HTMLAttributes<HTMLDivElement> {
   /** Discovery rail for inventory-detail with a start inventory and no end sidebar. */
   navigationSidebar?: ReactNode
   navigationSidebarLabel?: string
-  profile?: 'inventory-detail'
+  profile?: 'inventory-detail' | 'document-browser' | 'section-navigation'
   startSidebar?: ReactNode
   bodyHeader?: ReactNode
   bodyFooter?: ReactNode
@@ -77,7 +77,7 @@ export function AppLayout({
       <div
         className={styles.grid}
         data-sidebars={sidebars}
-        data-profile={inventoryProfile ? profile : undefined}
+        data-profile={profile === 'inventory-detail' && !inventoryProfile ? undefined : profile}
       >
         {hasSlot(header) && <div className={styles.header}>{header}</div>}
         {inventoryProfile && (

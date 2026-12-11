@@ -59,7 +59,15 @@ for (const theme of ['light', 'dark'] as const) {
       'Store action radii',
       JSON.stringify({ theme, project: info.project.name, radius: openRadius }),
     )
+    await expect(page.locator('[data-catalog-app]')).toHaveCount(3)
     await capture('store-catalog')
+    const hero = page.locator('[data-featured-details]')
+    await hero.focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('heading', { name: 'Requested access' })).toBeVisible()
+    await page.getByRole('button', { name: 'All applications' }).click()
+    await expect(hero).toBeFocused()
+
     await page.goto('/settings')
     await expect(
       page.getByRole('radio', { name: theme === 'dark' ? 'Dark' : 'Light', exact: true }),

@@ -2,7 +2,7 @@ import { usePermission } from '@usecloud/app-sdk/react'
 import { ActionGroup, ErrorState, PillButton } from '@usecloud/ui'
 import { useRef, useState } from 'react'
 
-import { formatBytes, useEntries, useStorageRoot } from '@/entities/file-entry'
+import { useEntries, useStorageRoot } from '@/entities/file-entry'
 import { CreateFolder } from '@/features/create-folder'
 import { UploadFile } from '@/features/upload-file'
 
@@ -13,6 +13,7 @@ import { FileStorageLocations } from './FileStorageLocations'
 import { FileViewMenu } from './FileViewMenu'
 import { FolderEmptyState, FolderLoadingState, type StorageState } from './FolderEmptyState'
 import { FolderPagination } from './FolderPagination'
+import { formatStorageCapacity, storageCapacity } from './storage-capacity'
 import { useFolderNavigation } from './use-folder-navigation'
 
 export function FileBrowser({ portal }: { portal: HTMLElement }) {
@@ -32,6 +33,7 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
   const entries = useEntries(path, sort, hidden, offset, search)
   const canRead = usePermission('storage.shared.read')
   const canWrite = usePermission('storage.shared.write')
+  const capacity = storageCapacity(root.data, root.isError)
   const writable = canWrite && !!root.data?.writable
   // Unknown storage (root pending or failed) must not be described as read-only.
   const storageState: StorageState =
@@ -95,13 +97,7 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
       sort={sort}
       workspace={dropTarget}
       busy={entries.isFetching}
-      startSidebar={
-        <FileStorageLocations
-          path={path}
-          navigate={navigate}
-          capacity={root.isError ? undefined : root.data}
-        />
-      }
+      startSidebar={<FileStorageLocations path={path} navigate={navigate} capacity={capacity} />}
       bodyHeader={
         <header className="files-toolbar">
           <FileLocationRow
@@ -140,7 +136,8 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
             <CreateFolder path={path} disabled={!writable} portal={portal} />
             <PillButton
               ref={selectionToggle}
-              tone="quiet"
+              tone="neutral"
+              shape="pill"
               aria-pressed={selection !== null}
               disabled={selection === null && (visible.length === 0 || selectionDisabled)}
               onClick={() => setSelection((current) => (current ? null : new Set()))}
@@ -194,7 +191,7 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
                 : search
                   ? `${total} ${total === 1 ? 'match' : 'matches'}`
                   : `${total} ${total === 1 ? 'item' : 'items'}`}
-              {root.data ? ' · ' + formatBytes(root.data.availableBytes) + ' available' : ''}
+              {' · ' + formatStorageCapacity(capacity)}
             </p>
             <FolderPagination
               offset={offset}

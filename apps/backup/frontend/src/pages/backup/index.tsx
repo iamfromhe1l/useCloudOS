@@ -63,9 +63,13 @@ export function BackupPage() {
     }
   }
 
+  const selectedPlan = catalog?.plans.find((plan) => plan.id === planId)
   const showSetup = catalog && (creating || catalog.plans.length === 0)
   const header = catalog && catalog.plans.length > 0 && (
     <div className={styles.planPicker}>
+      {selectedPlan && !readiness && !creating && (
+        <h2 className={styles.planTitle}>{selectedPlan.name}</h2>
+      )}
       <label className={styles.planLabel}>
         <span className="text-label-medium text-on-surface-variant">Backup plan</span>
         <select

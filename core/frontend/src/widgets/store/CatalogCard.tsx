@@ -31,15 +31,15 @@ export function CatalogCard({
   const oci = runtime?.manifest.runtime.type === 'container'
   const failed = oci && runtime.status === 'failed'
   const manage = oci && (failed || !runtime.manifest.frontend)
-  const Identity = showDetails ? 'button' : 'div'
   const featuredCard = featured && !detail
+  const Identity = showDetails && !featuredCard ? 'button' : 'div'
   const content = (
     <>
       <div className={styles.information}>
         {featured && !detail && <p className={styles.featuredLabel}>Featured application</p>}
         <Identity
-          onClick={showDetails}
-          data-catalog-details={showDetails ? '' : undefined}
+          onClick={featuredCard ? undefined : showDetails}
+          data-catalog-details={showDetails && !featuredCard ? '' : undefined}
           className={cn(styles.identity, 'group')}
         >
           <AppIcon
@@ -50,8 +50,8 @@ export function CatalogCard({
             <h2
               className={cn(
                 featured && !detail
-                  ? 'text-headline-medium font-semibold'
-                  : 'text-title-medium font-semibold',
+                  ? 'text-headline-large font-semibold'
+                  : 'text-title-large font-semibold',
               )}
             >
               {m.metadata.name}
@@ -61,7 +61,7 @@ export function CatalogCard({
               {m.metadata.author}
             </span>
           </span>
-          {showDetails && (
+          {showDetails && !featuredCard && (
             <Icon
               name="chevronRight"
               className="ml-auto size-5 shrink-0 opacity-60 group-hover:opacity-100"
@@ -70,6 +70,9 @@ export function CatalogCard({
         </Identity>
         <p className={styles.description}>{m.metadata.description}</p>
         <div className={styles.metadata}>
+          {!featuredCard && !detail && (
+            <p className="text-body-small">Version {m.metadata.version}</p>
+          )}
           {catalogStale && <p className="mb-1 text-body-small">Last known verification status</p>}
           <TrustBadge
             trust={candidate.trust}
@@ -100,24 +103,37 @@ export function CatalogCard({
       {detailUnconfirmed && (
         <p className="self-end text-body-small">Actions available after status is confirmed.</p>
       )}
-      <div hidden={detailUnconfirmed} className={detailUnconfirmed ? 'hidden' : styles.actions}>
-        {manage || currentVersion === m.metadata.version ? (
-          <Link
-            to={manage ? '/settings?section=apps' : '/apps/' + m.metadata.id}
-            className={buttonClassName({
-              tone: manage && currentVersion !== m.metadata.version ? 'neutral' : 'primary',
-              shape: 'pill',
-            })}
-          >
-            {manage ? 'Manage application' : 'Open'}
-          </Link>
-        ) : null}
-        <InstallApp candidate={candidate} />
-      </div>
+      {featuredCard ? (
+        <button
+          data-featured-details
+          className={buttonClassName({ tone: 'primary', shape: 'pill' })}
+          onClick={showDetails}
+        >
+          View application
+        </button>
+      ) : (
+        <div hidden={detailUnconfirmed} className={detailUnconfirmed ? 'hidden' : styles.actions}>
+          {manage || currentVersion === m.metadata.version ? (
+            <Link
+              to={manage ? '/settings?section=apps' : '/apps/' + m.metadata.id}
+              className={buttonClassName({
+                tone: manage && currentVersion !== m.metadata.version ? 'neutral' : 'primary',
+                shape: 'pill',
+              })}
+            >
+              {manage ? 'Manage application' : 'Open'}
+            </Link>
+          ) : null}
+          <InstallApp candidate={candidate} />
+        </div>
+      )}
     </>
   )
   return (
-    <section data-catalog-app={m.metadata.id}>
+    <section
+      data-catalog-app={featuredCard ? undefined : m.metadata.id}
+      data-featured-app={featuredCard ? m.metadata.id : undefined}
+    >
       {featuredCard ? (
         <ExpressiveSurface shape="hero" tone="neutral" className={cn(styles.card, styles.featured)}>
           <div aria-hidden="true" className={styles.heroArtwork}>

@@ -21,14 +21,28 @@ export function useContainerNavigator(selected: string, enabled: boolean) {
     useContainerDiscovery(inventory.data?.containers ?? [])
   const navigation = (
     <div className={styles.navigator}>
-      <h2>Filter and sort</h2>
-      <ContainerFilters value={conditions.filter} onChange={setFilter} />
-      <ContainerSort value={conditions.sort} onChange={setSort} />
+      <h2>Containers</h2>
+      <Link
+        to={{ pathname: '/containers', search: discoveryToSearchParams(conditions).toString() }}
+        state={{ focus: selected, discovery: conditions }}
+      >
+        <Icon name="deployedCode" className="size-5" />
+        <span>Inventory</span>
+      </Link>
+      <Link
+        to={{
+          pathname: '/containers/compose-preview',
+          search: discoveryToSearchParams(conditions).toString(),
+        }}
+      >
+        <Icon name="deployedCode" className="size-5" />
+        <span>Compose preview</span>
+      </Link>
     </div>
   )
   const list = (
     <nav aria-label="Container inventory" className={styles.navigator}>
-      <h2>Containers</h2>
+      <h2>Inventory</h2>
       <ContainerSearch
         compact
         value={conditions.query}
@@ -38,6 +52,8 @@ export function useContainerNavigator(selected: string, enabled: boolean) {
         }}
         inputRef={search}
       />
+      <ContainerFilters value={conditions.filter} onChange={setFilter} />
+      <ContainerSort value={conditions.sort} onChange={setSort} />
       {inventory.isPending && <LoadingState />}
       {inventory.isError && (
         <div role="alert">

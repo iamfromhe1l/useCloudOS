@@ -31,7 +31,7 @@
   color: var(--uc-on-primary-container);
 }
 .pane {
-  width: min(100%, 56rem);
+  width: min(100%, 70rem);
   margin-inline: auto;
 }
 .back {

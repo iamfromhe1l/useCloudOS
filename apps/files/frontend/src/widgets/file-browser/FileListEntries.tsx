@@ -104,7 +104,7 @@ export function FileListEntries({
       {layout === 'list' && (
         <div
           aria-hidden="true"
-          className="files-list-head px-3 py-3 text-label-medium text-on-surface-variant"
+          className="files-list-head px-3 py-3 text-label-large text-on-surface-variant"
         >
           <ColumnLabel
             label="Name"
@@ -205,13 +205,13 @@ export function FileListEntries({
                         </span>
                       </span>
                     </span>
-                    <span className="files-list-desktop-meta text-body-small text-on-surface-variant group-data-[selected=true]:text-on-selection">
+                    <span className="files-list-desktop-meta text-body-medium text-on-surface-variant group-data-[selected=true]:text-on-selection">
                       {entry.kind === 'file' ? formatBytes(entry.size) : '—'}
                     </span>
                     <time
                       dateTime={entry.modifiedAt}
                       title={new Date(entry.modifiedAt).toLocaleString()}
-                      className="files-list-desktop-meta text-body-small text-on-surface-variant group-data-[selected=true]:text-on-selection"
+                      className="files-list-desktop-meta text-body-medium text-on-surface-variant group-data-[selected=true]:text-on-selection"
                     >
                       {new Date(entry.modifiedAt).toLocaleDateString(undefined, {
                         month: 'short',

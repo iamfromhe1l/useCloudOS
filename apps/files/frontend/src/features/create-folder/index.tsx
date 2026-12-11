@@ -33,7 +33,7 @@ export function CreateFolder({
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger asChild>
-        <PillButton disabled={disabled} tone="quiet">
+        <PillButton disabled={disabled} tone="neutral" shape="pill">
           New folder
         </PillButton>
       </Dialog.Trigger>

@@ -146,7 +146,15 @@ for (const theme of ['light', 'dark'] as const) {
         footer!.y + footer!.height,
       )
       expect(metrics.paddingInline).toBe(16)
-      expect(metadataRegion!.width).toBeCloseTo(288, 1)
+      const columns = await metadata.evaluate((el) =>
+        getComputedStyle(el.closest('[data-sidebars]')!)
+          .gridTemplateColumns.split(' ')
+          .map(parseFloat),
+      )
+      const columnTotal = columns.reduce((sum, value) => sum + value, 0)
+      expect(columns[0]! / columnTotal).toBeCloseTo(0.18, 2)
+      expect(columns[2]! / columnTotal).toBeCloseTo(0.24, 2)
+      console.log('Files profile', JSON.stringify({ columns }))
       expect(metrics.childPadding).toBe(0)
       expect(metrics.childBorder).toBe(0)
       expect(metrics.childBackground).toBe('rgba(0, 0, 0, 0)')

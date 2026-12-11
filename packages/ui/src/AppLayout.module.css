@@ -203,3 +203,15 @@
     --layout-overflow: visible;
   }
 }
+
+@container uc-app-layout (min-width: 70rem) {
+  .grid[data-profile='document-browser'][data-sidebars='start'] {
+    --layout-columns: minmax(0, 18fr) minmax(0, 82fr);
+  }
+  .grid[data-profile='document-browser'][data-sidebars='both'] {
+    --layout-columns: minmax(0, 18fr) minmax(0, 58fr) minmax(0, 24fr);
+  }
+  .grid[data-profile='section-navigation'][data-sidebars='start'] {
+    --layout-columns: minmax(0, 20fr) minmax(0, 80fr);
+  }
+}

@@ -8,12 +8,14 @@ import { selectCatalog } from './catalog-discovery'
 import { CatalogCard } from './CatalogCard'
 import { CatalogDetail } from './CatalogDetail'
 import { CatalogFilters, CatalogResultCount } from './CatalogFilters'
+import { CatalogRows } from './CatalogRows'
 import { CatalogSearch } from './CatalogSearch'
 import type { MigrationReview } from './migrationReview'
 import { StoreMigrationView } from './StoreMigrationView'
 import { StoreOptions } from './StoreOptions'
 import { type SetupPlan, StoreProfileView } from './StoreProfileView'
 import { StoreRecipesView } from './StoreRecipesView'
+import { useCatalogDetailNavigation } from './use-catalog-detail-navigation'
 import { useRetrySearchFocus } from './use-retry-search-focus'
 
 type LocalView = 'recipes' | 'profiles' | 'migration'
@@ -23,7 +25,8 @@ export function StoreApp() {
   const registry = useApplicationRegistry()
   const [search, setSearch] = useState('')
   const [installedOnly, setInstalledOnly] = useState(false)
-  const [selected, setSelected] = useState<string | null>(null)
+  const { selected, setSelected, rootRef, searchRef, backToCatalog, openFeatured } =
+    useCatalogDetailNavigation()
   const [sideload, setSideload] = useState(false)
   const [localView, setLocalView] = useState<LocalView | null>(null)
   const [plan, setPlan] = useState<SetupPlan>({ profileId: '', selected: [], reviewing: false })
@@ -32,9 +35,6 @@ export function StoreApp() {
   const recipesRef = useRef<HTMLButtonElement>(null)
   const profilesRef = useRef<HTMLButtonElement>(null)
   const restoreLocalFocus = useRef<LocalView | null>(null)
-  const rootRef = useRef<HTMLDivElement | null>(null)
-  const searchRef = useRef<HTMLInputElement | null>(null)
-  const restoreFocus = useRef<string | null>(null)
   const catalogRetry = useRetrySearchFocus(catalog.isError, catalog.refetch, searchRef)
   const registryRetry = useRetrySearchFocus(registry.isError, registry.refetch, searchRef)
   const apps = catalog.data?.applications ?? []
@@ -42,6 +42,7 @@ export function StoreApp() {
     ? new Set(registry.data?.applications.map((app) => app.manifest.metadata.id))
     : undefined
   const { featured, results } = selectCatalog(apps, search, installedIds)
+  const catalogRows = featured ? [featured, ...results] : results
   const filtered = search.trim().length > 0
   const visibleCount = results.length + (featured ? 1 : 0)
   const awaitingRegistry = installedOnly && !registry.data
@@ -50,23 +51,6 @@ export function StoreApp() {
   // Zero matches keep the live region mounted so the empty result is announced, not just shown.
   const showStatus = showResults && !catalog.isError && !(installedOnly && registry.isError)
   const detail = apps.find((a) => a.manifest.metadata.id === selected)
-  useEffect(() => {
-    if (restoreFocus.current === null) return
-    const id = restoreFocus.current
-    restoreFocus.current = null
-    const root = rootRef.current
-    if (!root) return
-    const card = Array.from(root.querySelectorAll<HTMLElement>('[data-catalog-app]')).find(
-      (el) => el.dataset.catalogApp === id,
-    )
-    const target =
-      card?.querySelector<HTMLButtonElement>('[data-catalog-details]') ?? searchRef.current
-    target?.focus()
-  }, [selected])
-  const backToCatalog = () => {
-    restoreFocus.current = selected
-    setSelected(null)
-  }
   useEffect(() => {
     const previous = restoreLocalFocus.current
     if (localView || !previous) return
@@ -194,7 +178,7 @@ export function StoreApp() {
             {showResults && featured && (
               <CatalogCard
                 candidate={featured}
-                showDetails={() => setSelected(featured.manifest.metadata.id)}
+                showDetails={() => openFeatured(featured.manifest.metadata.id)}
                 featured
               />
             )}
@@ -228,25 +212,18 @@ export function StoreApp() {
                 }
               />
             )}
-            {showResults && results.length > 0 && (
-              <section>
-                <h3 className="mb-1 text-title-medium font-semibold">
-                  {filtered
+            {showResults && catalogRows.length > 0 && (
+              <CatalogRows
+                rows={catalogRows}
+                title={
+                  filtered
                     ? 'Search results'
                     : installedOnly
                       ? 'Installed apps in the catalog'
-                      : 'More applications'}
-                </h3>
-                <div className="grid gap-1 rounded-shape-panel border border-outline-variant p-[var(--shape-panel-gap)]">
-                  {results.map((candidate) => (
-                    <CatalogCard
-                      key={candidate.manifest.metadata.id}
-                      candidate={candidate}
-                      showDetails={() => setSelected(candidate.manifest.metadata.id)}
-                    />
-                  ))}
-                </div>
-              </section>
+                      : 'All applications'
+                }
+                open={setSelected}
+              />
             )}
           </div>
         )}

@@ -21,10 +21,10 @@ export function ContainerDetailsPage() {
       const split = entry.contentRect.width > 0
       const navigation = element.querySelector('nav[aria-label="Container inventory"]')
       const region = navigation?.closest('[role="region"]')
-      const filters = element.querySelector('[aria-label="Container discovery controls"]')
+      const destinations = element.querySelector('[aria-label="Container destinations"]')
       if (
         !split &&
-        ((region ?? navigation)?.matches(':focus-within') || filters?.matches(':focus-within'))
+        ((region ?? navigation)?.matches(':focus-within') || destinations?.matches(':focus-within'))
       ) {
         element.querySelector<HTMLAnchorElement>('[data-inventory-back]')?.focus()
       }

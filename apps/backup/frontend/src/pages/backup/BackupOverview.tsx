@@ -1,10 +1,11 @@
-import { ActionGroup, Button, ExpressiveSurface, Icon, InfoRow, StatusChip } from '@usecloud/ui'
+import { ActionGroup, Button, ExpressiveSurface, Icon, StatusChip } from '@usecloud/ui'
 
 import { type BackupState, type Job } from '@/shared/api'
 
 import { BackupRecentActivity } from './BackupRecentActivity'
 import { repositoryCheckOutcome } from './BackupRepositorySettings'
 import { parseBackupTime } from './backupTime'
+import { PlanFact } from './PlanFact'
 import styles from './Workspace.module.css'
 
 // A read failure must not present a stale last-known state as current, so the
@@ -201,12 +202,19 @@ export function BackupOverview({
       </div>
 
       <dl className={styles.planFacts} aria-label="Plan details">
-        <InfoRow label={last ? 'Backed up from' : 'Source'} value={state.source} mono />
-        <InfoRow
+        <PlanFact
+          icon="folder"
+          label={last ? 'Backed up from' : 'Source'}
+          value={state.source}
+          mono
+        />
+        <PlanFact
+          icon="hardDrive"
           label={last ? 'Backed up to' : 'Destination'}
           value={state.destination === 'media' ? 'Configured backup drive' : 'App storage'}
         />
-        <InfoRow
+        <PlanFact
+          icon="refresh"
           label={stateUnavailable ? 'Last known schedule' : 'Backup schedule'}
           value={
             state.schedule?.paused
@@ -220,7 +228,7 @@ export function BackupOverview({
                 }[state.schedule?.cadence ?? 'manual'] ?? 'Unknown frequency')
           }
         />
-        <InfoRow label="Repository integrity" value={integrityValue} />
+        <PlanFact icon="info" label="Repository integrity" value={integrityValue} />
       </dl>
 
       <BackupRecentActivity

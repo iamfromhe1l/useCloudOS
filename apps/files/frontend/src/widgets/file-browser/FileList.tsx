@@ -124,13 +124,14 @@ export function FileList({
     restore?.()
   }
   return (
-    <div ref={area} className="files-workspace relative h-full min-h-0 min-w-0 bg-surface">
+    <div ref={area} className="files-workspace relative h-full min-h-0 min-w-0">
       <span
         ref={rem}
         className="pointer-events-none invisible absolute h-0 w-[1rem]"
         aria-hidden="true"
       />
       <AppLayout
+        profile="document-browser"
         aria-busy={busy}
         bodyLabel="Files content"
         startSidebarLabel="Storage navigation"

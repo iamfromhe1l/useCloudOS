@@ -70,7 +70,7 @@ for (const theme of ['light', 'dark']) {
       await inventory.getByRole('button', { name: 'Reset all' }).click()
       await expect(sidebarSearch).toBeFocused()
       const sidebarRegion = page.getByRole('region', { name: 'Container navigation' })
-      const controls = page.getByRole('region', { name: 'Container discovery controls' })
+      const controls = page.getByRole('region', { name: 'Container destinations' })
       const geometry = await controls.evaluate((rail) => {
         const grid = rail.closest('[data-profile]')!
         const columns = getComputedStyle(grid).gridTemplateColumns.split(' ').map(parseFloat)
@@ -120,7 +120,7 @@ for (const theme of ['light', 'dark']) {
         ;(el as HTMLElement).style.maxWidth = '883px'
       })
       await expect(inventory).toBeVisible()
-      const controls = page.getByRole('region', { name: 'Container discovery controls' })
+      const controls = page.getByRole('region', { name: 'Container destinations' })
       await controls.focus()
       await expect(controls).toBeFocused()
       await workspace.evaluate((el) => {

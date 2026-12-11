@@ -125,3 +125,12 @@
     justify-self: end;
   }
 }
+
+.navigator > a {
+  grid-template-columns: auto minmax(0, 1fr);
+  min-height: 2.75rem;
+}
+.navigator > a > :last-child {
+  grid-column: 2;
+  justify-self: start;
+}

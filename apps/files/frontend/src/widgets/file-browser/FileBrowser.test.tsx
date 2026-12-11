@@ -1,38 +1,13 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import type { HostContext } from '@usecloud/app-sdk'
-import { AppContextProvider } from '@usecloud/app-sdk/react'
+import { cleanup, fireEvent, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { formatBytes } from '@/entities/file-entry'
 
-import { FileBrowser } from './FileBrowser'
+import { view } from './file-browser-test-fixture'
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
 })
-function view(permissions: string[] = ['storage.shared.read', 'storage.shared.write']) {
-  const host: HostContext = {
-    version: 1,
-    applicationId: 'files',
-    route: '/',
-    permissions,
-    theme: { mode: 'dark' },
-    styles: [],
-    navigation: { open: vi.fn(), setRoute: vi.fn() },
-    notifications: { push: vi.fn() },
-    events: { subscribe: () => () => {} },
-  }
-  return render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
-      <AppContextProvider context={host}>
-        <FileBrowser portal={document.body} />
-      </AppContextProvider>
-    </QueryClientProvider>,
-  )
-}
 it('formats binary bytes', () => {
   expect(formatBytes(1024)).toBe('1 KiB')
   expect(formatBytes(0)).toBe('0 B')

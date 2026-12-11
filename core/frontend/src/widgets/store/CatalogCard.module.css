@@ -6,7 +6,7 @@
   align-items: center;
   gap: 0.75rem;
   min-width: 0;
-  padding: 0.65rem var(--shape-panel-gap);
+  padding: 0.85rem 1rem;
 }
 .card:not(.featured) {
   border-radius: var(--shape-panel-inner);
@@ -29,7 +29,7 @@
 }
 .description {
   margin-top: 0.2rem;
-  font: var(--type-body-sm);
+  font: var(--type-body-md);
   overflow-wrap: anywhere;
 }
 .metadata {
@@ -50,7 +50,7 @@
   isolation: isolate;
   overflow: hidden;
   padding: 1.5rem;
-  min-block-size: 11.5rem;
+  min-block-size: 12rem;
   border: 1px solid var(--uc-outline-variant);
 }
 .featuredLabel {
@@ -60,7 +60,7 @@
 .featured .description {
   margin-block: 0.75rem 0.5rem;
   font: var(--type-body-md);
-  max-width: 30rem;
+  max-width: 38rem;
 }
 .card.detail {
   border-radius: var(--shape-panel);
