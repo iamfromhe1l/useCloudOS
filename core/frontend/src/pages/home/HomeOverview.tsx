@@ -142,6 +142,8 @@ export function HomeOverview() {
               <Link
                 key={app.id}
                 to={app.route!}
+                aria-label={app.id === 'files' ? 'Browse files' : 'Open Backup'}
+                aria-describedby={'home-shortcut-' + app.id}
                 className={buttonClassName({
                   tone: 'quiet',
                   shape: 'control',
@@ -149,8 +151,15 @@ export function HomeOverview() {
                 })}
               >
                 <AppIcon application={app} size="list" />
-                <span className={styles.shortcutLabel}>
-                  {app.id === 'files' ? 'Browse files' : 'Open Backup'}
+                <span className={styles.shortcutCopy}>
+                  <span className={styles.shortcutLabel}>
+                    {app.id === 'files' ? 'Browse files' : 'Open Backup'}
+                  </span>
+                  <span id={'home-shortcut-' + app.id} className={styles.shortcutDescription}>
+                    {app.id === 'files'
+                      ? 'Find documents and folders in your storage.'
+                      : 'Manage backup plans and check your recovery options.'}
+                  </span>
                 </span>
                 <Icon name="chevronRight" className={styles.shortcutArrow} />
               </Link>

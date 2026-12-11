@@ -140,6 +140,10 @@
   }
   .app {
     max-width: 8rem;
+    font: var(--type-label-md);
+  }
+  .clock {
+    font: var(--type-label-md);
   }
 }
 
