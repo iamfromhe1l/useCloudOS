@@ -173,3 +173,50 @@ installation and explicit signed old→new update with preserved file hashes,
 Backup plans/repository and Docker fixture identity. Historical Core APT
 fixture runs are not DS3 native app upgrade proof. No package or real system
 operation executed in this checkpoint.
+
+## Combined UI/version checkpoint (offline qualification)
+
+Normal merge `320860ffc27a3738e809dcde4cc4c9b4f96fdc4f`: UI parent
+`1208179033193c14626ab0608242a23866b2cbf4`, version parent
+`834d640847627fe866b52b8e8abafdeee08b4414`. No conflicts; version-only
+product delta (registration and catalog identities), not a visual change.
+Subsequent fixture corrections derive Backup/Containers selectors from their
+actual manifests rather than stale hardcoded tags.
+
+- `npm run build`, `npm run lint`, `node scripts/check-release-identities.mjs`:
+  PASS. Files 0.6.0, Backup 0.16.0, Containers 0.3.0, Hello 0.2.0,
+  Theme/UI 0.3.0, App SDK 0.1.1; HostContext v1 preserved.
+- `cd core/frontend && node scripts/check-bundle-budget.mjs`: PASS,
+  JS 146.9/150 KiB gzip, CSS 16.6/40, fonts 73/150.
+- Private offline `npm pack --offline --ignore-scripts --workspace @usecloud/<package>`
+  for all five shared packages; four SHA256 fingerprints above unchanged,
+  updated preliminary UI tarball SHA256:
+  `58a058fef66fbf2b0b169858b69bcb61b5d0624ab61b16082b6a932cb0613e31`.
+  Not a native archive or final publication digest.
+- External `node scripts/check-npm-packages.mjs` with the existing offline
+  workspace cache PASS; `HELLO_CHROMIUM=/usr/bin/chromium node examples/hello-app/test/host-smoke.mjs`
+  PASS (manifest entry, both themes, host navigation, Shadow portal/focus,
+  compact reflow and reconnect).
+- Real Chromium production Vite preview, synthetic routes, desktop 1440×900
+  and compact 390×844, dark representative cases: Backup refinement,
+  Containers workspace, Files actual window, Store/Settings compositions,
+  Store recipes and both app-host lifecycle/style tests: 14/14 PASS. Targeted
+  manifest-derived selector rerun recorded below. No real backend; preview's
+  unmocked proxy requests to absent loopback port 8080 were refused as expected,
+  not a native-service validation.
+
+Existing CI: `.github/workflows/files-backend.yml` tests/vets native Files,
+builds the service and tests gateway/manifest with that binary. Files manifest
+changes match its main-target PR path filter; the native job is gated on public
+same-repository PRs (or its designated push branch). `core-backend.yml` has
+Go race/vet API/build identity and offline Python fixtures, but its path
+filter does not match this DS3-only delta. Neither workflow dispatches for this
+checkpoint branch, nor packs/inspects all native .usecloud archives or performs
+signed Debian qualification. No workflow was created or triggered manually.
+Native packaging and signed clean installation/upgrade remain **NOT RUN**
+for the infrastructure reasons above. Requalify final exact candidate after
+any further visual changes; no production signing, publish or release.
+
+Final manifest-derived Backup and Containers selectors: targeted ESLint
+PASS (zero warnings); same production-preview dark desktop/compact
+acceptance rerun 4/4 PASS including actual legacy surface and axe scopes.

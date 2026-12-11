@@ -8,6 +8,8 @@ import { assertBodySurface } from '../../../../core/frontend/tests/body-surface-
 import { container, preparePage } from '../../../../core/frontend/tests/helpers'
 import { assertOpaqueLegacySurface } from '../../../../core/frontend/tests/legacy-glass-fixture'
 
+import { manifest } from './manifest-fixture'
+
 for (const theme of ['light', 'dark']) {
   test('container workspace in ' + theme, async ({ page }, info) => {
     await preparePage(page, theme)
@@ -82,7 +84,7 @@ for (const theme of ['light', 'dark']) {
         'aria-valuenow',
         '3.2',
       )
-      await assertOpaqueLegacySurface(page.locator('usecloud-containers-v0-2-0'), [
+      await assertOpaqueLegacySurface(page.locator(manifest.frontend.element), [
         '.uc-metric-compact',
       ])
       const geometry = await controls.evaluate((rail) => {
@@ -104,7 +106,7 @@ for (const theme of ['light', 'dark']) {
     } else await expect(inventory).toHaveCount(0)
     expect(
       (
-        await new AxeBuilder({ page }).include('usecloud-containers-v0-2-0').analyze()
+        await new AxeBuilder({ page }).include(manifest.frontend.element).analyze()
       ).violations.filter((v) => ['critical', 'serious'].includes(v.impact ?? '')),
     ).toEqual([])
     await capture('details')

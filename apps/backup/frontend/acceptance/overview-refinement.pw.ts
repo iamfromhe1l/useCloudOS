@@ -102,13 +102,13 @@ for (const theme of ['dark', 'light']) {
     await expect(page.getByText(scheduledFailure)).toHaveCount(0)
     const violations = (
       await new AxeBuilder({ page })
-        .include('usecloud-backup-v0-16-0')
+        .include(manifest.frontend.element)
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
         .analyze()
     ).violations
     expect(violations.filter((v) => ['critical', 'serious'].includes(v.impact ?? ''))).toEqual([])
     expect(
-      await page.locator('usecloud-backup-v0-16-0').evaluate((host) => {
+      await page.locator(manifest.frontend.element).evaluate((host) => {
         const nav = host.shadowRoot!.querySelector('nav[aria-label="Backup sections"]')!
         return nav.scrollWidth <= nav.clientWidth + 1
       }),
@@ -117,7 +117,7 @@ for (const theme of ['dark', 'light']) {
     await assertBodySurface(page.getByRole('region', { name: 'Backup content' }))
     await expect(rail).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
     if (info.project.name === 'desktop') {
-      await assertOpaqueLegacySurface(page.locator('usecloud-backup-v0-15-0'), [
+      await assertOpaqueLegacySurface(page.locator(manifest.frontend.element), [
         'select',
         '[data-shape=hero]',
       ])
@@ -179,7 +179,7 @@ for (const theme of ['dark', 'light']) {
       // Check the actual app's scroll container and navigation at enlarged text.
       await expect
         .poll(() =>
-          page.locator('usecloud-backup-v0-16-0').evaluate((host) => {
+          page.locator(manifest.frontend.element).evaluate((host) => {
             const scroller = host.shadowRoot!.querySelector<HTMLElement>('[class*="workspace"]')!
             return scroller.scrollWidth - scroller.clientWidth
           }),
