@@ -27,7 +27,7 @@ export function SettingsShell({ sections }: { sections: Record<string, ReactNode
     const measure = () => {
       const width = box.getBoundingClientRect().width
       const remWidth = rem.getBoundingClientRect().width
-      setCompact(remWidth === 0 || width < 52 * remWidth)
+      setCompact(remWidth === 0 || width < 56 * remWidth)
     }
     measure()
     if (typeof ResizeObserver === 'undefined') return
