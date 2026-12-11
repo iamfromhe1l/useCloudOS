@@ -88,14 +88,44 @@ At available app width <52.5rem (840px nominal), stack slots, with one
 reachable scroll container. A single sidebar participates in a split at
 52.5rem; with both sidebars use 64rem (1024px) before splitting. Container
 queries use text-relative units, not standalone viewport checks. At split width,
-sidebar columns are 13rem, central column minmax(0,1fr); independent bounded
+start navigation is 13rem, end supporting pane is 18rem, central column minmax(0,1fr); independent bounded
 scroll regions for sidebars and body keep app header/footer and body actions
-reachable. Root is bounded by parent; uses logical CSS sizes, 8px standard gap
-and 16px content padding. No clipping of focus outlines, no JS resize listener,
+reachable. Root is bounded by parent; uses logical CSS sizes and the adaptive layout
+spacing tokens below. The supporting pane stretches the entire available
+grid row between global header/footer; bodyHeader/bodyFooter are internal
+to the central pane and never wrap, offset or divide the supporting pane.
+No clipping of focus outlines, no JS resize listener,
 no CSS order or fixed-position child. Unbounded parents may grow; official
 host supplies bounded height. Long labels wrap and wide domain tables may own
 a horizontal scroller; AppLayout itself must not cause horizontal overflow.
 Provide semantic headings/nav within assigned slots; no built-in nested main.
+
+### Visual polish: spacing and pane ownership
+
+| Effective slot token        | Expanded | Compact/stacked |
+| --------------------------- | -------- | --------------- |
+| `--app-layout-gap`          | 16px     | 12px            |
+| `--app-layout-inset`        | 12px     | 8px             |
+| `--app-layout-pane-padding` | 16px     | 12px            |
+| `--app-layout-body-padding` | 16px     | 12px            |
+
+The `-expanded` / `-compact` semantic defaults live in theme tokens; AppLayout
+sets the effective values inside its content grid (including older-host
+fallbacks). Start/end slots own their single 20px tonal surface and internal
+padding; supply flat domain content, not a second padded/bordered panel
+around the complete sidebar. Only domain subgroups that genuinely need a
+separate surface use their own panel. The central column remains flat, with
+bodyHeader/body/footer sharing the same inline inset. A header/footer consumes
+the adjoining body padding, so a toolbar-to-body gap is not doubled.
+Global header/footer must be reserved for genuinely app-wide controls.
+No new AppLayout props; layout is opt-in and the HostContext stays v1.
+
+Use public `buttonClassName({ tone, shape, iconOnly, className })` for native links
+that represent the same kind of action as a Button. Button itself uses that
+helper; for Install/Open use the same explicit `shape: "control" | "pill"` and any equal minimum width
+on both; tone remains a separate color/priority decision. If shape is omitted,
+existing primary/icon-only pill and supporting-control defaults are preserved. The helper affects presentation only; a navigation link stays a link
+and an operation stays a button with its existing pending/disabled behavior.
 
 ## Compatibility and adoption
 

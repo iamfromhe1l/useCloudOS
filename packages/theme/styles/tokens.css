@@ -129,6 +129,14 @@
   --space-2: 0.5rem;
   --space-3: 0.75rem;
   --space-4: 1rem;
+  --app-layout-gap-expanded: var(--space-4);
+  --app-layout-gap-compact: var(--space-3);
+  --app-layout-inset-expanded: var(--space-3);
+  --app-layout-inset-compact: var(--space-2);
+  --app-layout-pane-padding-expanded: var(--space-4);
+  --app-layout-pane-padding-compact: var(--space-3);
+  --app-layout-body-padding-expanded: var(--space-4);
+  --app-layout-body-padding-compact: var(--space-3);
   --space-6: 1.5rem;
   --space-8: 2rem;
   --motion-fast: 120ms;

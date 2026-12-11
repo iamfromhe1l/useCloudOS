@@ -15,7 +15,11 @@
   --layout-columns: minmax(0, 1fr);
   --layout-height: auto;
   --layout-overflow: visible;
-  --layout-row-gap: var(--space-2, 0.5rem);
+  --app-layout-gap: var(--app-layout-gap-compact, 0.75rem);
+  --app-layout-inset: var(--app-layout-inset-compact, 0.5rem);
+  --app-layout-pane-padding: var(--app-layout-pane-padding-compact, 0.75rem);
+  --app-layout-body-padding: var(--app-layout-body-padding-compact, 0.75rem);
+  --layout-row-gap: var(--app-layout-gap);
   --layout-slot-gap: 0px;
   --layout-body-basis: auto;
   --layout-body-min: 0px;
@@ -28,19 +32,19 @@
   block-size: var(--layout-height, auto);
   grid-template-columns: var(--layout-columns, minmax(0, 1fr));
   grid-template-rows: auto minmax(12rem, 1fr) auto;
-  column-gap: var(--space-2, 0.5rem);
-  row-gap: var(--layout-row-gap, var(--space-2, 0.5rem));
-  padding: var(--space-4, 1rem);
+  column-gap: var(--app-layout-gap);
+  row-gap: var(--layout-row-gap);
+  padding: var(--app-layout-inset);
   overflow-wrap: anywhere;
 }
 .grid[data-sidebars='start'] {
   --layout-columns: minmax(0, 13rem) minmax(0, 1fr);
 }
 .grid[data-sidebars='end'] {
-  --layout-columns: minmax(0, 1fr) minmax(0, 13rem);
+  --layout-columns: minmax(0, 1fr) minmax(0, 18rem);
 }
 .grid[data-sidebars='both'] {
-  --layout-columns: minmax(0, 13rem) minmax(0, 1fr) minmax(0, 13rem);
+  --layout-columns: minmax(0, 13rem) minmax(0, 1fr) minmax(0, 18rem);
 }
 .header,
 .footer,
@@ -56,10 +60,12 @@
 .header {
   grid-area: 1 / 1 / 2 / -1;
   margin-block-end: var(--layout-slot-gap, 0px);
+  padding-inline: var(--app-layout-body-padding);
 }
 .footer {
   grid-area: 3 / 1 / 4 / -1;
   margin-block-start: var(--layout-slot-gap, 0px);
+  padding-inline: var(--app-layout-body-padding);
 }
 .start {
   grid-area: 2 / 1;
@@ -71,7 +77,7 @@
   grid-area: 2 / 1;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2, 0.5rem);
+  gap: var(--app-layout-gap);
   overflow: var(--layout-overflow, visible);
 }
 .grid[data-sidebars='start'] > .central,
@@ -81,16 +87,38 @@
 .bodyHeader,
 .bodyFooter {
   flex: none;
+  padding-inline: var(--app-layout-body-padding);
+}
+.bodyHeader {
+  padding-block-start: var(--app-layout-body-padding);
+}
+.bodyFooter {
+  padding-block-end: var(--app-layout-body-padding);
 }
 .body {
+  padding: var(--app-layout-body-padding);
   flex: 1 1 var(--layout-body-basis, auto);
   min-block-size: var(--layout-body-min);
+}
+.bodyHeader + .body {
+  padding-block-start: 0;
+}
+.body:has(+ .bodyFooter) {
+  padding-block-end: 0;
+}
+/* The side pane itself is the single tonal surface and scroll owner, not
+   a card wrapper around another consumer-owned padded card. */
+.start,
+.end {
+  padding: var(--app-layout-pane-padding);
+  border-radius: var(--shape-panel, var(--shape-large, 1.25rem));
+  background: var(--uc-surface-container, var(--uc-surface));
 }
 .start,
 .end,
 .body {
   overflow: var(--layout-overflow, visible);
-  scroll-padding: var(--space-2, 0.5rem);
+  scroll-padding: var(--app-layout-pane-padding);
 }
 .start:focus-visible,
 .end:focus-visible,
@@ -106,7 +134,11 @@
     --layout-height: 100%;
     --layout-overflow: auto;
     --layout-row-gap: 0px;
-    --layout-slot-gap: var(--space-2, 0.5rem);
+    --app-layout-gap: var(--app-layout-gap-expanded, 1rem);
+    --app-layout-inset: var(--app-layout-inset-expanded, 0.75rem);
+    --app-layout-pane-padding: var(--app-layout-pane-padding-expanded, 1rem);
+    --app-layout-body-padding: var(--app-layout-body-padding-expanded, 1rem);
+    --layout-slot-gap: var(--app-layout-gap);
     --layout-body-basis: 8rem;
     --layout-body-min: 8rem;
   }
@@ -117,7 +149,11 @@
     --layout-height: 100%;
     --layout-overflow: auto;
     --layout-row-gap: 0px;
-    --layout-slot-gap: var(--space-2, 0.5rem);
+    --app-layout-gap: var(--app-layout-gap-expanded, 1rem);
+    --app-layout-inset: var(--app-layout-inset-expanded, 0.75rem);
+    --app-layout-pane-padding: var(--app-layout-pane-padding-expanded, 1rem);
+    --app-layout-body-padding: var(--app-layout-body-padding-expanded, 1rem);
+    --layout-slot-gap: var(--app-layout-gap);
     --layout-body-basis: 8rem;
     --layout-body-min: 8rem;
   }

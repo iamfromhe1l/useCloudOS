@@ -13,16 +13,10 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--space-2);
-  background: var(--uc-surface-container);
-  padding: var(--space-2);
-  border-radius: var(--shape-panel, var(--shape-large));
 }
 .fixture-panel {
   display: grid;
   gap: var(--space-2);
-  background: var(--uc-surface-container);
-  padding: var(--space-2);
-  border-radius: var(--shape-panel, var(--shape-large));
 }
 .fixture-panel button {
   justify-content: start;
@@ -50,4 +44,13 @@ h2 {
 p {
   margin: 0;
   font-size: 0.9375rem;
+}
+
+.fixture-action-pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.fixture-action {
+  min-inline-size: 6rem;
 }
