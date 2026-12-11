@@ -38,7 +38,7 @@ export function AppsSettings() {
           to="?section=apps&view=migration"
           className="mt-2 inline-flex min-h-11 items-center text-label-large font-semibold text-primary underline"
         >
-          Open migration checklist
+          Prepare migration checklist
         </Link>
       </SettingsSection>
       <InstalledApplications />

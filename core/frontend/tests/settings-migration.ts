@@ -84,7 +84,7 @@ export function registerMigrationTests(evidence: Evidence) {
       const nav = page.getByRole('tablist', { name: 'Settings sections' })
       await nav.getByRole('tab', { name: 'Apps', exact: true }).click()
       const pane = page.getByRole('tabpanel')
-      const entry = pane.getByRole('link', { name: 'Open migration checklist' })
+      const entry = pane.getByRole('link', { name: 'Prepare migration checklist' })
       await expect(pane.getByRole('heading', { name: 'Files', exact: true })).toBeVisible()
       await entry.scrollIntoViewIfNeeded()
       await evidence(page, info.project.name, theme, 'migration-entry')

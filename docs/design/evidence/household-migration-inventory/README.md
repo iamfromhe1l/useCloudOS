@@ -54,3 +54,10 @@ extra registry reads while viewing, no modifying API requests, and axe
 serious/critical = 0 in both tested themes and viewports. No actual move,
 live system, backup validation, native screen reader or physical touch
 device was tested.
+
+The adjacent OCI lifecycle regression found that the previous entry label
+contained the reserved application action word "Open". The entry now reads
+"Prepare migration checklist"; the existing lifecycle assertion stays intact.
+The four updated entry PNGs were reviewed, and all twelve other captures
+matched the previous run byte-for-byte. The 28 focused migration, Store
+details and OCI lifecycle browser cases passed on the final label.
