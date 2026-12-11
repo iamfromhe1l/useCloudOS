@@ -20,3 +20,19 @@ Shared API: `ExpressiveSurface` accepts `shape="hero" | "callout"` and
 `shape="control"` inside it; avoid pill-within-panel geometry. AppLayout and
 HostContext v1 are unchanged. Both components are opt-in; no consumer migration
 is implied. Existing semantic roles and palette generation remain authoritative.
+
+## Applied Home decision
+
+The focal storage hero uses the paired primary container and on-color, with
+an original decorative organic silhouette behind the actual capacity meter.
+The smaller neutral server callout is explicitly subordinate. Existing Files
+and Backup shortcuts share one action group and only appear when running.
+Desktop launchers use a wider left area, rather than oversized greeting text;
+the usual compact order remains intact. No new API request or data field.
+The shape tokens are `--shape-hero-major: 3rem`, `--shape-hero-minor: 1rem`,
+`--shape-callout-major: 2rem`, and `--shape-callout-minor: .75rem`.
+The small logical end-end corner mirrors in RTL. The existing
+`--shape-expressive` tuple aliases the callout scale, avoiding divergent values.
+Hero and callout are intentionally static; existing native action motion and its
+reduced-motion override are reused rather than add a new animation system.
+See [actual before/after evidence](evidence/expressive-foundation/README.md).

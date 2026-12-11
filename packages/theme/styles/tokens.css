@@ -110,11 +110,12 @@
   --shape-large: 1.25rem;
   --shape-extra-large: 1.75rem;
   --shape-pill: 999px;
-  --shape-expressive: 2rem 2rem 0.75rem 2rem;
   --shape-hero-major: 3rem;
   --shape-hero-minor: 1rem;
   --shape-callout-major: 2rem;
   --shape-callout-minor: 0.75rem;
+  --shape-expressive: var(--shape-callout-major) var(--shape-callout-major)
+    var(--shape-callout-minor) var(--shape-callout-major);
   --shape-window: var(--shape-extra-large);
   --shape-window-gap: var(--space-2);
   --shape-window-inner: max(0px, calc(var(--shape-window) - var(--shape-window-gap)));

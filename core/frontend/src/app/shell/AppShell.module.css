@@ -49,3 +49,11 @@
 .shell:has([data-app-window][data-maximized='true']) [data-dock] {
   display: none;
 }
+
+@media (forced-colors: active) {
+  .skip {
+    color: LinkText;
+    background: Canvas;
+    border: 1px solid LinkText;
+  }
+}
