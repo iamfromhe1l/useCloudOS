@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
 const surface =
-  'flex min-h-14 min-w-0 flex-wrap items-center gap-3 rounded-shape-medium bg-surface-container p-3 [overflow-wrap:anywhere]'
+  'flex min-h-14 min-w-0 flex-wrap items-center gap-3 rounded-shape-panel bg-surface-container p-3 [overflow-wrap:anywhere]'
 import { Icon } from './Icon'
 import { cn } from './lib/cn'
 import { PillButton } from './PillButton'

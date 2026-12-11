@@ -11,6 +11,8 @@ describe('semantic utility composition', () => {
   })
   it('replaces a semantic radius rather than stacking competing classes', () => {
     expect(cn('rounded-shape-medium', 'rounded-full')).toBe('rounded-full')
+    expect(cn('rounded-shape-panel', 'rounded-shape-control')).toBe('rounded-shape-control')
+    expect(cn('rounded-shape-window-inner', 'rounded-shape-pill')).toBe('rounded-shape-pill')
     expect(cn('data-[state=on]:rounded-full', 'data-[state=on]:rounded-shape-large')).toBe(
       'data-[state=on]:rounded-shape-large',
     )

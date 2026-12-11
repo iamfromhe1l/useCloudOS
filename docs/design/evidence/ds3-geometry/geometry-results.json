@@ -1,0 +1,124 @@
+[
+  {
+    "name": "desktop-dark",
+    "width": 1440,
+    "height": 900,
+    "display": "grid",
+    "overflow": 0
+  },
+  {
+    "name": "radius-dark",
+    "actual": {
+      "outer": 20,
+      "inner": 12,
+      "inset": 8,
+      "pill": 999,
+      "min": "44px"
+    }
+  },
+  {
+    "name": "lifecycle-and-200",
+    "pass": true
+  },
+  {
+    "name": "desktop-light",
+    "width": 1440,
+    "height": 900,
+    "display": "grid",
+    "overflow": 0
+  },
+  {
+    "name": "radius-light",
+    "actual": {
+      "outer": 20,
+      "inner": 12,
+      "inset": 8,
+      "pill": 999,
+      "min": "44px"
+    }
+  },
+  {
+    "name": "compact-dark",
+    "width": 390,
+    "height": 844,
+    "display": "flex",
+    "overflow": 0
+  },
+  {
+    "name": "compact-200-and-forced",
+    "pass": true
+  },
+  {
+    "name": "compact-light",
+    "width": 390,
+    "height": 844,
+    "display": "flex",
+    "overflow": 0
+  },
+  {
+    "name": "optional-body",
+    "width": 900,
+    "height": 700,
+    "display": "grid",
+    "overflow": 0
+  },
+  {
+    "name": "optional-start",
+    "width": 900,
+    "height": 700,
+    "display": "grid",
+    "overflow": 0
+  },
+  {
+    "name": "optional-end",
+    "width": 900,
+    "height": 700,
+    "display": "grid",
+    "overflow": 0
+  },
+  {
+    "name": "optional-both",
+    "width": 900,
+    "height": 700,
+    "display": "flex",
+    "overflow": 0
+  },
+  {
+    "name": "rtl",
+    "width": 1440,
+    "height": 900,
+    "display": "grid",
+    "overflow": 0
+  },
+  {
+    "name": "legacy-host",
+    "width": 1440,
+    "height": 900,
+    "display": "grid",
+    "overflow": 0
+  },
+  {
+    "name": "legacy-token-fallback",
+    "actual": {
+      "outer": 20,
+      "inner": 12,
+      "inset": 8,
+      "pill": 999,
+      "min": "44px"
+    }
+  },
+  {
+    "name": "forced-colors",
+    "width": 1440,
+    "height": 900,
+    "display": "grid",
+    "overflow": 0
+  },
+  {
+    "name": "forced-system-pair",
+    "pair": {
+      "foreground": "rgb(255, 255, 255)",
+      "background": "rgb(0, 0, 0)"
+    }
+  }
+]

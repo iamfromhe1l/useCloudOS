@@ -41,6 +41,10 @@
 /* Maintain non-colour state indicators in the system high-contrast palette. */
 @media (forced-colors: active) {
   .pill-button:not(:disabled) {
+    /* Explicit paired system colors also make the actual rendered contrast
+       measurable for independently bundled buttons inside a Shadow root. */
+    color: ButtonText;
+    background-color: ButtonFace;
     border: 1px solid ButtonText;
   }
   .uc-selectable,
