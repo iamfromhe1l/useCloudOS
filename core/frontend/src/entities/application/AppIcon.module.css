@@ -34,7 +34,8 @@
   transition: border-radius var(--motion-standard) ease-out;
 }
 .icon[data-size='dock'] {
-  --plate-size: 3.6rem;
+  --plate-size: var(--app-icon-dock-size, 3.6rem);
+  border-radius: var(--app-icon-dock-radius, var(--shape-control));
 }
 .icon:is([data-size='launcher'], [data-size='dock'], [data-size='window']) {
   background-image: linear-gradient(
@@ -62,7 +63,7 @@
 }
 @media (max-width: 599px) {
   .icon[data-size='dock'] {
-    --plate-size: 2.3rem;
+    --plate-size: var(--app-icon-dock-size, 2.3rem);
   }
   .icon[data-size='window'] {
     --plate-size: 2.5rem;

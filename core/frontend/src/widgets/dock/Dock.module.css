@@ -19,6 +19,12 @@
   border: 1px solid var(--uc-glass-edge);
   --dock-radius: calc(var(--dock-height) / 2);
   --dock-inset: var(--space-2);
+  --app-icon-dock-size: 3.6rem;
+  --dock-icon-top-inset: calc((var(--dock-height) - var(--app-icon-dock-size)) / 2);
+  --app-icon-dock-radius: min(
+    calc(var(--app-icon-dock-size) / 2),
+    max(0px, calc(var(--dock-radius) - var(--dock-icon-top-inset)))
+  );
   border-radius: var(--dock-radius);
   background: var(--uc-glass-fill);
   backdrop-filter: var(--uc-glass-blur);
@@ -58,7 +64,7 @@
 }
 .active,
 .active:hover {
-  border-color: var(--uc-primary);
+  border-color: transparent;
   background: transparent;
   color: var(--uc-on-shell-surface);
 }
@@ -106,6 +112,21 @@
   .surface {
     --dock-radius: var(--shape-shell);
     --dock-inset: var(--space-1);
+    --app-icon-dock-size: 2.3rem;
+    --dock-label-size: 0.6875rem;
+    --dock-label-line-height: 1.4;
+    --dock-item-gap: 0.0625rem;
+    --dock-item-end-padding: 0.3125rem;
+    /* The centered icon/label stack is offset by its end padding. Use its
+       actual top inset from the existing outer capsule, not an arbitrary
+       radius or the horizontally varying label width. */
+    --dock-icon-top-inset: calc(
+      (
+          var(--dock-height) - var(--app-icon-dock-size) - var(--dock-label-size) *
+            var(--dock-label-line-height) - var(--dock-item-gap) - var(--dock-item-end-padding)
+        ) /
+        2
+    );
     width: 100%;
     justify-content: flex-start;
     overflow-x: auto;
@@ -117,13 +138,14 @@
     flex: 1 0 auto;
     min-width: 44px;
     min-height: 44px;
-    gap: 0.0625rem;
-    padding: 0 0.2rem 0.3125rem;
+    gap: var(--dock-item-gap);
+    padding: 0 0.2rem var(--dock-item-end-padding);
   }
   .label {
     display: block;
     flex: none;
-    font-size: 0.6875rem;
+    font-size: var(--dock-label-size);
+    line-height: var(--dock-label-line-height);
   }
   .indicator {
     bottom: 0;
@@ -150,8 +172,8 @@
 }
 
 @media (forced-colors: active) {
-  /* UA link-border color adjustment can otherwise make active and inactive
-     edges identical. Explicit system pairs preserve selection and geometry. */
+  /* Selection is the indicator, not a border. Keep keyboard focus separate
+     with system colors, including when the selected item has focus. */
   .item {
     forced-color-adjust: none;
     color: LinkText;
@@ -166,7 +188,7 @@
   }
   .active,
   .active:hover {
-    border-color: Highlight;
+    border-color: transparent;
     background: transparent;
     color: LinkText;
   }

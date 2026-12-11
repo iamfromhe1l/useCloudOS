@@ -17,14 +17,46 @@ async function dockGeometry(item: Locator) {
   return item.evaluate((el) => {
     const s = getComputedStyle(el),
       r = el.getBoundingClientRect()
+    const toolbar = el.closest('[role=toolbar]')!
+    const toolbarBounds = toolbar.getBoundingClientRect()
+    const toolbarStyle = getComputedStyle(toolbar)
+    const icon = el.querySelector('[data-size=dock]')!
+    const iconBounds = icon.getBoundingClientRect()
+    const marker = el.querySelector('[data-running]')!
     return {
       width: r.width,
       height: r.height,
       border: s.borderTopWidth,
       color: s.borderTopColor,
       bg: s.backgroundColor,
+      outerBorder: toolbarStyle.borderTopWidth,
+      outerBorderColor: toolbarStyle.borderTopColor,
+      outerRadius: parseFloat(toolbarStyle.borderTopLeftRadius),
+      iconRadius: parseFloat(getComputedStyle(icon).borderTopLeftRadius),
+      iconWidth: iconBounds.width,
+      iconHeight: iconBounds.height,
+      iconInset: iconBounds.top - toolbarBounds.top,
+      markerWidth: marker.getBoundingClientRect().width,
+      markerColor: getComputedStyle(marker).backgroundColor,
     }
   })
+}
+type DockGeometry = Awaited<ReturnType<typeof dockGeometry>>
+function assertRoundedDockPlate(value: DockGeometry) {
+  const expected = Math.min(
+    value.iconWidth / 2,
+    value.iconHeight / 2,
+    Math.max(0, value.outerRadius - value.iconInset),
+  )
+  expect(Math.abs(value.iconRadius - expected)).toBeLessThan(0.5)
+  expect(value.outerBorder).toBe('1px')
+  expect(value.outerBorderColor).not.toBe('rgba(0, 0, 0, 0)')
+}
+function assertMarkerOnly(active: DockGeometry, inactive: DockGeometry) {
+  expect(active.color).toBe('rgba(0, 0, 0, 0)')
+  expect(inactive.color).toBe('rgba(0, 0, 0, 0)')
+  expect(active.markerWidth).toBeGreaterThan(inactive.markerWidth)
+  expect(active.markerColor).not.toBe(inactive.markerColor)
 }
 async function checkWindow(page: Page) {
   const frame = page.locator('[data-app-window]')
@@ -78,7 +110,7 @@ async function checkWindow(page: Page) {
   return value
 }
 
-test('outline Dock selection and left-aligned title preserve actual shell geometry', async ({
+test('marker-only Dock selection and rounded plates preserve actual shell geometry', async ({
   page,
 }, info) => {
   test.skip(info.project.name !== 'desktop' && info.project.name !== 'compact')
@@ -93,7 +125,9 @@ test('outline Dock selection and left-aligned title preserve actual shell geomet
   await expect(home).toHaveAttribute('aria-current', 'page')
   expect(beforeHome.bg).toBe('rgba(0, 0, 0, 0)')
   expect(beforeHome.border).toBe(beforeApp.border)
-  expect(beforeHome.color).not.toBe(beforeApp.color)
+  assertMarkerOnly(beforeHome, beforeApp)
+  assertRoundedDockPlate(beforeHome)
+  assertRoundedDockPlate(beforeApp)
   if (info.project.name === 'desktop') await capture(page, 'home-desktop')
   await page
     .getByRole('navigation', { name: 'Desktop applications' })
@@ -104,7 +138,9 @@ test('outline Dock selection and left-aligned title preserve actual shell geomet
   const afterHome = await dockGeometry(home),
     afterApp = await dockGeometry(containers)
   expect(afterApp.bg).toBe('rgba(0, 0, 0, 0)')
-  expect(afterApp.color).not.toBe(afterHome.color)
+  assertMarkerOnly(afterApp, afterHome)
+  assertRoundedDockPlate(afterHome)
+  assertRoundedDockPlate(afterApp)
   for (const [before, after] of [
     [beforeHome, afterHome],
     [beforeApp, afterApp],
@@ -131,12 +167,59 @@ test('outline Dock selection and left-aligned title preserve actual shell geomet
     const enlarged = await checkWindow(page)
     expect(enlarged.font).toBe('40px')
     console.log(JSON.stringify({ project: 'compact-200', enlarged }))
+    const enlargedActive = await dockGeometry(containers)
+    const enlargedInactive = await dockGeometry(home)
+    assertMarkerOnly(enlargedActive, enlargedInactive)
+    assertRoundedDockPlate(enlargedActive)
+    assertRoundedDockPlate(enlargedInactive)
+    console.log(
+      JSON.stringify({
+        project: 'compact-200-dock',
+        active: enlargedActive,
+        inactive: enlargedInactive,
+      }),
+    )
     await capture(page, 'containers-compact-200')
     await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' })
+    await expect(dock).toHaveCSS('backdrop-filter', 'none')
     const active = await dockGeometry(containers),
       inactive = await dockGeometry(home)
     expect(active.border).toBe(inactive.border)
-    expect(active.color).not.toBe(inactive.color)
-    await expect(dock).toHaveCSS('backdrop-filter', 'none')
+    assertMarkerOnly(active, inactive)
+    assertRoundedDockPlate(active)
+    assertRoundedDockPlate(inactive)
+    const highlight = await page.evaluate(() => {
+      const probe = document.createElement('span')
+      probe.style.forcedColorAdjust = 'none'
+      probe.style.backgroundColor = 'Highlight'
+      document.body.append(probe)
+      const color = getComputedStyle(probe).backgroundColor
+      probe.remove()
+      return color
+    })
+    expect(active.markerColor).toBe(highlight)
+    console.log(JSON.stringify({ project: 'compact-200-forced', active, inactive }))
+    await page.keyboard.press('Tab')
+    await home.focus()
+    await page.keyboard.press('ArrowRight')
+    const next = dock.getByRole('link', { name: 'Settings' })
+    await expect(next).toBeFocused()
+    expect(await next.evaluate((el) => el.matches(':focus-visible'))).toBe(true)
+    await expect(next).toHaveCSS('outline-style', 'solid')
+    expect(
+      await next.evaluate((el) => parseFloat(getComputedStyle(el).outlineWidth)),
+    ).toBeGreaterThanOrEqual(2)
+    await page.keyboard.press('ArrowRight')
+    await expect(dock.getByRole('link', { name: 'Store' })).toBeFocused()
+    await page.keyboard.press('ArrowRight')
+    await expect(containers).toBeFocused()
+    await expect(containers).toHaveAttribute('aria-current', 'page')
+    expect(await containers.evaluate((el) => el.matches(':focus-visible'))).toBe(true)
+    await expect(containers).toHaveCSS('outline-style', 'solid')
+    await expect(containers).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)')
+    await page.screenshot({
+      path: info.outputPath('forced-200-selected-focus.png'),
+      animations: 'disabled',
+    })
   }
 })
