@@ -21,7 +21,7 @@ export function DockItem({
   const label = application.name + (unavailable ? ' · coming later' : '')
   const content = (
     <>
-      <AppIcon application={application} />
+      <AppIcon application={application} size="dock" />
       <span className={styles.label}>{application.name}</span>
       <span
         className={styles.indicator}

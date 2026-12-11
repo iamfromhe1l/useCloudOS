@@ -26,7 +26,7 @@ export function ControlCenter({ initialOpen = false }: { initialOpen?: boolean }
           <header className={styles.header}>
             <div>
               <Dialog.Title className={styles.title}>Control Center</Dialog.Title>
-              <Dialog.Description className={styles.description}>
+              <Dialog.Description className="sr-only">
                 Quick system status and controls
               </Dialog.Description>
             </div>

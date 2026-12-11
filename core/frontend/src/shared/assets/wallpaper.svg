@@ -1,27 +1,31 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
   <defs>
-    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#202817"/>
-      <stop offset="0.48" stop-color="#101810"/>
-      <stop offset="1" stop-color="#201b17"/>
+    <linearGradient id="g0" x1="0%" y1="100%" x2="82%" y2="12%">
+      <stop stop-color="#10271f"/>
+      <stop offset=".55" stop-color="#233b2a"/>
+      <stop offset="1" stop-color="#081a17"/>
     </linearGradient>
-    <radialGradient id="glow" cx="0.18" cy="0.12" r="0.72">
-      <stop offset="0" stop-color="#b5cf72" stop-opacity=".42"/>
-      <stop offset=".42" stop-color="#718b42" stop-opacity=".13"/>
-      <stop offset="1" stop-color="#0e120d" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="ridgeA" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#3d5636"/>
-      <stop offset="1" stop-color="#19231c"/>
+    <linearGradient id="g1" x1="0%" y1="100%" x2="82%" y2="12%">
+      <stop stop-color="#1b372e"/>
+      <stop offset=".55" stop-color="#456349"/>
+      <stop offset="1" stop-color="#182e25"/>
     </linearGradient>
-    <linearGradient id="ridgeB" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#7f774e"/>
-      <stop offset="1" stop-color="#2b3021"/>
+    <linearGradient id="g5" x1="0%" y1="100%" x2="82%" y2="12%">
+      <stop stop-color="#18382e"/>
+      <stop offset=".55" stop-color="#4c7151"/>
+      <stop offset="1" stop-color="#11291f"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="10%" y1="85%" x2="80%" y2="12%">
+      <stop stop-color="#10251e"/>
+      <stop offset=".42" stop-color="#36583f"/>
+      <stop offset=".71" stop-color="#76976b"/>
+      <stop offset=".91" stop-color="#98ae89"/>
+      <stop offset="1" stop-color="#293e30"/>
     </linearGradient>
   </defs>
-  <rect width="1920" height="1080" fill="url(#sky)"/>
-  <rect width="1920" height="1080" fill="url(#glow)"/>
-  <path d="M-80 850C220 685 392 704 624 570c207-119 307-272 527-293 202-20 326 126 510 193 158 58 279 30 390-14v624H-80Z" fill="url(#ridgeA)" opacity=".9"/>
-  <path d="M-80 914c318-77 480-216 736-188 222 24 344 176 558 172 216-5 410-185 837-136v318H-80Z" fill="url(#ridgeB)" opacity=".78"/>
-  <path d="M-80 972c310-62 504-114 756-43 221 63 378 93 608 35 266-67 458-85 767-29v145H-80Z" fill="#11150f" opacity=".92"/>
+  <rect width="1600" height="1000" fill="url(#g0)"/>
+  <path d="M690 0 C1010 145 1220 110 1440 50 Q1510 26 1600 31 V0Z" fill="url(#g1)"/>
+  <path d="M0 552 C210 503 323 740 515 814 C784 921 1020 650 1250 631 Q1435 602 1600 643 V1000 H0Z" fill="url(#g1)"/>
+  <path d="M0 657 C230 560 350 842 592 883 C865 929 1095 674 1340 711 Q1490 735 1600 703 V1000 H0Z" fill="url(#fold)"/>
+  <path d="M0 743 C189 646 372 899 633 930 C930 965 1100 721 1383 759 Q1515 777 1600 741 V1000 H0Z" fill="url(#g5)"/>
 </svg>

@@ -1,3 +1,6 @@
+import { Link } from 'react-router-dom'
+
+import { AppIcon, useApplications } from '@/entities/application'
 import { useFilesystems } from '@/entities/storage'
 import { useSystemInfo } from '@/entities/system'
 import { formatBytes } from '@/shared/lib'
@@ -7,6 +10,12 @@ import { QueryRetry } from '@/widgets/desktop'
 import styles from './HomeOverview.module.css'
 
 export function HomeOverview() {
+  const shortcuts = useApplications().filter(
+    (app) =>
+      app.installed?.status === 'running' &&
+      app.route &&
+      (app.id === 'files' || app.id === 'backup'),
+  )
   const server = useSystemInfo()
   const storage = useFilesystems()
   const disk = storage.data?.filesystems.find((item) => item.mount_point === '/data')
@@ -18,11 +27,14 @@ export function HomeOverview() {
     disk.available_bytes >= 0 &&
     disk.available_bytes <= disk.total_bytes
 
+  const percent = valid ? Math.round((100 * disk.available_bytes) / disk.total_bytes) : undefined
   return (
     <section aria-labelledby="home-overview" className={styles.overview}>
-      <h2 id="home-overview">Your cloud</h2>
+      <h2 id="home-overview">
+        Your cloud <span>at home</span>
+      </h2>
       <div className={styles.cards}>
-        <div className={styles.card}>
+        <div className={styles.serverCard}>
           <Icon name="cloud" className="size-6 shrink-0" />
           <div>
             <h3>Server</h3>
@@ -33,11 +45,8 @@ export function HomeOverview() {
                   ? 'Checking server…'
                   : 'Server responding'}
             </p>
-            <small>
-              {server.isError
-                ? 'Could not refresh server information.'
-                : 'Based on system information.'}
-            </small>
+            {server.isSuccess && server.data.hostname && <small>{server.data.hostname}</small>}
+            {server.isError && <small>Could not refresh server information.</small>}
             <QueryRetry
               label="Retry server"
               failed={server.isError}
@@ -46,8 +55,7 @@ export function HomeOverview() {
             />
           </div>
         </div>
-        <div className={styles.card}>
-          <Icon name="hardDrive" className="size-6 shrink-0" />
+        <div className={styles.storageCard}>
           <div>
             <h3>Data storage</h3>
             <p role="status">
@@ -61,7 +69,7 @@ export function HomeOverview() {
             </p>
             <small>
               {!storage.isError && !storage.isPending && valid
-                ? 'Of ' + formatBytes(disk.total_bytes) + ' reported at /data'
+                ? formatBytes(disk.total_bytes) + ' total'
                 : 'No confirmed current capacity for /data.'}
             </small>
             <QueryRetry
@@ -71,8 +79,44 @@ export function HomeOverview() {
               retry={() => void storage.refetch()}
             />
           </div>
+          {valid && !storage.isError && !storage.isPending && (
+            <div
+              className={styles.capacity}
+              role="meter"
+              aria-label="Available data storage"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={percent}
+              aria-valuetext={formatBytes(disk.available_bytes) + ' available'}
+            >
+              <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+                <circle cx="24" cy="24" r="19" className={styles.track} />
+                <circle
+                  cx="24"
+                  cy="24"
+                  r="19"
+                  pathLength="100"
+                  strokeDasharray={`${(100 * disk.available_bytes) / disk.total_bytes} 100`}
+                />
+              </svg>
+              <span aria-hidden="true">{percent}%</span>
+            </div>
+          )}
         </div>
       </div>
+      {shortcuts.length > 0 && (
+        <nav aria-label="App shortcuts" className={styles.shortcuts}>
+          {shortcuts.map((app) => (
+            <Link key={app.id} to={app.route!} className={styles.shortcut}>
+              <AppIcon application={app} size="list" />
+              <span className={styles.shortcutLabel}>
+                {app.id === 'files' ? 'Browse files' : 'Open Backup'}
+              </span>
+              <Icon name="chevronRight" className={styles.shortcutArrow} />
+            </Link>
+          ))}
+        </nav>
+      )}
     </section>
   )
 }

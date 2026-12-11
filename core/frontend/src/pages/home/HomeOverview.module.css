@@ -1,52 +1,301 @@
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(12rem, 1fr) minmax(0, 3.3fr);
+  gap: clamp(1rem, 4vw, 5rem);
+  align-items: start;
+  padding-block: clamp(1.5rem, 7vh, 5rem) 1rem;
+}
 .overview {
-  margin-block: 1.25rem;
+  min-width: 0;
 }
 .overview h2 {
-  font: var(--type-title-lg);
-  margin-bottom: 0.75rem;
+  margin-bottom: clamp(1rem, 3.5vh, 2.5rem);
+  font: var(--type-display);
+  font-size: clamp(3rem, 5vw, 5rem);
+  letter-spacing: -0.045em;
+  font-weight: 580;
+  line-height: 1.05;
+}
+.overview h2 span {
+  display: block;
+  color: var(--uc-primary);
 }
 .cards {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  align-items: end;
   gap: 0.75rem;
 }
-.card {
+.serverCard,
+.storageCard {
+  min-width: 0;
   display: flex;
-  align-items: flex-start;
-  gap: 0.75rem;
-  padding: 1rem;
+  align-items: center;
+  gap: 1rem;
+  padding: clamp(1rem, 2vw, 1.75rem);
+  border: 1px solid var(--uc-outline-variant);
   border-radius: var(--shape-large);
-  background: var(--uc-surface-container-low);
+  background: var(--uc-surface-container);
   color: var(--uc-on-surface);
 }
-.card h3 {
-  font: var(--type-label-lg);
+.cards h3,
+.cards small {
   color: var(--uc-on-surface-variant);
 }
-.card p {
-  font: var(--type-title-md);
+.cards h3 {
+  font: var(--type-label-lg);
+}
+.cards p {
+  font: var(--type-title-lg);
   overflow-wrap: anywhere;
 }
-.card small {
+.cards small {
   font: var(--type-body-sm);
-  color: var(--uc-on-surface-variant);
+}
+.serverCard {
+  align-self: start;
+  flex-direction: column;
+  align-items: start;
+  background: var(--uc-secondary-container);
+  color: var(--uc-on-secondary-container);
+}
+.serverCard h3,
+.serverCard small {
+  color: inherit;
+}
+.storageCard {
+  flex-direction: row-reverse;
+  justify-content: start;
+  flex-wrap: wrap;
+  min-height: clamp(10rem, 19vh, 14rem);
+  background: var(--uc-surface-container-high);
+  color: var(--uc-on-surface);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 4rem var(--shape-extra-large) 4rem var(--shape-large);
+}
+.storageCard::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  width: 53%;
+  height: 44%;
+  right: -8%;
+  bottom: -20%;
+  transform: rotate(-13deg);
+  border-radius: 75% 48% 0 0;
+  background: linear-gradient(155deg, var(--uc-secondary), var(--uc-secondary-container));
+}
+.storageCard h3,
+.storageCard small {
+  color: inherit;
+}
+.storageCard > div:first-child {
+  flex: 1 1 8rem;
+}
+.capacity {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(3.75rem, 7vw, 7rem);
+  flex: none;
+}
+.capacity span {
+  position: absolute;
+  font: var(--type-label-lg);
+  font-variant-numeric: tabular-nums;
+}
+.capacity svg {
+  display: block;
+  width: 100%;
+  fill: none;
+  stroke: var(--uc-primary);
+  stroke-width: 5;
+  transform: rotate(-90deg);
+}
+.track {
+  stroke: color-mix(in srgb, var(--uc-on-surface) 18%, transparent);
+}
+@media (forced-colors: active) {
+  .capacity svg {
+    stroke: Highlight;
+  }
+  .track {
+    stroke: GrayText;
+  }
 }
 .details {
-  margin-bottom: 1rem;
+  margin-block: 0.5rem 1rem;
 }
 .details summary {
+  width: fit-content;
   cursor: pointer;
-  scroll-margin-block: 0.5rem;
-  padding: 1rem;
-  font: var(--type-title-md);
-  border-radius: var(--shape-large);
-  background: var(--uc-surface-container-low);
+  min-height: 2.75rem;
+  padding: 0.65rem 1rem;
+  font: var(--type-label-lg);
+  background: var(--uc-surface-container);
+  border-radius: var(--shape-pill);
 }
 .details[open] summary {
   margin-bottom: 1rem;
 }
-@media (max-width: 599px) {
-  .cards {
-    grid-template-columns: minmax(0, 1fr);
+.shortcuts {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.75rem;
+}
+.shortcut {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  align-content: space-between;
+  min-height: 8.75rem;
+  gap: 0.625rem;
+  padding: 1.1rem 1.25rem;
+  border-radius: var(--shape-extra-large);
+  color: var(--uc-on-window-surface);
+  background: var(--uc-window-surface);
+  box-shadow:
+    inset 0 1px color-mix(in srgb, currentColor 16%, transparent),
+    var(--elevation-panel);
+  font: var(--type-title-lg);
+  text-decoration: none;
+}
+.shortcut::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 36%;
+  border-start-start-radius: 95% 130%;
+  background: linear-gradient(125deg, var(--uc-surface-container-high), transparent);
+}
+.shortcut:last-child::before {
+  transform: rotate(180deg);
+}
+.shortcut:hover {
+  background: var(--uc-surface-container);
+}
+.shortcutArrow {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  grid-area: 1 / 2;
+  align-self: start;
+}
+.shortcutLabel {
+  grid-column: 1 / -1;
+}
+@media (min-width: 840px) {
+  .workspace {
+    align-items: start;
+    padding-top: clamp(1rem, 4vh, 3rem);
+    grid-template-columns: minmax(12rem, 0.72fr) minmax(0, 3.5fr);
+    gap: clamp(1rem, 2.6vw, 3rem);
   }
+  .overview {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.85fr);
+    align-items: start;
+    gap: clamp(0.75rem, 1.4vw, 1.25rem);
+    max-width: 58rem;
+  }
+  .overview h2 {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: clamp(2.6rem, 4vw, 3.85rem);
+    line-height: 1.03;
+  }
+  .overview h2 span {
+    display: block;
+  }
+  .cards {
+    display: contents;
+  }
+  .storageCard {
+    grid-column: 1;
+    grid-row: 2;
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(0.8rem, 1.5vw, 1.5rem);
+    flex-wrap: wrap;
+    min-height: clamp(11rem, 20vh, 14rem);
+    padding: clamp(1.25rem, 2vw, 2rem);
+  }
+  .storageCard .capacity {
+    width: clamp(4.5rem, 7vw, 7rem);
+  }
+  .storageCard p {
+    font: var(--type-title-lg);
+    font-size: clamp(1.5rem, 2.35vw, 2.35rem);
+  }
+  .serverCard {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: center;
+    min-height: 8rem;
+    justify-content: center;
+    flex-direction: column;
+    align-items: start;
+    gap: 1rem;
+    padding: clamp(1.25rem, 2vw, 2rem);
+    border: 0;
+    border-radius: var(--shape-extra-large) 3.5rem 3.5rem var(--shape-extra-large);
+  }
+  .serverCard > svg {
+    box-sizing: content-box;
+    padding: 0.65rem;
+    color: var(--uc-on-secondary-container);
+    border: 1px solid currentColor;
+    border-radius: var(--shape-pill);
+  }
+}
+@media (max-width: 839px) {
+  .shortcuts {
+    margin-top: 0.75rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  }
+  .shortcut {
+    min-height: 5.5rem;
+    font: var(--type-label-lg);
+    gap: 0.375rem;
+    padding: 0.625rem;
+  }
+  .cards {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  }
+  .storageCard {
+    min-height: 0;
+    border-radius: 2.25rem var(--shape-large);
+  }
+  .serverCard {
+    flex-direction: row;
+    align-items: center;
+  }
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+  .overview h2 {
+    font: var(--type-title-lg);
+    margin-bottom: 0.75rem;
+  }
+  .overview h2 span {
+    display: inline;
+  }
+}
+
+/* Keep uploaded imagery intact. Only text-bearing groups receive a solid reading surface. */
+:global(body:has([data-wallpaper-kind='image'])) .workspace > section {
+  padding: 0.875rem;
+  border-radius: var(--shape-large);
+  color: var(--uc-on-surface);
+  background: var(--uc-surface);
 }

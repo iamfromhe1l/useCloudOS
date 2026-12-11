@@ -45,7 +45,7 @@ export function CatalogCard({
         >
           <AppIcon
             application={manifestIdentity(m)}
-            className={cn(featured && !detail ? 'size-16' : 'size-12')}
+            size={featured && !detail ? 'featured' : 'list'}
           />
           <span className="min-w-0 [overflow-wrap:anywhere]">
             <h2

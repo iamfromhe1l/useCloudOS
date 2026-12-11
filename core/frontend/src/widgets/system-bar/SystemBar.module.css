@@ -11,8 +11,8 @@
   justify-content: space-between;
   gap: 0.75rem;
   padding-inline: max(0.65rem, env(safe-area-inset-left));
-  color: var(--uc-on-surface);
-  background: var(--uc-surface-container-lowest);
+  color: var(--uc-on-shell-surface);
+  background: color-mix(in srgb, var(--uc-shell-surface) 94%, transparent);
   border-bottom: 1px solid var(--uc-outline-variant);
 }
 .section {
@@ -41,7 +41,7 @@
 .identity {
   padding-left: 0.6rem;
   border-left: 1px solid var(--uc-outline-variant);
-  color: var(--uc-on-surface-variant);
+  color: var(--uc-on-shell-surface);
   font: var(--type-caption);
 }
 .launcher {
@@ -52,6 +52,7 @@
   place-items: center;
   color: var(--uc-on-primary-container);
   background: var(--uc-primary-container);
+  box-shadow: inset 0 1px color-mix(in srgb, currentColor 18%, transparent);
   border-radius: var(--shape-pill);
   text-decoration: none;
 }
@@ -59,11 +60,8 @@
   display: flex;
   gap: 0.5rem;
   padding: 0.4rem 0.6rem;
-  background: var(--uc-surface-container-high);
+  background: transparent;
   border-radius: var(--shape-pill);
-}
-.metricLabel {
-  color: var(--uc-on-surface-variant);
 }
 .status {
   display: flex;
@@ -89,11 +87,10 @@
   white-space: nowrap;
   padding: 0.4rem 0.65rem;
   border-radius: var(--shape-small);
-  background: var(--uc-surface-container);
+  background: transparent;
 }
 @media (max-width: 839px) {
-  .identity,
-  .metricLabel {
+  .identity {
     display: none;
   }
 }
@@ -112,8 +109,7 @@
 
 /* Available space relative to enlarged text, independent of CSS viewport mode. */
 @container (max-width: 40rem) {
-  .identity,
-  .metricLabel {
+  .identity {
     display: none;
   }
 }
@@ -151,4 +147,13 @@
     padding-inline: 0.125rem;
     padding-block: 0.25rem;
   }
+}
+
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .bar {
+    background: var(--uc-shell-surface);
+  }
+}
+:global([data-reduce-transparency='true']) .bar {
+  background: var(--uc-shell-surface);
 }
