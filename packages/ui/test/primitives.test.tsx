@@ -3,7 +3,16 @@ import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
 
-import { ErrorState, OverflowText, PillButton, Progress, StatusChip, TextField } from '../src/index'
+import {
+  ErrorState,
+  MetricWidget,
+  OverflowText,
+  PillButton,
+  Progress,
+  QuickSettingTile,
+  StatusChip,
+  TextField,
+} from '../src/index'
 import { SegmentedControl, Switch } from '../src/selection'
 describe('public UI behavior', () => {
   it('keeps static identity noninteractive and fields/progress accessible', () => {
@@ -33,6 +42,45 @@ describe('public UI behavior', () => {
     )
     expect(screen.getByRole('button', { name: 'Stop' })).toBeDisabled()
     expect(screen.getByRole('alert')).toHaveTextContent('Unavailable')
+  })
+  it('keeps active quick settings semantic and does not invent a capacity reading', () => {
+    render(
+      <>
+        <QuickSettingTile icon="palette" label="Appearance" active />
+        <MetricWidget label="Capacity" value="Unknown" progress={Number.NaN} />
+      </>,
+    )
+    expect(screen.getByRole('button', { name: 'Appearance' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+  })
+  it('allows decorative visual segments without changing the named radio choices', async () => {
+    function VisualChoices() {
+      const [value, setValue] = useState('light')
+      return (
+        <SegmentedControl
+          label="Mode"
+          value={value}
+          onChange={setValue}
+          options={[
+            { value: 'light', label: 'Light', visual: <span>Preview only</span> },
+            { value: 'dark', label: 'Dark', visual: <span>Preview only</span> },
+          ]}
+        />
+      )
+    }
+    render(<VisualChoices />)
+    const light = screen.getByRole('radio', { name: 'Light' })
+    const dark = screen.getByRole('radio', { name: 'Dark' })
+    expect(light).toHaveAttribute('aria-checked', 'true')
+    await userEvent.click(dark)
+    expect(dark).toHaveAttribute('aria-checked', 'true')
+    await userEvent.keyboard('{ArrowLeft}')
+    expect(light).toHaveFocus()
+    await userEvent.keyboard(' ')
+    expect(light).toHaveAttribute('aria-checked', 'true')
   })
   it('delegates switch/selection state to accessible primitives', async () => {
     function Controls() {

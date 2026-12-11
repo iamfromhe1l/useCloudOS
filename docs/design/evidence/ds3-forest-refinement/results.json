@@ -1,0 +1,41 @@
+{
+  "chromium": "156.0.8078.79",
+  "shell": "cfec8d0ee573705370aa711a095001bef0b393d2",
+  "foundation": "e45bbe780e1d5cff56ad8e530065308a7434d9ad",
+  "results": [
+    {
+      "mode": "dark",
+      "measured": {
+        "width": 1440,
+        "scroll": 1440,
+        "roles": {
+          "surface": "#0b2c19",
+          "surface-container-low": "#13321f",
+          "surface-container": "#1c3b27",
+          "surface-container-high": "#274631",
+          "primary": "#bedd74",
+          "primary-container": "#51622b",
+          "secondary-container": "#386045"
+        }
+      },
+      "errors": []
+    },
+    {
+      "mode": "light",
+      "measured": {
+        "width": 1440,
+        "scroll": 1440,
+        "roles": {
+          "surface": "#f2fdeb",
+          "surface-container-low": "#edf7e5",
+          "surface-container": "#e7f1df",
+          "surface-container-high": "#e1ebda",
+          "primary": "#496200",
+          "primary-container": "#ceef83",
+          "secondary-container": "#ceebc4"
+        }
+      },
+      "errors": []
+    }
+  ]
+}

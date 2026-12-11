@@ -1,10 +1,10 @@
-# Canonical components · 2.0
+# Canonical components · 3.0
 
 @usecloud/ui owns generic Button/PillButton, required-label IconButton, TextField,
 Skeleton, Spinner, Progress, StatusChip, Tooltip, MetricWidget, TonalSurface,
 InfoRow, SettingsSection, TerminalPanel and Empty/Error feedback.
-PillButton remains an API-compatible historical name; ordinary buttons use
-medium radius, not full pills. See packages/ui/README.md for API/use constraints.
+PillButton remains an API-compatible historical name; primary and icon actions use
+full radius, supporting controls medium radius. See packages/ui/README.md for API/use constraints.
 
 @usecloud/ui/selection contains Radix Switch/ToggleGroup.
 @usecloud/ui/overlays exports Radix Dialog, DropdownMenu, ContextMenu, AlertDialog and
@@ -24,7 +24,7 @@ an inert button. Dynamic strings truncate, wrap or scroll intentionally.
 Domain rows/menus stay private to Files/Containers. Shell AppWindow, Dock and
 SystemBar stay Core-private. No premature shared abstraction.
 
-Storybook is canonical: Foundations/Design System 2.0 includes actions, fields,
+Storybook is canonical: Foundations/Design System 3.0 includes actions, fields,
 feedback, long values, object menus, popovers and destructive confirmation.
 Theme toolbar reviews dark/light. Private shell/application stories are not
 public UI APIs. See [interaction](interaction.md) and [feedback](loading-feedback.md).
