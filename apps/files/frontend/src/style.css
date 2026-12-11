@@ -87,11 +87,8 @@
   }
 }
 
-.files-list-item[data-selected='true'] {
-  box-shadow: inset 3px 0 var(--uc-primary);
-}
 @media (forced-colors: active) {
-  .files-list-item[data-selected='true'] {
+  .files-list-body [data-selected='true'] {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }
