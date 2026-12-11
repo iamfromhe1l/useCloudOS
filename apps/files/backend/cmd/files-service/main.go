@@ -20,11 +20,23 @@ import (
 
 func main() {
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
-	if err := run(); err != nil {
+	if err := runArgs(os.Args[1:]); err != nil {
 		slog.Error("files-service stopped", "error", err)
 		os.Exit(1)
 	}
 }
+
+// The offline preparation path does not start the service or alter ownership.
+func runArgs(args []string) error {
+	if len(args) == 1 && args[0] == "--prepare-family" {
+		return family.PrepareFresh(os.Getenv("USECLOUD_FAMILY_ROOT"))
+	}
+	if len(args) != 0 {
+		return errors.New("unknown files-service arguments")
+	}
+	return run()
+}
+
 func run() error {
 	root := os.Getenv("USECLOUD_STORAGE_ROOT")
 	socket := os.Getenv("USECLOUD_APP_SOCKET")

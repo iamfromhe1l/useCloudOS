@@ -339,3 +339,71 @@ requires an authorized disposable database; the current environment has
 none. B2's actual browser UI remains outside this package. Production
 activation requires independent review of the root provisioning and
 lifecycle and verification on an authorized disposable environment.
+
+## Offline fresh-storage preparation
+
+The supported app package builds the native `files-service` executable.
+The current Debian Core staging package is inspection-only or a disposable
+DynamicUser fixture; it neither installs Files nor provisions its service
+identity or persistent family directories. Normal app start/update/uninstall
+must not initialize or migrate this data. Do not add this operation to a
+package maintainer script or automatic startup.
+
+The native executable now has an explicit offline `--prepare-family` mode.
+It uses the configured `USECLOUD_FAMILY_ROOT` and requires a new, already
+platform-prepared private directory named `family` with exactly two empty,
+private, service-owned child directories: `metadata` and `documents`.
+Run only as the established Files service identity, with the service stopped;
+this is not a readiness probe and must not run concurrently with Files.
+It initializes the version-2 catalog using the existing non-replacing
+repository operation and exits without opening a service socket.
+It never creates directories, changes ownership, moves existing data or
+reinitializes a populated layout. A repeat invocation, unavailable layout,
+or failed initialization is an error, not a signal to clear or repair data.
+Ordinary start still opens the existing catalog and returns family unavailable
+if the independent storage is not ready.
+
+### Disposable installation acceptance protocol (not run)
+
+1. Use an authorized fresh Debian 13 disposable guest with a disposable
+   PostgreSQL database, verified local Core and Files artifacts, and synthetic
+   accounts only. Apply the normal Core migration and confirm the household
+   tables are initially empty.
+2. In that guest, provision the dedicated sibling family root and its empty
+   child directories for the stable Files service identity through approved
+   platform provisioning. No Shared storage or app-data content is moved.
+   The platform root configuration remains explicit.
+3. Before starting Files, invoke its packaged executable with
+   `--prepare-family` and the explicitly configured family-root environment
+   as that service identity. Require success once; require subsequent
+   preparation to report failure without changing the catalog.
+4. Activate the normal signed/verified Files package and explicitly consent
+   to the family capability. Use the authenticated gateway to enroll a
+   fictional account, create a folder/document, grant/revoke access, and
+   confirm the existing Shared storage journey is unaffected.
+5. Confirm stop/start and normal app update/uninstall-retain preserve the
+   independent catalog and document checksum. Verify explicit app-data purge
+   only on disposable fixtures, not user storage; it must leave family data.
+   Confirm unconfigured/missing metadata is unavailable and is not recreated.
+6. Record actual migration, packaged process startup and lifecycle results.
+   Do not mark this production-ready based on the synthetic Go tests.
+
+The preparation entry point and preservation checks have been exercised with
+temporary synthetic directories only. No guest, PostgreSQL migration,
+systemd, application package install or host ownership operation was run.
+
+### Ownership lifecycle: retained does not mean accessible
+
+The current catalog stores the owner's membership generation as well as
+recipient grant generations. After exclusion, the same account explicitly
+re-enrolled receives a new generation: its previous owned folders are not
+listed as accessible, and old outgoing/incoming grants do not reactivate.
+Deletion of an account removes its Core membership but does not delete or
+move Files documents or catalog entries. A newly created account is not the
+old account. Synthetic tests confirm retained bytes and the new-generation
+listing behavior. The unresolved product choice is whether to support an
+explicit recovery of previously owned folders by the same re-enrolled account
+(with every old share still retired), or keep the retired folders inaccessible
+pending a separate recovery process. Neither option is implemented here;
+the UI must not imply retained files are already recoverable. Backup support
+is not established.

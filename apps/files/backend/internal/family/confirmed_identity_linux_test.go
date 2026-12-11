@@ -82,4 +82,13 @@ func TestConfirmedIdentityFamilyJourney(t *testing.T) {
 	if got := request(alex, []ConfirmedMember{alex}, "GET", "/family/content"+query+"&path=another.txt", "", 200); got != "fictional addition" {
 		t.Fatalf("retained bytes %s", got)
 	}
+	// Exclusion and subsequent explicit enrollment end the original
+	// ownership generation too. Retained bytes are not a promise of recovery.
+	alex.Generation = "fictional-alex-2"
+	if err := json.Unmarshal([]byte(request(alex, []ConfirmedMember{alex}, "GET", "/family/folders", "", 200)), &listing); err != nil || len(listing.MyFolders) != 0 {
+		t.Fatalf("retired ownership listing %+v %v", listing, err)
+	}
+	if content, err := os.ReadFile(filepath.Join(docRoot, folder.ID, "note.txt")); err != nil || string(content) != "fictional note" {
+		t.Fatalf("retired owner document not retained: %v", err)
+	}
 }
