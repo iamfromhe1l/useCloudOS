@@ -103,9 +103,11 @@ for (const theme of ['light', 'dark'] as const) {
     })
     await page.goto('/store')
     await page.getByRole('link', { name: 'Manage application' }).click()
+    // The application card is the closest section to its own heading, not the
+    // encompassing Settings Apps section that also contains this heading.
     const entry = page
-      .locator('section')
-      .filter({ has: page.getByRole('heading', { name: 'OCI Fixture' }) })
+      .getByRole('heading', { name: 'OCI Fixture', exact: true, level: 3 })
+      .locator('xpath=ancestor::section[1]')
     const start = entry.getByRole('button', { name: 'Start', exact: true })
     const stop = entry.getByRole('button', { name: 'Stop', exact: true })
     const restart = entry.getByRole('button', { name: 'Restart', exact: true })
