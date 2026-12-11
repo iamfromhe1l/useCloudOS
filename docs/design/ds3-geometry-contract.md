@@ -119,10 +119,11 @@ the adjoining body padding, so a toolbar-to-body gap is not doubled.
 Global header/footer must be reserved for genuinely app-wide controls.
 No new AppLayout props; layout is opt-in and the HostContext stays v1.
 
-Use public `buttonClassName({ tone, iconOnly, className })` for native links
+Use public `buttonClassName({ tone, shape, iconOnly, className })` for native links
 that represent the same kind of action as a Button. Button itself uses that
-helper; for Install/Open use the same action tone and any equal minimum width
-on both. The helper affects presentation only; a navigation link stays a link
+helper; for Install/Open use the same explicit `shape: "control" | "pill"` and any equal minimum width
+on both; tone remains a separate color/priority decision. If shape is omitted,
+existing primary/icon-only pill and supporting-control defaults are preserved. The helper affects presentation only; a navigation link stays a link
 and an operation stays a button with its existing pending/disabled behavior.
 
 ## Compatibility and adoption

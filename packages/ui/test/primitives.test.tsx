@@ -31,6 +31,14 @@ describe('public UI behavior', () => {
       screen.getByRole('link', { name: 'Open' }).className,
     )
   })
+  it('allows an explicit geometry role independent of action tone', () => {
+    for (const tone of ['primary', 'neutral', 'quiet'] as const) {
+      expect(buttonClassName({ tone, shape: 'control' })).toContain('rounded-shape-control')
+      expect(buttonClassName({ tone, shape: 'pill' })).toContain('rounded-shape-pill')
+    }
+    expect(buttonClassName({ tone: 'primary' })).toContain('rounded-shape-pill')
+    expect(buttonClassName({ tone: 'neutral' })).toContain('rounded-shape-control')
+  })
   it('keeps static identity noninteractive and fields/progress accessible', () => {
     render(
       <>

@@ -98,8 +98,9 @@ Start/end are full-height tonal supporting panes with adaptive shared padding;
 the central body and local toolbar/footer share one inset. Do not wrap a full
 sidebar in a second padded/bordered surface. See
 docs/design/ds3-geometry-contract.md for exact layout tokens and slot ownership.
-`buttonClassName({ tone, iconOnly, className })` shares Button presentation
-with a real semantic link for equal-priority actions.
+`buttonClassName({ tone, shape, iconOnly, className })` shares Button presentation
+with a real semantic link. Set `shape: "control" | "pill"` independently of tone
+when two actions require identical geometry. Historical omitted-shape defaults stay.
 The outer host supplies bounded height; do not put an app-owned AppWindow
 or another shell inside the layout. New semantic radii retain fallbacks to
 the existing shape scale when mounted in an older compatible host.
