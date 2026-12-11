@@ -151,11 +151,13 @@ and permission logic is unchanged. A successful Retry returns keyboard focus to
 the Back control when focus has not moved elsewhere. Identical permission titles
 and descriptions are displayed once, without removing any requested permission.
 
-## Optional setup profiles (UC-105)
+## Optional setup plan (UC-111)
 
-Store → Setup profiles reuses the [setup profile preview](profile-preview.md)
-in a local recommendations mode, without the Storybook fixture's availability
-badges or switches. Nothing is selected on entry, and no app is installed or
-applied. Back restores the previous query, filter and focus. The view remains
-available when the catalog is empty or unavailable because its curated content
-introduces no catalog lookup. Existing Store background reads remain unchanged. [Actual browser evidence](evidence/store-preset-preview/README.md).
+Store → Setup profiles offers Family and Home Server recommendations, then
+an optional selection and review step. The plan reads the existing catalog
+and registry without initiating any installation or permission change.
+Confirmed installed status is distinct from catalog availability; failed,
+pending or paused reads are unknown. Each offered package uses the normal
+Store detail with a return to the plan. Search and filter remain intact.
+The plan lasts while Store is mounted. See the [design contract](profile-preview.md)
+and [browser evidence](evidence/store-setup-plan/README.md).
