@@ -34,7 +34,7 @@
   transition: border-radius var(--motion-standard) ease-out;
 }
 .icon[data-size='dock'] {
-  --plate-size: 3.1rem;
+  --plate-size: 3.6rem;
 }
 .icon:is([data-size='launcher'], [data-size='dock'], [data-size='window']) {
   background-image: linear-gradient(

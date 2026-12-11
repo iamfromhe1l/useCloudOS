@@ -17,12 +17,13 @@
   min-height: 0;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid var(--uc-outline-variant);
+  border: 1px solid var(--uc-glass-edge);
   --window-radius: var(--shape-window);
   --app-icon-window-radius: max(0px, calc(var(--window-radius) - var(--shape-window-gap)));
   border-radius: var(--window-radius);
   color: var(--uc-on-window-surface);
-  background: var(--uc-window-surface);
+  background: var(--uc-glass-fill);
+  backdrop-filter: var(--uc-glass-blur);
   box-shadow: var(--elevation-window);
 }
 .titlebar {
@@ -32,14 +33,14 @@
   /* Including the window border, the identity plate is inset exactly by
      the window-gap token, so its adjacent radius follows the outer radius. */
   padding: calc(var(--shape-window-gap) - 1px);
-  border-bottom: 1px solid var(--uc-outline-variant);
+  border-bottom: 1px solid var(--uc-glass-edge);
   color: var(--uc-on-shell-surface);
-  background: linear-gradient(175deg, var(--uc-shell-surface), var(--uc-window-surface));
+  background: transparent;
   box-shadow: inset 0 1px color-mix(in srgb, var(--uc-on-shell-surface) 12%, transparent);
 }
 .titleRow {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, auto);
   align-items: center;
   gap: var(--space-3);
 }
@@ -59,7 +60,7 @@
 }
 .identity {
   min-width: 0;
-  text-align: center;
+  text-align: start;
 }
 .titlebar h1 {
   cursor: default;
@@ -103,7 +104,7 @@
    full row; icon/controls keep their target sizes on the second row. */
 @container window-title (max-width: 32rem) {
   .titleRow {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, auto);
     gap: var(--space-2);
   }
 }
