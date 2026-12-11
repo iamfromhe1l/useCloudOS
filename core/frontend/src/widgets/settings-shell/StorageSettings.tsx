@@ -22,6 +22,8 @@ function CapacityValue({ label, bytes }: { label: string; bytes: number }) {
 }
 
 function FilesystemCard({ filesystem }: { filesystem: Filesystem }) {
+  const path = filesystem.mount_point
+  const title = path === '/' ? 'System space' : path === '/data' ? 'Data space' : 'Other space'
   const percent = filesystem.usage_percent
   const showUsage =
     Number.isFinite(percent) &&
@@ -33,16 +35,16 @@ function FilesystemCard({ filesystem }: { filesystem: Filesystem }) {
     <TonalSurface
       className="space-y-4"
       role="group"
-      aria-label={'Filesystem ' + filesystem.mount_point}
+      aria-label={title + ' (filesystem ' + path + ')'}
     >
       <div className="flex min-w-0 items-start gap-3">
         <span className="grid size-11 shrink-0 place-items-center rounded-shape-medium bg-tertiary-container text-on-tertiary-container">
           <Icon name="hardDrive" className="size-6" />
         </span>
         <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-          <h4 className="text-title-medium font-semibold">{filesystem.mount_point}</h4>
+          <h4 className="text-title-medium font-semibold">{title}</h4>
           <p className="text-body-small text-on-surface-variant">
-            {filesystem.filesystem} · Filesystem
+            Path {path} · {filesystem.filesystem}
           </p>
         </div>
       </div>
@@ -71,26 +73,39 @@ export function StorageSettings() {
   const filesystems = Array.isArray(query.data?.filesystems) ? query.data.filesystems : undefined
   const hasReadings = filesystems !== undefined
   const unavailable = query.isError || (query.isSuccess && !hasReadings)
+  const paused = query.fetchStatus === 'paused'
+  const busy = query.isFetching || query.isPending || paused
   return (
     <div className="min-w-0 space-y-4">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <h2 className="text-title-large font-semibold">Storage</h2>
           <p className="mt-1 text-body-small text-on-surface-variant">
-            Read-only filesystem usage reported by Core.
+            See reported space without changing storage.
           </p>
         </div>
         <PillButton
           tone="neutral"
-          disabled={query.isFetching}
-          onClick={() => void query.refetch()}
+          aria-disabled={busy || undefined}
+          onClick={() => {
+            if (!busy) void query.refetch()
+          }}
           icon={<Icon name="refresh" className="size-4 shrink-0" />}
         >
-          {query.isFetching ? 'Reading…' : unavailable ? 'Retry' : 'Refresh'}
+          {paused ? 'Waiting…' : busy ? 'Reading…' : unavailable ? 'Retry' : 'Refresh'}
         </PillButton>
       </header>
-      {query.isPending && <LoadingState message="Reading storage…" />}
-      {unavailable && (
+      {paused && (
+        <LoadingState
+          message={
+            hasReadings
+              ? 'Waiting for connection. Showing last known readings; current usage is unconfirmed.'
+              : 'Waiting for connection. Storage information is unavailable until the read resumes.'
+          }
+        />
+      )}
+      {!paused && query.isPending && <LoadingState message="Reading storage…" />}
+      {!paused && unavailable && (
         <ErrorState
           title={hasReadings ? 'Could not refresh storage' : 'Storage unavailable'}
           message={
@@ -101,23 +116,36 @@ export function StorageSettings() {
         />
       )}
       {hasReadings && (
-        <section
-          aria-label="Filesystem readings"
-          aria-busy={query.isFetching}
-          className="space-y-3"
-        >
+        <section aria-label="Filesystem readings" aria-busy={busy} className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-title-medium font-semibold">Reported filesystems</h3>
+            <h3 className="text-title-medium font-semibold">Storage by location</h3>
             {query.isFetching && (
               <p role="status" className="text-body-small text-on-surface-variant">
-                Refreshing readings…
+                Refreshing readings… Showing last known readings.
               </p>
             )}
           </div>
+          {query.isSuccess &&
+            query.fetchStatus === 'idle' &&
+            filesystems.length > 0 &&
+            !filesystems.some((filesystem) => filesystem.mount_point === '/data') && (
+              <div className="rounded-shape-medium bg-surface-container-low p-3">
+                <p className="text-label-large font-semibold">Data space not reported</p>
+                <p className="mt-1 text-body-small text-on-surface-variant">
+                  No reading for /data. Other readings do not confirm free data space.
+                </p>
+              </div>
+            )}
           {filesystems.length === 0 ? (
             <EmptyState
-              title={unavailable ? 'No filesystems in last reading' : 'No filesystems reported'}
-              message="No capacity readings were returned by Core."
+              title={
+                busy || unavailable ? 'No filesystems in last reading' : 'No filesystems reported'
+              }
+              message={
+                busy || unavailable
+                  ? 'No capacity readings were returned in the last reading.'
+                  : 'No capacity readings were returned by Core.'
+              }
             />
           ) : (
             filesystems.map((filesystem) => (
@@ -125,8 +153,8 @@ export function StorageSettings() {
             ))
           )}
           <p className="text-body-small text-on-surface-variant">
-            Available space may exclude reserved blocks. Mount points can share a filesystem, so
-            capacities are not added together. This view does not report physical disk health.
+            Locations can share a filesystem, so capacities are not added together. Some space may
+            be reserved by the system. These readings are not per-app limits or a disk health check.
           </p>
         </section>
       )}

@@ -14,6 +14,10 @@ on:
     paths:
       - '.github/workflows/storage-frontend.yml'
       - 'core/frontend/**'
+      - 'apps/files/frontend/**'
+      - 'apps/files/manifest/manifest.yaml'
+      - 'apps/backup/frontend/**'
+      - 'apps/backup/manifest/manifest.yaml'
       - 'packages/**'
       - '.npmrc'
       - 'package.json'
@@ -55,7 +59,7 @@ jobs:
       - name: Storage browser regression (synthetic HTTP fixtures)
         run: >-
           npm run visual:test -w @usecloud/core-frontend --
-          tests/storage-overview.spec.ts tests/store-recipes.spec.ts
+          tests/storage-overview.spec.ts tests/store-recipes.spec.ts tests/store-profile-preview.spec.ts
           --project=compact --project=desktop --workers=2
       - name: Catalog recipe and GitHub preview (local Storybook fixtures)
         env:
@@ -124,4 +128,14 @@ jobs:
         run: >-
           npm run visual:test -w @usecloud/core-frontend --
           --config playwright.household-helper.config.ts
+          --project=compact --project=desktop --workers=2
+
+      - name: Build Files and Backup for household walkthrough
+        run: |
+          npm run build -w @usecloud/files
+          npm run build -w @usecloud/backup
+      - name: Complete household walkthrough (synthetic GET fixtures)
+        run: >-
+          npm run visual:test -w @usecloud/core-frontend --
+          --config playwright.household-walkthrough.config.ts
           --project=compact --project=desktop --workers=2
