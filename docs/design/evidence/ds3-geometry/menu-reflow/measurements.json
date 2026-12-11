@@ -1,0 +1,38 @@
+[
+  {
+    "kind": "dropdown",
+    "box": {
+      "x": 12,
+      "y": 12,
+      "width": 366,
+      "height": 360.375
+    },
+    "measurement": {
+      "width": 364,
+      "height": 358,
+      "scrollWidth": 364,
+      "scrollHeight": 642,
+      "overflow": "auto",
+      "availableWidth": "366px",
+      "availableHeight": "360.375px"
+    }
+  },
+  {
+    "kind": "context",
+    "box": {
+      "x": 145,
+      "y": 188,
+      "width": 233,
+      "height": 644.09375
+    },
+    "measurement": {
+      "width": 231,
+      "height": 642,
+      "scrollWidth": 231,
+      "scrollHeight": 642,
+      "overflow": "auto",
+      "availableWidth": "233px",
+      "availableHeight": "820px"
+    }
+  }
+]
