@@ -41,7 +41,7 @@
 .identity {
   padding-left: 0.6rem;
   border-left: 1px solid var(--uc-outline-variant);
-  color: var(--uc-on-surface-variant);
+  color: var(--uc-on-shell-surface);
   font: var(--type-caption);
 }
 .launcher {

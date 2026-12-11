@@ -109,8 +109,10 @@ export function HomeOverview() {
           {shortcuts.map((app) => (
             <Link key={app.id} to={app.route!} className={styles.shortcut}>
               <AppIcon application={app} size="list" />
-              <span>{app.id === 'files' ? 'Browse files' : 'Open Backup'}</span>
-              <Icon name="chevronRight" className="size-5 shrink-0" />
+              <span className={styles.shortcutLabel}>
+                {app.id === 'files' ? 'Browse files' : 'Open Backup'}
+              </span>
+              <Icon name="chevronRight" className={styles.shortcutArrow} />
             </Link>
           ))}
         </nav>

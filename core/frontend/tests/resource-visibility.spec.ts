@@ -27,6 +27,12 @@ test('resource requests follow visible consumers across Home and Store', async (
     .getByRole('navigation', { name: 'Desktop applications' })
     .getByRole('link', { name: 'Store' })
     .click()
+  // Compact chrome exposes no resource trigger; verify Store also stays idle there.
+  await idle()
+  if ((page.viewportSize()?.width ?? 0) < 600) {
+    await expect(page.getByRole('button', { name: 'System resources' })).toHaveCount(0)
+    return
+  }
   const trigger = page.getByRole('button', { name: 'System resources' })
   for (let i = 0; i < 35 && !(await trigger.evaluate((el) => el.matches(':focus'))); i++) {
     await page.keyboard.press('Tab')

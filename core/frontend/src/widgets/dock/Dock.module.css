@@ -53,6 +53,7 @@
   transform: scale(0.94);
 }
 .active {
+  border-color: color-mix(in srgb, var(--uc-on-secondary-container) 32%, transparent);
   background: var(--uc-secondary-container);
   color: var(--uc-on-secondary-container);
 }
