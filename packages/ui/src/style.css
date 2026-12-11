@@ -40,14 +40,21 @@
 
 /* Maintain non-colour state indicators in the system high-contrast palette. */
 @media (forced-colors: active) {
-  .pill-button:not(:disabled),
+  .pill-button:not(:disabled) {
+    border: 1px solid ButtonText;
+  }
   .uc-selectable,
   .uc-switch {
-    border: 1px solid ButtonText;
+    /* Reserve the selected edge from the start to avoid a layout shift. */
+    border: 3px solid ButtonText;
   }
   .uc-selectable[data-state='on'],
   .uc-selectable[aria-pressed='true'],
-  .uc-switch[data-state='checked'],
+  .uc-switch[data-state='checked'] {
+    /* Selection is a double border, not focus. A selected item can also
+       carry an independent, external solid focus outline. */
+    border: 3px double Highlight;
+  }
   .uc-menu-item[data-highlighted] {
     outline: 2px solid Highlight;
     outline-offset: -3px;
@@ -68,7 +75,9 @@
     forced-color-adjust: none;
     background: Highlight;
   }
-  :where(button, a, input, [role='tab']):focus-visible {
+  :where(button, a, input, [role='tab']):focus-visible,
+  .uc-selectable:focus-visible,
+  .uc-switch:focus-visible {
     outline: 2px solid Highlight;
     outline-offset: 3px;
   }
