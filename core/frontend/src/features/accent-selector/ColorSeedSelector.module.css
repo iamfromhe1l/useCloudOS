@@ -1,6 +1,6 @@
 .palette {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.5rem), 1fr));
   gap: 0.5rem;
 }
 .item {
@@ -31,9 +31,4 @@
   place-items: center;
   border-radius: var(--shape-pill);
   color: var(--uc-scrim);
-}
-@media (max-width: 839px) {
-  .palette {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.5rem), 1fr));
-  }
 }

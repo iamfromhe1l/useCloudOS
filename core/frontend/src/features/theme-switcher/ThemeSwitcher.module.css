@@ -1,0 +1,67 @@
+/* Layout of the real shared visual selector and its decorative previews. */
+.choices {
+  display: grid;
+  container: theme-choices / inline-size;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr));
+}
+.previewImage {
+  display: flex;
+  min-width: 0;
+  aspect-ratio: 16 / 10;
+  background: var(--uc-surface-container-high);
+  overflow: hidden;
+  border-radius: var(--shape-small);
+}
+.miniature {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8%;
+  padding: 6%;
+  border-radius: var(--shape-small);
+  background: var(--uc-surface-dim);
+}
+.miniBar,
+.miniDock {
+  width: 80%;
+  min-height: 8%;
+  border-radius: var(--shape-small);
+  background: var(--uc-surface-container-high);
+}
+.miniWindow {
+  display: flex;
+  width: 100%;
+  flex: 1;
+  overflow: hidden;
+  border-radius: var(--shape-small);
+  background: var(--uc-surface);
+}
+.miniRail {
+  width: 29%;
+  background: var(--uc-surface-container-high);
+}
+.miniContent {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12%;
+  padding: 8%;
+}
+.miniContent > span {
+  height: clamp(2px, 0.45rem, 8px);
+  flex-shrink: 0;
+  background: var(--uc-primary);
+  border-radius: var(--shape-small);
+}
+.miniContent > span:last-child {
+  background: var(--uc-surface-container-highest);
+}
+
+@container theme-choices (min-width: 42rem) {
+  .previewImage {
+    aspect-ratio: 16 / 7;
+  }
+}

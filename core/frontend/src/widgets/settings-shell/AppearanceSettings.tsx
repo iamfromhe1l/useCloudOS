@@ -5,44 +5,40 @@ import { useTheme } from '@/shared/config/theme'
 import { PillButton, SettingsSection } from '@/shared/ui'
 import { Switch } from '@/shared/ui/selection'
 
-import { AppearancePreview } from './AppearancePreview'
 import { SettingRow } from './SettingRow'
 import styles from './Settings.module.css'
 export function AppearanceSettings() {
   const theme = useTheme()
   const wallpaper = useWallpaper()
   return (
-    <div>
+    <div className={styles.appearance}>
       <h2 className={styles.heading}>Appearance</h2>
-      <SettingsSection title="Theme">
-        <AppearancePreview />
-        <SettingRow
-          title="Color mode"
-          description={'Currently rendered as ' + theme.resolvedMode + '.'}
+      <section className="space-y-2">
+        <h3 className="text-title-medium font-semibold">Theme</h3>
+        <ThemeSwitcher />
+      </section>
+      <div className={styles.appearanceLayout}>
+        <SettingsSection
+          title="Desktop wallpaper"
+          description="Stored in this browser. Images up to 10 MB and 24 megapixels."
         >
-          <ThemeSwitcher />
-        </SettingRow>
-      </SettingsSection>
-      <SettingsSection title="Accent color" description="Choose a curated Material source color.">
-        <ColorSeedSelector disabled={wallpaper.busy} />
-        <SettingRow
-          title="Use wallpaper colors"
-          description="Extract a source color when the image changes."
-        >
-          <Switch
-            disabled={wallpaper.busy || wallpaper.record.kind === 'none'}
-            label="Use wallpaper colors"
-            checked={theme.wallpaperThemeEnabled}
-            onCheckedChange={(enabled) => void wallpaper.setDynamicColors(enabled)}
-          />
-        </SettingRow>
-      </SettingsSection>
-      <SettingsSection
-        title="Desktop wallpaper"
-        description="Stored in this browser. Images up to 10 MB and 24 megapixels."
-      >
-        <WallpaperSelector />
-      </SettingsSection>
+          <WallpaperSelector />
+        </SettingsSection>
+        <SettingsSection title="Accent color" description="Choose a curated Material source color.">
+          <ColorSeedSelector disabled={wallpaper.busy} />
+          <SettingRow
+            title="Use wallpaper colors"
+            description="Extract a source color when the image changes."
+          >
+            <Switch
+              disabled={wallpaper.busy || wallpaper.record.kind === 'none'}
+              label="Use wallpaper colors"
+              checked={theme.wallpaperThemeEnabled}
+              onCheckedChange={(enabled) => void wallpaper.setDynamicColors(enabled)}
+            />
+          </SettingRow>
+        </SettingsSection>
+      </div>
       <SettingsSection title="Transparency">
         <SettingRow
           title="Reduce transparency"

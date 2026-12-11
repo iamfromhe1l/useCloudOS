@@ -5,6 +5,7 @@ import base from './playwright.config'
 export default defineConfig({
   ...base,
   testMatch: [
+    'ds3-system-apps.spec.ts',
     'store-discovery.spec.ts',
     'settings-friendly-ux.spec.ts',
     'storage-overview.spec.ts',

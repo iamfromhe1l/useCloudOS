@@ -107,7 +107,7 @@ export function CatalogCard({
             to={manage ? '/settings?section=apps' : '/apps/' + m.metadata.id}
             className={cn(
               styles.open,
-              detail && manage && currentVersion !== m.metadata.version
+              manage && currentVersion !== m.metadata.version
                 ? 'inline-flex min-h-11 items-center justify-center rounded-shape-medium bg-secondary-container px-5 text-label-large font-semibold text-on-secondary-container'
                 : 'inline-flex min-h-11 items-center justify-center rounded-shape-medium bg-primary px-5 text-label-large font-semibold text-on-primary',
             )}

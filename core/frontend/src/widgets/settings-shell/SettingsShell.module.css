@@ -31,8 +31,8 @@
   flex: none;
 }
 .navItem[data-state='active'] {
-  background: var(--uc-secondary-container);
-  color: var(--uc-on-secondary-container);
+  background: var(--uc-selection);
+  color: var(--uc-on-selection);
 }
 .content {
   min-width: 0;

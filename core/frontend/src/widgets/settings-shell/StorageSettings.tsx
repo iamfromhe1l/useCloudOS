@@ -47,12 +47,22 @@ function FilesystemCard({ filesystem }: { filesystem: Filesystem }) {
     filesystem.total_bytes > 0
   return (
     <TonalSurface
-      className="space-y-3"
+      className={
+        path === '/data'
+          ? 'space-y-3 border border-outline-variant bg-surface-container-high'
+          : 'space-y-3'
+      }
       role="group"
       aria-label={title + ' (filesystem ' + path + ')'}
     >
       <div className="flex min-w-0 items-start gap-3">
-        <span className="grid size-11 shrink-0 place-items-center rounded-shape-medium bg-tertiary-container text-on-tertiary-container">
+        <span
+          className={
+            path === '/data'
+              ? 'grid size-11 shrink-0 place-items-center rounded-shape-medium bg-primary-container text-on-primary-container'
+              : 'grid size-11 shrink-0 place-items-center rounded-shape-medium bg-secondary-container text-on-secondary-container'
+          }
+        >
           <Icon name="hardDrive" className="size-6" />
         </span>
         <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
@@ -62,7 +72,7 @@ function FilesystemCard({ filesystem }: { filesystem: Filesystem }) {
           </p>
         </div>
       </div>
-      <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))] gap-3">
+      <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))] items-end gap-3">
         <CapacityValue
           label="Available"
           bytes={filesystem.available_bytes}

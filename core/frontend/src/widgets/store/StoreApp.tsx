@@ -108,12 +108,12 @@ export function StoreApp() {
               openMigration={() => openLocalView('migration')}
             />
           </header>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 border-b border-outline-variant pb-3">
             <CatalogFilters installedOnly={installedOnly} onChange={setInstalledOnly} />
-            <PillButton ref={recipesRef} tone="neutral" onClick={() => openLocalView('recipes')}>
+            <PillButton ref={recipesRef} tone="quiet" onClick={() => openLocalView('recipes')}>
               Recipes
             </PillButton>
-            <PillButton ref={profilesRef} tone="neutral" onClick={() => openLocalView('profiles')}>
+            <PillButton ref={profilesRef} tone="quiet" onClick={() => openLocalView('profiles')}>
               Setup profiles
             </PillButton>
             {showStatus && (
@@ -224,7 +224,7 @@ export function StoreApp() {
                   ? 'Search results'
                   : installedOnly
                     ? 'Installed apps in the catalog'
-                    : 'For your personal cloud'}
+                    : 'More applications'}
               </h3>
               <div className="divide-y divide-outline-variant overflow-hidden rounded-shape-large bg-surface-container-low">
                 {results.map((candidate) => (
