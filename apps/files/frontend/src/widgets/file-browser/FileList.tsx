@@ -182,7 +182,7 @@ export function FileList({
                 </li>
               ) : (
                 <li
-                  className="group flex min-w-0 items-center gap-1 rounded-shape-small border border-transparent px-1.5 hover:bg-surface-container data-[selected=true]:border-secondary/30 data-[selected=true]:bg-secondary-container data-[selected=true]:text-on-secondary-container sm:gap-2 sm:px-2"
+                  className="group flex min-w-0 items-center rounded-shape-small border border-transparent px-0.5 hover:bg-surface-container data-[selected=true]:border-secondary/30 data-[selected=true]:bg-secondary-container data-[selected=true]:text-on-secondary-container sm:gap-2 sm:px-2"
                   data-selected={entrySelected(entry.path)}
                 >
                   <button
@@ -192,7 +192,7 @@ export function FileList({
                     onClick={() => openEntry(entry)}
                     className="grid min-h-16 min-w-0 flex-1 grid-cols-[minmax(0,1fr)] items-center gap-x-4 text-left sm:min-h-14 sm:grid-cols-[minmax(0,1fr)_7rem_12rem]"
                   >
-                    <span className="flex min-w-0 items-center gap-2 sm:gap-3">
+                    <span className="flex min-w-0 items-center gap-1 sm:gap-3">
                       <span className="grid size-8 shrink-0 place-items-center rounded-shape-small bg-surface-container-high text-primary sm:size-10">
                         <FileIcon name={entry.name} directory={entry.kind === 'directory'} />
                       </span>

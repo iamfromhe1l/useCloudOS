@@ -28,6 +28,23 @@ async function overflow(page: Page) {
   })
 }
 
+// Intersection area (px^2) between the search field and the breadcrumb rail.
+// At desktop 200% the toolbar's max-content can exceed the header row; without
+// a minimum the breadcrumb collapses and its scroll rail paints over search.
+async function searchNavOverlap(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const root = document.querySelector('usecloud-files-v0-4-0')?.shadowRoot ?? document
+    const search = root.querySelector('form[aria-label="Search this folder"]')
+    const nav = root.querySelector('nav[aria-label="Storage path"]')
+    if (!search || !nav) return 0
+    const a = search.getBoundingClientRect()
+    const b = nav.getBoundingClientRect()
+    const ox = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left))
+    const oy = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top))
+    return Math.round(ox * oy)
+  })
+}
+
 interface RowMeasure {
   name: string
   title: string
@@ -89,6 +106,8 @@ test.describe('ordinary Files UI at 200% zoom', () => {
     await zoom200(page)
 
     expect(await overflow(page)).toEqual({ doc: 0, list: 0, scroll: 0 })
+    // The breadcrumb rail must never paint over the search field at any zoom.
+    expect(await searchNavOverlap(page)).toBe(0)
 
     const rows = await measureRows(page)
     expect(rows.map((row) => row.name)).toEqual([
@@ -134,6 +153,15 @@ test.describe('ordinary Files UI at 200% zoom', () => {
     await expect(menu).toContainText('Projects')
     await page.keyboard.press('Escape')
     await expect(menu).toBeHidden()
+
+    // Truncation contract: a row may clip its label, but the full name stays
+    // discoverable — the object menu always carries the complete name.
+    await page.getByRole('button', { name: 'Actions for Shortcut.txt', exact: true }).click()
+    const shortcutMenu = page.getByRole('menu')
+    await expect(shortcutMenu).toBeVisible()
+    await expect(shortcutMenu).toContainText('Shortcut.txt')
+    await page.keyboard.press('Escape')
+    await expect(shortcutMenu).toBeHidden()
   })
 
   test('empty folder stays readable without horizontal overflow', async ({ page, colorScheme }) => {
@@ -148,6 +176,7 @@ test.describe('ordinary Files UI at 200% zoom', () => {
     await zoom200(page)
 
     expect(await overflow(page)).toEqual({ doc: 0, list: 0, scroll: 0 })
+    expect(await searchNavOverlap(page)).toBe(0)
     const heading = await page.getByRole('heading', { name: 'No files here' }).boundingBox()
     expect(heading).not.toBeNull()
     expect(heading!.x).toBeGreaterThanOrEqual(0)
@@ -213,7 +242,19 @@ test.describe('compact accessibility evidence at 200% zoom', () => {
       await expect(page.getByRole('heading', { name: 'No files here' })).toBeVisible()
       await zoom200(page)
       expect(await overflow(page)).toEqual({ doc: 0, list: 0, scroll: 0 })
-      await capture(page, `empty-200-${variant.viewport}-${variant.theme}`)
+      if (variant.viewport === 'compact') {
+        // Real 390x844 frame: the 200% toolbar dominates the viewport, so the
+        // empty state sits below the fold. Scroll it into the content area and
+        // capture the true regression viewport, then keep a tall review frame.
+        await page.setViewportSize({ width: 390, height: 844 })
+        await page.getByRole('heading', { name: 'No files here' }).scrollIntoViewIfNeeded()
+        await capture(page, `empty-200-compact-${variant.theme}`)
+        await page.setViewportSize({ width: 390, height: 1600 })
+        await resetScroll(page)
+        await capture(page, `empty-200-compact-${variant.theme}-tall`)
+      } else {
+        await capture(page, `empty-200-${variant.viewport}-${variant.theme}`)
+      }
     })
   }
 })
