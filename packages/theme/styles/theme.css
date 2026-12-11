@@ -45,6 +45,15 @@
   --uc-on-info: #003547;
   --uc-info-container: #004d65;
   --uc-on-info-container: #bfe8ff;
+  --uc-desktop-surface: var(--uc-surface-dim);
+  --uc-on-desktop-surface: var(--uc-on-surface);
+  --uc-shell-surface: var(--uc-surface-container-high);
+  --uc-on-shell-surface: var(--uc-on-surface);
+  --uc-window-surface: var(--uc-surface-container-low);
+  --uc-on-window-surface: var(--uc-on-surface);
+  --uc-selection: var(--uc-secondary-container);
+  --uc-on-selection: var(--uc-on-secondary-container);
+  --uc-focus-ring: var(--uc-primary);
 }
 :root[data-theme='light'] {
   --uc-primary: #526526;
