@@ -106,3 +106,9 @@ seed still drives accent hue and harmonizes the surrounding dark forest.
 Cache namespace v4 invalidates previous v2/v3 computed palettes, not settings.
 The contrast test matrix and default forest hue/tonal-step assertions guard
 against a return to near-black/brown blocks.
+For a stronger launcher visual, the shell may use the existing solid paired
+primary/on-primary, secondary/on-secondary or tertiary/on-tertiary colors on
+its identity plate; the role stays unchanged across the app, with quieter
+container pair for compact context. Do not hardcode RGB or invent extra icon
+palette variables. Launcher geometry, glyph scale and wallpaper remain D's
+responsibility.
