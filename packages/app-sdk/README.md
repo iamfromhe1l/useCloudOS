@@ -34,6 +34,8 @@ Apps with a compatible `@usecloud/ui` build may render its opt-in `AppLayout`
 inside their existing Application component and PortalProvider. This is
 ordinary app React content; it is not an SDK runtime feature or new
 HostContext field. The app owns slot content, labels, local navigation and
-overflow. Core continues to own the outer window and bounded app mount.
+domain-specific overflow. AppLayout owns the adaptive gap, pane padding,
+supporting surface and ordinary bounded scroll regions; do not duplicate
+outer slot padding or rely on Core inspecting internal DOM. Core continues to own the outer window and bounded app mount.
 Third-party/older apps can continue using their existing layout without
 modification. Do not inspect another app's Shadow DOM to coordinate layout.

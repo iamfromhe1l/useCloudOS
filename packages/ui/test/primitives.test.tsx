@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
 
 import {
+  buttonClassName,
   ErrorState,
   MetricWidget,
   OverflowText,
@@ -15,6 +16,21 @@ import {
 } from '../src/index'
 import { SegmentedControl, Switch } from '../src/selection'
 describe('public UI behavior', () => {
+  it('shares equal-priority action geometry without replacing link semantics', () => {
+    render(
+      <>
+        <PillButton tone="primary" className="min-w-24">
+          Install
+        </PillButton>
+        <a href="#fixture" className={buttonClassName({ tone: 'primary', className: 'min-w-24' })}>
+          Open
+        </a>
+      </>,
+    )
+    expect(screen.getByRole('button', { name: 'Install' }).className).toBe(
+      screen.getByRole('link', { name: 'Open' }).className,
+    )
+  })
   it('keeps static identity noninteractive and fields/progress accessible', () => {
     render(
       <>

@@ -23,6 +23,19 @@ const variants = cva(
   },
 )
 
+/** Same visual geometry for native buttons and links representing the same action. */
+export function buttonClassName({
+  tone,
+  iconOnly,
+  className,
+}: VariantProps<typeof variants> & { className?: string } = {}) {
+  return cn(
+    variants({ tone, iconOnly }),
+    'focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-focus-ring',
+    className,
+  )
+}
+
 interface PillButtonProps
   extends ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof variants> {
   icon?: ReactNode
@@ -38,14 +51,7 @@ export function PillButton({
   ...props
 }: PropsWithChildren<PillButtonProps>) {
   return (
-    <button
-      className={cn(
-        variants({ tone, iconOnly }),
-        'focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-focus-ring',
-        className,
-      )}
-      {...props}
-    >
+    <button className={buttonClassName({ tone, iconOnly, className })} {...props}>
       {icon}
       {children}
     </button>
