@@ -129,7 +129,7 @@ test('outline Dock selection and left-aligned title preserve actual shell geomet
     await page.addStyleTag({ content: 'html {font-size:200% !important}' })
     await expect(page.locator('html')).toHaveCSS('font-size', '32px')
     const enlarged = await checkWindow(page)
-    expect(enlarged.font).toBe('38px')
+    expect(enlarged.font).toBe('40px')
     console.log(JSON.stringify({ project: 'compact-200', enlarged }))
     await capture(page, 'containers-compact-200')
     await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' })

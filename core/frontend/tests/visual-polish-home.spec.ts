@@ -1,13 +1,13 @@
 import { readFile, writeFile } from 'node:fs/promises'
 
 import AxeBuilder from '@axe-core/playwright'
-import { expect, type Locator,test } from '@playwright/test'
+import { expect, type Locator, test } from '@playwright/test'
 import { parse } from 'yaml'
 
 import { assertShellGeometry, preparePage } from './helpers'
 
 async function assertRingClearance(meter: Locator, enlarged = false) {
-  await expect(meter.locator('span')).toHaveCSS('font-size', enlarged ? '38px' : '19px')
+  await expect(meter.locator('span')).toHaveCSS('font-size', enlarged ? '40px' : '20px')
   await meter.page().evaluate(() => document.fonts.ready)
   const bounds = await meter.evaluate((element) => {
     const label = element.querySelector('span')!

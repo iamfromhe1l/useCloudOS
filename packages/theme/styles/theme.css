@@ -55,9 +55,9 @@
   --uc-on-selection: var(--uc-on-secondary-container);
   --uc-focus-ring: var(--uc-primary);
   --uc-glass-surface: color-mix(in srgb, var(--uc-window-surface) 74%, var(--uc-shadow));
-  --uc-glass-fill: color-mix(in srgb, var(--uc-glass-surface) 86%, transparent);
-  --uc-glass-pane: color-mix(in srgb, var(--uc-surface-container-high) 72%, transparent);
-  --uc-glass-edge: color-mix(in srgb, var(--uc-on-surface) 19%, transparent);
+  --uc-glass-fill: color-mix(in srgb, var(--uc-glass-surface) 78%, transparent);
+  --uc-glass-pane: color-mix(in srgb, var(--uc-surface-container-high) 60%, transparent);
+  --uc-glass-edge: color-mix(in srgb, var(--uc-on-surface) 23%, transparent);
   --uc-glass-blur: blur(28px);
 }
 :root[data-theme='light'] {
@@ -111,8 +111,8 @@
 
 :root[data-theme='light'] {
   --uc-glass-surface: var(--uc-window-surface);
-  --uc-glass-fill: color-mix(in srgb, var(--uc-glass-surface) 90%, transparent);
-  --uc-glass-pane: color-mix(in srgb, var(--uc-surface-container-high) 82%, transparent);
+  --uc-glass-fill: color-mix(in srgb, var(--uc-glass-surface) 87%, transparent);
+  --uc-glass-pane: color-mix(in srgb, var(--uc-surface-container-high) 74%, transparent);
 }
 :root[data-reduce-transparency='true'] {
   --uc-glass-fill: var(--uc-glass-surface);

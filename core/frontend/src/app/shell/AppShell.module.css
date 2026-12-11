@@ -63,8 +63,8 @@
 :global([data-theme='dark']) .wallpaper[data-wallpaper-kind='default']::after {
   background: linear-gradient(
     to bottom,
-    color-mix(in srgb, var(--uc-shadow) 65%, transparent) 0,
-    color-mix(in srgb, var(--uc-shadow) 45%, transparent) 8rem,
+    color-mix(in srgb, var(--uc-shadow) 32%, transparent) 0,
+    color-mix(in srgb, var(--uc-shadow) 18%, transparent) 8rem,
     transparent 12rem
   );
 }

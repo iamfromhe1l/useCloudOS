@@ -45,8 +45,8 @@ test('glass tokens are actually opaque under system or explicit reduced transpar
     await page.reload()
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
     const normal = await read()
-    expect(normal.fill).toBe(theme === 'light' ? 230 : 219)
-    expect(normal.pane).toBe(theme === 'light' ? 209 : 184)
+    expect(normal.fill).toBe(theme === 'light' ? 222 : 199)
+    expect(normal.pane).toBe(theme === 'light' ? 189 : 153)
     expect(normal.blur).toBe('blur(28px)')
     await media([{ name: 'prefers-reduced-transparency', value: 'reduce' }])
     expect(

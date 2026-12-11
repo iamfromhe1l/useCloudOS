@@ -111,13 +111,13 @@
   z-index: -1;
   inset-block-start: 17%;
   inset-inline-end: 9%;
-  width: 4rem;
-  height: 2.375rem;
+  width: 5.75rem;
+  height: 3.375rem;
   border-radius: 90% 20% 90% 20%;
   transform: rotate(-27deg);
   background: linear-gradient(
     135deg,
-    color-mix(in srgb, var(--uc-primary) 30%, transparent),
+    color-mix(in srgb, var(--uc-primary) 42%, transparent),
     transparent
   );
 }
@@ -137,7 +137,7 @@
 .storageCard p,
 .usageCard p {
   font: var(--type-metric-lg);
-  font-size: clamp(1.5rem, 2.8vw, 2.75rem);
+  font-size: clamp(1.5rem, 3.1vw, 3rem);
   letter-spacing: -0.035em;
   font-weight: 620;
   margin-block: 0.35rem;
@@ -147,7 +147,7 @@
   position: relative;
   display: grid;
   place-items: center;
-  width: clamp(8rem, 10vw, 10rem);
+  width: clamp(8rem, 11.5vw, 11.5rem);
   max-width: 100%;
   aspect-ratio: 1;
   flex: none;
@@ -238,7 +238,12 @@
   text-decoration: none;
 }
 .shortcut:hover {
-  background: var(--uc-glass-pane);
+  background:
+    linear-gradient(
+      color-mix(in srgb, var(--uc-on-surface) 6%, transparent),
+      color-mix(in srgb, var(--uc-on-surface) 6%, transparent)
+    ),
+    var(--uc-glass-fill);
   color: var(--uc-on-surface);
 }
 .shortcut::before {
@@ -265,9 +270,20 @@
   border-radius: var(--shape-hero-major);
   border-end-start-radius: var(--shape-hero-minor);
 }
-.shortcutLabel {
+.shortcutCopy {
+  min-width: 0;
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  gap: 0.375rem;
   overflow-wrap: anywhere;
+}
+.shortcutLabel {
+  font: var(--type-title-lg);
+}
+.shortcutDescription {
+  font: var(--type-body-sm);
+  color: var(--uc-on-surface-variant);
 }
 .shortcutArrow {
   inline-size: 1.25rem;
@@ -332,11 +348,11 @@
     min-height: 12rem;
   }
   .serverCard {
-    border-radius: 4.5rem 8rem 5.5rem 2.25rem / 3.25rem 5.5rem 4.5rem 2.25rem;
+    border-radius: 5.5rem 10rem 7rem 2.75rem / 3.75rem 5.75rem 5rem 2.75rem;
     padding-inline: 2.5rem;
   }
   .storageCard {
-    border-radius: 4rem 6rem 2rem 5.5rem / 3.5rem 5rem 2rem 4.75rem;
+    border-radius: 5rem 7.5rem 2.5rem 6.5rem / 4.5rem 5.75rem 2.5rem 5.5rem;
   }
   .usageCard {
     border-radius: 6rem 3rem 5.25rem 2.5rem / 4.75rem 3rem 4.25rem 2.5rem;
@@ -352,24 +368,28 @@
   .shortcut {
     border-radius: 5rem 2.5rem 6rem 3.75rem / 4rem 2.5rem 4.75rem 3rem;
     min-height: 14rem;
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: space-between;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 1.25rem;
+    padding: 2.5rem;
   }
   .shortcut:last-child {
     border-radius: 2.75rem 5.75rem 3.75rem 6rem / 2.75rem 4.75rem 3.75rem 5rem;
   }
   .shortcut > span:first-child {
-    width: 4.25rem;
-    height: 4.25rem;
+    width: 4.75rem;
+    height: 4.75rem;
   }
   .shortcutLabel {
-    flex: initial;
+    font-size: 1.65rem;
+    font-weight: 650;
+  }
+  .shortcutDescription {
+    font: var(--type-body-md);
   }
   .shortcutArrow {
-    position: absolute;
-    inset-block-end: 2rem;
-    inset-inline-end: 2rem;
+    align-self: center;
   }
 }
 @media (max-width: 39rem) {
@@ -382,7 +402,7 @@
     padding-inline: 0;
   }
   .capacity {
-    width: 8rem;
+    width: 8.25rem;
   }
   .shortcut {
     min-height: 5rem;
