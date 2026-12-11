@@ -112,7 +112,7 @@ describe('Backup overview', () => {
 
   it('marks a cached empty history as last known instead of confirmed empty', () => {
     const markup = render({ stateUnavailable: true })
-    expect(markup).toContain('Ready for the first backup')
+    expect(markup).toContain('First backup unconfirmed')
     expect(markup).toContain('No backup yet (last known)')
     expect(markup).toContain('No backup attempts yet (last known)')
     expect(markup).toContain('Never checked (last known)')

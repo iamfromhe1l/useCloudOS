@@ -1,8 +1,9 @@
-import { Button, InfoRow, StatusChip, TonalSurface } from '@usecloud/ui'
+import { Button, Icon, InfoRow, StatusChip, TonalSurface } from '@usecloud/ui'
 
 import { type BackupState, type Job } from '@/shared/api'
 
 import { repositoryCheckOutcome } from './BackupRepositorySettings'
+import styles from './Workspace.module.css'
 
 function parseBackupTime(value: unknown) {
   if (
@@ -133,14 +134,20 @@ export function BackupOverview({
       <div className="grid gap-1">
         <div className="flex flex-wrap items-center gap-2">
           <h2 id="backup-overview-title" className="text-xl font-medium">
-            {last ? 'Restore point available' : 'Ready for the first backup'}
+            {last
+              ? 'Restore point available'
+              : blocked || stateUnavailable
+                ? 'First backup unconfirmed'
+                : 'Ready for the first backup'}
           </h2>
           {stateUnavailable && <StatusChip tone="warning">Last known</StatusChip>}
         </div>
         <p className="text-body-small text-on-surface-variant">
           {last
             ? 'Your files have a confirmed backup. A completed backup does not by itself confirm a tested restore.'
-            : 'Back up your files once to create your first restore point.'}
+            : blocked
+              ? 'Wait for current availability before starting the first backup.'
+              : 'Back up your files once to create your first restore point.'}
         </p>
         {stateUnavailable && (
           <p className="text-body-small text-on-surface-variant">
@@ -149,11 +156,10 @@ export function BackupOverview({
         )}
       </div>
 
-      <div className={'grid gap-3' + (last ? ' medium:grid-cols-2' : '')}>
-        <TonalSurface className="grid gap-1">
-          <p className="text-label-medium font-medium text-on-surface-variant">
-            Last confirmed backup
-          </p>
+      <div className={styles.facts}>
+        <div className={styles.copy}>
+          <Icon name="backup" className="size-7" />
+          <p className="text-label-medium font-medium">Last confirmed backup</p>
           {confirmedAt ? (
             <time
               dateTime={confirmedAt.toISOString()}
@@ -168,7 +174,7 @@ export function BackupOverview({
               {stateUnavailable ? 'No backup yet (last known)' : 'No backup yet'}
             </p>
           )}
-        </TonalSurface>
+        </div>
         {last && (
           <TonalSurface className="grid gap-2">
             <p className="text-label-medium font-medium text-on-surface-variant">Tested restore</p>
@@ -190,6 +196,10 @@ export function BackupOverview({
               <p className="text-body-small text-on-surface-variant">
                 Current availability is unconfirmed. Wait for the connection to be restored to check
                 this stored version on this server.
+              </p>
+            ) : state.latestOperation?.status === 'unknown' ? (
+              <p className="text-body-small text-on-surface-variant">
+                Wait for Backup to confirm availability before testing this restore point.
               </p>
             ) : trialRunning ? (
               <p className="text-body-small text-on-surface-variant">
@@ -231,6 +241,20 @@ export function BackupOverview({
         <InfoRow
           label={last ? 'Backed up to' : 'Destination'}
           value={state.destination === 'media' ? 'Configured backup drive' : 'App storage'}
+        />
+        <InfoRow
+          label={stateUnavailable ? 'Last known schedule' : 'Backup schedule'}
+          value={
+            state.schedule?.paused
+              ? 'Paused'
+              : ({
+                  daily: 'Daily',
+                  weekly: 'Weekly',
+                  '6h': 'Every 6 hours',
+                  '12h': 'Every 12 hours',
+                  manual: 'Manual only',
+                }[state.schedule?.cadence ?? 'manual'] ?? 'Unknown frequency')
+          }
         />
         <InfoRow label="Repository integrity" value={integrityValue} />
       </dl>
