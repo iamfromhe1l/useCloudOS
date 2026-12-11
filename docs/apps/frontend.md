@@ -20,6 +20,9 @@ must not silently reuse an old class after an update.
 
 Official apps use Tailwind semantic utilities (`bg-surface-container`,
 `text-on-surface`, `border-outline`) and the compiled @usecloud/ui stylesheet.
+DS3 changes the values in the shared owners, not the host contract. Prefer
+`TonalSurface`, `PillButton`, `StatusChip`, `Icon`, and shared Radix overlays;
+match every background with its semantic on-color. Keep app surfaces opaque.
 Do not use Core private aliases, global body CSS, runtime-generated Tailwind
 color strings, or independent app dark-mode state.
 
@@ -29,3 +32,20 @@ assets. Do not externalize React to an undocumented Core global.
 
 Third-party developers can instead use theme/SDK with Vue, Svelte, Lit or vanilla
 Custom Elements, or provide a fully independent external UI.
+
+A Tailwind consumer imports the compiled UI CSS before its own utilities:
+
+```css
+@import '@usecloud/ui/css';
+@import 'tailwindcss' source(none);
+@import '@usecloud/theme/tailwind';
+@source './';
+```
+
+The host applies the actual theme role values to its root. Do not load
+`@usecloud/theme/css` as a second app-specific theme inside Shadow DOM. Use
+`useHostTheme()` for theme metadata, not to maintain another color mode.
+See Hello for an actual `PopoverContent` inside `PortalProvider`, and its
+local manifest-entry browser smoke. The
+[versioned release checklist](ds3-release-checklist.md) distinguishes container
+style inheritance from installed module update acceptance.
