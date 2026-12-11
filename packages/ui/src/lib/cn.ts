@@ -7,7 +7,24 @@ import { extendTailwindMerge } from 'tailwind-merge'
 const merge = extendTailwindMerge({
   extend: {
     theme: {
-      radius: ['shape-xs', 'shape-small', 'shape-medium', 'shape-large', 'shape-extra-large'],
+      radius: [
+        'shape-xs',
+        'shape-small',
+        'shape-medium',
+        'shape-large',
+        'shape-extra-large',
+        'shape-window',
+        'shape-window-inner',
+        'shape-panel',
+        'shape-panel-inner',
+        'shape-control',
+        'shape-row',
+        'shape-overlay',
+        'shape-overlay-inner',
+        'shape-shell',
+        'shape-shell-inner',
+        'shape-pill',
+      ],
       text: [
         'headline-large',
         'headline-medium',

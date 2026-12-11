@@ -1,3 +1,4 @@
+export { AppLayout, type AppLayoutProps } from './AppLayout'
 export { OperationProgress, Progress, Skeleton, Spinner } from './Feedback'
 export { Icon, type IconName, isIconName } from './Icon'
 export { IconButton } from './IconButton'

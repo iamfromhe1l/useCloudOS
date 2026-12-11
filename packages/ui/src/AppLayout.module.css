@@ -1,0 +1,131 @@
+.frame {
+  container: uc-app-layout / inline-size;
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 0;
+  overflow: auto;
+  scroll-padding: var(--space-2, 0.5rem);
+  color: var(--uc-on-window-surface, var(--uc-on-surface));
+}
+.grid {
+  /* Reset layout-local variables even when layouts are nested. */
+  --layout-display: flex;
+  --layout-columns: minmax(0, 1fr);
+  --layout-height: auto;
+  --layout-overflow: visible;
+  --layout-row-gap: var(--space-2, 0.5rem);
+  --layout-slot-gap: 0px;
+  --layout-body-basis: auto;
+  --layout-body-min: 0px;
+  box-sizing: border-box;
+  display: var(--layout-display, flex);
+  flex-direction: column;
+  min-inline-size: 0;
+  min-block-size: 100%;
+  inline-size: 100%;
+  block-size: var(--layout-height, auto);
+  grid-template-columns: var(--layout-columns, minmax(0, 1fr));
+  grid-template-rows: auto minmax(12rem, 1fr) auto;
+  column-gap: var(--space-2, 0.5rem);
+  row-gap: var(--layout-row-gap, var(--space-2, 0.5rem));
+  padding: var(--space-4, 1rem);
+  overflow-wrap: anywhere;
+}
+.grid[data-sidebars='start'] {
+  --layout-columns: minmax(0, 13rem) minmax(0, 1fr);
+}
+.grid[data-sidebars='end'] {
+  --layout-columns: minmax(0, 1fr) minmax(0, 13rem);
+}
+.grid[data-sidebars='both'] {
+  --layout-columns: minmax(0, 13rem) minmax(0, 1fr) minmax(0, 13rem);
+}
+.header,
+.footer,
+.start,
+.end,
+.central,
+.bodyHeader,
+.body,
+.bodyFooter {
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+.header {
+  grid-area: 1 / 1 / 2 / -1;
+  margin-block-end: var(--layout-slot-gap, 0px);
+}
+.footer {
+  grid-area: 3 / 1 / 4 / -1;
+  margin-block-start: var(--layout-slot-gap, 0px);
+}
+.start {
+  grid-area: 2 / 1;
+}
+.end {
+  grid-area: 2 / -2;
+}
+.central {
+  grid-area: 2 / 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2, 0.5rem);
+  overflow: var(--layout-overflow, visible);
+}
+.grid[data-sidebars='start'] > .central,
+.grid[data-sidebars='both'] > .central {
+  grid-column: 2;
+}
+.bodyHeader,
+.bodyFooter {
+  flex: none;
+}
+.body {
+  flex: 1 1 var(--layout-body-basis, auto);
+  min-block-size: var(--layout-body-min);
+}
+.start,
+.end,
+.body {
+  overflow: var(--layout-overflow, visible);
+  scroll-padding: var(--space-2, 0.5rem);
+}
+.start:focus-visible,
+.end:focus-visible,
+.body:focus-visible {
+  outline: 2px solid var(--uc-focus-ring, var(--uc-primary));
+  outline-offset: -2px;
+}
+/* At split sizes body/sidebar scroll independently. If header/footer grow
+   beyond the parent, outer scrolling preserves access instead of clipping. */
+@container uc-app-layout (min-width: 52.5rem) {
+  .grid:not([data-sidebars='both']) {
+    --layout-display: grid;
+    --layout-height: 100%;
+    --layout-overflow: auto;
+    --layout-row-gap: 0px;
+    --layout-slot-gap: var(--space-2, 0.5rem);
+    --layout-body-basis: 8rem;
+    --layout-body-min: 8rem;
+  }
+}
+@container uc-app-layout (min-width: 64rem) {
+  .grid[data-sidebars='both'] {
+    --layout-display: grid;
+    --layout-height: 100%;
+    --layout-overflow: auto;
+    --layout-row-gap: 0px;
+    --layout-slot-gap: var(--space-2, 0.5rem);
+    --layout-body-basis: 8rem;
+    --layout-body-min: 8rem;
+  }
+}
+@media (forced-colors: active) {
+  .start:focus-visible,
+  .end:focus-visible,
+  .body:focus-visible {
+    outline-color: Highlight;
+  }
+}

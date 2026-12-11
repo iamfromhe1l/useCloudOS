@@ -11,7 +11,7 @@ export function Tooltip({ label, children }: { label: string; children: ReactEle
         <Primitive.Portal container={container}>
           <Primitive.Content
             sideOffset={8}
-            className="z-100 max-w-[min(28rem,90vw)] rounded-shape-small bg-inverse-surface px-3 py-2 text-body-small [overflow-wrap:anywhere] text-inverse-on-surface"
+            className="z-100 max-w-[min(28rem,90vw)] rounded-shape-row bg-inverse-surface px-3 py-2 text-body-small [overflow-wrap:anywhere] text-inverse-on-surface"
           >
             {label}
             <Primitive.Arrow className="fill-inverse-surface" />

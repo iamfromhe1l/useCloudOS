@@ -6,7 +6,7 @@ export function Skeleton({ className, ...props }: HTMLAttributes<HTMLDivElement>
   return (
     <div
       aria-hidden="true"
-      className={cn('rounded-shape-small bg-surface-container-highest', className)}
+      className={cn('rounded-shape-row bg-surface-container-highest', className)}
       {...props}
     />
   )
