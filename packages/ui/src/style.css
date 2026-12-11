@@ -14,7 +14,7 @@
     cursor: default;
   }
   :where(button, a, input, [role='tab']):focus-visible {
-    outline: 2px solid var(--uc-primary);
+    outline: 2px solid var(--uc-focus-ring, var(--uc-primary));
     outline-offset: 3px;
   }
 }
@@ -35,5 +35,28 @@
 @media (prefers-reduced-motion: reduce) {
   .uc-popup {
     animation: none;
+  }
+}
+
+/* Maintain non-colour state indicators in the system high-contrast palette. */
+@media (forced-colors: active) {
+  .pill-button:not(:disabled),
+  .uc-selectable,
+  .uc-switch {
+    border: 1px solid ButtonText;
+  }
+  .uc-selectable[data-state='on'],
+  .uc-selectable[aria-pressed='true'],
+  .uc-switch[data-state='checked'],
+  .uc-menu-item[data-highlighted] {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
+  }
+  .status-chip {
+    border: 1px solid CanvasText;
+  }
+  :where(button, a, input, [role='tab']):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 3px;
   }
 }

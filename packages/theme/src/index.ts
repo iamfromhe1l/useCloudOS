@@ -9,4 +9,4 @@ export const shape = {
   window: 28,
   full: 999,
 } as const
-export const motion = { short: 150, reduced: 0 } as const
+export const motion = { short: 120, fast: 120, standard: 180, enter: 220, reduced: 0 } as const

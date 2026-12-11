@@ -11,16 +11,16 @@ import { Switch, SegmentedControl } from '@usecloud/ui/selection'
 import '@usecloud/ui/css'
 ```
 
-## Design System 2.0 (0.2.0)
+## Design System 3.0 (0.2.0)
 
-`Button` aliases the compatible historical `PillButton`; ordinary action shape is
-16px, not rounded-full. `IconButton` requires `label` and `icon` plus native button
+`Button` aliases the compatible historical `PillButton`; primary and icon actions use full radius; supporting
+controls use the shared 12px medium shape. `IconButton` requires `label` and `icon` plus native button
 props. Use it for real icon actions, never static window identity. React 19 refs
 are forwarded as props for Radix composition and focus restoration.
 
 | Public primitive | API                              | Use / not use                                         | Accessibility / story                                         |
 | ---------------- | -------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------- |
-| Skeleton         | div props/className              | Initial absence only; not background refresh          | Decorative; parent live status; Foundations/Design System 2.0 |
+| Skeleton         | div props/className              | Initial absence only; not background refresh          | Decorative; parent live status; Foundations/Design System 3.0 |
 | Spinner          | label/className                  | Action pending only; not idle decoration              | Named status, reduced motion; overview                        |
 | Progress         | value/label                      | Measured 0–100 work; not invented install percentages | Bounded progressbar; overview                                 |
 | TextField        | label + native input props       | Simple text/search/auth fields; no domain fetch       | Generated input id and labelled focus; overview               |

@@ -81,5 +81,11 @@ export function Icon({ name, className }: IconProps) {
     '--icon-url': `url("${icons[name]}")`,
   } as CSSProperties
 
-  return <span aria-hidden="true" className={cn(styles['icon-mask'], className)} style={style} />
+  return (
+    <span
+      aria-hidden="true"
+      className={cn('size-6', styles['icon-mask'], className)}
+      style={style}
+    />
+  )
 }

@@ -1,7 +1,9 @@
 # Color
 
-ThemeProvider generates Material SchemeTonalSpot roles from curated/wallpaper
-seed, caches by version/seed/resolved mode and applies semantic --uc-* properties.
+ThemeProvider generates Material HCT roles from curated/wallpaper seed. DS3
+uses a seed-derived accent, forest-harmonized neutral/sage palettes and existing
+Tonal Spot tertiary and error roles. Computed palettes use v3 cache keys;
+settings keys and public role names remain stable.
 Applications never decide HEX colors or store independent dark modes.
 
 Primary, secondary and tertiary each have on/container/on-container pairs.
@@ -16,3 +18,7 @@ Terminal is the documented specialized technical-surface exception.
 
 Light, dark and system are equally supported. Accent swatches are the only
 configured raw-color feature previews; use RadioGroup, never native color input.
+
+Workspace, shell, window, selection and focus aliases are defined in the
+[DS3 shared contract](ds3-foundation.md); surfaces and their paired text derive
+from these roles. The static default dark/light fallback matches generation.

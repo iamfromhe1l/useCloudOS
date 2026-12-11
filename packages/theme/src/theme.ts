@@ -1,11 +1,10 @@
-import { readPalette, savePalette } from './cache.js'
+import { PALETTE_CACHE_PREFIX, readPalette, savePalette } from './cache.js'
 export type ThemeMode = 'dark' | 'light' | 'system'
 export type ResolvedThemeMode = Exclude<ThemeMode, 'system'>
 
 export const DEFAULT_SEED = '#a7c957'
 export const THEME_MODE_KEY = 'usecloudos-theme-mode'
 export const THEME_SEED_KEY = 'usecloudos-theme-seed'
-const CACHE_PREFIX = 'usecloudos-theme-v2'
 
 const roleNames = {
   primary: 'primary',
@@ -63,14 +62,102 @@ async function loadMaterialColorUtilities() {
 }
 
 function schemeValues(utilities: MaterialColorUtilities, seed: string, mode: ResolvedThemeMode) {
-  const scheme = new utilities.SchemeTonalSpot(
-    utilities.Hct.fromInt(utilities.argbFromHex(seed)),
-    mode === 'dark',
-    0,
-  )
-  return Object.fromEntries(
+  const source = utilities.Hct.fromInt(utilities.argbFromHex(seed))
+  const dark = mode === 'dark'
+  const scheme = new utilities.SchemeTonalSpot(source, dark, 0)
+  const values = Object.fromEntries(
     Object.keys(roleNames).map((role) => [role, scheme[role as keyof typeof roleNames]]),
   )
+
+  // Keep the user's seed as the action hue, but give the OS's surrounding
+  // surfaces a restrained forest/sage identity in both modes. Harmonisation
+  // shifts that identity toward the chosen seed without destroying the neutral
+  // hierarchy. HCT tone intervals preserve the Material foreground pairs.
+  const forest = utilities.Hct.fromInt(
+    utilities.Blend.harmonize(utilities.argbFromHex('#356b4b'), source.toInt()),
+  )
+  const neutral = utilities.TonalPalette.fromHueAndChroma(forest.hue, 11)
+  const sage = utilities.TonalPalette.fromHueAndChroma(forest.hue, 23)
+  const accent = utilities.TonalPalette.fromHueAndChroma(source.hue, 48)
+  const set = (
+    palette: ReturnType<typeof utilities.TonalPalette.fromHueAndChroma>,
+    roles: Record<string, number>,
+  ) => {
+    for (const [role, tone] of Object.entries(roles)) values[role] = palette.tone(tone)
+  }
+  set(
+    neutral,
+    dark
+      ? {
+          surface: 6,
+          surfaceDim: 6,
+          surfaceBright: 25,
+          onSurface: 92,
+          surfaceContainerLowest: 4,
+          surfaceContainerLow: 10,
+          surfaceContainer: 13,
+          surfaceContainerHigh: 17,
+          surfaceContainerHighest: 22,
+          inverseSurface: 90,
+          inverseOnSurface: 20,
+        }
+      : {
+          surface: 98,
+          surfaceDim: 87,
+          surfaceBright: 98,
+          onSurface: 10,
+          surfaceContainerLowest: 100,
+          surfaceContainerLow: 96,
+          surfaceContainer: 94,
+          surfaceContainerHigh: 92,
+          surfaceContainerHighest: 89,
+          inverseSurface: 20,
+          inverseOnSurface: 96,
+        },
+  )
+  set(
+    sage,
+    dark
+      ? {
+          secondary: 80,
+          onSecondary: 20,
+          secondaryContainer: 32,
+          onSecondaryContainer: 93,
+          surfaceVariant: 30,
+          onSurfaceVariant: 82,
+          outline: 60,
+          outlineVariant: 32,
+        }
+      : {
+          secondary: 40,
+          onSecondary: 100,
+          secondaryContainer: 90,
+          onSecondaryContainer: 24,
+          surfaceVariant: 90,
+          onSurfaceVariant: 30,
+          outline: 48,
+          outlineVariant: 78,
+        },
+  )
+  set(
+    accent,
+    dark
+      ? {
+          primary: 84,
+          onPrimary: 18,
+          primaryContainer: 32,
+          onPrimaryContainer: 94,
+          inversePrimary: 40,
+        }
+      : {
+          primary: 38,
+          onPrimary: 100,
+          primaryContainer: 90,
+          onPrimaryContainer: 22,
+          inversePrimary: 84,
+        },
+  )
+  return values
 }
 
 function semanticVariables(
@@ -101,7 +188,7 @@ export async function createThemeVariables(
   mode: ResolvedThemeMode,
 ): Promise<ThemeVariables> {
   const seed = normalizeSeed(rawSeed)
-  const cacheKey = `${CACHE_PREFIX}:${mode}:${seed}`
+  const cacheKey = `${PALETTE_CACHE_PREFIX}:${mode}:${seed}`
   const cached = readPalette(cacheKey)
   if (cached) return cached
 

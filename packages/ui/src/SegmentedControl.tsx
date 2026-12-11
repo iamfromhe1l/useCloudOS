@@ -33,7 +33,7 @@ export function SegmentedControl<T extends string>({
       value={value}
       onValueChange={change}
       className={cn(
-        'inline-flex flex-wrap gap-1 rounded-full border border-outline-variant bg-surface-container-high p-1',
+        'inline-flex max-w-full flex-wrap gap-1 rounded-shape-large bg-surface-container-high p-1',
         className,
       )}
     >
@@ -41,7 +41,7 @@ export function SegmentedControl<T extends string>({
         <ToggleGroup.Item
           key={option.value}
           value={option.value}
-          className="min-h-11 rounded-full border-0 bg-transparent px-4 text-label-large font-semibold text-on-surface-variant data-[state=on]:bg-secondary-container data-[state=on]:text-on-secondary-container"
+          className="uc-selectable min-h-11 max-w-full min-w-0 rounded-shape-medium border border-transparent bg-transparent px-4 py-2 text-label-large font-semibold [overflow-wrap:anywhere] text-on-surface-variant data-[state=on]:rounded-full data-[state=on]:bg-selection data-[state=on]:text-on-selection"
         >
           {option.label}
         </ToggleGroup.Item>
