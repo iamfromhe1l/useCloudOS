@@ -1,6 +1,6 @@
 # @usecloud/theme
 
-Framework-independent Material You contract v1. Exports mode types, seed-based
+Framework-independent Material You DS3 style, host contract v1. Exports mode types, seed-based
 cached role generation, apply/resolve helpers, shape/motion constants and CSS.
 
 ```ts
@@ -10,7 +10,10 @@ import { createThemeVariables, applyThemeVariables } from '@usecloud/theme'
 CSS exports: @usecloud/theme/css (default dark/light roles), /tailwind (semantic
 Tailwind theme mapping), /typography (type scale). Variables use --uc-primary,
 --uc-on-primary, --uc-surface-container, --uc-on-surface, --uc-outline and other
-Material/extended semantic roles. Applications must not know role HEX values.
+Material/extended semantic roles. Workspace, shell, window, selection and focus
+aliases derive from paired roles. A forest-harmonized HCT neutral palette and
+seed-derived accent replace the prior calculation; persisted settings retain their
+keys, computed palette cache advances to v4. Applications must not know role HEX values.
 
 Core alone owns ThemeProvider, wallpaper extraction and mode preferences. Apps
 inherit the resulting variables across Shadow boundaries and get resolved mode

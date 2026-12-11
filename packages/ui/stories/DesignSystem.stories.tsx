@@ -3,10 +3,12 @@ import {
   EmptyState,
   ErrorState,
   Icon,
+  IconButton,
   InfoRow,
   MetricWidget,
   PillButton,
   Progress,
+  QuickSettingTile,
   Skeleton,
   Spinner,
   StatusChip,
@@ -23,59 +25,138 @@ import {
   Popover,
   PopoverContent,
 } from '@usecloud/ui/overlays'
+import { SegmentedControl, Switch } from '@usecloud/ui/selection'
+import { useState } from 'react'
+
+import styles from './DesignSystem.module.css'
 
 const meta = {
-  title: 'Foundations/Design System 2.0',
+  title: 'Foundations/Design System 3.0',
   component: PillButton,
-  parameters: { layout: 'padded' },
+  parameters: { layout: 'fullscreen' },
 } satisfies Meta<typeof PillButton>
 export default meta
 type Story = StoryObj<typeof meta>
-export const Overview: Story = {
-  render: () => (
-    <div className="max-w-4xl space-y-6">
-      <h1 className="text-title-large font-semibold">useCloudOS · Material You OS</h1>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <MetricWidget label="Primary" value="12%" tone="primary" />
-        <MetricWidget label="Secondary" value="3 GiB" tone="secondary" />
-        <MetricWidget label="Tertiary" value="42 GiB" tone="tertiary" />
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <PillButton tone="primary">Primary</PillButton>
-        <PillButton>Neutral</PillButton>
-        <PillButton tone="quiet">Quiet</PillButton>
-        <PillButton tone="danger">Destructive</PillButton>
-        <PillButton disabled>Unavailable</PillButton>
-        <PillButton disabled>
-          <Spinner />
-          Pending
-        </PillButton>
-        <PillButton iconOnly aria-label="Options">
-          <Icon name="moreHoriz" className="size-5" />
-        </PillButton>
-      </div>
-      <TextField label="Application name" placeholder="A clear accessible field" />
-      <Progress value={42} label="Upload progress" />
-      <div className="flex gap-2">
-        <StatusChip tone="success">Running</StatusChip>
-        <StatusChip tone="error">Failed</StatusChip>
+function SharedControls() {
+  const [mode, setMode] = useState('system')
+  const [checked, setChecked] = useState(false)
+  return (
+    <div className={styles.overview}>
+      <header>
+        <p className="text-label-medium text-on-surface-variant">useCloudOS · Material You</p>
+        <h1 className="text-headline-small font-semibold">Shared controls</h1>
+      </header>
+      <div className={styles.columns}>
+        <section className={`${styles.group} space-y-4`}>
+          <h2 className="text-title-large font-semibold">Actions & selection</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <PillButton tone="primary" icon={<Icon name="upload" className="size-5" />}>
+              Upload
+            </PillButton>
+            <PillButton icon={<Icon name="add" className="size-5" />}>New folder</PillButton>
+            <IconButton
+              label="Object options"
+              icon={<Icon name="moreHoriz" className="size-5" />}
+            />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <PillButton tone="quiet">Details</PillButton>
+            <PillButton tone="danger">Remove</PillButton>
+            <PillButton disabled>Unavailable</PillButton>
+            <PillButton disabled>
+              <Spinner /> Pending
+            </PillButton>
+          </div>
+          <TextField label="Find a document" placeholder="Search files" />
+          <SegmentedControl
+            label="Theme"
+            value={mode}
+            onChange={setMode}
+            options={[
+              { value: 'light', label: 'Light' },
+              { value: 'dark', label: 'Dark' },
+              { value: 'system', label: 'System' },
+            ]}
+          />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>Reduce transparency</span>
+            <Switch label="Reduce transparency" checked={checked} onCheckedChange={setChecked} />
+          </div>
+          <div className={styles['quick-grid']}>
+            <QuickSettingTile icon="palette" label="Appearance" detail="System" active />
+            <QuickSettingTile icon="settings" label="Settings" />
+          </div>
+        </section>
+        <section className={`${styles.group} space-y-4`}>
+          <h2 className="text-title-large font-semibold">State & feedback</h2>
+          <MetricWidget
+            icon="hardDrive"
+            label="Data space"
+            value="30 GiB"
+            detail="Free space · synthetic example"
+            tone="secondary"
+          />
+          <div className="flex flex-wrap gap-2">
+            <StatusChip tone="success">Completed</StatusChip>
+            <StatusChip tone="warning">Recovery not verified</StatusChip>
+            <StatusChip tone="error">Failed</StatusChip>
+            <StatusChip>Unknown</StatusChip>
+          </div>
+          <Progress value={42} label="Upload progress" />
+          <ErrorState
+            title="Unable to load"
+            message="The last value remains unavailable."
+            action={<PillButton tone="quiet">Retry</PillButton>}
+          />
+          <EmptyState title="No files yet" message="Choose a document when you're ready." />
+          <Skeleton className={styles.skeleton} />
+        </section>
       </div>
       <TonalSurface>
         <dl>
           <InfoRow label="Long value" value={'Long-technical-value-'.repeat(12)} mono />
         </dl>
       </TonalSurface>
-      <Skeleton className="h-16" />
-      <ErrorState message="Local, actionable failure" />
-      <EmptyState title="Nothing here yet" message="An honest empty state, not invented data." />
     </div>
-  ),
+  )
 }
+export const Overview: Story = { render: () => <SharedControls /> }
+function VisualSelectionExample() {
+  const [mode, setMode] = useState('system')
+  return (
+    <div className={`${styles['visual-example']} space-y-4`}>
+      <h1 className="text-title-large font-semibold">Decorative selection</h1>
+      <SegmentedControl
+        label="Preview style"
+        value={mode}
+        onChange={setMode}
+        options={[
+          {
+            value: 'light',
+            label: 'Solid',
+            visual: <span className={styles.preview} />,
+          },
+          {
+            value: 'dark',
+            label: 'Outline',
+            visual: <span className={`${styles.preview} ${styles['preview-outline']}`} />,
+          },
+          {
+            value: 'system',
+            label: 'Split',
+            visual: <span className={`${styles.preview} ${styles['preview-split']}`} />,
+          },
+        ]}
+      />
+    </div>
+  )
+}
+export const VisualSelection: Story = { render: () => <VisualSelectionExample /> }
 export const ObjectMenus: Story = {
   render: () => (
     <ContextMenu.Root>
       <ContextMenu.Trigger asChild>
-        <div className="rounded-shape-large bg-surface-container p-8">
+        <div className={styles['menu-target']}>
           <p className="mb-4">Right-click here, or use the action menu.</p>
           <DropdownMenu.Root>
             <DropdownMenu.Trigger asChild>
@@ -99,7 +180,7 @@ export const ObjectMenus: Story = {
 }
 export const Popups: Story = {
   render: () => (
-    <div className="flex gap-3">
+    <div className="flex flex-wrap gap-3">
       <Popover.Root>
         <Popover.Trigger asChild>
           <PillButton>Details popover</PillButton>
@@ -114,18 +195,22 @@ export const Popups: Story = {
           <PillButton tone="danger">Confirm removal</PillButton>
         </AlertDialog.Trigger>
         <AlertDialog.Portal>
-          <AlertDialog.Overlay className="fixed inset-0 bg-scrim/60" />
-          <AlertDialog.Content className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 space-y-4 rounded-shape-extra-large bg-surface-container-high p-6 text-on-surface">
-            <AlertDialog.Title>Remove this item?</AlertDialog.Title>
+          <AlertDialog.Overlay className={styles.overlay} />
+          <AlertDialog.Content className={styles.dialog}>
+            <AlertDialog.Title className="text-title-large font-semibold">
+              Remove this item?
+            </AlertDialog.Title>
             <AlertDialog.Description>
               Demonstration only. Nothing will be removed.
             </AlertDialog.Description>
-            <AlertDialog.Cancel asChild>
-              <PillButton>Cancel</PillButton>
-            </AlertDialog.Cancel>
-            <AlertDialog.Action asChild>
-              <PillButton tone="danger">Remove</PillButton>
-            </AlertDialog.Action>
+            <div className={styles['dialog-actions']}>
+              <AlertDialog.Cancel asChild>
+                <PillButton>Cancel</PillButton>
+              </AlertDialog.Cancel>
+              <AlertDialog.Action asChild>
+                <PillButton tone="danger">Remove</PillButton>
+              </AlertDialog.Action>
+            </div>
           </AlertDialog.Content>
         </AlertDialog.Portal>
       </AlertDialog.Root>

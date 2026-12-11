@@ -44,6 +44,15 @@
   --color-on-info: var(--uc-on-info);
   --color-info-container: var(--uc-info-container);
   --color-on-info-container: var(--uc-on-info-container);
+  --color-desktop-surface: var(--uc-desktop-surface, var(--uc-surface-dim));
+  --color-on-desktop-surface: var(--uc-on-desktop-surface, var(--uc-on-surface));
+  --color-shell-surface: var(--uc-shell-surface, var(--uc-surface-container-high));
+  --color-on-shell-surface: var(--uc-on-shell-surface, var(--uc-on-surface));
+  --color-window-surface: var(--uc-window-surface, var(--uc-surface-container-low));
+  --color-on-window-surface: var(--uc-on-window-surface, var(--uc-on-surface));
+  --color-selection: var(--uc-selection, var(--uc-secondary-container));
+  --color-on-selection: var(--uc-on-selection, var(--uc-on-secondary-container));
+  --color-focus-ring: var(--uc-focus-ring, var(--uc-primary));
   --font-sans: 'Roboto Flex Variable', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, monospace;
   --radius-shape-small: var(--shape-small);
@@ -80,16 +89,19 @@
   --text-metric-medium: 2.125rem;
   --text-metric-medium--line-height: 1.1;
   --text-metric-medium--letter-spacing: -0.035em;
-  --duration-motion-short: 150ms;
+  --duration-motion-short: var(--motion-fast);
 }
 
 :root {
   --shape-xs: 0.375rem;
-  --shape-small: 0.625rem;
-  --shape-medium: 1rem;
-  --shape-large: 1.5rem;
+  --shape-small: 0.5rem;
+  --shape-medium: 0.75rem;
+  --shape-large: 1.25rem;
   --shape-extra-large: 1.75rem;
   --shape-pill: 999px;
+  --shape-expressive: 2rem 2rem 0.75rem 2rem;
+  --control-min-size: 2.75rem;
+  --row-min-size: 3.5rem;
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
