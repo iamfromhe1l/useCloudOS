@@ -6,20 +6,19 @@ currently known applications a household or home-server setup might include.
 It is not an installer, a manifest, a permission grant, a preinstalled bundle
 or a live registry result.
 
-UC-105 exposes a read-only recommendations mode of that same component from
-Store → Setup profiles. There is no new production route, live lookup,
-installer action, automatic application, permission grant or family data.
-The original Storybook illustration stays available with its synthetic
-availability and selection exercise; those values and switches are not shown
-in the Store mode.
+UC-105 introduced local recommendations in Store → Setup profiles. UC-111
+extends that entry into an optional, read-only setup plan. It reuses the
+curated recommendations and existing Store catalog and registry reads.
+The historical Storybook illustration stays separate: its synthetic availability
+and defaults are never used in the Store plan.
 
 ## Data model
 
 The private Core feature `features/profile-preview` has one local curated
 definition of Family and Home Server, referencing only currently known
 applications (Files, Backup, Containers) by id. Store uses their names,
-descriptions, ordering and plain-language guidance; it asserts no package
-version, availability or installed state. The Storybook-only presentation
+descriptions, ordering and plain-language guidance; current status comes
+only from existing catalog and registry queries, never the curated metadata. The Storybook-only presentation
 adds a static synthetic availability fixture over those same definitions.
 In that illustration, availability
 is one of `available`, `unavailable` or `unknown` and is presented honestly with
@@ -63,24 +62,27 @@ Switching profiles resets the selection to that profile's defaults. The componen
   checks cover focus, disabled choices, switching profiles, toggling Files,
   live count and resetting defaults; the normal OCI frontend PR CI runs the suite.
 
-## Store acceptance (UC-105)
+## Store acceptance (UC-111)
 
-- The optional Setup profiles button opens the local preview from the
-  ordinary Store list, including when the current catalog is empty or unavailable.
-  No profile is selected on entry. Family and Home Server show their own
-  curated ordering and purpose without availability badges or inclusion switches.
-- The disclosure precedes selecting a profile: nothing is installed, applied
-  or removed; package availability and installed status are unknown.
-  Recommendations are not a mandatory bundle or a dependency promise.
-- The existing Store search query and Installed/All filter remain intact.
-  Back restores focus to Setup profiles; reopening starts unselected.
-  Existing Recipes navigation is retained.
-- Browser tests use the normal Store entry point with synthetic fixtures,
-  both themes and compact/desktop, keyboard and scoped axe. No mutation or
-  external request is permitted. [Actual Chromium evidence](evidence/store-preset-preview/README.md)
-  records the changed view and reproduction command.
-
-Actual package discovery and review remain in Store. Binding suggestions to
-the real registry or applying any group would require a separate decision;
-this mode has no such behavior. The original [Storybook browser matrix](evidence/profile-preview/README.md)
-continues to document the historical synthetic illustration.
+- The optional Setup profiles button opens the plan from the ordinary Store
+  list, including with an unavailable or empty catalog. Initial profile and
+  choices are empty; changing profile clears choices, explicitly disclosed.
+- Select any subset or nothing, then Review plan. Only selected suggestions
+  appear in the overview, with purpose and confirmed installed status.
+  A package in the registry is not necessarily running or configured.
+  Failed, paused or pending reads produce unknown, never an installed or
+  absent claim. Catalog availability is independent of installed status.
+- Review in Store opens the existing package detail only for a currently
+  offered package. Back to setup plan restores the plan and focus to its
+  review action (heading if no longer offered). Ordinary installation is
+  separate, not initiated by the plan. Refresh reads existing queries only;
+  no new API, mutation, role, route or permission handling.
+- All applications restores the prior query, filter and focus. Reopening
+  restores the plan while Store is mounted; no persisted or per-user plan.
+- Keyboard, layout and scoped axe checks exercise the actual Store path with
+  synthetic catalog/registry fixtures, both themes and compact/desktop.
+  [UC-111 captures](evidence/store-setup-plan/README.md) record significant
+  states, including an empty plan and unknown status. The
+  [UC-105 captures](evidence/store-preset-preview/README.md) are historical.
+  The [Storybook matrix](evidence/profile-preview/README.md) remains historical
+  synthetic illustration evidence.
