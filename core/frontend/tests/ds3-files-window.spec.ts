@@ -141,6 +141,37 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(rail).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
       const meter = rail.getByRole('meter', { name: 'Available shared storage' })
       await expect(meter).toBeInViewport()
+      await expect(rail.getByText('47% available', { exact: true })).toBeVisible()
+      await expect(meter).toHaveAttribute('aria-valuenow', String(30 * 1024 ** 3))
+      await expect(meter).toHaveAttribute('aria-valuemax', String(64 * 1024 ** 3))
+      const fill = meter.locator('.uc-progress-fill')
+      const ratio = await meter.evaluate(
+        (el) =>
+          el.querySelector('.uc-progress-fill')!.getBoundingClientRect().width / el.clientWidth,
+      )
+      expect(ratio).toBeCloseTo(30 / 64, 2)
+      console.log('Files available meter', JSON.stringify({ theme, ratio, expected: 30 / 64 }))
+      await page.emulateMedia({ forcedColors: 'active' })
+      const forced = await fill.evaluate((el) => {
+        const probe = document.createElement('span')
+        probe.style.forcedColorAdjust = 'none'
+        probe.style.backgroundColor = 'Highlight'
+        el.parentElement!.append(probe)
+        try {
+          return {
+            actual: getComputedStyle(el).backgroundColor,
+            expected: getComputedStyle(probe).backgroundColor,
+          }
+        } finally {
+          probe.remove()
+        }
+      })
+      expect(forced.actual).toBe(forced.expected)
+      await page.screenshot({
+        path: info.outputPath('available-meter-forced.png'),
+        animations: 'disabled',
+      })
+      await page.emulateMedia({ forcedColors: 'none' })
       const railBox = await rail.boundingBox()
       const meterBox = await meter.boundingBox()
       expect(meterBox!.y).toBeGreaterThan(railBox!.y + railBox!.height * 0.65)

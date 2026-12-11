@@ -11,3 +11,8 @@ export function useMediaQuery(query: string) {
     () => false,
   )
 }
+
+/** One viewport breakpoint for shell presentation (not root text scaling). */
+export function useCompactShell() {
+  return useMediaQuery('(max-width: 599px)')
+}

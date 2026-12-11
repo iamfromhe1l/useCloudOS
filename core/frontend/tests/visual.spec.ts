@@ -1,6 +1,12 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page, test } from '@playwright/test'
 
+import {
+  closeApplication,
+  compactLauncher,
+  isCompact,
+  openCompactLauncher,
+} from './compact-shell-fixture'
 import { assertShellGeometry, preparePage } from './helpers'
 async function verifyPage(page: Page, path: string, screenshot: string) {
   await page.goto(path)
@@ -45,7 +51,7 @@ test('Container Logs action preserves route and does not remount the app router'
     'active',
   )
   await expect(page.getByText(/listening on port 80/)).toBeVisible()
-  await page.getByRole('button', { name: 'Close Containers', exact: true }).click()
+  await closeApplication(page, 'Containers')
   await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible()
 })
 
@@ -122,15 +128,21 @@ test('Dock contextual actions are lazy, keyboard accessible and route to app man
 }) => {
   await page.goto('/apps/containers')
   const dock = page.getByRole('navigation', { name: 'Primary navigation' })
-  await dock.getByRole('link', { name: 'Containers', exact: true }).click({ button: 'right' })
+  if (isCompact(page)) await openCompactLauncher(page)
+  else await dock.getByRole('link', { name: 'Containers', exact: true }).click({ button: 'right' })
   await expect(page.getByRole('menuitem', { name: 'Manage application' })).toBeVisible()
   await page.getByRole('menuitem', { name: 'Manage application' }).click()
   await expect(page.getByRole('tab', { name: 'Apps', exact: true })).toHaveAttribute(
     'data-state',
     'active',
   )
-  await page.getByRole('button', { name: 'Application actions', exact: true }).click()
+  if (isCompact(page)) await openCompactLauncher(page)
+  else await page.getByRole('button', { name: 'Application actions', exact: true }).click()
   await expect(page.getByRole('menuitem', { name: 'Close application' })).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('button', { name: 'Application actions', exact: true })).toBeFocused()
+  await expect(
+    isCompact(page)
+      ? compactLauncher(page)
+      : page.getByRole('button', { name: 'Application actions', exact: true }),
+  ).toBeFocused()
 })

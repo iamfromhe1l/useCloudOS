@@ -15,10 +15,13 @@ for (const mode of ['functional', 'visual']) {
         await expect(page.getByText('Server responding', { exact: true })).toBeVisible()
         await expect(page.getByText('30 GB available', { exact: true })).toBeVisible()
         await expect(page.getByRole('region', { name: 'System widgets' })).toBeHidden()
-        const dock = await page.locator('[data-dock]').boundingBox()
+        const dock = (await page.locator('[data-dock]').count())
+          ? await page.locator('[data-dock]').boundingBox()
+          : null
+        expect(Boolean(dock)).toBe((page.viewportSize()?.width ?? 1440) >= 600)
         for (const element of [installed, page.getByText('30 GB available', { exact: true })]) {
           const box = await element.boundingBox()
-          expect(box!.y + box!.height).toBeLessThan(dock!.y)
+          expect(box!.y + box!.height).toBeLessThan(dock?.y ?? page.viewportSize()!.height)
         }
         await assertShellGeometry(page)
         await page.evaluate(() => document.fonts.ready)

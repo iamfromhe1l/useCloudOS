@@ -29,10 +29,6 @@
   padding-block-start: 1rem;
   border-block-start: 1px solid var(--uc-glass-edge, var(--uc-outline-variant));
 }
-.files-capacity meter {
-  inline-size: 100%;
-  accent-color: var(--uc-primary);
-}
 .files-list-head,
 .files-list-desktop-meta {
   display: none;

@@ -1,7 +1,12 @@
 import { formatBytes, type StorageRoot } from '@/entities/file-entry'
 
 export type StorageCapacity =
-  | { status: 'confirmed' | 'last-known'; availableBytes: number; totalBytes: number }
+  | {
+      status: 'confirmed' | 'last-known'
+      availableBytes: number
+      totalBytes: number
+      availablePercent: number
+    }
   | { status: 'unknown' }
 
 export function storageCapacity(root: StorageRoot | undefined, failed: boolean): StorageCapacity {
@@ -18,6 +23,7 @@ export function storageCapacity(root: StorageRoot | undefined, failed: boolean):
     status: failed ? 'last-known' : 'confirmed',
     availableBytes: root.availableBytes,
     totalBytes: root.totalBytes,
+    availablePercent: (root.availableBytes / root.totalBytes) * 100,
   }
 }
 
@@ -28,4 +34,10 @@ export function formatStorageCapacity(capacity: StorageCapacity): string {
     formatBytes(capacity.availableBytes) +
     ' available'
   )
+}
+
+export function formatAvailablePercent(percent: number): string {
+  if (percent > 0 && percent < 1) return '<1%'
+  if (percent < 100 && percent > 99) return '>99%'
+  return Math.round(percent) + '%'
 }

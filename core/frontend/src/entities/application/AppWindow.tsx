@@ -1,6 +1,7 @@
 import { type PropsWithChildren, type ReactNode, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
+import { useCompactShell } from '@/shared/lib'
 import { cn, Icon, IconButton, OverflowText, Tooltip } from '@/shared/ui'
 
 import { AppIcon } from './AppIcon'
@@ -26,7 +27,7 @@ export function WindowTitleBar({
   const navigate = useNavigate()
   const windowTitle = title ?? app?.name ?? appId
   return (
-    <header className={styles.titlebar}>
+    <header className={styles.titlebar} data-window-titlebar>
       <div className={styles.titleRow}>
         <div className={styles.titleLeading}>
           {leading}
@@ -67,26 +68,49 @@ export function AppWindow({
   children,
 }: Props) {
   const [maximized, setMaximized] = useState(false)
+  const compact = useCompactShell()
+  const app = useApplication(appId)
+  const windowTitle = title ?? app?.name ?? appId
   const action = maximized ? 'Restore window' : 'Maximize window'
   return (
-    <section className={cn(styles.window, className)} data-app-window data-maximized={maximized}>
-      <WindowTitleBar
-        appId={appId}
-        title={title}
-        subtitle={subtitle}
-        leading={leading}
-        actions={actions}
-        windowControl={
-          <Tooltip label={action}>
-            <IconButton
-              label={action}
-              onClick={() => setMaximized(!maximized)}
-              icon={<span aria-hidden="true" className={styles.sizeControl} />}
-            />
-          </Tooltip>
-        }
-      />
-      <div className={styles.content}>{children}</div>
+    <section
+      className={cn(styles.window, className)}
+      data-app-window
+      data-maximized={maximized || compact}
+      aria-label={windowTitle}
+    >
+      {compact ? (
+        <>
+          <h1 className="sr-only">{windowTitle}</h1>
+          {subtitle && <p className="sr-only">{subtitle}</p>}
+        </>
+      ) : (
+        <WindowTitleBar
+          appId={appId}
+          title={title}
+          subtitle={subtitle}
+          leading={leading}
+          actions={actions}
+          windowControl={
+            <Tooltip label={action}>
+              <IconButton
+                label={action}
+                onClick={() => setMaximized(!maximized)}
+                icon={<span aria-hidden="true" className={styles.sizeControl} />}
+              />
+            </Tooltip>
+          }
+        />
+      )}
+      <div className={styles.content}>
+        {compact && (leading || actions) && (
+          <div role="group" aria-label="Application controls" className={styles.compactActions}>
+            {leading}
+            {actions}
+          </div>
+        )}
+        {children}
+      </div>
     </section>
   )
 }

@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { parse } from 'yaml'
 
+import { closeApplication } from './compact-shell-fixture'
 import { assertShellGeometry, preparePage } from './helpers'
 
 for (const theme of ['light', 'dark']) {
@@ -109,7 +110,7 @@ for (const theme of ['light', 'dark']) {
           await page.goto('/')
           await quickActions.getByRole('link', { name: label }).click()
           await expect(page).toHaveURL(new RegExp('/apps/' + app.toLowerCase() + '$'))
-          await page.getByRole('button', { name: 'Close ' + app, exact: true }).click()
+          await closeApplication(page, app)
           await expect(quickActions).toBeVisible()
         }
       }

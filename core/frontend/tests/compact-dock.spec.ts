@@ -1,59 +1,75 @@
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 
+import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
+import { assertCompactChrome, compactLauncher, openCompactLauncher } from './compact-shell-fixture'
 import { preparePage } from './helpers'
 
 for (const scale of [100, 200]) {
-  test('compact Dock fits its labels at ' + scale + '%', async ({ page }) => {
+  test('compact top launcher preserves navigation at ' + scale + '%', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await preparePage(page, 'dark')
     await page.goto('/apps/containers')
     await expect(page.getByText('example-container', { exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Containers', exact: true })).toBeVisible()
     await page.addStyleTag({ content: 'html {font-size:' + scale + '%}' })
     await page.evaluate(() => document.fonts.ready)
-    const toolbar = page.getByRole('toolbar', { name: 'Application launcher' })
-    const links = toolbar.getByRole('link')
-    const frame = await toolbar.boundingBox()
-    for (const link of await links.all()) {
-      const label = link.getByText((await link.getAttribute('aria-label'))!, { exact: true })
-      const bounds = await link.boundingBox()
-      const text = await label.boundingBox()
-      const icon = await link.locator('[data-size=dock]').boundingBox()
-      expect(bounds!.height).toBeGreaterThanOrEqual(44)
-      expect(bounds!.width).toBeGreaterThanOrEqual(44)
-      expect(icon!.y).toBeGreaterThan(frame!.y)
-      expect(text!.y).toBeGreaterThanOrEqual(icon!.y + icon!.height)
-      expect(text!.y + text!.height).toBeLessThan(bounds!.y + bounds!.height)
-      expect(bounds!.y + bounds!.height).toBeLessThan(frame!.y + frame!.height)
-      expect(
-        await label.evaluate(
-          (el) => el.clientHeight >= el.scrollHeight && el.clientWidth >= el.scrollWidth,
-        ),
-      ).toBe(true)
+    await assertCompactChrome(page)
+    const menu = await openCompactLauncher(page)
+    const selected = menu.getByRole('menuitem', { name: /^Containers/ })
+    await expect(selected).toHaveAttribute('aria-current', 'page')
+    await page.keyboard.press('Home')
+    for (const name of ['Home', 'Settings', 'Store', 'Containers']) {
+      const item = menu.getByRole('menuitem', { name: new RegExp('^' + name + '(?: |$)') })
+      await expect(item).toBeFocused()
+      await expect(item).toBeInViewport({ ratio: 0.95 })
+      await page.keyboard.press('ArrowDown')
     }
-    if (scale === 200) {
-      const selected = links.getByText('Containers', { exact: true })
-      await links.first().focus()
-      for (let i = 1; i < (await links.count()); i++) {
-        await page.keyboard.press('ArrowRight')
-        await expect(links.nth(i)).toBeFocused()
-      }
-      await expect(toolbar.getByRole('link', { name: 'Containers' })).toBeFocused()
-      const visibleLabel = await selected.boundingBox()
-      expect(visibleLabel!.x + visibleLabel!.width).toBeLessThanOrEqual(frame!.x + frame!.width)
-    }
+    await expect(menu.getByRole('menuitem', { name: 'Open', exact: true })).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await expect(menu.getByRole('menuitem', { name: 'Close application' })).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await expect(menu.getByRole('menuitem', { name: 'Manage application' })).toBeFocused()
     const output = process.env.USECLOUD_DS3_SHELL_EVIDENCE
     if (output) {
       await mkdir(output, { recursive: true })
-      await page.screenshot({ path: join(output, 'compact-dark-' + scale + '.png') })
+      await page.screenshot({ path: join(output, 'compact-launcher-' + scale + '.png') })
     }
-    await links.first().focus()
+    expect(
+      (await new AxeBuilder({ page }).analyze()).violations.filter((v) =>
+        ['serious', 'critical'].includes(v.impact ?? ''),
+      ),
+    ).toEqual([])
+    await page.keyboard.press('Escape')
+    await expect(compactLauncher(page)).toBeFocused()
+    await page.keyboard.press('Enter')
+    const settings = menu.getByRole('menuitem', { name: 'Settings', exact: true })
+    await settings.focus()
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(/\/settings$/)
+    await assertCompactChrome(page)
+    const reopen = await openCompactLauncher(page)
+    await expect(reopen.getByRole('menuitem', { name: 'Settings', exact: true })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+    const close = reopen.getByRole('menuitem', { name: 'Close application' })
+    await close.focus()
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(/\/$/)
+    await assertCompactChrome(page)
+    await page.setViewportSize({ width: 390, height: 480 })
+    await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' })
+    await assertCompactChrome(page)
+    const reduced = await openCompactLauncher(page)
     await page.keyboard.press('End')
-    const actions = toolbar.getByRole('button', { name: 'Application actions' })
-    await expect(actions).toBeFocused()
-    const target = await actions.boundingBox()
-    expect(target!.x + target!.width).toBeLessThanOrEqual(frame!.x + frame!.width)
+    await expect(reduced.getByRole('menuitem', { name: /^Containers/ })).toBeFocused()
+    await expect(reduced.getByRole('menuitem', { name: /^Containers/ })).toBeInViewport({
+      ratio: 0.9,
+    })
+    await page.keyboard.press('Escape')
+    await expect(compactLauncher(page)).toBeFocused()
   })
 }

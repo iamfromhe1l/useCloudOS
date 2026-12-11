@@ -3,6 +3,7 @@ import { join } from 'node:path'
 
 import { expect, type Locator, type Page, test } from '@playwright/test'
 
+import { assertCompactChrome, openCompactLauncher } from './compact-shell-fixture'
 import { assertShellGeometry, preparePage } from './helpers'
 
 async function capture(page: Page, name: string) {
@@ -106,128 +107,23 @@ test('wide window interpolates effective inset without a live application remoun
   console.log(JSON.stringify({ expanded, reduced }))
 })
 
-test('compact shell target and concentric Dock geometry remain reachable at 200% text', async ({
+test('compact shell targets remain reachable at 200% text without a second bar', async ({
   page,
 }, info) => {
   test.skip(info.project.name !== 'compact')
   await preparePage(page, 'dark')
   await page.goto('/apps/containers')
   await expect(page.getByText('example-container', { exact: true })).toBeVisible()
-  const frame = page.locator('[data-app-window]')
-  await expect(frame).toHaveCSS('border-radius', '20px')
-  const bar = page.getByRole('banner', { name: 'System bar' })
-  const launcher = bar.getByRole('link', { name: 'Open Home' })
-  const dock = page.getByRole('toolbar', { name: 'Application launcher' })
-  const read = () =>
-    page.evaluate(() => {
-      const bar = document.querySelector('[aria-label="System bar"]')!
-      const launcher = bar.querySelector('[aria-label="Open Home"]')!
-      const glyph = launcher.querySelector('span')!
-      const control = bar.querySelector('[aria-label="Open control center"]')!
-      const dock = document.querySelector('[aria-label="Application launcher"]')!
-      const item = dock.querySelector('a')!
-      const rect = (el: Element) => {
-        const { x, y, width, height, right, bottom } = el.getBoundingClientRect()
-        return { x, y, width, height, right, bottom }
-      }
-      const dc = getComputedStyle(dock),
-        ic = getComputedStyle(item)
-      return {
-        rootFont: getComputedStyle(document.documentElement).fontSize,
-        launcher: rect(launcher),
-        glyph: rect(glyph),
-        control: rect(control),
-        bar: rect(bar),
-        overflow: bar.scrollWidth - bar.clientWidth,
-        barRegions: [...bar.children].map(rect),
-        outer: parseFloat(dc.borderRadius),
-        inner: parseFloat(ic.borderRadius),
-        inset: parseFloat(dc.paddingLeft) + parseFloat(dc.borderLeftWidth),
-        dock: rect(dock),
-        item: rect(item),
-      }
-    })
+  await expect(page.getByRole('heading', { name: 'Containers', exact: true })).toBeVisible()
   for (const scale of [100, 200]) {
-    if (scale === 200) {
-      await page.addStyleTag({ content: 'html {font-size:200% !important}' })
-      await expect(page.locator('html')).toHaveCSS('font-size', '32px')
-      const windowTitle = frame.getByRole('heading', { name: 'Containers', exact: true })
-      const barTitle = bar.getByText('Containers', { exact: true })
-      await expect(windowTitle).toBeVisible()
-      // A parent can appear visible while the actual text is clipped by a
-      // nested truncate span. Check the painted text range, not only its node.
-      for (const title of [barTitle, windowTitle.locator('span')]) {
-        const text = await title.evaluate((el) => {
-          const range = document.createRange()
-          range.selectNodeContents(el)
-          const box = el.getBoundingClientRect()
-          return {
-            widthOverflow: el.scrollWidth - el.clientWidth,
-            heightOverflow: el.scrollHeight - el.clientHeight,
-            allTextInside: [...range.getClientRects()].every(
-              (rect) =>
-                rect.left >= box.left - 1 &&
-                rect.right <= box.right + 1 &&
-                rect.top >= box.top - 1 &&
-                rect.bottom <= box.bottom + 1,
-            ),
-            fontSize: getComputedStyle(el).fontSize,
-            lineCount: range.getClientRects().length,
-          }
-        })
-        expect(text.widthOverflow).toBeLessThanOrEqual(1)
-        expect(text.heightOverflow).toBeLessThanOrEqual(1)
-        expect(text.allTextInside).toBe(true)
-        expect(text.lineCount).toBe(1)
-        expect(parseFloat(text.fontSize)).toBeGreaterThanOrEqual(28)
-      }
-      const headingBox = (await windowTitle.boundingBox())!
-      for (const control of [
-        frame.getByRole('button', { name: 'Maximize window' }),
-        frame.getByRole('button', { name: 'Close Containers' }),
-      ]) {
-        const box = (await control.boundingBox())!
-        expect(box.width).toBeGreaterThanOrEqual(44)
-        expect(box.height).toBeGreaterThanOrEqual(44)
-        expect(box.y).toBeGreaterThanOrEqual(headingBox.y + headingBox.height)
-      }
-      await assertShellGeometry(page)
-    }
-    const value = await read()
-    expect(value.launcher.width).toBeGreaterThanOrEqual(44)
-    expect(value.launcher.height).toBeGreaterThanOrEqual(44)
-    expect(value.control.width).toBeGreaterThanOrEqual(44)
-    expect(value.control.height).toBeGreaterThanOrEqual(44)
-    expect(value.glyph.width).toBeLessThanOrEqual(24)
-    expect(value.launcher.y).toBeGreaterThanOrEqual(value.bar.y)
-    expect(value.launcher.bottom).toBeLessThanOrEqual(value.bar.bottom)
-    expect(value.overflow).toBeLessThanOrEqual(1)
-    expect(value.barRegions[0]!.right).toBeLessThanOrEqual(value.barRegions[1]!.x)
-    expect(value.barRegions[1]!.right).toBeLessThanOrEqual(value.barRegions[2]!.x)
-    expect(value.outer - value.inner).toBeCloseTo(value.inset, 1)
-    expect(value.item.height).toBeGreaterThanOrEqual(44)
-    expect(value.item.width).toBeGreaterThanOrEqual(44)
-    console.log(JSON.stringify({ scale, ...value }))
-    await capture(page, 'compact-' + scale)
+    await page.addStyleTag({ content: 'html {font-size:' + scale + '% !important}' })
+    await assertCompactChrome(page)
+    const menu = await openCompactLauncher(page)
+    await expect(menu.getByRole('menuitem', { name: /^Containers/ })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+    await page.keyboard.press('Escape')
+    await capture(page, 'compact-shell-' + scale)
   }
-  await expect(bar).toHaveCSS('backdrop-filter', 'blur(28px)')
-  await expect(dock).toHaveCSS('backdrop-filter', 'blur(28px)')
-  await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' })
-  await expect(bar).toHaveCSS('backdrop-filter', 'none')
-  await expect(dock).toHaveCSS('backdrop-filter', 'none')
-  for (let i = 0; i < 20 && !(await launcher.evaluate((el) => el.matches(':focus-visible'))); i++)
-    await page.keyboard.press('Tab')
-  await expect(launcher).toBeFocused()
-  await capture(page, 'compact-200-forced-focus')
-  await page.keyboard.press('Enter')
-  await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible()
-  await expect(bar.getByText('Home', { exact: true })).toBeVisible()
-  expect(
-    await bar.getByText('Home', { exact: true }).evaluate((el) => el.scrollWidth <= el.clientWidth),
-  ).toBe(true)
-  await page.emulateMedia({ forcedColors: 'none' })
-  await page.evaluate(() => localStorage.setItem('usecloudos-reduce-transparency', 'true'))
-  await page.reload()
-  await expect(bar).toHaveCSS('backdrop-filter', 'none')
-  await expect(dock).toHaveCSS('backdrop-filter', 'none')
 })
