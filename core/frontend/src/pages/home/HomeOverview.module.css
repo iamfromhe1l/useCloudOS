@@ -83,10 +83,10 @@
   width: 53%;
   height: 44%;
   right: -8%;
-  bottom: -25%;
+  bottom: -20%;
   transform: rotate(-13deg);
   border-radius: 75% 48% 0 0;
-  background: var(--uc-secondary);
+  background: linear-gradient(155deg, var(--uc-secondary), var(--uc-secondary-container));
 }
 .storageCard h3,
 .storageCard small {
@@ -144,7 +144,7 @@
 @media (min-width: 840px) {
   .workspace {
     align-items: start;
-    padding-top: clamp(2.5rem, 9vh, 6.5rem);
+    padding-top: clamp(2.5rem, 13vh, 8.5rem);
   }
   .overview {
     display: grid;
@@ -173,7 +173,7 @@
     justify-content: center;
     gap: clamp(0.8rem, 1.5vw, 1.5rem);
     flex-wrap: wrap;
-    min-height: clamp(11rem, 21vh, 15rem);
+    min-height: clamp(12rem, 23vh, 16rem);
     padding: clamp(1.25rem, 2vw, 2rem);
   }
   .storageCard .capacity {
@@ -181,7 +181,7 @@
   }
   .storageCard p {
     font: var(--type-title-lg);
-    font-size: clamp(1.35rem, 2vw, 2rem);
+    font-size: clamp(1.5rem, 2.35vw, 2.35rem);
   }
   .serverCard {
     grid-column: 2;

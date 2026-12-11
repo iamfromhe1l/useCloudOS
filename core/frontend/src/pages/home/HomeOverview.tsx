@@ -60,7 +60,7 @@ export function HomeOverview() {
             </p>
             <small>
               {!storage.isError && !storage.isPending && valid
-                ? 'Of ' + formatBytes(disk.total_bytes) + ' reported at /data'
+                ? formatBytes(disk.total_bytes) + ' total'
                 : 'No confirmed current capacity for /data.'}
             </small>
             <QueryRetry
