@@ -24,7 +24,9 @@
   box-shadow: var(--elevation-window);
 }
 .titlebar {
+  container: window-title / inline-size;
   display: flex;
+  flex-wrap: wrap;
   min-height: 2.875rem;
   flex: none;
   align-items: center;
@@ -34,6 +36,21 @@
   color: var(--uc-on-shell-surface);
   background: linear-gradient(175deg, var(--uc-shell-surface), var(--uc-window-surface));
   box-shadow: inset 0 1px color-mix(in srgb, var(--uc-on-shell-surface) 12%, transparent);
+}
+.titleIdentity,
+.titleControls {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: inherit;
+}
+.titleIdentity {
+  flex: 1;
+}
+.titleControls {
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 .identity {
   min-width: 0;
@@ -75,7 +92,24 @@
   }
   .titlebar {
     padding: 0.125rem 0.25rem;
-    gap: 0.5rem;
+    gap: var(--space-1) var(--space-2);
+  }
+}
+
+/* At constrained text-relative widths, the complete identity forms its
+   own row and ordinary-size window controls move to the second row. */
+@container window-title (max-width: 20rem) {
+  .titleIdentity,
+  .titleControls {
+    flex: 1 0 100%;
+  }
+  .identity h1,
+  .identity p,
+  .identity :is(h1, p) > span {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
   }
 }
 

@@ -117,8 +117,11 @@
   .bar {
     /* At ordinary text this still centers the clock. At enlarged text
        allocate a little more of the left track to the current app name. */
-    grid-template-columns: minmax(min(42%, 8rem), 1fr) auto minmax(max-content, 1fr);
-    gap: clamp(0.5rem, 3vw, 0.75rem);
+    grid-template-columns:
+      minmax(min(60%, 8rem, max(0px, calc(100% - 4.375rem))), 1fr)
+      auto minmax(max-content, 1fr);
+    gap: clamp(4px, calc(100vw - 16rem), 0.75rem);
+    padding-inline: min(calc(var(--shape-panel-gap) - 1px), 10px);
   }
   .metrics,
   .docker {
@@ -167,16 +170,19 @@
     white-space: normal;
   }
   .section {
-    gap: 0.15rem;
+    gap: 0.125rem;
   }
   .app {
-    white-space: nowrap;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
   }
   .clock {
+    inline-size: min-content;
     max-width: 2.5rem;
     white-space: normal;
     text-align: center;
-    padding-inline: 0.125rem;
+    padding-inline: 0;
     padding-block: 0.25rem;
   }
 }

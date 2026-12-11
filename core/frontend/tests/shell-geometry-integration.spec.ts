@@ -151,6 +151,47 @@ test('compact shell target and concentric Dock geometry remain reachable at 200%
     if (scale === 200) {
       await page.addStyleTag({ content: 'html {font-size:200% !important}' })
       await expect(page.locator('html')).toHaveCSS('font-size', '32px')
+      const windowTitle = frame.getByRole('heading', { name: 'Containers', exact: true })
+      const barTitle = bar.getByText('Containers', { exact: true })
+      await expect(windowTitle).toBeVisible()
+      // A parent can appear visible while the actual text is clipped by a
+      // nested truncate span. Check the painted text range, not only its node.
+      for (const title of [barTitle, windowTitle.locator('span')]) {
+        const text = await title.evaluate((el) => {
+          const range = document.createRange()
+          range.selectNodeContents(el)
+          const box = el.getBoundingClientRect()
+          return {
+            widthOverflow: el.scrollWidth - el.clientWidth,
+            heightOverflow: el.scrollHeight - el.clientHeight,
+            allTextInside: [...range.getClientRects()].every(
+              (rect) =>
+                rect.left >= box.left - 1 &&
+                rect.right <= box.right + 1 &&
+                rect.top >= box.top - 1 &&
+                rect.bottom <= box.bottom + 1,
+            ),
+            fontSize: getComputedStyle(el).fontSize,
+            lineCount: range.getClientRects().length,
+          }
+        })
+        expect(text.widthOverflow).toBeLessThanOrEqual(1)
+        expect(text.heightOverflow).toBeLessThanOrEqual(1)
+        expect(text.allTextInside).toBe(true)
+        expect(text.lineCount).toBe(1)
+        expect(parseFloat(text.fontSize)).toBeGreaterThanOrEqual(28)
+      }
+      const headingBox = (await windowTitle.boundingBox())!
+      for (const control of [
+        frame.getByRole('button', { name: 'Maximize window' }),
+        frame.getByRole('button', { name: 'Close Containers' }),
+      ]) {
+        const box = (await control.boundingBox())!
+        expect(box.width).toBeGreaterThanOrEqual(44)
+        expect(box.height).toBeGreaterThanOrEqual(44)
+        expect(box.y).toBeGreaterThanOrEqual(headingBox.y + headingBox.height)
+      }
+      await assertShellGeometry(page)
     }
     const value = await read()
     expect(value.launcher.width).toBeGreaterThanOrEqual(44)
