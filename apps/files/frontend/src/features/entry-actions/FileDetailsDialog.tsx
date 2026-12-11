@@ -2,40 +2,45 @@ import { PillButton } from '@usecloud/ui'
 import { Dialog } from '@usecloud/ui/overlays'
 import { useRef } from 'react'
 
-import { type FileEntry, formatBytes } from '@/entities/file-entry'
+import type { FileEntry } from '@/entities/file-entry'
+
+import { FileDetailsMetadata } from './FileDetailsMetadata'
 
 interface Props {
   entry: FileEntry
   open: boolean
+  stale?: boolean
   onClose: () => void
   portal: HTMLElement
   returnFocus: () => void
 }
 
-const kindLabels: Record<FileEntry['kind'], string> = {
-  file: 'File',
-  directory: 'Folder',
-  symlink: 'Symbolic link',
-}
-
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-
 const contentClass =
-  'fixed top-1/2 left-1/2 z-100 max-h-[85dvh] w-[min(90vw,480px)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-shape-extra-large border border-outline-variant bg-surface-container-high p-6 text-on-surface'
+  'files-details fixed z-100 flex min-w-0 flex-col gap-4 overflow-y-auto rounded-shape-large border border-outline-variant bg-surface-container-high p-4 text-on-surface'
 
-export function FileDetailsDialog({ entry, open, onClose, portal, returnFocus }: Props) {
+export function FileDetailsDialog({
+  entry,
+  open,
+  onClose,
+  portal,
+  returnFocus,
+  stale = false,
+}: Props) {
   const closeButton = useRef<HTMLButtonElement>(null)
+  const closeRequested = useRef(false)
   const onOpenChange = (next: boolean) => {
-    if (!next) onClose()
+    if (!next) {
+      closeRequested.current = true
+      onClose()
+    }
   }
-  const modified = new Date(entry.modifiedAt)
-  const modifiedValid = !Number.isNaN(modified.getTime())
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal container={portal}>
         <Dialog.Overlay className="fixed inset-0 z-90 bg-scrim/60" />
         <Dialog.Content
           aria-modal="true"
+          data-entry-details
           className={contentClass}
           onOpenAutoFocus={(event) => {
             event.preventDefault()
@@ -43,48 +48,28 @@ export function FileDetailsDialog({ entry, open, onClose, portal, returnFocus }:
           }}
           onCloseAutoFocus={(event) => {
             event.preventDefault()
-            returnFocus()
+            if (closeRequested.current) returnFocus()
           }}
         >
-          <Dialog.Title className="text-title-large font-semibold">Entry details</Dialog.Title>
-          <Dialog.Description className="text-body-small text-on-surface-variant">
-            Metadata for this entry in Shared storage.
-          </Dialog.Description>
-          <dl className="mt-5 space-y-3 text-body-medium">
-            <div>
-              <dt className="text-label-medium text-on-surface-variant">Name</dt>
-              <dd className="wrap-anywhere">{entry.name}</dd>
+          <header className="flex shrink-0 flex-wrap items-start justify-between gap-2">
+            <div className="files-detail-heading min-w-0 flex-1">
+              <Dialog.Title className="text-title-large font-semibold">Entry details</Dialog.Title>
+              <Dialog.Description className="text-body-small text-on-surface-variant">
+                Metadata for this entry in Shared storage.
+              </Dialog.Description>
             </div>
-            <div>
-              <dt className="text-label-medium text-on-surface-variant">Relative path</dt>
-              <dd className="wrap-anywhere">{entry.path}</dd>
-            </div>
-            <div>
-              <dt className="text-label-medium text-on-surface-variant">Kind</dt>
-              <dd>{kindLabels[entry.kind]}</dd>
-            </div>
-            <div>
-              <dt className="text-label-medium text-on-surface-variant">Size</dt>
-              <dd>{entry.kind === 'file' ? formatBytes(entry.size) : 'Not applicable'}</dd>
-            </div>
-            <div>
-              <dt className="text-label-medium text-on-surface-variant">Modified</dt>
-              <dd>
-                {modifiedValid ? (
-                  <time dateTime={modified.toISOString()}>{dateFormat.format(modified)}</time>
-                ) : (
-                  'Unavailable'
-                )}
-              </dd>
-            </div>
-          </dl>
-          <div className="mt-5 flex justify-end">
             <Dialog.Close asChild>
               <PillButton ref={closeButton} tone="quiet">
                 Close
               </PillButton>
             </Dialog.Close>
-          </div>
+          </header>
+          {stale && (
+            <p role="status" className="text-body-small">
+              Last known details; current metadata is not confirmed.
+            </p>
+          )}
+          <FileDetailsMetadata entry={entry} />
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

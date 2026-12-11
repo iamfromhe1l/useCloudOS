@@ -2,3 +2,171 @@
 @import 'tailwindcss';
 @import '@usecloud/theme/tailwind';
 @import '@usecloud/theme/typography';
+
+/* Files owns only window content geometry. Shared colors, shapes and actions
+   continue to come from the theme/UI contract. */
+.files-workspace {
+  container: files-workspace / inline-size;
+}
+.files-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.files-rail {
+  display: none;
+  min-width: 0;
+  overflow: auto;
+  border-right: 1px solid var(--uc-outline-variant);
+  background: var(--uc-surface-container-low);
+  padding: 1rem;
+}
+.files-toolbar {
+  display: grid;
+  gap: 0.5rem;
+}
+.files-content {
+  container: files-list / inline-size;
+}
+.files-list-head,
+.files-list-desktop-meta {
+  display: none;
+}
+.files-list-row {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem 1rem;
+}
+.files-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+}
+@container files-workspace (min-width: 60rem) {
+  .files-layout {
+    grid-template-columns: 12rem minmax(0, 1fr);
+  }
+  .files-rail {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  .files-command-set {
+    margin-inline-start: auto;
+  }
+  .files-search {
+    flex: 0 1 24rem;
+    max-width: 24rem;
+  }
+}
+@container files-list (min-width: 36rem) {
+  .files-list-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 6rem 10rem 2.75rem;
+    gap: 1rem;
+  }
+  .files-list-row {
+    grid-template-columns: minmax(0, 1fr) 6rem 10rem;
+  }
+  .files-list-desktop-meta {
+    display: block;
+  }
+  .files-list-compact-meta {
+    display: none;
+  }
+}
+
+/* Compact details retain the modal; wide details are a normal workspace panel. */
+.files-details,
+.files-preview {
+  container: files-dialog / inline-size;
+  inset: 0.75rem;
+}
+@media (min-width: 60rem) {
+  .files-preview {
+    inset: 50% auto auto 50%;
+    width: min(90vw, 48rem);
+    max-height: 85dvh;
+    transform: translate(-50%, -50%);
+  }
+}
+
+.files-list-item[data-selected='true'] {
+  box-shadow: inset 3px 0 var(--uc-primary);
+}
+@media (forced-colors: active) {
+  .files-list-item[data-selected='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+/* At enlarged root text, decorative imagery yields to the document name and
+   the close control remains reachable without horizontal scrolling. */
+@container files-dialog (max-width: 20rem) {
+  .files-detail-heading {
+    flex-basis: 100%;
+  }
+  .files-detail-name {
+    display: block;
+  }
+  .files-detail-icon {
+    display: none;
+  }
+}
+
+.files-list-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+.files-list-workspace[data-details='true'] {
+  grid-template-columns: minmax(0, 1fr) minmax(18rem, 24%);
+}
+.files-detail-panel {
+  position: sticky;
+  top: 0.75rem;
+  max-height: calc(100dvh - 10rem);
+  overflow-y: auto;
+  border: 1px solid var(--uc-outline-variant);
+}
+.files-list-item[data-selected='true'] {
+  border-radius: var(--shape-medium);
+}
+
+.files-list-body {
+  container: files-list / inline-size;
+  border-radius: var(--shape-large);
+  background: var(--uc-surface-container-low);
+  padding: 0.25rem 0.5rem;
+}
+.files-list-item {
+  border-bottom: 1px solid var(--uc-outline-variant);
+}
+.files-list-item:last-child,
+.files-list-item[data-selected='true'] {
+  border-bottom-color: transparent;
+}
+
+.files-detail-panel .files-detail-name {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+/* With enlarged text, keep the whole command/list area scrollable rather
+   than pinning a toolbar that could consume the remaining file viewport. */
+@container files-workspace (max-width: 20rem) {
+  .files-main {
+    overflow-y: auto;
+  }
+  .files-content {
+    flex: none;
+    overflow: visible;
+  }
+}
+
+@media (forced-colors: active) {
+  [data-file-tone] {
+    forced-color-adjust: none;
+    color: CanvasText;
+    background: Canvas;
+    border: 1px solid CanvasText;
+  }
+}

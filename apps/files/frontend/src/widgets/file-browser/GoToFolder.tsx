@@ -99,7 +99,7 @@ export function GoToFolder({
       <Dialog.Portal container={portal}>
         <Dialog.Overlay className="fixed inset-0 z-90 bg-scrim/60" />
         <Dialog.Content
-          className="fixed top-1/2 left-1/2 z-100 w-[min(90vw,440px)] -translate-x-1/2 -translate-y-1/2 space-y-3 rounded-shape-extra-large border border-outline-variant bg-surface-container-high p-5 text-on-surface"
+          className="fixed top-1/2 left-1/2 z-100 max-h-[85dvh] w-[min(90vw,440px)] -translate-x-1/2 -translate-y-1/2 space-y-3 overflow-y-auto rounded-shape-large border border-outline-variant bg-surface-container-high p-5 text-on-surface"
           onOpenAutoFocus={(event) => {
             event.preventDefault()
             input.current?.focus()

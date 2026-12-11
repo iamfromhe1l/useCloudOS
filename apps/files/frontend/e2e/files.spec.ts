@@ -6,7 +6,10 @@ import { ENTRIES, MARKDOWN, mockApi, MODIFIED, openFiles } from './files-fixture
 const viewMenu = (page: Page) => page.getByRole('button', { name: 'View', exact: true })
 const item = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const actions = (page: Page, name: string) => item(page, 'Actions for ' + name)
-const details = (page: Page) => page.getByRole('dialog', { name: 'Entry details', exact: true })
+const details = (page: Page) =>
+  page
+    .getByRole('dialog', { name: 'Entry details', exact: true })
+    .or(page.getByRole('complementary', { name: 'Entry details', exact: true }))
 
 test('switches from list to grid, copies page selection and keeps the layout in a folder', async ({
   page,
