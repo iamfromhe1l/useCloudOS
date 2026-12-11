@@ -10,10 +10,10 @@ import { usePortalContainer } from './PortalProvider'
 
 export { AlertDialog, ContextMenu, Dialog, DropdownMenu, Popover }
 export const menuItemClass =
-  'flex min-h-11 cursor-pointer items-center gap-3 rounded-shape-small px-3 text-body-medium outline-none data-[highlighted]:bg-secondary-container data-[highlighted]:text-on-secondary-container data-[disabled]:pointer-events-none data-[disabled]:opacity-45'
+  'uc-menu-item flex min-h-11 min-w-0 cursor-pointer items-center gap-3 rounded-shape-small px-3 py-2 text-body-medium [overflow-wrap:anywhere] outline-none data-[highlighted]:bg-selection data-[highlighted]:text-on-selection data-[disabled]:pointer-events-none data-[disabled]:opacity-45'
 export const menuSeparatorClass = 'my-1 h-px bg-outline-variant'
 const surface =
-  'uc-popup z-100 min-w-52 max-w-[calc(100vw-24px)] rounded-shape-medium border border-outline-variant bg-surface-container-high p-1.5 text-on-surface shadow-[0_8px_32px_var(--uc-shadow)/18%]'
+  'uc-popup z-100 min-w-52 max-w-[calc(100vw-24px)] rounded-shape-large border border-outline-variant bg-surface-container-high p-2 text-on-surface shadow-[0_8px_32px_var(--uc-shadow)/18%]'
 export function MenuContent({ className, ...props }: ComponentProps<typeof DropdownMenu.Content>) {
   const container = usePortalContainer()
   return (

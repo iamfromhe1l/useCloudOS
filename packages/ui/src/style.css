@@ -14,7 +14,7 @@
     cursor: default;
   }
   :where(button, a, input, [role='tab']):focus-visible {
-    outline: 2px solid var(--uc-primary);
+    outline: 2px solid var(--uc-focus-ring, var(--uc-primary));
     outline-offset: 3px;
   }
 }
@@ -35,5 +35,50 @@
 @media (prefers-reduced-motion: reduce) {
   .uc-popup {
     animation: none;
+  }
+}
+
+/* Maintain non-colour state indicators in the system high-contrast palette. */
+@media (forced-colors: active) {
+  .pill-button:not(:disabled) {
+    border: 1px solid ButtonText;
+  }
+  .uc-selectable,
+  .uc-switch {
+    /* Reserve the selected edge from the start to avoid a layout shift. */
+    border: 3px solid ButtonText;
+  }
+  .uc-selectable[data-state='on'],
+  .uc-selectable[aria-pressed='true'],
+  .uc-switch[data-state='checked'] {
+    /* Selection is a double border, not focus. A selected item can also
+       carry an independent, external solid focus outline. */
+    border: 3px double Highlight;
+  }
+  .uc-menu-item[data-highlighted] {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
+  }
+  .status-chip {
+    border: 1px solid CanvasText;
+  }
+  .uc-switch-thumb {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
+  .uc-progress-track {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+    background: Canvas;
+  }
+  .uc-progress-fill {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+  :where(button, a, input, [role='tab']):focus-visible,
+  .uc-selectable:focus-visible,
+  .uc-switch:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 3px;
   }
 }
