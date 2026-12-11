@@ -15,7 +15,6 @@
   align-items: center;
   gap: 0.5rem;
   padding-block-end: 0.75rem;
-  border-bottom: 1px solid var(--uc-outline-variant);
 }
 .planLabel {
   display: grid;

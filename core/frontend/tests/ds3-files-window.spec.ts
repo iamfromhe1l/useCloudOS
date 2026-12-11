@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, type Locator, test } from '@playwright/test'
 
+import { assertBodySurface } from './body-surface-fixture'
 import { filesFixture } from './files-fixture'
 import { assertHostedAppHeight, assertShellGeometry } from './helpers'
 
@@ -103,6 +104,7 @@ for (const theme of ['light', 'dark'] as const) {
     await assertHostedAppHeight(page, 'files')
     await expect(row.locator('[data-file-tone]')).toHaveAttribute('data-file-tone', 'secondary')
     const content = page.getByRole('region', { name: 'Files content' })
+    await assertBodySurface(content)
     const layout = await content.evaluate((element) => {
       const grid = element.closest('[data-sidebars]')!
       const css = getComputedStyle(grid)

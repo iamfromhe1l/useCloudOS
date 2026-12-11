@@ -80,6 +80,8 @@
   flex-direction: column;
   gap: var(--app-layout-gap);
   overflow: var(--layout-overflow, visible);
+  border-radius: var(--shape-window-inner, var(--shape-panel, var(--shape-large, 1.25rem)));
+  background: var(--uc-surface-container-lowest, var(--uc-surface));
 }
 .grid[data-sidebars='start'] > .central,
 .grid[data-sidebars='both'] > .central {
@@ -107,15 +109,17 @@
 .body:has(+ .bodyFooter) {
   padding-block-end: 0;
 }
-/* The side pane itself is the single tonal surface and scroll owner, not
-   a card wrapper around another consumer-owned padded card. */
+/* Navigation belongs to the window glass; primary content and the supporting
+   pane each own a single rounded tonal surface. */
 .start,
 .end,
 .navigation {
   padding: var(--app-layout-pane-padding);
   border-radius: var(--shape-panel, var(--shape-large, 1.25rem));
-  background: var(--uc-glass-pane, var(--uc-surface-container, var(--uc-surface)));
-  box-shadow: inset 0 0 0 1px var(--uc-glass-edge, var(--uc-outline-variant));
+  background: transparent;
+}
+.end {
+  background: var(--uc-surface-container-low, var(--uc-surface));
 }
 .start,
 .end,
@@ -182,12 +186,11 @@
   }
   .grid[data-profile='inventory-detail'][data-sidebars='start'] > .start {
     grid-column: 2;
+    background: var(--uc-surface-container-lowest, var(--uc-surface));
+    border-radius: var(--shape-window-inner, var(--shape-panel, var(--shape-large, 1.25rem)));
   }
   .grid[data-profile='inventory-detail'][data-sidebars='start'] > .central {
     grid-column: 3;
-    border-radius: var(--shape-panel);
-    background: var(--uc-glass-pane, var(--uc-surface-container));
-    box-shadow: inset 0 0 0 1px var(--uc-glass-edge, var(--uc-outline-variant));
   }
 }
 @container uc-app-layout (min-width: 70rem) {
@@ -216,30 +219,12 @@
   }
 }
 
-/* Destination rails are part of the window; inventory and inspector remain
-   independently bounded surfaces. The scroll/focus geometry is unchanged. */
-.grid[data-profile='document-browser'] > .start,
-.grid[data-profile='section-navigation'] > .start,
-.grid[data-profile='inventory-detail'] > .navigation {
-  background: transparent;
-  box-shadow: none;
-}
-@container uc-app-layout (min-width: 52.5rem) {
-  .grid[data-profile='document-browser'][data-sidebars='start'] > .start,
-  .grid[data-profile='section-navigation'][data-sidebars='start'] > .start {
-    border-inline-end: 1px solid var(--uc-glass-edge, var(--uc-outline-variant));
-    border-radius: 0;
-  }
-}
-@container uc-app-layout (min-width: 64rem) {
-  .grid[data-profile='document-browser'][data-sidebars='both'] > .start {
-    border-inline-end: 1px solid var(--uc-glass-edge, var(--uc-outline-variant));
-    border-radius: 0;
-  }
-}
-@container uc-app-layout (min-width: 55rem) {
-  .grid[data-profile='inventory-detail'] > .navigation {
-    border-inline-end: 1px solid var(--uc-glass-edge, var(--uc-outline-variant));
-    border-radius: 0;
+/* In forced colors the tonal distinction may disappear; retain the meaningful
+   body and supporting-panes boundaries without affecting focus outlines. */
+@media (forced-colors: active) {
+  .central,
+  .end,
+  .grid[data-profile='inventory-detail'] > .start {
+    border: 1px solid CanvasText;
   }
 }

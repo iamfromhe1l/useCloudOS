@@ -124,8 +124,6 @@
 }
 .files-list-body {
   container: files-list / inline-size;
-  border-radius: var(--shape-panel);
-  border: 1px solid var(--uc-outline-variant);
   padding: var(--shape-panel-gap);
 }
 .files-list-item {

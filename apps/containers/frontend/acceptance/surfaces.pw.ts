@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
+import { assertBodySurface } from '../../../../core/frontend/tests/body-surface-fixture'
 import { container, preparePage } from '../../../../core/frontend/tests/helpers'
 import { assertOpaqueLegacySurface } from '../../../../core/frontend/tests/legacy-glass-fixture'
 
@@ -60,6 +61,7 @@ for (const theme of ['light', 'dark']) {
     await page.getByText('Technical details', { exact: true }).click()
     await expect(page.getByText('container-123', { exact: true })).toBeVisible()
     const inventory = page.getByRole('navigation', { name: 'Container inventory' })
+    await assertBodySurface(page.getByRole('region', { name: 'Container content' }))
     if (info.project.name === 'desktop') {
       const sidebarSearch = inventory.getByRole('textbox', {
         name: 'Search containers by name or image',

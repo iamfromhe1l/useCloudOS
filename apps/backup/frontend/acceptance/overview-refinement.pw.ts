@@ -5,6 +5,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 import { parse } from 'yaml'
 
+import { assertBodySurface } from '../../../../core/frontend/tests/body-surface-fixture'
 import { assertHostedAppHeight, preparePage } from '../../../../core/frontend/tests/helpers'
 import { assertOpaqueLegacySurface } from '../../../../core/frontend/tests/legacy-glass-fixture'
 
@@ -113,6 +114,7 @@ for (const theme of ['dark', 'light']) {
       }),
     ).toBe(true)
     const rail = page.getByRole('region', { name: 'Backup navigation' })
+    await assertBodySurface(page.getByRole('region', { name: 'Backup content' }))
     await expect(rail).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
     if (info.project.name === 'desktop') {
       await assertOpaqueLegacySurface(page.locator('usecloud-backup-v0-15-0'), [

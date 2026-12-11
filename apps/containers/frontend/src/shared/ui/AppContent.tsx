@@ -1,4 +1,4 @@
-import { AppLayout, cn, ExpressiveSurface } from '@usecloud/ui'
+import { AppLayout, cn } from '@usecloud/ui'
 import type { PropsWithChildren, ReactNode } from 'react'
 interface Props extends PropsWithChildren {
   title?: string
@@ -24,12 +24,7 @@ export function AppContent({
   children,
 }: Props) {
   const heading = (
-    <header
-      className={cn(
-        'flex min-w-0 flex-wrap items-center gap-3',
-        split === undefined && 'border-b border-outline-variant pb-2',
-      )}
-    >
+    <header className="flex min-w-0 flex-wrap items-center gap-3">
       {leading}
       <div className="min-w-0 flex-1">
         {title && (
@@ -63,17 +58,7 @@ export function AppContent({
       navigationSidebarLabel="Container destinations"
       profile={navigationSidebar ? 'inventory-detail' : undefined}
       data-split={split}
-      bodyHeader={
-        title || subtitle || actions || leading ? (
-          split === undefined ? (
-            heading
-          ) : (
-            <ExpressiveSurface shape="callout" tone="neutral" className="p-3">
-              {heading}
-            </ExpressiveSurface>
-          )
-        ) : undefined
-      }
+      bodyHeader={title || subtitle || actions || leading ? heading : undefined}
     >
       {children}
     </AppLayout>

@@ -111,10 +111,9 @@ Provide semantic headings/nav within assigned slots; no built-in nested main.
 
 The `-expanded` / `-compact` semantic defaults live in theme tokens; AppLayout
 sets the effective values inside its content grid (including older-host
-fallbacks). Default start/end slots own their single 20px tonal surface and internal
-padding; opt-in destination rails for document-browser, section-navigation and inventory-detail use the underlying window with a subtle logical end divider at split sizes. Inventory and end inspector retain bounded tonal surfaces. Supply flat domain content, not a second padded/bordered panel
+fallbacks). Destination rails and global header/footer use the underlying window glass; inventory and end inspector retain independently bounded tonal surfaces. The shared central column owns a distinct rounded surface using the lowest semantic container role with a v1 surface fallback. Supply flat domain content, not another outer padded/bordered panel
 around the complete sidebar. Only domain subgroups that genuinely need a
-separate surface use their own panel. The central column remains flat, with
+separate surface use their own panel. The central column owns the bodyHeader, body and bodyFooter, with
 bodyHeader/body/footer sharing the same inline inset. A header/footer consumes
 the adjoining body padding, so a toolbar-to-body gap is not doubled.
 Global header/footer must be reserved for genuinely app-wide controls.

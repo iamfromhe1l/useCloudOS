@@ -4,6 +4,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 import { parse } from 'yaml'
 
+import { assertBodySurface } from './body-surface-fixture'
 import { assertShellGeometry, preparePage } from './helpers'
 
 for (const theme of ['light', 'dark'] as const) {
@@ -60,6 +61,7 @@ for (const theme of ['light', 'dark'] as const) {
       JSON.stringify({ theme, project: info.project.name, radius: openRadius }),
     )
     await expect(page.locator('[data-catalog-app]')).toHaveCount(3)
+    await assertBodySurface(page.getByRole('region', { name: 'Store content' }))
     await capture('store-catalog')
     const hero = page.locator('[data-featured-details]')
     await hero.focus()
@@ -77,6 +79,7 @@ for (const theme of ['light', 'dark'] as const) {
       'background-color',
       'rgba(0, 0, 0, 0)',
     )
+    await assertBodySurface(page.getByRole('region', { name: 'Settings content' }))
     await capture('appearance')
     await page.getByRole('tab', { name: 'Storage' }).click()
     await expect(page.getByRole('heading', { name: 'Data space', exact: true })).toBeVisible()
