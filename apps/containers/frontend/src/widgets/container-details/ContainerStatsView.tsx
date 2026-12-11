@@ -11,6 +11,7 @@ export function ContainerStatsView({ id }: { id: string }) {
   return (
     <section className={styles.metrics} aria-label="Container stats">
       <MetricWidget
+        icon="memory"
         label="CPU"
         value={formatPercentage(stats.cpu_percent)}
         progress={stats.cpu_percent}
@@ -29,6 +30,7 @@ export function ContainerStatsView({ id }: { id: string }) {
         tone="tertiary"
       />
       <MetricWidget
+        icon="storage"
         label="Block I/O"
         value={formatBytes(stats.block_io.read_bytes) + ' read'}
         detail={formatBytes(stats.block_io.write_bytes) + ' written'}

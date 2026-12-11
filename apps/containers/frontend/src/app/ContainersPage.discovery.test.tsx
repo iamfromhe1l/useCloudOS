@@ -110,7 +110,7 @@ describe('ContainersPage discovery', () => {
     expect(await screen.findByRole('heading', { name: 'No matches' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Reset', exact: true })).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Reset filters' }))
+    await user.click(screen.getByRole('button', { name: 'Reset all' }))
     expect(await screen.findByRole('heading', { name: 'jellyfin' })).toBeInTheDocument()
     expect(searchBox()).toHaveValue('')
     expect(screen.queryByRole('heading', { name: 'No matches' })).not.toBeInTheDocument()
