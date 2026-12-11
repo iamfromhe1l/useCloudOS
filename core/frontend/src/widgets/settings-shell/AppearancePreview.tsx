@@ -1,28 +1,79 @@
+import { useEffect, useState, type CSSProperties } from 'react'
+
+import { createThemeVariables, useTheme } from '@/shared/config/theme'
 import { Icon } from '@/shared/ui'
+
+import styles from './Settings.module.css'
+
+type PreviewColors = Awaited<ReturnType<typeof createThemeVariables>>
+
+/** Small schematic previews of the real generated palettes, not a second theme. */
 export function AppearancePreview() {
-  return (
-    <div
-      aria-label="Theme preview"
-      className="mb-5 grid grid-cols-[1fr_1fr] gap-3 rounded-shape-extra-large bg-surface-container-lowest p-3 sm:p-4"
+  const { seed, mode } = useTheme()
+  const [palettes, setPalettes] = useState<{
+    seed: string
+    light: PreviewColors
+    dark: PreviewColors
+  }>()
+  useEffect(() => {
+    let current = true
+    void Promise.all([createThemeVariables(seed, 'light'), createThemeVariables(seed, 'dark')])
+      .then(([light, dark]) => {
+        if (current) setPalettes({ seed, light, dark })
+      })
+      .catch(() => {
+        if (current) setPalettes(undefined)
+      })
+    return () => {
+      current = false
+    }
+  }, [seed])
+
+  const palette = palettes?.seed === seed ? palettes : undefined
+  const miniature = (variant: 'light' | 'dark') => (
+    <span
+      className={styles.miniature}
+      data-preview-palette={variant}
+      style={palette?.[variant] as CSSProperties | undefined}
     >
-      <div className="flex min-h-24 flex-col justify-between rounded-shape-large bg-primary-container p-4 text-on-primary-container">
-        <Icon name="cloud" className="size-7" />
-        <p className="mt-4 text-title-medium font-semibold">Make it yours</p>
-      </div>
-      <div className="grid gap-2">
-        <div className="rounded-shape-medium bg-secondary-container p-3 text-on-secondary-container">
-          <span className="text-label-medium">Your space, your colors</span>
-          <div className="mt-2 flex gap-1.5">
-            <span className="size-5 rounded-full bg-primary" />
-            <span className="size-5 rounded-full bg-secondary" />
-            <span className="size-5 rounded-full bg-tertiary" />
-          </div>
+      <span className={styles.miniBar} />
+      <span className={styles.miniWindow}>
+        <span className={styles.miniRail} />
+        <span className={styles.miniContent}>
+          <span />
+          <span />
+        </span>
+      </span>
+      <span className={styles.miniDock} />
+    </span>
+  )
+
+  return (
+    <div role="group" aria-label="Theme preview" className={styles.themePreview}>
+      {(['light', 'dark', 'system'] as const).map((variant) => (
+        <div
+          key={variant}
+          className={styles.previewOption}
+          data-preview-mode={variant}
+          data-selected={mode === variant}
+        >
+          <span className={styles.previewImage} aria-hidden="true">
+            {!palette ? null : variant === 'system' ? (
+              <>
+                {miniature('light')}
+                {miniature('dark')}
+              </>
+            ) : (
+              miniature(variant)
+            )}
+          </span>
+          <span className={styles.previewLabel}>
+            {variant === 'light' ? 'Light' : variant === 'dark' ? 'Dark' : 'System'}
+            {mode === variant && <Icon name="checkCircle" className="size-5" />}
+          </span>
+          {mode === variant && <span className="sr-only">Selected</span>}
         </div>
-        <div className="flex items-center gap-2 rounded-shape-medium bg-tertiary-container p-3 text-on-tertiary-container">
-          <Icon name="palette" className="size-5" />
-          <span className="text-label-medium">Material You</span>
-        </div>
-      </div>
+      ))}
     </div>
   )
 }

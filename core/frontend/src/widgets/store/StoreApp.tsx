@@ -96,13 +96,10 @@ export function StoreApp() {
       ) : detail ? (
         <CatalogDetail candidate={detail} back={backToCatalog} />
       ) : (
-        <div ref={rootRef} className="@container/catalog mx-auto max-w-6xl space-y-6 p-4 sm:p-8">
+        <div ref={rootRef} className="@container/catalog mx-auto max-w-6xl space-y-4 p-3 sm:p-6">
           <header className="flex flex-wrap items-center gap-3">
-            <div className="mr-auto">
+            <div className="mr-auto min-w-0">
               <h2 className="text-title-large font-semibold">Discover your cloud</h2>
-              <p className="mt-1 text-body-small text-on-surface-variant">
-                Useful applications. Running on your terms.
-              </p>
             </div>
             <CatalogSearch value={search} onChange={setSearch} inputRef={searchRef} />
             <StoreOptions
@@ -141,7 +138,7 @@ export function StoreApp() {
           )}
           {catalog.isPending && (
             <div role="status" aria-label="Loading catalog" className="space-y-4">
-              <Skeleton className="h-64" />
+              <Skeleton className="h-36" />
               <div className="grid grid-cols-2 gap-4">
                 <Skeleton className="h-40" />
                 <Skeleton className="h-40" />
@@ -222,14 +219,14 @@ export function StoreApp() {
           )}
           {showResults && results.length > 0 && (
             <section>
-              <h3 className="mb-4 text-title-medium font-semibold">
+              <h3 className="mb-2 text-title-medium font-semibold">
                 {filtered
                   ? 'Search results'
                   : installedOnly
                     ? 'Installed apps in the catalog'
                     : 'For your personal cloud'}
               </h3>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="divide-y divide-outline-variant overflow-hidden rounded-shape-large bg-surface-container-low">
                 {results.map((candidate) => (
                   <CatalogCard
                     key={candidate.manifest.metadata.id}

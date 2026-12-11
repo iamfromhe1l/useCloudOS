@@ -10,11 +10,25 @@ import {
   TonalSurface,
 } from '@/shared/ui'
 
-function CapacityValue({ label, bytes }: { label: string; bytes: number }) {
+function CapacityValue({
+  label,
+  bytes,
+  prominent = false,
+}: {
+  label: string
+  bytes: number
+  prominent?: boolean
+}) {
   return (
     <div className="min-w-0">
       <dt className="text-body-small text-on-surface-variant">{label}</dt>
-      <dd className="text-title-medium font-semibold [overflow-wrap:anywhere]">
+      <dd
+        className={
+          prominent
+            ? 'text-headline-large font-semibold [overflow-wrap:anywhere]'
+            : 'text-title-medium font-semibold [overflow-wrap:anywhere]'
+        }
+      >
         {formatBytes(bytes)}
       </dd>
     </div>
@@ -33,7 +47,7 @@ function FilesystemCard({ filesystem }: { filesystem: Filesystem }) {
     filesystem.total_bytes > 0
   return (
     <TonalSurface
-      className="space-y-4"
+      className="space-y-3"
       role="group"
       aria-label={title + ' (filesystem ' + path + ')'}
     >
@@ -48,10 +62,14 @@ function FilesystemCard({ filesystem }: { filesystem: Filesystem }) {
           </p>
         </div>
       </div>
-      <dl className="grid grid-cols-3 gap-3">
+      <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))] gap-3">
+        <CapacityValue
+          label="Available"
+          bytes={filesystem.available_bytes}
+          prominent={path === '/data'}
+        />
         <CapacityValue label="Capacity" bytes={filesystem.total_bytes} />
         <CapacityValue label="Used" bytes={filesystem.used_bytes} />
-        <CapacityValue label="Available" bytes={filesystem.available_bytes} />
       </dl>
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2 text-body-small">

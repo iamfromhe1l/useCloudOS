@@ -6,3 +6,65 @@
     border: 1px solid ButtonText;
   }
 }
+
+/* The catalog is a list of destinations, not a dashboard. The sole featured
+   application uses the same identity and actions on a distinct tonal surface. */
+.card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1rem;
+  min-width: 0;
+  padding: 1rem;
+}
+.information {
+  min-width: 0;
+}
+.identity {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 0.75rem;
+  text-align: left;
+  border-radius: var(--shape-medium);
+}
+.identity > :first-child {
+  flex: none;
+}
+.description {
+  margin-top: 0.5rem;
+  font: var(--type-body-md);
+  overflow-wrap: anywhere;
+}
+.metadata {
+  margin-top: 0.5rem;
+}
+.actions {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: flex-end;
+}
+.featured {
+  background: var(--uc-tertiary-container);
+  color: var(--uc-on-tertiary-container);
+  border-radius: var(--shape-extra-large);
+  padding: 1.25rem;
+}
+.detail {
+  background: var(--uc-surface-container);
+  border-radius: var(--shape-large);
+}
+@container catalog (max-width: 28rem) {
+  .card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.65rem;
+    padding: 0.75rem;
+  }
+  .actions {
+    justify-content: flex-start;
+  }
+}

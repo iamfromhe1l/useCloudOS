@@ -7,7 +7,9 @@
 .preview {
   position: relative;
   display: grid;
-  height: 10rem;
+  aspect-ratio: 16 / 7;
+  min-height: 8rem;
+  max-height: 16rem;
   overflow: hidden;
   place-items: center;
   border: 1px solid var(--uc-outline-variant);

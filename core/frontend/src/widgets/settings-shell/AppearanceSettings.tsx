@@ -14,8 +14,8 @@ export function AppearanceSettings() {
   return (
     <div>
       <h2 className={styles.heading}>Appearance</h2>
-      <AppearancePreview />
       <SettingsSection title="Theme">
+        <AppearancePreview />
         <SettingRow
           title="Color mode"
           description={'Currently rendered as ' + theme.resolvedMode + '.'}
