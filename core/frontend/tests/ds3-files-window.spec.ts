@@ -106,7 +106,9 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(page.getByRole('dialog', { name: 'Entry details' })).toHaveCount(0)
       const listBox = await list.boundingBox()
       const panelBox = await detail.boundingBox()
+      const metadataRegion = await page.getByRole('region', { name: 'File metadata' }).boundingBox()
       expect(listBox!.x + listBox!.width).toBeLessThanOrEqual(panelBox!.x)
+      expect(panelBox!.height).toBeGreaterThanOrEqual(metadataRegion!.height - 1)
     }
     await capture('entry-details', info.project.name === 'compact')
     await page.keyboard.press('Escape')

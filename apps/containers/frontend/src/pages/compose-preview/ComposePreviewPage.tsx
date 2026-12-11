@@ -14,7 +14,7 @@ export function ComposePreviewPage() {
         <Link
           to={{ pathname: '/containers', search }}
           aria-label="Back to containers"
-          className="grid size-11 shrink-0 place-items-center rounded-shape-medium bg-surface-container-high text-on-surface focus-visible:outline-2 focus-visible:outline-primary"
+          className="grid size-11 shrink-0 place-items-center rounded-shape-pill bg-surface-container-high text-on-surface focus-visible:outline-2 focus-visible:outline-primary"
         >
           <Icon name="arrowBack" className="size-5" />
         </Link>

@@ -229,7 +229,7 @@ export function InstallApp({ candidate }: { candidate?: PackageMetadata }) {
             onCloseAutoFocus={(event) =>
               restorePackageFocus(root.current, !!success || mutation.isSuccess, event)
             }
-            className="fixed top-1/2 left-1/2 z-50 max-h-[80dvh] w-[min(90vw,560px)] -translate-x-1/2 -translate-y-1/2 space-y-4 overflow-auto rounded-shape-large border border-outline-variant bg-surface-container-high p-4 text-on-surface sm:p-6"
+            className="fixed top-1/2 left-1/2 z-50 max-h-[80dvh] w-[min(90vw,560px)] -translate-x-1/2 -translate-y-1/2 space-y-4 overflow-auto rounded-shape-overlay border border-outline-variant bg-surface-container-high p-4 text-on-surface sm:p-6"
           >
             <Dialog.Title className="text-title-large font-semibold">
               {updating ? 'Update' : 'Install'} {selected?.manifest.metadata.name}

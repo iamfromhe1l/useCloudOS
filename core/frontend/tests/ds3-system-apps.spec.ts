@@ -37,6 +37,23 @@ for (const theme of ['light', 'dark'] as const) {
     await page.goto('/store')
     await expect(page.locator('[data-catalog-app="files"]')).toBeVisible()
     await expect(page.locator('[data-catalog-app="containers"]')).toBeVisible()
+    const install = page
+      .locator('[data-catalog-app="files"]')
+      .getByRole('button', { name: 'Install', exact: true })
+    const open = page
+      .locator('[data-catalog-app="containers"]')
+      .getByRole('link', { name: 'Open', exact: true })
+    const radius = (target: typeof open) =>
+      target.evaluate((element) => {
+        const css = getComputedStyle(element)
+        return [
+          css.borderTopLeftRadius,
+          css.borderTopRightRadius,
+          css.borderBottomRightRadius,
+          css.borderBottomLeftRadius,
+        ]
+      })
+    expect(await radius(open)).toEqual(await radius(install))
     await capture('store-catalog')
     await page.goto('/settings')
     await expect(

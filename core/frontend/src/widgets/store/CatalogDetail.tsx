@@ -204,7 +204,7 @@ export function CatalogDetail({
         <UpdateHistory id={m.metadata.id} installed={Boolean(installed)} />
         <SettingsSection title="Technical details">
           <details>
-            <summary className="cursor-pointer rounded-shape-small text-label-large">
+            <summary className="cursor-pointer rounded-shape-row text-label-large">
               Version, runtime and package size
             </summary>
             <dl className="mt-3">

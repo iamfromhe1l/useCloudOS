@@ -28,7 +28,7 @@ function Values({ field, empty = 'None declared' }: { field: PreviewValues; empt
 export function ComposePreviewResult({ result }: { result: ComposePreview }) {
   if (result.kind === 'empty')
     return (
-      <div className="flex min-h-16 min-w-0 items-start gap-3 rounded-shape-medium border border-dashed border-outline-variant bg-surface-container-low p-3 sm:p-4">
+      <div className="flex min-h-16 min-w-0 items-start gap-3 rounded-shape-panel border border-dashed border-outline-variant bg-surface-container-low p-3 sm:p-4">
         <Icon name="info" className="mt-0.5 size-5 shrink-0 text-on-surface-variant" />
         <div>
           <h3 className="text-title-medium font-semibold">No preview yet</h3>
@@ -50,7 +50,7 @@ export function ComposePreviewResult({ result }: { result: ComposePreview }) {
       </div>
       {result.warnings.length > 0 && (
         <section
-          className="space-y-2 rounded-shape-medium border border-outline-variant bg-surface-container-high p-4 [overflow-wrap:anywhere]"
+          className="space-y-2 rounded-shape-panel border border-outline-variant bg-surface-container-high p-4 [overflow-wrap:anywhere]"
           aria-label="Preview warnings"
         >
           <h4 className="font-semibold">Some declarations were not previewed</h4>
@@ -68,7 +68,7 @@ export function ComposePreviewResult({ result }: { result: ComposePreview }) {
       {result.services.map((service) => (
         <section
           key={service.name}
-          className="min-w-0 space-y-3 rounded-shape-medium border border-outline-variant bg-surface-container p-4 [overflow-wrap:anywhere]"
+          className="min-w-0 space-y-3 rounded-shape-panel border border-outline-variant bg-surface-container p-4 [overflow-wrap:anywhere]"
         >
           <h4 className="text-title-medium font-semibold">{service.name}</h4>
           <dl className="grid gap-3 sm:grid-cols-2">
@@ -93,7 +93,7 @@ export function ComposePreviewResult({ result }: { result: ComposePreview }) {
           </dl>
         </section>
       ))}
-      <section className="space-y-1 rounded-shape-medium border border-outline-variant bg-surface-container p-4">
+      <section className="space-y-1 rounded-shape-panel border border-outline-variant bg-surface-container p-4">
         <h4 className="text-title-medium font-semibold">Declared named volumes</h4>
         <Values field={result.volumes} />
       </section>

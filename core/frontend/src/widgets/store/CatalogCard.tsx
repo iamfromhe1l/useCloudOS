@@ -107,9 +107,10 @@ export function CatalogCard({
             to={manage ? '/settings?section=apps' : '/apps/' + m.metadata.id}
             className={cn(
               styles.open,
+              'inline-flex min-h-11 max-w-full min-w-0 items-center justify-center rounded-shape-pill border px-[clamp(0.5rem,3vw,1rem)] py-2 text-center text-label-large font-semibold [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-focus-ring',
               manage && currentVersion !== m.metadata.version
-                ? 'inline-flex min-h-11 items-center justify-center rounded-shape-medium bg-secondary-container px-5 text-label-large font-semibold text-on-secondary-container'
-                : 'inline-flex min-h-11 items-center justify-center rounded-shape-medium bg-primary px-5 text-label-large font-semibold text-on-primary',
+                ? 'border-transparent bg-secondary-container text-on-secondary-container'
+                : 'border-primary bg-primary text-on-primary',
             )}
           >
             {manage ? 'Manage application' : 'Open'}

@@ -106,7 +106,7 @@ export function ContainersApp() {
           {refresh}
           <Link
             to={{ pathname: '/containers/compose-preview', search: location.search }}
-            className="inline-flex min-h-11 items-center justify-center rounded-shape-medium bg-secondary-container px-4 text-label-large font-semibold text-on-secondary-container focus-visible:outline-2 focus-visible:outline-primary"
+            className="inline-flex min-h-11 items-center justify-center rounded-shape-control bg-secondary-container px-4 text-label-large font-semibold text-on-secondary-container focus-visible:outline-2 focus-visible:outline-primary"
           >
             Compose preview
           </Link>

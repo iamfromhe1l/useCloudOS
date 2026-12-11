@@ -158,61 +158,61 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
         </header>
       }
       bodyFooter={
-        selection && (
-          <FileSelectionBar
-            portal={portal}
-            selected={selected}
-            visible={visible}
-            writable={writable}
-            maxFileBytes={root.data?.maxUploadBytes ?? 0}
-            visibleCount={visible.length}
-            disabled={selectionDisabled}
-            onSelectAll={() => setSelection(new Set(visible.map((entry) => entry.path)))}
-            onClear={() => setSelection(new Set())}
-            onExit={() => {
-              setSelection(null)
-              selectionToggle.current?.focus()
-            }}
-          />
-        )
-      }
-      footer={
-        <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-outline-variant pt-2 text-body-small text-on-surface-variant">
-          <p role="status">
-            {entries.isPending || entries.isError
-              ? search
-                ? 'Search this folder'
-                : 'Shared storage'
-              : search
-                ? `${total} ${total === 1 ? 'match' : 'matches'}`
-                : `${total} ${total === 1 ? 'item' : 'items'}`}
-            {root.data ? ' · ' + formatBytes(root.data.availableBytes) + ' available' : ''}
-          </p>
-          {(offset > 0 || total > 100) && (
-            <div className="flex gap-2">
-              <PillButton
-                tone="quiet"
-                disabled={offset === 0 || entries.isFetching}
-                onClick={() => {
-                  setOffset(Math.max(0, offset - 100))
-                  setSelection(null)
-                }}
-              >
-                Previous
-              </PillButton>
-              <PillButton
-                tone="quiet"
-                disabled={offset + 100 >= total || entries.isFetching}
-                onClick={() => {
-                  setOffset(offset + 100)
-                  setSelection(null)
-                }}
-              >
-                Next
-              </PillButton>
-            </div>
+        <>
+          {selection && (
+            <FileSelectionBar
+              portal={portal}
+              selected={selected}
+              visible={visible}
+              writable={writable}
+              maxFileBytes={root.data?.maxUploadBytes ?? 0}
+              visibleCount={visible.length}
+              disabled={selectionDisabled}
+              onSelectAll={() => setSelection(new Set(visible.map((entry) => entry.path)))}
+              onClear={() => setSelection(new Set())}
+              onExit={() => {
+                setSelection(null)
+                selectionToggle.current?.focus()
+              }}
+            />
           )}
-        </footer>
+          <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-outline-variant pt-2 text-body-small text-on-surface-variant">
+            <p role="status">
+              {entries.isPending || entries.isError
+                ? search
+                  ? 'Search this folder'
+                  : 'Shared storage'
+                : search
+                  ? `${total} ${total === 1 ? 'match' : 'matches'}`
+                  : `${total} ${total === 1 ? 'item' : 'items'}`}
+              {root.data ? ' · ' + formatBytes(root.data.availableBytes) + ' available' : ''}
+            </p>
+            {(offset > 0 || total > 100) && (
+              <div className="flex gap-2">
+                <PillButton
+                  tone="quiet"
+                  disabled={offset === 0 || entries.isFetching}
+                  onClick={() => {
+                    setOffset(Math.max(0, offset - 100))
+                    setSelection(null)
+                  }}
+                >
+                  Previous
+                </PillButton>
+                <PillButton
+                  tone="quiet"
+                  disabled={offset + 100 >= total || entries.isFetching}
+                  onClick={() => {
+                    setOffset(offset + 100)
+                    setSelection(null)
+                  }}
+                >
+                  Next
+                </PillButton>
+              </div>
+            )}
+          </footer>
+        </>
       }
     >
       {(entries.isPlaceholderData || (entries.isError && visible.length > 0)) && (

@@ -32,7 +32,6 @@ export function FileList({
   startSidebar,
   bodyHeader,
   bodyFooter,
-  footer,
   children,
 }: {
   entries: FileEntry[]
@@ -50,7 +49,6 @@ export function FileList({
   startSidebar?: ReactNode
   bodyHeader?: ReactNode
   bodyFooter?: ReactNode
-  footer?: ReactNode
   children?: ReactNode
 }) {
   const [selected, setSelected] = useState<{ path: string; context: string } | null>(null)
@@ -140,7 +138,6 @@ export function FileList({
         startSidebar={showSidebar ? startSidebar : undefined}
         bodyHeader={bodyHeader}
         bodyFooter={bodyFooter}
-        footer={footer}
         endSidebar={
           wide && details && detailEntry ? (
             <FileDetailsPanel

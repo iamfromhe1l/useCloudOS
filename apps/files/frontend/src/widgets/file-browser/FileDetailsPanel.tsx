@@ -26,10 +26,10 @@ export function FileDetailsPanel({
       data-entry-details
       className="files-detail-panel min-w-0 rounded-shape-panel bg-surface-container p-4 text-on-surface"
     >
-      <header className="mb-4 flex min-w-0 flex-wrap items-start justify-between gap-2">
+      <header className="mb-4 flex min-w-0 flex-wrap items-start justify-between gap-2 border-b border-outline-variant pb-3">
         <div className="files-detail-heading min-w-0 flex-1">
           <h3 className="text-title-medium font-semibold">Entry details</h3>
-          <p className="text-body-small text-on-surface-variant">Shared storage</p>
+          <p className="mt-1 text-body-small text-on-surface-variant">Shared storage</p>
         </div>
         <PillButton
           ref={closeButton}

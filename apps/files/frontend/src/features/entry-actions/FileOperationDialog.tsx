@@ -19,7 +19,7 @@ interface Props {
   returnFocus: () => void
 }
 const contentClass =
-  'fixed top-1/2 left-1/2 z-100 max-h-[85dvh] w-[min(90vw,480px)] -translate-x-1/2 -translate-y-1/2 space-y-4 overflow-y-auto rounded-shape-large border border-outline-variant bg-surface-container-high p-4 text-on-surface sm:p-6'
+  'fixed top-1/2 left-1/2 z-100 max-h-[85dvh] w-[min(90vw,480px)] -translate-x-1/2 -translate-y-1/2 space-y-4 overflow-y-auto rounded-shape-overlay border border-outline-variant bg-surface-container-high p-4 text-on-surface sm:p-6'
 export function FileOperationDialog({
   operation,
   close,

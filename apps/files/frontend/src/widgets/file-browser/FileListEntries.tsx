@@ -148,7 +148,7 @@ export function FileListEntries({
             {(menu) =>
               layout === 'grid' ? (
                 <li
-                  className="group relative min-w-0 rounded-shape-row border border-transparent hover:bg-surface-container data-[selected=true]:border-secondary/30 data-[selected=true]:bg-selection data-[selected=true]:text-on-selection"
+                  className="group relative min-w-0 rounded-shape-panel-inner border border-transparent hover:bg-surface-container data-[selected=true]:border-secondary/30 data-[selected=true]:bg-selection data-[selected=true]:text-on-selection"
                   data-selected={entrySelected(entry.path)}
                 >
                   <button
@@ -156,7 +156,7 @@ export function FileListEntries({
                     aria-pressed={entrySelected(entry.path)}
                     disabled={selectionDisabled}
                     onClick={(event) => openEntry(entry, event.currentTarget)}
-                    className="flex min-h-11 w-full min-w-0 flex-col items-center gap-2 rounded-shape-row px-3 pt-4 pb-3 text-center"
+                    className="flex min-h-11 w-full min-w-0 flex-col items-center gap-2 rounded-shape-panel-inner px-3 pt-4 pb-3 text-center"
                   >
                     <FileIcon
                       name={entry.name}
@@ -181,7 +181,7 @@ export function FileListEntries({
                 </li>
               ) : (
                 <li
-                  className="files-list-item group flex min-w-0 items-center gap-2 px-2 hover:bg-surface-container-high data-[selected=true]:bg-selection data-[selected=true]:text-on-selection"
+                  className="files-list-item group flex min-w-0 items-center gap-2 px-3 hover:bg-surface-container-high data-[selected=true]:bg-selection data-[selected=true]:text-on-selection"
                   data-selected={entrySelected(entry.path)}
                 >
                   <button

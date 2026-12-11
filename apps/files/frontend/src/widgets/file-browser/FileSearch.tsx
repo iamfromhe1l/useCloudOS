@@ -26,7 +26,7 @@ export function FileSearch({
         onSearch(draft.trim())
       }}
     >
-      <label className="flex min-h-11 min-w-24 flex-1 items-center gap-2 rounded-shape-medium bg-surface-container-high px-3 focus-within:outline-2 focus-within:outline-primary">
+      <label className="flex min-h-11 min-w-24 flex-1 items-center gap-2 rounded-shape-control bg-surface-container-high px-3 focus-within:outline-2 focus-within:outline-primary">
         <Icon name="search" className="size-5 shrink-0 text-on-surface-variant" />
         <input
           ref={inputRef}

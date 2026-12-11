@@ -59,8 +59,8 @@ function FilesystemCard({ filesystem }: { filesystem: Filesystem }) {
         <span
           className={
             path === '/data'
-              ? 'grid size-11 shrink-0 place-items-center rounded-shape-medium bg-primary-container text-on-primary-container'
-              : 'grid size-11 shrink-0 place-items-center rounded-shape-medium bg-secondary-container text-on-secondary-container'
+              ? 'grid size-11 shrink-0 place-items-center rounded-shape-panel-inner bg-primary-container text-on-primary-container'
+              : 'grid size-11 shrink-0 place-items-center rounded-shape-panel-inner bg-secondary-container text-on-secondary-container'
           }
         >
           <Icon name="hardDrive" className="size-6" />
@@ -157,7 +157,7 @@ export function StorageSettings() {
             query.fetchStatus === 'idle' &&
             filesystems.length > 0 &&
             !filesystems.some((filesystem) => filesystem.mount_point === '/data') && (
-              <div className="rounded-shape-medium bg-surface-container-low p-3">
+              <div className="rounded-shape-panel-inner bg-surface-container-low p-3">
                 <p className="text-label-large font-semibold">Data space not reported</p>
                 <p className="mt-1 text-body-small text-on-surface-variant">
                   No reading for /data. Other readings do not confirm free data space.

@@ -184,7 +184,7 @@ export function MigrationSettings({
             <li key={title} className="flex min-w-0 items-start gap-3 py-3 first:pt-0 last:pb-0">
               <span
                 aria-hidden="true"
-                className="grid size-8 shrink-0 place-items-center rounded-full bg-secondary-container text-label-large text-on-secondary-container"
+                className="grid size-8 shrink-0 place-items-center rounded-shape-pill bg-secondary-container text-label-large text-on-secondary-container"
               >
                 {index + 1}
               </span>

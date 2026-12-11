@@ -237,7 +237,7 @@ export function StoreApp() {
                       ? 'Installed apps in the catalog'
                       : 'More applications'}
                 </h3>
-                <div className="divide-y divide-outline-variant overflow-hidden rounded-shape-panel bg-surface-container-low">
+                <div className="divide-y divide-outline-variant rounded-shape-panel bg-surface-container-low p-[var(--shape-panel-gap)]">
                   {results.map((candidate) => (
                     <CatalogCard
                       key={candidate.manifest.metadata.id}
