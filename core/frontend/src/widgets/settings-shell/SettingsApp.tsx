@@ -1,8 +1,8 @@
-import { InstalledApplications } from '@/features/manage-apps'
 import { PublisherTrust } from '@/features/publisher-trust'
 import { SessionSecurity } from '@/features/session-security'
 
 import { AppearanceSettings } from './AppearanceSettings'
+import { AppsSettings } from './AppsSettings'
 import { SettingsShell } from './SettingsShell'
 import { StorageSettings } from './StorageSettings'
 import { AboutSettings, AccessibilitySettings, ComingLater, SystemSettings } from './SystemSettings'
@@ -13,7 +13,7 @@ export function SettingsApp() {
         appearance: <AppearanceSettings />,
         network: <ComingLater title="Network" />,
         storage: <StorageSettings />,
-        apps: <InstalledApplications />,
+        apps: <AppsSettings />,
         users: (
           <div className="space-y-8">
             <SessionSecurity />

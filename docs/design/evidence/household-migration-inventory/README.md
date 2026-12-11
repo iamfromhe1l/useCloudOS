@@ -1,0 +1,56 @@
+# Household migration inventory · UC-112
+
+Acceptance scope: an ordinary user can open a read-only checklist through
+Settings → Apps, distinguish reinstalling packages from protecting shared
+files and private application/platform data, see installed optional apps
+from the existing registry and explicitly download a portable reference.
+Nothing installs, restores, imports, moves data, changes access or fetches
+any new endpoint. The screen is not a backup or proof of recovery.
+
+Base `ed24530ab68845f75e7107084663a868f7b7b209`. Debian 13 x64
+Cloud Chromium 156.0.8078.79. Actual browser captures with synthetic
+GET fixtures (Files and Backup manifests as identity fixtures, not live
+applications). The existing Apps management view has one entry link.
+The focused migration view has no management controls. Back restores focus
+to that entry; the URL remains under the Apps tab. No extra registry
+fetch is initiated by the migration observer.
+
+| Profile       | Entry                                    | Inventory                                    | Checklist                                    | Confirmed empty                          |
+| ------------- | ---------------------------------------- | -------------------------------------------- | -------------------------------------------- | ---------------------------------------- |
+| Compact light | [PNG](compact-light-migration-entry.png) | [PNG](compact-light-migration-inventory.png) | [PNG](compact-light-migration-checklist.png) | [PNG](compact-light-migration-empty.png) |
+| Compact dark  | [PNG](compact-dark-migration-entry.png)  | [PNG](compact-dark-migration-inventory.png)  | [PNG](compact-dark-migration-checklist.png)  | [PNG](compact-dark-migration-empty.png)  |
+| Desktop light | [PNG](desktop-light-migration-entry.png) | [PNG](desktop-light-migration-inventory.png) | [PNG](desktop-light-migration-checklist.png) | [PNG](desktop-light-migration-empty.png) |
+| Desktop dark  | [PNG](desktop-dark-migration-entry.png)  | [PNG](desktop-dark-migration-inventory.png)  | [PNG](desktop-dark-migration-checklist.png)  | [PNG](desktop-dark-migration-empty.png)  |
+
+The compact after-review correction keeps Back visible together with the
+focused heading. The download is reachable before the Dock, the checklist
+can be scrolled and the existing management view remains available on return.
+These are actual evidence captures, not canonical baseline replacements.
+
+## Inventory and data boundary
+
+Only the registry's optional application records are considered. Built-in
+shell destinations are excluded. A pure projection selects canonical
+app IDs and conservative portable display names/versions. Ambiguous labels
+(URL/path/email/control/multiline characters), arbitrary version build
+metadata, invalid IDs and duplicate records are not copied into the
+inventory. Missing or omitted fields are not inferred. A partial list is
+marked on screen and in the suggested filename. No registry, manifest or
+configuration objects are serialized wholesale. Display names and IDs are
+still user-visible metadata: review the list before sharing it.
+
+The user-activated JSON download contains only the projected app identities,
+never app settings, credentials, URLs, filesystem paths, environment
+variables, permissions, publisher material, error strings or personal files.
+There is no import. No download from unconfirmed, missing or empty inventory.
+Cached or paused/error/refetch states show last-known values with a warning.
+The screen is not a live availability/compatibility or data-backup check.
+
+The unit tests prove field projection, partial and invalid input handling,
+and cache-only observation with unavailable/empty/cached/pending/paused/error
+and recovery state transitions. Browser tests enter from Home Dock, exercise
+real Tab and Enter, verify generated file bytes and focus on return, no
+extra registry reads while viewing, no modifying API requests, and axe
+serious/critical = 0 in both tested themes and viewports. No actual move,
+live system, backup validation, native screen reader or physical touch
+device was tested.
