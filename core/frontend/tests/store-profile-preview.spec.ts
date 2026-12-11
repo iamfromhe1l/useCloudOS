@@ -5,6 +5,7 @@ import { expect, type Page, test } from '@playwright/test'
 import { parse } from 'yaml'
 
 import { assertShellGeometry, preparePage } from './helpers'
+import { checkPlanCatalogRecovery, mockPlanCatalog } from './store-plan-catalog-recovery'
 
 async function localOnly(page: Page, baseURL: string | undefined) {
   const unexpected: string[] = []
@@ -56,9 +57,7 @@ for (const theme of ['light', 'dark'] as const) {
           trust: 'unsigned',
         })),
       )
-      await page.route('**/api/v1/catalog', (route) =>
-        route.fulfill({ json: { applications: candidates, source: 'local' } }),
-      )
+      const setCatalogMode = await mockPlanCatalog(page, candidates)
       await page.goto('/store')
       const search = page.getByRole('textbox', { name: 'Search applications' })
       const counter = page.locator('[data-catalog-count]')
@@ -84,6 +83,7 @@ for (const theme of ['light', 'dark'] as const) {
       const family = preview.getByRole('radio', { name: 'Family' })
       const home = preview.getByRole('radio', { name: 'Home Server' })
       await expect(preview.getByText('Choose a setup profile')).toBeVisible()
+      await expect(preview.getByText('Changing profiles clears your choices.')).toBeVisible()
       await expect(family).not.toBeChecked()
       await expect(home).not.toBeChecked()
       await expect(counter).toHaveCount(0)
@@ -154,6 +154,8 @@ for (const theme of ['light', 'dark'] as const) {
       await page.keyboard.press('Tab')
       await expect(reviewContainers).toBeFocused()
       await capture('plan-containers')
+      if (theme === 'light' && info.project.name === 'compact')
+        await checkPlanCatalogRecovery(page, preview, setCatalogMode, capture)
       await back.click()
       await expect(profiles).toBeFocused()
       await expect(search).toHaveValue('containers')

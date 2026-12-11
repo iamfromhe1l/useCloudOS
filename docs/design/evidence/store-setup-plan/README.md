@@ -20,7 +20,15 @@ confirmed installed and absent states, independent catalog/registry failure,
 retry and recovery, ordinary package details, return to the preserved plan,
 search/filter and keyboard focus restoration. Scoped axe checks reject critical
 and serious findings; unexpected nonlocal and mutation requests are rejected.
-The historical UC-105 PNGs are kept unchanged.
+The historical UC-105 PNGs are kept unchanged. Review follow-up refreshes
+only chooser and family-choices captures; the original unaffected
+review/detail/empty PNGs retain their provenance from the initial UC-111 run.
+
+[Catalog recovered without Files (compact light)](catalog-recovered-without-files-compact-light.png):
+one focused keyboard regression exercises cached offered → failed → fresh
+catalog excluding Files, restores focus to the plan heading on disappearance,
+then recovers without stealing focus from Edit choices. The selection remains
+in the plan. The stale Review action remains disabled.
 
 Run with locked project dependencies and Playwright Chromium:
 
@@ -36,5 +44,5 @@ using the optional config and installed system Chromium:
 ```sh
 USECLOUD_CHROMIUM=/usr/bin/chromium npm run visual:test -w @usecloud/core-frontend -- --config playwright.setup-plan-local.config.ts --project=compact --project=desktop --workers=2
 ```
- No real
+No real
 install or runtime operation was tested.

@@ -6,6 +6,7 @@ import { EmptyState, Icon, PillButton, TonalSurface } from '@/shared/ui'
 import { SegmentedControl, Switch } from '@/shared/ui/selection'
 
 import { CatalogDetail } from './CatalogDetail'
+import { rememberPlanPackage } from './plan-package-focus'
 
 export interface SetupPlan {
   profileId: string
@@ -113,6 +114,9 @@ function SetupPlanView({
         </header>
         {!plan.reviewing ? (
           <>
+            <p className="text-body-small text-on-surface-variant">
+              Changing profiles clears your choices.
+            </p>
             <SegmentedControl
               label="Setup profile"
               value={plan.profileId}
@@ -225,10 +229,7 @@ function SetupPlanView({
                     </p>
                     {offered.has(app.id) ? (
                       <PillButton
-                        ref={(element) => {
-                          if (element) packageRefs.current.set(app.id, element)
-                          else packageRefs.current.delete(app.id)
-                        }}
+                        ref={rememberPlanPackage(packageRefs, headingRef, app.id)}
                         aria-disabled={!catalogConfirmed || undefined}
                         onClick={() => {
                           if (catalogConfirmed) openPackage(app.id)
