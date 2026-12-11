@@ -26,5 +26,15 @@ backend:
     - { method: POST, path: /move, permission: storage.shared.write }
     - { method: POST, path: /copy, permission: storage.shared.write }
     - { method: DELETE, path: /entries, permission: storage.shared.write }
+    - { method: GET, path: /family/folders, permission: files.family }
+    - { method: POST, path: /family/folders, permission: files.family }
+    - { method: GET, path: /family/members, permission: files.family }
+    - { method: GET, path: /family/grants, permission: files.family }
+    - { method: PUT, path: /family/grants, permission: files.family }
+    - { method: DELETE, path: /family/grants, permission: files.family }
+    - { method: GET, path: /family/entries, permission: files.family }
+    - { method: POST, path: /family/directories, permission: files.family }
+    - { method: GET, path: /family/content, permission: files.family }
+    - { method: PUT, path: /family/content, permission: files.family }
 navigation: { desktop: true, dock: true, icon: folder, colorRole: tertiary }
-permissions: [storage.shared.read, storage.shared.write, notifications.send, background.run]
+permissions: [storage.shared.read, storage.shared.write, notifications.send, background.run, files.family]

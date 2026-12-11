@@ -11,9 +11,9 @@ var ErrFamilyIdentityUnavailable = errors.New("family identity unavailable")
 // contour by a Core-owned eligibility/lifecycle provider. Generation changes
 // whenever earlier sharing eligibility ends; it is not a session token.
 type FamilyMember struct {
-	ID          string
-	DisplayName string
-	Generation  string
+	ID          string `json:"id"`
+	DisplayName string `json:"name"`
+	Generation  string `json:"generation"`
 }
 
 // FamilyDirectory must provide a current, bounded snapshot. Existing users
@@ -24,8 +24,8 @@ type FamilyDirectory interface {
 }
 
 type FamilyIdentity struct {
-	Actor   FamilyMember
-	Members []FamilyMember
+	Actor   FamilyMember   `json:"actor"`
+	Members []FamilyMember `json:"members"`
 }
 
 // ResolveFamilyIdentity binds only the existing authenticated Core principal

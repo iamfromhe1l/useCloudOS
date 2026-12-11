@@ -27,6 +27,7 @@ type HTTP struct {
 	Auth                    auth.Auth
 	Database                *database.Database
 	CatalogRoot, SocketRoot string
+	FamilyEnabled           bool
 }
 
 func JSON(w http.ResponseWriter, status int, value any) {
@@ -38,6 +39,9 @@ func (h HTTP) Bind(system http.Handler) http.Handler {
 	protected := http.NewServeMux()
 	protected.HandleFunc("GET /api/v1/session", func(w http.ResponseWriter, r *http.Request) { JSON(w, 200, auth.User(r.Context())) })
 	protected.HandleFunc("GET /api/v1/sessions", h.Auth.Sessions)
+	household := auth.HouseholdManagement{Repository: auth.PostgresHousehold{Pool: h.Auth.Pool}, Audit: h.Auth.Audit}.Handler()
+	protected.Handle("/api/v1/family/members", household)
+	protected.Handle("/api/v1/family/members/", household)
 	protected.HandleFunc("DELETE /api/v1/sessions", h.Auth.RevokeSessions)
 	protected.HandleFunc("GET /api/v1/publishers", h.publishers)
 	protected.HandleFunc("POST /api/v1/publishers", h.trustPublisher)
@@ -61,7 +65,7 @@ func (h HTTP) Bind(system http.Handler) http.Handler {
 	protected.HandleFunc("GET /api/v1/notifications", h.notifications)
 	protected.HandleFunc("GET /api/v1/events", h.events)
 	protected.HandleFunc("POST /api/v1/apps/{id}/notifications", h.notify)
-	protected.Handle("/api/apps/", gateway.Gateway{Repository: h.Manager.Repository, SocketRoot: h.SocketRoot, KeyAllowed: h.Database.KeyAllowed, Audit: h.Auth.Audit, AllowUntrusted: h.Manager.AllowUnsignedEmbedded})
+	protected.Handle("/api/apps/", gateway.Gateway{Repository: h.Manager.Repository, SocketRoot: h.SocketRoot, KeyAllowed: h.Database.KeyAllowed, Audit: h.Auth.Audit, AllowUntrusted: h.Manager.AllowUnsignedEmbedded, FamilyDirectory: auth.PostgresHousehold{Pool: h.Auth.Pool}, FamilyEnabled: h.FamilyEnabled})
 	protected.HandleFunc("GET /app-assets/{id}/{version}/{asset...}", h.asset)
 	protected.Handle("/", system)
 	public := http.NewServeMux()

@@ -75,12 +75,15 @@ type Listing struct {
 	SharedWithMe []FolderView `json:"sharedWithMe"`
 }
 
-type Catalog struct {
+type catalogState struct {
 	mu          sync.RWMutex
 	repository  Repository
-	members     Members
 	state       Snapshot
 	unavailable bool
+}
+type Catalog struct {
+	*catalogState
+	members Members
 }
 
 func New(repository Repository, members Members) (*Catalog, error) {
@@ -106,7 +109,7 @@ func New(repository Repository, members Members) (*Catalog, error) {
 			}
 		}
 	}
-	return &Catalog{repository: repository, members: members, state: clone(state)}, nil
+	return &Catalog{catalogState: &catalogState{repository: repository, state: clone(state)}, members: members}, nil
 }
 
 func validID(id string) bool {
@@ -433,3 +436,10 @@ func (c *Catalog) GrantStatus(actor, folderID string) ([]GrantView, error) {
 	}
 	return nil, ErrDenied
 }
+
+// UnavailableMembers is the default for a catalog opened by the native
+// service. The gateway handler supplies a confirmed request-scoped view;
+// no operation may fall back to a local cached membership.
+type UnavailableMembers struct{}
+
+func (UnavailableMembers) Current(string) (string, bool, error) { return "", false, ErrUnavailable }

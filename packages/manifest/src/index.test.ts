@@ -7,6 +7,7 @@ describe('manifest contract', () => {
   it('validates independent Containers and Hello manifests', () => {
     for (const file of [
       '../../../apps/containers/manifest/manifest.yaml',
+      '../../../apps/files/manifest/manifest.yaml',
       '../../../examples/hello-app/manifest.yaml',
     ])
       expect(parseManifest(readFileSync(new URL(file, import.meta.url), 'utf8')).valid).toBe(true)

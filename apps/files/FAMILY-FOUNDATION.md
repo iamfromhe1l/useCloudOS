@@ -279,3 +279,63 @@ root configuration or systemd changes were made. No real or synthetic
 account provisioning was attempted in this checkpoint and no prior test
 was rerun without code changes. The previously tested handler remains
 unregistered and the previous synthetic evidence remains accurately scoped.
+
+## Explicit household membership and conditional runtime integration
+
+The owner approved explicit, separate household management on 11 December.
+This supersedes the preceding activation decision checkpoint. Core now owns
+the household membership generation independently of global platform roles.
+Existing accounts are not enrolled automatically. Exclusion, account
+deletion, or disabling an account ends membership; explicitly enrolling
+again creates a new generation and does not revive prior folder grants.
+Documents remain in the independent Files contour.
+
+### Settings contract (B2)
+
+Through the ordinary authenticated Core API:
+
+- `GET /api/v1/family/members`: `{"accounts":[{"id":"…","name":"…","member":true}]}`
+  lists eligible active existing accounts for an authenticated active
+  administrator.
+- `PUT /api/v1/family/members/{id}`: explicitly enroll an existing account;
+  success is HTTP 204, including an already enrolled account.
+- `DELETE /api/v1/family/members/{id}`: explicitly exclude a member;
+  success is HTTP 204. This is not account deletion or document removal.
+
+The UI must encode the account identifier in the route, respect ordinary
+authentication and handle errors without claiming an enrollment succeeded.
+Membership does not itself grant access to another person's folders.
+Generation identifiers are internal, not part of the Settings contract.
+
+### Files contract and activation prerequisites
+
+The existing family handler contract above is registered under
+`/api/apps/files/family/` via the ordinary native Files gateway, conditional
+on confirmed membership, the separately requested `files.family` capability,
+and explicit independent-root configuration. The grant uses the normal
+manifest/consent lifecycle; existing Shared storage grants are unchanged.
+Core provides the family identity internally, not through UI parameters.
+
+`CLOUD_CORE_FAMILY_ROOT` is optional and must identify the dedicated
+pre-provisioned private sibling named `family` outside the app data root.
+The service requires private metadata and document directories and an
+explicitly initialized version-2 metadata repository. No automatic
+initialization, data move or host provisioning accompanies these changes.
+The family root is outside the app-private purge lifecycle. In the absence
+of the approved configuration and initialized repository, family access
+is unavailable rather than falling back to Shared storage.
+
+The ordinary synthetic native-process gateway scenario validates folder
+creation, document upload/read, explicit sharing and revocation, and
+continued Shared storage access. The scoped family tests cover generation
+renewal and retained documents. Edit currently supports folder creation
+and upload/read as described above; it does not permit deleting another
+owner's documents. Backup integration and additional editing operations
+remain separate work.
+
+No live provisioning, real account changes, deployment, or real systemd
+activation has been performed. The PostgreSQL lifecycle migration test
+requires an authorized disposable database; the current environment has
+none. B2's actual browser UI remains outside this package. Production
+activation requires independent review of the root provisioning and
+lifecycle and verification on an authorized disposable environment.

@@ -72,11 +72,14 @@ func run(logger *slog.Logger) error {
 	if users == 0 && !authentication.Development {
 		return errors.New("no owner exists: set CLOUD_CORE_BOOTSTRAP_PASSWORD for first run")
 	}
-	runtime := appruntime.Systemd{UnitRoot: env("CLOUD_CORE_UNIT_ROOT", "/etc/systemd/system"), SocketRoot: env("CLOUD_CORE_SOCKET_ROOT", "/run/usecloud/apps"), SharedRoot: env("CLOUD_CORE_SHARED_ROOT", "/data/shared")}
+	runtime := appruntime.Systemd{UnitRoot: env("CLOUD_CORE_UNIT_ROOT", "/etc/systemd/system"), SocketRoot: env("CLOUD_CORE_SOCKET_ROOT", "/run/usecloud/apps"), SharedRoot: env("CLOUD_CORE_SHARED_ROOT", "/data/shared"), FamilyRoot: os.Getenv("CLOUD_CORE_FAMILY_ROOT")}
 	manager := &appmanager.Manager{Repository: db, Runtime: runtime, Bus: events.New(), Root: env("CLOUD_CORE_APP_ROOT", "/var/lib/usecloud/apps"), DataRoot: env("CLOUD_CORE_DATA_ROOT", "/var/lib/usecloud/data"), AllowUnsignedEmbedded: os.Getenv("CLOUD_CORE_ALLOW_UNSIGNED_EMBEDDED") == "1"}
 	manager.ResolveTrust = db.ResolveTrust
 	manager.KeyAllowed = db.KeyAllowed
 	if err := validateRoots(manager.Root, manager.DataRoot, runtime.SharedRoot, runtime.SocketRoot, runtime.UnitRoot); err != nil {
+		return err
+	}
+	if err := validateFamilyRoot(runtime.FamilyRoot, manager.DataRoot, manager.Root, runtime.SharedRoot, runtime.SocketRoot, runtime.UnitRoot, env("CLOUD_CORE_CATALOG_ROOT", "/var/lib/usecloud/catalog")); err != nil {
 		return err
 	}
 	installed, err := db.List(dbContext)
@@ -98,7 +101,7 @@ func run(logger *slog.Logger) error {
 		address = defaultAddress
 	}
 
-	platformAPI := platform.HTTP{Manager: manager, Auth: authentication, Database: db, CatalogRoot: env("CLOUD_CORE_CATALOG_ROOT", "/var/lib/usecloud/catalog"), SocketRoot: runtime.SocketRoot}
+	platformAPI := platform.HTTP{Manager: manager, Auth: authentication, Database: db, CatalogRoot: env("CLOUD_CORE_CATALOG_ROOT", "/var/lib/usecloud/catalog"), SocketRoot: runtime.SocketRoot, FamilyEnabled: runtime.FamilyRoot != ""}
 	httpServer := server.New(address, platformAPI.Bind(api.New(systemService, logger, version).Handler()), logger)
 	shutdownSignals, stopSignals := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stopSignals()
