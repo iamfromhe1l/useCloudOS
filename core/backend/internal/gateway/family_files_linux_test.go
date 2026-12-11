@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -40,33 +41,64 @@ func TestFamilyFilesThroughGateway(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := os.WriteFile(filepath.Join(familyRoot, "metadata", "family-catalog.json"), []byte(`{"version":3,"snapshot":{"folders":[]}}`), 0600); err != nil {
-		t.Fatal(err)
-	}
 	if err := os.WriteFile(filepath.Join(shared, "shared.txt"), []byte("synthetic shared reference"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	socketPath := filepath.Join(socketRoot, "files", "files.sock")
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, binary)
-	cmd.Env = []string{"USECLOUD_STORAGE_ROOT=" + shared, "USECLOUD_STORAGE_WRITE=1", "USECLOUD_APP_SOCKET=" + socketPath, "USECLOUD_FAMILY_ROOT=" + familyRoot}
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
+	// Use the real explicit preparation entry point rather than seeding
+	// metadata JSON by hand. Both invocations use disposable directories.
+	prepare := exec.CommandContext(ctx, binary, "--prepare-family")
+	prepare.Env = []string{"USECLOUD_FAMILY_ROOT=" + familyRoot}
+	if output, err := prepare.CombinedOutput(); err != nil {
+		t.Fatalf("prepare fixture: %v: %s", err, output)
 	}
-	t.Cleanup(func() { cancel(); _ = cmd.Wait() })
-	deadline := time.Now().Add(5 * time.Second)
-	for {
-		conn, err := net.DialTimeout("unix", socketPath, 100*time.Millisecond)
-		if err == nil {
-			conn.Close()
-			break
+	start := func() func() {
+		t.Helper()
+		cmd := exec.CommandContext(ctx, binary)
+		cmd.Env = []string{"USECLOUD_STORAGE_ROOT=" + shared, "USECLOUD_STORAGE_WRITE=1", "USECLOUD_APP_SOCKET=" + socketPath, "USECLOUD_FAMILY_ROOT=" + familyRoot}
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
 		}
-		if time.Now().After(deadline) {
-			t.Fatal("fixture socket not ready")
+		done := make(chan error, 1)
+		go func() { done <- cmd.Wait() }()
+		stopped := false
+		t.Cleanup(func() {
+			if !stopped {
+				_ = cmd.Process.Kill()
+				<-done
+			}
+		})
+		deadline := time.Now().Add(5 * time.Second)
+		for {
+			conn, err := net.DialTimeout("unix", socketPath, 100*time.Millisecond)
+			if err == nil {
+				conn.Close()
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatal("fixture socket not ready")
+			}
+			time.Sleep(25 * time.Millisecond)
 		}
-		time.Sleep(25 * time.Millisecond)
+		return func() {
+			t.Helper()
+			if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
+				t.Fatal(err)
+			}
+			select {
+			case err := <-done:
+				stopped = true
+				if err != nil {
+					t.Fatalf("fixture graceful stop: %v", err)
+				}
+			case <-time.After(5 * time.Second):
+				t.Fatal("fixture did not stop")
+			}
+		}
 	}
+	stop := start()
 	raw, err := os.ReadFile("../../../../apps/files/manifest/manifest.yaml")
 	if err != nil {
 		t.Fatal(err)
@@ -140,4 +172,19 @@ func TestFamilyFilesThroughGateway(t *testing.T) {
 	if got := do("GET", "/api/apps/files/content?path=shared.txt", "", 200); got != "synthetic shared reference" {
 		t.Fatal("legacy shared data changed")
 	}
+	// Preserve the exact document and membership epoch across a real
+	// Files process restart; no new catalog initialization is performed.
+	stop()
+	stop = start()
+	if got := do("GET", "/api/apps/files/family/content"+query+"&path=note.txt", "", 200); got != "fictional note" {
+		t.Fatalf("family document after restart: %q", got)
+	}
+	if got := do("GET", "/api/apps/files/family/grants"+query, "", 200); got != "{\"grants\":[]}\n" {
+		t.Fatalf("revocation after restart: %s", got)
+	}
+	// The former Shared marker still has exactly the expected bytes.
+	if got := do("GET", "/api/apps/files/content?path=shared.txt", "", 200); got != "synthetic shared reference" {
+		t.Fatal("Shared storage changed across restart")
+	}
+	stop()
 }

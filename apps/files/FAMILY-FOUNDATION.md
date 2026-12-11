@@ -439,3 +439,55 @@ The native Files/gateway fixture also verifies the re-enrolled owner's read
 and explicit renewed grant. The prepared PostgreSQL integration test checks
 stable subjects on re-enrollment and different subjects on account recreation,
 but was NOT RUN; disposable database and systemd acceptance still remain.
+
+### Runtime acceptance checkpoint: existing CI boundary
+
+Historical evidence: [OCI Debian lifecycle run 47442997400](https://github.com/iamfromhe1l/useCloudOS/actions/runs/47442997400),
+[workflow at 61109038](https://github.com/iamfromhe1l/useCloudOS/blob/611090386ed70d682c3bfa6b772780ad8ab40f50/.github/workflows/oci-debian-lifecycle.yml).
+It used a checksum-pinned Debian 13 amd64 cloud image, an Ubuntu 24.04
+runner, QEMU TCG, bounded timeout, no repository write permissions, local
+signed fixtures, PostgreSQL and Docker inside the guest. The actual Core
+binary was built at 529b3e1537b9e7f2aa76f03a05c39a5ec7f6d103, not
+this feature. The workflow was restricted to the one-off
+`test/oci-debian-runner` branch. Neither that workflow nor its guest
+script exists on the current feature checkout. It also used runner-side
+sudo package installation, fetched guest packages and exercised Docker
+and a local image registry. It is not a current, cost-confirmed or native
+Files acceptance path. Do not copy its trigger, Docker steps or host
+setup into this PR.
+
+The existing `Files backend` workflow already runs the native gateway
+fixture on Ubuntu 24.04 with pinned actions, contents-read permissions,
+no persisted checkout credentials and a 12-minute job timeout. The
+existing test `TestFamilyFilesThroughGateway` now prepares its new private
+root through the real executable's explicit preparation entry point,
+performs the existing synthetic journey, stops and starts the native
+Files process once, and compares the exact synthetic document and
+unchanged Shared marker through the gateway after restart. It also
+checks that the previously revoked grant stays absent. There is no new
+workflow, job, external service, increased timeout, package installation,
+or secret dependency. This test passed locally with the native executable
+and temporary Unix socket. It is a process lifecycle fixture, not real
+Core daemon/systemd or PostgreSQL acceptance.
+
+**Full Debian 13 runtime/PG migration: NOT RUN.** Current CI has no
+confirmed disposable Debian/systemd/PG environment for this feature.
+Before attempting a separate runtime acceptance, confirm an authorized
+isolated Debian 13 guest and a bounded no-extra-cost runner allocation
+with the owner. Use an independently verified pinned image and the exact
+final feature SHA, no repository write permissions, no user secrets,
+no Docker, no host mounts and no live systems. Reuse normal Core/Files
+packaging, signing and explicit consent; no new guest infrastructure
+should be silently added to the final PR.
+
+For the migration-specific acceptance, verify a synthetic pre-feature
+database with migrations 001–003 and an existing fictional account/row;
+start the final Core built at the exact feature SHA so 004 and 005 apply
+through the normal migration runner. Confirm prior rows are retained,
+both migrations are recorded exactly once, no account was implicitly
+enrolled and an existing fictional account receives a stable subject.
+Then follow the isolated installation/prepare/restart protocol above:
+compare the synthetic document and Shared marker bytes before and after
+the normal restart, record exact build identifiers, package/version,
+migration records and guest lifecycle status. This has not been
+executed; the native fixture does not substitute for it.
