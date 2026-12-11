@@ -90,7 +90,12 @@ for (const theme of ['dark', 'light']) {
     await expect(page.getByText('Not verified yet', { exact: true })).toBeVisible()
     await expect(page.locator(`time[datetime="2026-12-11T09:12:00.000Z"]`)).toHaveCount(1)
     const recent = page.getByRole('region', { name: 'Recent activity' })
-    await expect(recent.locator(`time[datetime="2026-12-10T09:12:00.000Z"]`)).toBeVisible()
+    const olderCopy = recent.locator(`time[datetime="2026-12-10T09:12:00.000Z"]`)
+    await expect(olderCopy).toBeVisible()
+    if (info.project.name === 'desktop') {
+      await expect(recent).toBeInViewport({ ratio: 1 })
+      await expect(olderCopy).toBeInViewport({ ratio: 1 })
+    }
     await expect(page.getByText(scheduledFailure)).toHaveCount(0)
     const violations = (
       await new AxeBuilder({ page })
@@ -120,6 +125,70 @@ for (const theme of ['dark', 'light']) {
     await expect(nav.getByRole('button', { name: 'Activity', exact: true })).toBeFocused()
     await expect(page.getByText(scheduledFailure)).toBeVisible()
     await nav.getByRole('button', { name: 'Overview', exact: true }).click()
+    if (theme === 'dark') {
+      // Actual keyboard navigation, not programmatic focus. The selected
+      // border and external keyboard focus ring are independent in forced colors.
+      const overview = nav.getByRole('button', { name: 'Overview' })
+      const activity = nav.getByRole('button', { name: 'Activity' })
+      await expect(overview).toHaveAttribute('aria-pressed', 'true')
+      await expect(overview).toBeFocused()
+      await page.keyboard.press('Tab')
+      await page.keyboard.press('Tab')
+      await expect(activity).toBeFocused()
+      await page.keyboard.press('Enter')
+      await expect(activity).toHaveAttribute('aria-pressed', 'true')
+      await expect(overview).toHaveAttribute('aria-pressed', 'false')
+      await page.keyboard.press('Shift+Tab')
+      await page.keyboard.press('Shift+Tab')
+      await page.keyboard.press('Enter')
+      await expect(overview).toHaveAttribute('aria-pressed', 'true')
+
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = '200%'
+      })
+      // Check the actual app's scroll container and navigation at enlarged text.
+      await expect
+        .poll(() =>
+          page.locator('usecloud-backup-v0-15-0').evaluate((host) => {
+            const scroller = host.shadowRoot!.querySelector<HTMLElement>('[class*="workspace"]')!
+            return scroller.scrollWidth - scroller.clientWidth
+          }),
+        )
+        .toBeLessThanOrEqual(1)
+      await expect(nav).toBeVisible()
+      await expect(backup).toBeEnabled()
+      await backup.scrollIntoViewIfNeeded()
+      await expect(backup).toBeInViewport()
+      if (dir) await page.screenshot({ path: join(dir, `${info.project.name}-dark-200.png`) })
+      await page.emulateMedia({ forcedColors: 'active' })
+      await overview.scrollIntoViewIfNeeded()
+      await page.keyboard.press('Tab')
+      await expect(overview).not.toBeFocused()
+      const unfocused = await overview.evaluate((el) => {
+        const style = getComputedStyle(el)
+        return { border: style.borderTopStyle, outline: style.outlineStyle }
+      })
+      expect(unfocused.border).toBe('double')
+      expect(unfocused.outline).toBe('none')
+      await page.keyboard.press('Shift+Tab')
+      await expect(overview).toBeFocused()
+      const selected = await overview.evaluate((el) => {
+        const style = getComputedStyle(el)
+        return {
+          border: style.borderTopStyle,
+          outline: style.outlineStyle,
+          offset: style.outlineOffset,
+        }
+      })
+      expect(selected.border).toBe('double')
+      expect(selected.outline).toBe('solid')
+      expect(parseFloat(selected.offset)).toBeGreaterThan(0)
+      if (dir) await page.screenshot({ path: join(dir, `${info.project.name}-forced-200.png`) })
+      await page.emulateMedia({ forcedColors: 'none' })
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = ''
+      })
+    }
     stale = true
     await expect(page.getByText('Last known', { exact: true })).toBeVisible()
     await expect(backup).toBeDisabled()

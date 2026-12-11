@@ -23,7 +23,7 @@ export function BackupSectionNavigation({
       {Object.entries(sections).map(([section, icon]) => (
         <Button
           key={section}
-          className={styles.sectionButton}
+          className={`uc-selectable ${styles.sectionButton}`}
           ref={(button) => registerButton(section, button)}
           tone="quiet"
           aria-pressed={selected === section}

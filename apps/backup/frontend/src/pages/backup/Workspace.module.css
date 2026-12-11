@@ -65,8 +65,9 @@
   padding: 0.4rem;
 }
 .sectionButton[aria-pressed='true'] {
-  background: var(--uc-selection, var(--uc-secondary-container));
-  color: var(--uc-on-selection, var(--uc-on-secondary-container));
+  background: var(--uc-selection);
+  color: var(--uc-on-selection);
+  border-color: var(--uc-primary);
 }
 .panel {
   min-width: 0;
@@ -162,15 +163,14 @@
 .planFacts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
-  gap: 0.75rem;
-  padding: 0.875rem 1rem;
-  background: var(--uc-surface-container-low);
-  border-radius: var(--shape-large);
+  gap: 0.5rem;
 }
 .planFacts > div {
   display: block;
-  padding-block: 0.25rem;
-  border: 0;
+  padding: 0.625rem 0.875rem;
+  border: 1px solid var(--uc-outline-variant);
+  border-radius: var(--shape-medium);
+  background: var(--uc-surface-container);
   min-width: 0;
 }
 .planFacts dd {
@@ -187,7 +187,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 0.75rem;
-  padding: 0.5rem 0.25rem;
+  padding: 0.375rem 0.25rem;
   border-top: 1px solid var(--uc-outline-variant);
   font: var(--type-body-sm);
 }
@@ -195,6 +195,18 @@
   margin-inline-start: auto;
 }
 @container (min-width: 47rem) {
+  .body,
+  .overview {
+    gap: 0.75rem;
+  }
+  .planLabel {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .planPicker {
+    padding-block-end: 0.625rem;
+  }
   .layout {
     grid-template-columns: minmax(8rem, 10rem) minmax(0, 1fr);
     align-items: start;
@@ -223,17 +235,28 @@
   .facts:has(.recovery) {
     grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
   }
+  .copy,
+  .recovery {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.375rem 0.875rem;
+    padding: 1rem;
+  }
+  .copyEmblem,
+  .recoveryEmblem {
+    grid-row: 1 / span 2;
+  }
+  .copy > :not(.copyEmblem),
+  .recovery > :not(.recoveryEmblem) {
+    grid-column: 2;
+  }
   .copyTime {
     font: var(--type-display);
   }
+  .planFacts {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
 }
 @media (forced-colors: active) {
-  .sectionButton {
-    border: 3px solid ButtonText;
-  }
-  .sectionButton[aria-pressed='true'] {
-    border: 3px double Highlight;
-  }
   .copy,
   .recovery {
     border: 1px solid CanvasText;
