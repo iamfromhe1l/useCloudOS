@@ -67,7 +67,7 @@ test('reviews and duplicates selected regular files without replacing a conflict
   await expect(modal.getByText('Copy as: Budget copy.csv')).toBeVisible()
   expect(writes).toEqual([])
   const axe = await new AxeBuilder({ page })
-    .include('usecloud-files-v0-4-0')
+    .include('usecloud-files-v0-6-0')
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze()
   expect(axe.violations).toEqual([])

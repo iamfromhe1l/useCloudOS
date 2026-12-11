@@ -1,7 +1,8 @@
 # UC-115 · DS3 versioned app release checklist
 
-**Plan only — NOT RUN.** Release owners choose exact versions and approve an
-isolated host test after design integration is accepted. This document does
+**Source version alignment staged — runtime qualification NOT RUN.**
+Release owners approve an isolated host test only after the final integration
+SHA is accepted. This document does
 not authorize an installation, release, signing operation, permission change,
 real filesystem mutation or service action. All proposed test data must be
 synthetic; never target an existing user installation or use real credentials.
@@ -11,26 +12,37 @@ synthetic; never target an existing user installation or use real credentials.
 Record accepted integration SHA, artifact build environment and version matrix.
 Baseline main `6fc74ab4b6bb32cf8924cc2b9404c7a6e3a663fd` contains:
 
-| App             | Baseline manifest / element          | Candidate                                                                           |
-| --------------- | ------------------------------------ | ----------------------------------------------------------------------------------- |
-| Files           | 0.4.0 / `usecloud-files-v0-4-0`      | TBD after accepted #100 (0.5.0 candidate) and integration; avoid version collisions |
-| Backup          | 0.15.0 / `usecloud-backup-v0-15-0`   | TBD                                                                                 |
-| Containers      | 0.2.0 / `usecloud-containers-v0-2-0` | TBD                                                                                 |
-| Hello reference | 0.1.0 / `usecloud-hello-v0-1-0`      | TBD if repackaged for distribution                                                  |
+| App             | Baseline manifest / element          | Candidate                                                    |
+| --------------- | ------------------------------------ | ------------------------------------------------------------ |
+| Files           | 0.4.0 / `usecloud-files-v0-4-0`      | 0.6.0 / `usecloud-files-v0-6-0` (avoid #100 0.5.0 collision) |
+| Backup          | 0.15.0 / `usecloud-backup-v0-15-0`   | 0.16.0 / `usecloud-backup-v0-16-0`                           |
+| Containers      | 0.2.0 / `usecloud-containers-v0-2-0` | 0.3.0 / `usecloud-containers-v0-3-0`                         |
+| Hello reference | 0.1.0 / `usecloud-hello-v0-1-0`      | 0.2.0 / `usecloud-hello-v0-2-0`                              |
 
 For each supported prior version, record exact manifest/digest, publisher trust,
 platform range, host contract, data format and existing grants. Do not assume
-baseline is the last supported version or choose a version as part of a design
-checkpoint. If #64/#75/#81/#96/#100/#101 are accepted, first integrate their
+baseline is the last supported version. The staged values reserve distinct identities
+without certifying or distributing any bytes. If #64/#75/#81/#96/#100/#101 are accepted, first integrate their
 behavior/tests and recalculate the accepted version inventory.
+
+Shared distributions: theme/ui 0.3.0, app-sdk 0.1.1 (README-only public
+distribution revision; runtime HostContext remains v1), manifest 0.2.0
+and tooling 0.1.0 unchanged. Lockfile regenerated offline. No new dependency
+or platform minimum version, backend API, permission or data-format changes.
+
+The catalog selects the highest available SemVer per app ID from local
+packages; no checked-in artifact list exists. Recipe metadata points to these
+versioned candidates and does not claim they are installed or signed.
 
 ## Artifact gate (offline build/inspect)
 
-- [ ] Choose distinct SemVer for every changed distributable, with coherent
-      app/package/manifest version, unique version-qualified Custom Element, catalog
-      artifact paths and checksums. Never overwrite existing published bytes or reuse
-      an old registered element name. Preserve app ID and registry identity.
-- [ ] Select matching released `@usecloud/theme`/`@usecloud/ui` versions and
+- [x] Stage distinct SemVer for every changed distributable, with coherent
+      app/package/manifest version, unique version-qualified Custom Element,
+      local catalog recipe and artifact path references. Preserve app ID and
+      registry identity.
+- [ ] Verify final artifact checksums after exact integration. Never overwrite
+      existing published bytes or reuse an old registered element name.
+- [x] Stage matching candidate `@usecloud/theme`/`@usecloud/ui` versions and
       workspace/lockfile dependencies; do not invent a second shared theme. Keep
       `HostContext` v1, manifest frontend entry/style declarations, independent
       bundling, Shadow DOM and portal ownership. Change minimum Core version only
@@ -97,3 +109,67 @@ no changes to permissions, endpoints, CI workflows or version/catalog paths in
 this checklist. Full accepted integrated-head CI, actual install and update,
 physical-device/NAS testing and final owner/C visual sign-off remain release
 blockers until real evidence exists.
+
+## Runtime harness boundary
+
+The existing Files Store upgrade spec is a real, explicit isolated test but
+historically expects 0.3.0 → 0.4.0; Backup expects 0.14.0 → 0.15.0 and uses
+a development trust/session fixture. Keep those historical cases; adapt a
+separate signed DS3 case to the final exact artifact versions and UI labels,
+with verified same-publisher local test keys, loopback instance identity and
+fresh registry guard. The current Containers install smoke is not an update
+test. No old package byte is rewritten. Do not execute live scripts on a real
+device or existing server. The Core-only unprivileged Debian fixture package
+does not provide the native application lifecycle or the frontend payload.
+
+Initial source base: 3f08e60e6619eb23201fde1ba5365007a9beace8. Final B2/C
+integration, canonical CI, unsigned native package pack/inspect with the
+repository Go 1.27 toolchain, actual verified clean install/update, and
+release-owner review must still pass on the final SHA.
+
+## Staged version-alignment evidence (offline only)
+
+- Node 24.22.3 / npm 11.19.1: offline lock-only regeneration PASS; unchanged
+  third-party dependency graph. All four actual manifest schemas, versioned
+  compiled entries, declared CSS files and locked workspace dependency versions
+  checked by `node scripts/check-release-identities.mjs` after `npm run build`.
+  Compared all four parsed manifests with exact main: only metadata.version
+  and frontend.element differ. Runtime, permissions, backend, navigation and
+  platform range unchanged.
+- `npm run build` PASS (shared, all three apps, Core and Hello); Core
+  initial JS 146.8/150 KiB gzip, CSS 16.6/40, fonts 73/150.
+- Five local npm tarballs packed offline, no signing/publishing. The unchanged
+  manifest/tooling tarballs are dependency fixtures only. The repository's
+  `node scripts/check-npm-packages.mjs` PASS using existing workspace-local
+  npm cache; external standalone Hello consumer installed the tarballs offline,
+  compiled with cached compatible Vite 8.4.2 and verified CSS/public package
+  contents. Node's default npm cache was not writable, so used permitted local
+  cache; no dependency requirement lowered, no force or legacy peer flag.
+- Actual standalone Hello manifest-entry Chromium smoke PASS; Core app-host
+  module failure/success + local Store recipe desktop fixture 3/3 PASS.
+  Changed shell scripts syntax checked only; no invocation of guest scripts.
+
+Local preliminary tarball fingerprints (not final release digests; regenerate
+after B2/C merge):
+
+- `usecloud-app-sdk-0.1.1.tgz`: `da4d64c5ea60c619f7d8ea5313842554f58678492c183056966b4f447dcbe1e1`
+- `usecloud-manifest-0.2.0.tgz`: `7d43dfb47dd0dabbe1bb9ed19a4badeef9ce640ad92b1f62805605de646feded`
+- `usecloud-theme-0.3.0.tgz`: `011c4bb574d5a897c9b71a9f0c152b4d9b32e27c4aee3dd8a5e8de5333e01e79`
+- `usecloud-tooling-0.1.0.tgz`: `0e51ea9ce8b1d11c4e26fd15c5f9dd27ae9ab25c883c6eb6222b593605aa5fb3`
+- `usecloud-ui-0.3.0.tgz`: `560b99b65e44cd8d6705775f3fa822dc3be731ea9d9a32810096d48dc0732b35`
+
+Native `.usecloud` pack/inspect and signed package update/clean install:
+**NOT RUN**. This workspace has no usable Go 1.27 compiler/CLI
+(`/usr/bin/go version` reports "Unknown option: version"; expected
+`/usr/local/go/bin/go` absent). It is not a systemd guest (PID1 tail);
+Lima/QEMU/Restic/psql unavailable. Do not use the unrelated Docker socket.
+Minimal subsequent environment: approved dedicated Debian 13 amd64 systemd
+guest, isolated PostgreSQL and Docker, Restic 0.20.0, Go 1.27, local verified
+test publisher and synthetic data, loopback proxy serving final exact Core UI.
+Use repo CLI validate/pack/inspect on privately staged final manifest,
+`frontend/dist` and native service binary. Keep prior immutable artifacts
+and registry grants; verify old versions load on new host, then clean
+installation and explicit signed old→new update with preserved file hashes,
+Backup plans/repository and Docker fixture identity. Historical Core APT
+fixture runs are not DS3 native app upgrade proof. No package or real system
+operation executed in this checkpoint.

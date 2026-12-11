@@ -26,7 +26,7 @@ test('previews valid CSV as literal cells and leaves malformed CSV as text', asy
   await expect(table.getByRole('cell', { name: '<b>Restock</b>', exact: true })).toBeVisible()
   await expect(table.locator('b')).toHaveCount(0)
   const axe = await new AxeBuilder({ page })
-    .include('usecloud-files-v0-4-0')
+    .include('usecloud-files-v0-6-0')
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze()
   expect(axe.violations).toEqual([])

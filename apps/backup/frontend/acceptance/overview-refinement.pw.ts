@@ -55,7 +55,7 @@ for (const theme of ['dark', 'light']) {
         },
       }),
     )
-    await page.route('**/app-assets/backup/0.15.0/frontend/**', (route) => {
+    await page.route('**/app-assets/backup/0.16.0/frontend/**', (route) => {
       const name = new URL(route.request().url()).pathname.split('/').pop()!
       return route.fulfill({ path: new URL('../dist/' + name, import.meta.url).pathname })
     })
@@ -100,13 +100,13 @@ for (const theme of ['dark', 'light']) {
     await expect(page.getByText(scheduledFailure)).toHaveCount(0)
     const violations = (
       await new AxeBuilder({ page })
-        .include('usecloud-backup-v0-15-0')
+        .include('usecloud-backup-v0-16-0')
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
         .analyze()
     ).violations
     expect(violations.filter((v) => ['critical', 'serious'].includes(v.impact ?? ''))).toEqual([])
     expect(
-      await page.locator('usecloud-backup-v0-15-0').evaluate((host) => {
+      await page.locator('usecloud-backup-v0-16-0').evaluate((host) => {
         const nav = host.shadowRoot!.querySelector('nav[aria-label="Backup sections"]')!
         return nav.scrollWidth <= nav.clientWidth + 1
       }),
@@ -150,7 +150,7 @@ for (const theme of ['dark', 'light']) {
       // Check the actual app's scroll container and navigation at enlarged text.
       await expect
         .poll(() =>
-          page.locator('usecloud-backup-v0-15-0').evaluate((host) => {
+          page.locator('usecloud-backup-v0-16-0').evaluate((host) => {
             const scroller = host.shadowRoot!.querySelector<HTMLElement>('[class*="workspace"]')!
             return scroller.scrollWidth - scroller.clientWidth
           }),

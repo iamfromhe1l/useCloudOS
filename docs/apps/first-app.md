@@ -14,7 +14,7 @@ until publication, consume the tarballs produced by `npm pack` in each package.
    paths in manifest. Scope CSS in Shadow DOM and inherit semantic variables.
 5. Validate with `usecloud app validate manifest.yaml`.
 6. Put manifest.yaml and build output under staging/frontend; pack with
-   `usecloud app pack staging hello-0.1.0.usecloud`.
+   `usecloud app pack staging hello-0.2.0.usecloud`.
 7. Open Core Store → Install from .usecloud file. Review permissions and the
    unsigned warning. Embedded unsigned code needs explicit dev trust policy.
 8. Open the registered desktop icon. Core owns the window; the app owns content.

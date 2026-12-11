@@ -41,7 +41,7 @@ for (const theme of ['dark', 'light']) {
         },
       }),
     )
-    await page.route('**/app-assets/backup/0.15.0/frontend/**', (route) => {
+    await page.route('**/app-assets/backup/0.16.0/frontend/**', (route) => {
       const name = new URL(route.request().url()).pathname.split('/').pop()!
       return route.fulfill({ path: new URL('../dist/' + name, import.meta.url).pathname })
     })
@@ -74,7 +74,7 @@ for (const theme of ['dark', 'light']) {
           path: join(dir, info.project.name + '-' + theme + '-' + state + '.png'),
         })
       expect(
-        await page.locator('usecloud-backup-v0-15-0').evaluate((host) => {
+        await page.locator('usecloud-backup-v0-16-0').evaluate((host) => {
           const scroller = host.shadowRoot!.querySelector('nav[aria-label="Backup sections"]')
           return !scroller || scroller.scrollWidth <= scroller.clientWidth + 1
         }),
@@ -100,7 +100,7 @@ for (const theme of ['dark', 'light']) {
     await shot('confirmed')
     tested = true
     await expect(page.getByText('Trial passed', { exact: true })).toBeVisible()
-    const violations = (await new AxeBuilder({ page }).include('usecloud-backup-v0-15-0').analyze())
+    const violations = (await new AxeBuilder({ page }).include('usecloud-backup-v0-16-0').analyze())
       .violations
     expect(violations.filter((v) => ['critical', 'serious'].includes(v.impact ?? ''))).toEqual([])
     stale = true

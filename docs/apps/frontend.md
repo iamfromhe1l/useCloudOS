@@ -15,7 +15,7 @@ shell. Radix portals must use the provided PortalProvider container, not body.
 Disconnect unmounts React; replacing the route updates host context.
 
 Each release must use a version-qualified element name, e.g.
-`usecloud-hello-v0-1-0`. Browsers cannot unregister a Custom Element; a new module
+`usecloud-hello-v0-2-0`. Browsers cannot unregister a Custom Element; a new module
 must not silently reuse an old class after an update.
 
 Official apps use Tailwind semantic utilities (`bg-surface-container`,

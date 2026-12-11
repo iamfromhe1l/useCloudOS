@@ -82,8 +82,8 @@ for (const theme of ['light', 'dark']) {
     await select.press('Enter')
     const files = page.getByRole('group', { name: 'Files', exact: true })
     const backup = page.getByRole('group', { name: 'Backup', exact: true })
-    await expect(files.getByText('files · 0.4.0')).toBeVisible()
-    await expect(backup.getByText('backup · 0.15.0')).toBeVisible()
+    await expect(files.getByText('files · 0.6.0')).toBeVisible()
+    await expect(backup.getByText('backup · 0.16.0')).toBeVisible()
     await expect(
       page.getByText(/Package availability and installed status are unknown/),
     ).toBeVisible()

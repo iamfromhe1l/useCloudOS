@@ -5,8 +5,8 @@ source "${SCRIPT_DIR}/backend-common"
 require_backend_vm
 app="${1:?Usage: app-sign-dev files|containers}"
 case "$app" in
-  files) version=0.4.0 ;;
-  containers) version=0.2.0 ;;
+  files) version=0.6.0 ;;
+  containers) version=0.3.0 ;;
   *) echo 'Unknown first-party development artifact' >&2; exit 1 ;;
 esac
 limactl shell --workdir "${GUEST_REPO_ROOT}" "${VM_NAME}" -- sudo bash -s -- "$app" "$version" <<'GUEST'

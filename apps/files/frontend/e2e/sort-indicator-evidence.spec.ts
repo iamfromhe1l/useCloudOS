@@ -29,7 +29,7 @@ async function capture(page: import('@playwright/test').Page, name: string) {
 
 async function runAxe(page: import('@playwright/test').Page) {
   const { violations } = await new AxeBuilder({ page })
-    .include('usecloud-files-v0-4-0')
+    .include('usecloud-files-v0-6-0')
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze()
   expect(violations).toEqual([])

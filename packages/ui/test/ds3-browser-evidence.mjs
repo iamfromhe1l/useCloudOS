@@ -304,7 +304,7 @@ try {
         (route) => route.fulfill({ status: 404, body: '{}' }),
       )
       await mockBackend(page)
-      await page.route('**/app-assets/containers/0.2.0/**', async (route) => {
+      await page.route('**/app-assets/containers/0.3.0/**', async (route) => {
         const relative = new URL(route.request().url()).pathname.split('/frontend/')[1]
         if (!relative || relative.includes('..')) return route.abort()
         const body = await readFile(path.join(legacy, relative))
@@ -319,7 +319,7 @@ try {
       })
       await page.goto(coreBase + '/apps/containers')
       await expect(page.getByText('example-container', { exact: true })).toBeVisible()
-      const inherited = await page.locator('usecloud-containers-v0-2-0').evaluate((element) => ({
+      const inherited = await page.locator('usecloud-containers-v0-3-0').evaluate((element) => ({
         shell: globalThis
           .getComputedStyle(globalThis.document.documentElement)
           .getPropertyValue('--uc-primary'),

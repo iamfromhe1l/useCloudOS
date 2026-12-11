@@ -12,10 +12,10 @@ About this example demonstrates a local Radix popover through `PortalProvider`,
 with host theme and version shown only on request. The manifest requests no
 permissions and declares no backend. No independent palette or shell styling.
 
-The existing `0.1.0` package and `usecloud-hello-v0-1-0` element are development
-identity only for this migration checkpoint; do not distribute replacement
-bytes under an already-published version. Choose a new package/manifest/tag in
-the accepted release step, following the [DS3 release checklist](../../docs/apps/ds3-release-checklist.md).
+The DS3 development artifact has a new `0.2.0` package version and
+`usecloud-hello-v0-2-0` element. Keep existing `0.1.0` artifacts immutable.
+This version alignment does not publish or sign a release; follow the
+[DS3 release checklist](../../docs/apps/ds3-release-checklist.md).
 
 ## Browser smoke without a running Core
 

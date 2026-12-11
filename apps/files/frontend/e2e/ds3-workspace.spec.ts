@@ -90,7 +90,7 @@ test('Files workspace keeps navigation, complete names and details reachable', a
   const capture = async (state: string) => {
     await page.evaluate(() => document.fonts.ready)
     const { violations } = await new AxeBuilder({ page })
-      .include('usecloud-files-v0-4-0')
+      .include('usecloud-files-v0-6-0')
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .analyze()
     expect(violations).toEqual([])
