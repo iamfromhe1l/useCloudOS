@@ -86,9 +86,20 @@ for (const theme of ['light', 'dark']) {
       if (dest) {
         await mkdir(dest, { recursive: true })
         await page.evaluate(() => document.fonts.ready)
+        await page.mouse.move(1, 1)
+        await expect(page.getByRole('tooltip')).toHaveCount(0)
         await page.screenshot({
           path: join(dest, info.project.name + '-' + theme + '-' + state + '.png'),
         })
+        if (populated) {
+          await apps.getByRole('link', { name: 'Containers' }).click()
+          await expect(page.getByText('example-container', { exact: true })).toBeVisible()
+          await page.mouse.move(1, 1)
+          await expect(page.getByRole('tooltip')).toHaveCount(0)
+          await page.screenshot({
+            path: join(dest, info.project.name + '-' + theme + '-window.png'),
+          })
+        }
       }
     }
   })
