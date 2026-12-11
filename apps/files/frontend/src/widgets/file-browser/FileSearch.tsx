@@ -41,7 +41,7 @@ export function FileSearch({
           className="w-full min-w-0 bg-transparent text-body-medium outline-none"
         />
       </label>
-      <PillButton type="submit" tone="quiet" className="shrink-0">
+      <PillButton type="submit" tone="neutral" className="shrink-0">
         Search
       </PillButton>
       {canClear && (

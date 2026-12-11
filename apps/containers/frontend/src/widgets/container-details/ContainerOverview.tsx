@@ -7,15 +7,15 @@ export function ContainerOverview({ container }: { container: ContainerDetails }
   return (
     <section aria-label="Container overview">
       <div className={styles.overview}>
-        <TonalSurface>
+        <div className={styles.overviewGroup}>
           <h3 className="mb-3 text-title-medium font-semibold">Activity</h3>
           <dl>
             <InfoRow label="Created" value={formatTimestamp(container.created_at)} />
             <InfoRow label="Last started" value={formatTimestamp(container.started_at)} />
             <InfoRow label="Restarts" value={container.restart_count} />
           </dl>
-        </TonalSurface>
-        <TonalSurface>
+        </div>
+        <div className={styles.overviewGroup}>
           <details>
             <summary className={styles.disclosure}>Technical details</summary>
             <dl>
@@ -23,7 +23,7 @@ export function ContainerOverview({ container }: { container: ContainerDetails }
               <InfoRow label="Container ID" value={container.id} mono />
             </dl>
           </details>
-        </TonalSurface>
+        </div>
       </div>
     </section>
   )

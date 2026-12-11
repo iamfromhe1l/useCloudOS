@@ -122,7 +122,7 @@ export function BackupOverview({
       </header>
 
       <div className={styles.facts}>
-        <div className={styles.copy}>
+        <div className={styles.copy} data-confirmed={Boolean(confirmedAt) && !stateUnavailable}>
           <div className={styles.copyEmblem}>
             <Icon name="backup" className="size-8" />
           </div>

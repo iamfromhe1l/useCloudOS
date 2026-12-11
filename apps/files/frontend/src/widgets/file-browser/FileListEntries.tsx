@@ -104,7 +104,7 @@ export function FileListEntries({
       {layout === 'list' && (
         <div
           aria-hidden="true"
-          className="files-list-head border-b border-outline-variant px-3 py-3 text-label-medium text-on-surface-variant"
+          className="files-list-head px-3 py-3 text-label-medium text-on-surface-variant"
         >
           <ColumnLabel
             label="Name"

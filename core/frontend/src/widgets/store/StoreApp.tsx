@@ -93,7 +93,7 @@ export function StoreApp() {
             <div className="@container/catalog mx-auto max-w-6xl space-y-3">
               <header className="flex flex-wrap items-center gap-3">
                 <div className="mr-auto min-w-0">
-                  <h2 className="text-title-large font-semibold">Discover your cloud</h2>
+                  <h2 className="text-headline-small font-semibold">Discover your cloud</h2>
                 </div>
                 <CatalogSearch value={search} onChange={setSearch} inputRef={searchRef} />
                 <StoreOptions
@@ -237,7 +237,7 @@ export function StoreApp() {
                       ? 'Installed apps in the catalog'
                       : 'More applications'}
                 </h3>
-                <div className="divide-y divide-outline-variant rounded-shape-panel bg-surface-container-low p-[var(--shape-panel-gap)]">
+                <div className="grid gap-1 rounded-shape-panel bg-surface-container-low p-[var(--shape-panel-gap)]">
                   {results.map((candidate) => (
                     <CatalogCard
                       key={candidate.manifest.metadata.id}

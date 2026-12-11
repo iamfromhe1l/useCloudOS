@@ -38,6 +38,7 @@ export function CatalogCard({
       className={cn(styles.card, featured && !detail && styles.featured, detail && styles.detail)}
     >
       <div className={styles.information}>
+        {featured && !detail && <p className={styles.featuredLabel}>Featured application</p>}
         <Identity
           onClick={showDetails}
           data-catalog-details={showDetails ? '' : undefined}
@@ -51,7 +52,7 @@ export function CatalogCard({
             <h2
               className={cn(
                 featured && !detail
-                  ? 'text-title-large font-semibold'
+                  ? 'text-headline-medium font-semibold'
                   : 'text-title-medium font-semibold',
               )}
             >

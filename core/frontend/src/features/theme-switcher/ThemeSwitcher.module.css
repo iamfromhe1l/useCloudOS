@@ -2,7 +2,7 @@
 .choices {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr));
-  max-width: 24rem;
+  max-width: 30rem;
 }
 .previewImage {
   display: flex;
@@ -10,7 +10,7 @@
   aspect-ratio: 16 / 9;
   background: var(--uc-surface-container-high);
   overflow: hidden;
-  border-radius: var(--shape-small);
+  border-radius: var(--shape-row);
 }
 .miniature {
   display: flex;
@@ -21,14 +21,14 @@
   justify-content: space-between;
   gap: 8%;
   padding: 6%;
-  border-radius: var(--shape-small);
+  border-radius: var(--shape-row);
   background: var(--uc-surface-dim);
 }
 .miniBar,
 .miniDock {
   width: 80%;
   min-height: 8%;
-  border-radius: var(--shape-small);
+  border-radius: var(--shape-row);
   background: var(--uc-surface-container-high);
 }
 .miniWindow {
@@ -36,7 +36,7 @@
   width: 100%;
   flex: 1;
   overflow: hidden;
-  border-radius: var(--shape-small);
+  border-radius: var(--shape-row);
   background: var(--uc-surface);
 }
 .miniRail {
@@ -54,7 +54,7 @@
   height: clamp(2px, 0.45rem, 8px);
   flex-shrink: 0;
   background: var(--uc-primary);
-  border-radius: var(--shape-small);
+  border-radius: var(--shape-row);
 }
 .miniContent > span:last-child {
   background: var(--uc-surface-container-highest);

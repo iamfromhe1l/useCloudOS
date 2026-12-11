@@ -47,11 +47,28 @@
    existing shared primitives. */
 .appearance {
   container: appearance / inline-size;
+  display: grid;
+  gap: 0.75rem;
+}
+.appearance > .heading {
+  margin: 0;
+  font: var(--type-heading);
+}
+.themeRow {
+  display: grid;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-radius: var(--shape-expressive);
+  background: var(--uc-surface-container-high);
+}
+.themeRow > h3 {
+  font: var(--type-title-lg);
 }
 .appearanceLayout {
   display: grid;
-  gap: 0 1.25rem;
-  align-items: start;
+  gap: 0.75rem;
+  align-items: stretch;
 }
 @container appearance (min-width: 42rem) {
   .appearanceLayout {
@@ -62,19 +79,26 @@
 @container appearance (min-width: 42rem) {
   .themeRow {
     display: grid;
-    grid-template-columns: minmax(8rem, 1fr) minmax(0, 24rem);
+    grid-template-columns: minmax(6rem, 0.5fr) minmax(0, 1fr);
     align-items: center;
     gap: 1rem;
-    padding-block: 0.5rem 0.85rem;
-    border-bottom: 1px solid var(--uc-outline-variant);
+    padding: 1rem;
   }
 }
 
 .appearanceGroup {
   min-width: 0;
-  padding-block: 0.75rem;
-  border-bottom: 1px solid var(--uc-outline-variant);
+  padding: 1rem;
+  border-radius: var(--shape-panel);
+  background: var(--uc-surface-container-low);
 }
 .appearanceGroup > p {
   margin-block: 0.25rem 0.75rem;
+}
+
+@container appearance (max-width: 41.99rem) {
+  .themeRow,
+  .appearanceGroup {
+    padding: 0.75rem;
+  }
 }

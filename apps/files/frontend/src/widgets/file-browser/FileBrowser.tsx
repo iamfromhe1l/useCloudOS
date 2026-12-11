@@ -97,7 +97,7 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
       busy={entries.isFetching}
       startSidebar={<FileStorageLocations path={path} navigate={navigate} />}
       bodyHeader={
-        <header className="files-toolbar border-b border-outline-variant pb-2">
+        <header className="files-toolbar">
           <FolderNavigation
             portal={portal}
             path={path}
@@ -117,7 +117,7 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
               onClear={clearSearch}
               inputRef={searchInput}
             />
-            <div className="files-command-set flex min-w-0 flex-wrap items-center gap-2">
+            <div className="files-command-set flex min-w-0 flex-wrap items-center gap-1">
               <UploadFile
                 key={path}
                 path={path}
