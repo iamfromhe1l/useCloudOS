@@ -11,6 +11,7 @@ import { CatalogCard } from './CatalogCard'
 import { CatalogDetail } from './CatalogDetail'
 import { CatalogFilters } from './CatalogFilters'
 import { CatalogSearch } from './CatalogSearch'
+import { StoreProfileView } from './StoreProfileView'
 import { StoreRecipesView } from './StoreRecipesView'
 import { useRetrySearchFocus } from './use-retry-search-focus'
 
@@ -21,9 +22,10 @@ export function StoreApp() {
   const [installedOnly, setInstalledOnly] = useState(false)
   const [selected, setSelected] = useState<string | null>(null)
   const [sideload, setSideload] = useState(false)
-  const [recipesOpen, setRecipesOpen] = useState(false)
+  const [localView, setLocalView] = useState<'recipes' | 'profiles' | null>(null)
   const recipesRef = useRef<HTMLButtonElement>(null)
-  const restoreRecipesFocus = useRef(false)
+  const profilesRef = useRef<HTMLButtonElement>(null)
+  const restoreLocalFocus = useRef<'recipes' | 'profiles' | null>(null)
   const rootRef = useRef<HTMLDivElement | null>(null)
   const searchRef = useRef<HTMLInputElement | null>(null)
   const restoreFocus = useRef<string | null>(null)
@@ -60,19 +62,27 @@ export function StoreApp() {
     setSelected(null)
   }
   useEffect(() => {
-    if (recipesOpen || !restoreRecipesFocus.current) return
-    restoreRecipesFocus.current = false
-    recipesRef.current?.focus()
-  }, [recipesOpen])
+    const previous = restoreLocalFocus.current
+    if (localView || !previous) return
+    restoreLocalFocus.current = null
+    const target = previous === 'recipes' ? recipesRef : profilesRef
+    target.current?.focus()
+  }, [localView])
+  const openLocalView = (view: 'recipes' | 'profiles') => {
+    catalogRetry.cancel()
+    registryRetry.cancel()
+    setLocalView(view)
+  }
+  const backFromLocalView = () => {
+    restoreLocalFocus.current = localView
+    setLocalView(null)
+  }
   return (
     <AppWindow appId="store">
-      {recipesOpen ? (
-        <StoreRecipesView
-          back={() => {
-            restoreRecipesFocus.current = true
-            setRecipesOpen(false)
-          }}
-        />
+      {localView === 'recipes' ? (
+        <StoreRecipesView back={backFromLocalView} />
+      ) : localView === 'profiles' ? (
+        <StoreProfileView back={backFromLocalView} />
       ) : detail ? (
         <CatalogDetail candidate={detail} back={backToCatalog} />
       ) : (
@@ -103,16 +113,11 @@ export function StoreApp() {
           </header>
           <div className="flex flex-wrap items-center gap-2">
             <CatalogFilters installedOnly={installedOnly} onChange={setInstalledOnly} />
-            <PillButton
-              ref={recipesRef}
-              tone="neutral"
-              onClick={() => {
-                catalogRetry.cancel()
-                registryRetry.cancel()
-                setRecipesOpen(true)
-              }}
-            >
+            <PillButton ref={recipesRef} tone="neutral" onClick={() => openLocalView('recipes')}>
               Recipes
+            </PillButton>
+            <PillButton ref={profilesRef} tone="neutral" onClick={() => openLocalView('profiles')}>
+              Setup profiles
             </PillButton>
             {showStatus && (
               <p

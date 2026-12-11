@@ -150,3 +150,12 @@ update, or open labels until the reads succeed; the existing package-review
 and permission logic is unchanged. A successful Retry returns keyboard focus to
 the Back control when focus has not moved elsewhere. Identical permission titles
 and descriptions are displayed once, without removing any requested permission.
+
+## Optional setup profiles (UC-105)
+
+Store → Setup profiles reuses the [setup profile preview](profile-preview.md)
+in a local recommendations mode, without the Storybook fixture's availability
+badges or switches. Nothing is selected on entry, and no app is installed or
+applied. Back restores the previous query, filter and focus. The view remains
+available when the catalog is empty or unavailable because its curated content
+introduces no catalog lookup. Existing Store background reads remain unchanged. [Actual browser evidence](evidence/store-preset-preview/README.md).
