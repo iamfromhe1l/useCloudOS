@@ -5,13 +5,13 @@ import { type BackupState, planRoute, request } from '@/shared/api'
 
 import { BackupActivity } from './BackupActivity'
 import { BackupCopyStatus } from './BackupCopyStatus'
-import { BackupOverview } from './BackupOverview'
 import { BackupPlanFeedback } from './BackupPlanFeedback'
+import { BackupPlanOverview } from './BackupPlanOverview'
 import { BackupRepositorySettings } from './BackupRepositorySettings'
 import { BackupRestore } from './BackupRestore'
 import { BackupRetentionSettings } from './BackupRetentionSettings'
 import { BackupScheduleSettings } from './BackupScheduleSettings'
-import { BackupSectionNavigation } from './BackupSectionNavigation'
+import { BackupSectionNavigation, useBackupSectionNavigation } from './BackupSectionNavigation'
 import styles from './Workspace.module.css'
 
 type BackupPlanProps = {
@@ -27,14 +27,7 @@ export function BackupPlan({ planId, reloadPlans, header, pageError }: BackupPla
   const [error, setError] = useState('')
   const [pending, setPending] = useState('')
   const [selected, setSelected] = useState('')
-  const [tab, setTab] = useState('Overview')
-  const sectionButtons = useRef<Record<string, HTMLButtonElement | null>>({})
-  const requestedFocus = useRef<string | undefined>(undefined)
-  useEffect(() => {
-    if (requestedFocus.current !== tab) return
-    requestedFocus.current = undefined
-    sectionButtons.current[tab]?.focus()
-  }, [tab])
+  const { tab, setTab, openSection, registerButton } = useBackupSectionNavigation()
 
   const scope = useRef<AbortController | null>(null)
   const nextRead = useRef(0)
@@ -136,9 +129,7 @@ export function BackupPlan({ planId, reloadPlans, header, pageError }: BackupPla
             selected={tab}
             context={{ source: state.source, lastKnown: !!loadError }}
             onSelect={setTab}
-            registerButton={(section, button) => {
-              sectionButtons.current[section] = button
-            }}
+            registerButton={registerButton}
           />
         ) : undefined
       }
@@ -181,22 +172,20 @@ export function BackupPlan({ planId, reloadPlans, header, pageError }: BackupPla
             </div>
           )}
           {tab === 'Overview' && (
-            <BackupOverview
+            <BackupPlanOverview
               state={state}
               last={last}
               lastAttempt={lastAttempt}
               check={check}
               blocked={Boolean(repositoryBlockedReason)}
+              blockedReason={repositoryBlockedReason}
               onBackup={() => void act('backup')}
               onReviewRestore={() => {
                 if (last?.snapshot) setSelected(last.snapshot)
-                requestedFocus.current = 'Restore'
-                setTab('Restore')
+                openSection('Restore')
               }}
-              onActivity={() => {
-                requestedFocus.current = 'Activity'
-                setTab('Activity')
-              }}
+              onActivity={() => openSection('Activity')}
+              onOpenSection={openSection}
               stateUnavailable={Boolean(loadError)}
             />
           )}

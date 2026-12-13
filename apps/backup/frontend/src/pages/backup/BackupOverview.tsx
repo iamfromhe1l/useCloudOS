@@ -88,7 +88,7 @@ export function BackupOverview({
             {last
               ? 'A completed backup does not by itself confirm a tested restore.'
               : blocked
-                ? 'Wait for current availability before starting the first backup.'
+                ? 'No restore point has been confirmed yet.'
                 : 'Back up your files once to create your first restore point.'}
           </p>
           {stateUnavailable && (

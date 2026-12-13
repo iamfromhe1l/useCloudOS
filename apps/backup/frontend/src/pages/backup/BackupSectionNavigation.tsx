@@ -1,4 +1,5 @@
 import { Button, Icon } from '@usecloud/ui'
+import { useEffect, useRef, useState } from 'react'
 
 import styles from './Workspace.module.css'
 
@@ -45,4 +46,25 @@ export function BackupSectionNavigation({
       </div>
     </div>
   )
+}
+
+export function useBackupSectionNavigation() {
+  const [tab, setTab] = useState('Overview')
+  const sectionButtons = useRef<Record<string, HTMLButtonElement | null>>({})
+  const requestedFocus = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    if (requestedFocus.current !== tab) return
+    requestedFocus.current = undefined
+    sectionButtons.current[tab]?.focus()
+  }, [tab])
+
+  function openSection(section: string) {
+    requestedFocus.current = section
+    setTab(section)
+  }
+  function registerButton(section: string, button: HTMLButtonElement | null) {
+    sectionButtons.current[section] = button
+  }
+
+  return { tab, setTab, openSection, registerButton }
 }
