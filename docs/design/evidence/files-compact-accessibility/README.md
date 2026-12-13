@@ -43,6 +43,16 @@ name may truncate, and its full name remains discoverable as above.
 
 ## Keyboard reachability
 
+At 390 × 844 with 200% root text, Tab focuses Folder contents. Successive
+ArrowDown presses reveal the [heading](empty-200-compact-light-through-line-1.png)
+and explanation lines [1](empty-200-compact-light-through-line-2.png),
+[2](empty-200-compact-light-through-line-3.png),
+[3](empty-200-compact-light-through-line-4.png) and
+[4](empty-200-compact-light-through-line-5.png). The test checks each rendered
+text fragment in order against both the viewport and the focused scrollport.
+These light-theme frames supplement the separate End check below.
+
+
 Tab from the document start reaches the first row's Actions button without
 programmatic focus; Enter opens the Radix menu and Escape closes it. The
 empty-folder explanation is likewise keyboard-reachable: Tab focuses the named

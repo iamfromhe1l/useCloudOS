@@ -4,18 +4,16 @@ import { fileURLToPath } from 'node:url'
 
 import { expect, type Locator, type Page, test } from '@playwright/test'
 
+import { EMPTY_MESSAGE, focusedScrollRegion, readEmptyLines } from './empty-folder-keyboard'
 import { mockApi } from './files-fixtures'
 
-// 200% zoom simulation: rem-based Tailwind scales while the viewport stays fixed.
+// Double the root font size at a fixed viewport. This is not browser zoom.
 async function zoom200(page: Page) {
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%'
   })
   await page.evaluate(() => document.fonts.ready)
 }
-
-// The read-only empty-folder explanation, shared by the regression and evidence.
-const EMPTY_MESSAGE = 'Shared storage is read-only, so files cannot be added here.'
 
 async function overflow(page: Page) {
   return page.evaluate(() => {
@@ -79,15 +77,6 @@ async function messageInRegionView(page: Page, locator: Locator): Promise<boolea
   })
   if (!box || !region) return false
   return box.y + box.height > region.top && box.y < region.bottom
-}
-
-// True when keyboard focus rests on the named, keyboard-focusable scroll region.
-async function focusedScrollRegion(page: Page): Promise<boolean> {
-  return page.evaluate(() => {
-    let el: Element | null = document.activeElement
-    while (el && el.shadowRoot?.activeElement) el = el.shadowRoot.activeElement
-    return el?.getAttribute('role') === 'region' && el.hasAttribute('tabindex')
-  })
 }
 
 // Tab from the document start until the predicate holds, bounded so a missing
@@ -203,6 +192,10 @@ test.describe('ordinary Files UI at 200% zoom', () => {
     expect(heading).not.toBeNull()
     expect(heading!.x).toBeGreaterThanOrEqual(0)
     expect(heading!.x + heading!.width).toBeLessThanOrEqual(page.viewportSize()!.width)
+    if (page.viewportSize()?.width === 390) {
+      expect(await tabUntil(page, focusedScrollRegion, 60)).toBe(true)
+      await readEmptyLines(page, evidenceEnabled ? capture : undefined)
+    }
   })
 
   test('empty-folder explanation scrolls by keyboard and the last actions menu restores focus', async ({
