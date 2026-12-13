@@ -79,6 +79,30 @@ def regular(path):
         raise ValueError("expected a single-link regular file")
 
 
+def admit(root, profile, restic_digest=None):
+    signed = root / "evidence/signed.sha256"
+    regular(signed)
+    if not signed.stat().st_size:
+        raise ValueError("missing signed package inventory")
+    restic = root / "restic"
+    if profile == "files" and restic_digest is None:
+        if restic.exists() or restic.is_symlink():
+            raise ValueError("Files-only payload must omit Restic")
+        return
+    if profile != "backup" or not re.fullmatch(r"[0-9a-f]{64}", restic_digest or ""):
+        raise ValueError("unknown profile or missing trusted Restic pin")
+    if not restic.exists():
+        raise ValueError("missing Restic binary")
+    regular(restic)
+    with restic.open("rb") as stream:
+        if hashlib.file_digest(stream, "sha256").hexdigest() != restic_digest:
+            raise ValueError("Restic digest mismatch")
+    version = subprocess.check_output([str(restic.resolve()), "version"],
+                                      text=True, timeout=10)
+    if not version.startswith("restic 0.20.0 "):
+        raise ValueError("unexpected Restic version")
+
+
 def inventory(root):
     # Derive names exclusively from the immutable tree, never from manifest input.
     files = {}
@@ -117,7 +141,9 @@ def verify(root, expected):
 
 
 def main():
-    if sys.argv[1] == "verify" and len(sys.argv) == 4:
+    if sys.argv[1] == "admit" and len(sys.argv) in (4, 5):
+        admit(Path(sys.argv[2]), sys.argv[3], *sys.argv[4:])
+    elif sys.argv[1] == "verify" and len(sys.argv) == 4:
         verify(Path(sys.argv[2]), sys.argv[3])
     elif sys.argv[1] == "inventory" and len(sys.argv) == 2:
         sys.stdout.buffer.write(inventory(Path.cwd()))

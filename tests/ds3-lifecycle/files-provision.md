@@ -68,8 +68,10 @@ checkouts. The original archive build and Restic staging scripts come from
 c32f62a3c4bb7777e64544b2900356567d90b46d; no workflow is included here.
 Use clean baseline a4854240db8b979a1a954a9f7056feb936ca7aed and candidate
 072847be342d65bebc81b8d36fbbc007c6345597. Reconstruct the six signed
-archives using the pinned build.sh, then the reviewed restic-stage.sh
-and stage.sh. Recompute the signed package, Core, dist, offline manifest,
+archives using the pinned build.sh, then run stage.sh with the explicit
+`files` profile (no Restic binary or restic-stage.sh invocation). For the
+separate Backup gate, restic-stage.sh remains mandatory and its independently
+retained binary SHA-256 and version 0.20.0 are checked by the `backup` profile. Recompute the signed package, Core, dist, offline manifest,
 pristine image and ISO digests; never reuse the earlier candidate's hashes
 or image. The new pair has the same manifest versions. First run Files
 clean 0.6.0 through verify-clean, then Files 0.4.0 to 0.6.0 through

@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from runtime import check_plan, closure, index_hashes, inventory, verify
+from runtime import admit, check_plan, closure, index_hashes, inventory, verify
 
 
 class Handoff(unittest.TestCase):
@@ -20,6 +20,44 @@ class Handoff(unittest.TestCase):
         self.data = inventory(self.root)
         self.manifest.write_bytes(self.data)
         self.digest = hashlib.sha256(self.data).hexdigest()
+
+    def test_files_profile_without_restic_preserves_inventory(self):
+        (self.root / "evidence/signed.sha256").write_text("synthetic fixture")
+        admit(self.root, "files")
+        verify(self.root, self.digest)
+        for profile in ("", "other", "containers", "backup"):
+            with self.assertRaises(ValueError):
+                admit(self.root, profile)
+        with self.assertRaises(ValueError):
+            admit(self.root, "backup", "a" * 64)
+        restic = self.root / "restic"
+        restic.write_bytes(b"invalid synthetic restic")
+        with self.assertRaises(ValueError):
+            admit(self.root, "backup", "a" * 64)
+        with self.assertRaises(ValueError):
+            admit(self.root, "files")
+        restic.unlink()
+        restic.symlink_to(self.node)
+        with self.assertRaises(ValueError):
+            admit(self.root, "files")
+        with self.assertRaises(ValueError):
+            admit(self.root, "backup", hashlib.sha256(self.node.read_bytes()).hexdigest())
+        self.node.write_bytes(b"changed")
+        with self.assertRaises(ValueError):
+            verify(self.root, self.digest)
+
+    def test_backup_version_after_digest(self):
+        (self.root / "evidence/signed.sha256").write_text("synthetic fixture")
+        restic = self.root / "restic"
+        for version in ("0.20.0", "0.20.1"):
+            restic.write_text(f"#!/bin/sh\nprintf 'restic {version} fixture\\n'\n")
+            restic.chmod(0o700)
+            digest = hashlib.sha256(restic.read_bytes()).hexdigest()
+            if version == "0.20.0":
+                admit(self.root, "backup", digest)
+            else:
+                with self.assertRaises(ValueError):
+                    admit(self.root, "backup", digest)
 
     def test_exact(self):
         verify(self.root, self.digest)

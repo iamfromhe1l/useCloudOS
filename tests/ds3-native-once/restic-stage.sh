@@ -13,3 +13,5 @@ curl --proto '=https' --proto-redir '=https' -fLsS --connect-timeout 12 --max-ti
 bzip2 -dc "$work/$name" > "$out/restic"
 chmod 0700 "$out/restic"
 "$out/restic" version | grep -E '^restic 0\.20\.0 '
+# Retain the decompressed binary pin independently of the payload.
+sha256sum "$out/restic"

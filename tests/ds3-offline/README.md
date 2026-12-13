@@ -2,13 +2,25 @@
 
 Use an approved unprivileged Linux amd64 Debian 13 runner with a trusted
 trixie archive keyring, APT, Python 3.13, dpkg, curl and xz. No guest NIC.
-After the pinned tests/ds3-native-once/build.sh and restic-stage.sh,
-run `bash tests/ds3-offline/stage.sh CANDIDATE PAYLOAD` once on the runner.
+After the pinned tests/ds3-native-once/build.sh, select the explicit profile.
+For the first Files gate, omit Restic entirely and use
+`bash tests/ds3-offline/stage.sh CANDIDATE PAYLOAD files`.
+For Backup, first run the pinned restic-stage.sh and retain its printed binary
+SHA-256 independently of the payload. Then use
+`bash tests/ds3-offline/stage.sh CANDIDATE PAYLOAD backup RESTIC_SHA256`.
+Backup admission checks the binary against this independent digest before
+executing its version check (0.20.0). Unknown profiles, absent Backup Restic,
+unexpected Files Restic and mismatches are fatal. Container qualification is
+separate and has no admission profile in this first Files/Backup gate.
+The complete offline inventory and the externally pinned ISO remain mandatory
+for either profile; Restic is outside the offline subtree and covered by the
+ISO digest as well as its independent binary pin.
 Use the pinned 072847be checkout as CANDIDATE. Reject partial output and
 retain the final manifest SHA256 independently of the payload. Signed APT
 metadata, expiration checks and HTTPS verification must succeed unchanged.
-The fixed trixie main snapshot is a test input only. Availability and
-compatibility with the pinned QCOW2 require confirmation before dispatch.
+The fixed trixie main snapshot is a test input only. The acquisition returned HTTP 403; no repeat, mirror switch or validation
+relaxation is authorized. A complete independently reviewed immutable input
+set remains required before dispatch.
 
 The Node archive SHA-256 is the linux-x64.tar.xz entry in the official
 [Node v24.24.0 checksums](https://nodejs.org/dist/v24.24.0/SHASUMS256.txt).
