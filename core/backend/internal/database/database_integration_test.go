@@ -23,33 +23,35 @@ import (
 	"usecloudos/backend/internal/auth"
 	"usecloudos/backend/internal/registry"
 	"usecloudos/backend/internal/registrytest"
+	"usecloudos/backend/migrations"
 )
 
 // Each run owns a temporary schema, never the live platform tables.
-func TestPostgresRegistryAndSessions(t *testing.T) {
+func isolatedPostgres(t *testing.T) (context.Context, string) {
+	t.Helper()
 	connection := os.Getenv("USECLOUD_TEST_DATABASE_URL")
 	if connection == "" {
 		t.Skip("set USECLOUD_TEST_DATABASE_URL to run isolated PostgreSQL integration")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
+	t.Cleanup(cancel)
 	pool, err := pgxpool.New(ctx, connection)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer pool.Close()
+	t.Cleanup(pool.Close)
 	schema := fmt.Sprintf("usecloud_test_%d", time.Now().UnixNano())
 	identifier := pgx.Identifier{schema}.Sanitize()
 	if _, err = pool.Exec(ctx, "CREATE SCHEMA "+identifier); err != nil {
 		t.Fatal(err)
 	}
-	defer func() {
+	t.Cleanup(func() {
 		cleanup, stop := context.WithTimeout(context.Background(), 5*time.Second)
 		defer stop()
 		if _, err := pool.Exec(cleanup, "DROP SCHEMA "+identifier+" CASCADE"); err != nil {
 			t.Error(err)
 		}
-	}()
+	})
 	parsed, err := url.Parse(connection)
 	if err != nil {
 		t.Fatal(err)
@@ -57,7 +59,12 @@ func TestPostgresRegistryAndSessions(t *testing.T) {
 	query := parsed.Query()
 	query.Set("search_path", schema)
 	parsed.RawQuery = query.Encode()
-	database, err := Open(ctx, parsed.String())
+	return ctx, parsed.String()
+}
+
+func TestPostgresRegistryAndSessions(t *testing.T) {
+	ctx, connection := isolatedPostgres(t)
+	database, err := Open(ctx, connection)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -305,4 +312,95 @@ func TestPostgresRegistryAndSessions(t *testing.T) {
 		}
 	})
 
+}
+
+// Seed the last pre-household schema, then let Core apply 004/005 on Open.
+func TestPostgresFamilyMigrationAndReopen(t *testing.T) {
+	ctx, connection := isolatedPostgres(t)
+	legacy, err := pgx.Connect(ctx, connection)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer legacy.Close(ctx)
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := legacy.Exec(ctx, sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec("CREATE TABLE schema_migrations(name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())")
+	for _, name := range []string{"001_platform.sql", "002_security.sql", "003_signature_history.sql"} {
+		sql, err := migrations.Files.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		exec(string(sql))
+		exec("INSERT INTO schema_migrations(name) VALUES($1)", name)
+	}
+	exec(`INSERT INTO users(id,username,password_hash,role) VALUES
+ ('owner','Owner','unused','admin'), ('guest','Guest','unused','user');
+ INSERT INTO notifications(user_id,app_id,message) VALUES
+ ('owner','files','owner fixture'), ('guest','files','guest fixture')`)
+
+	const state = `SELECT
+ (SELECT jsonb_agg(to_jsonb(u)-'family_subject' ORDER BY id) FROM users u)::text,
+ (SELECT jsonb_agg(to_jsonb(n) ORDER BY id) FROM notifications n)::text`
+	var accounts, notices string
+	if err := legacy.QueryRow(ctx, state).Scan(&accounts, &notices); err != nil {
+		t.Fatal(err)
+	}
+	if err := legacy.Close(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	var owner, guest, generation string
+	for pass := 0; pass < 2; pass++ {
+		db, err := Open(ctx, connection)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer db.Pool.Close()
+		var users, notifications, a, b string
+		if err := db.Pool.QueryRow(ctx, state).Scan(&users, &notifications); err != nil {
+			t.Fatal(err)
+		}
+		if users != accounts || notifications != notices {
+			t.Fatalf("legacy data or ownership changed on open %d", pass+1)
+		}
+		if err := db.Pool.QueryRow(ctx, `SELECT a.family_subject::text,b.family_subject::text
+ FROM users a, users b WHERE a.id='owner' AND b.id='guest'`).Scan(&a, &b); err != nil {
+			t.Fatal(err)
+		}
+		household := auth.PostgresHousehold{Pool: db.Pool}
+		if pass == 0 {
+			owner, guest = a, b
+			if owner == guest {
+				t.Fatal("legacy accounts share a subject")
+			}
+			var count int
+			if err := db.Pool.QueryRow(ctx, "SELECT count(*) FROM household_memberships").Scan(&count); err != nil {
+				t.Fatal(err)
+			}
+			if count != 0 {
+				t.Fatal("migration implicitly enrolled legacy users")
+			}
+			if err := household.Enroll(ctx, "guest"); err != nil {
+				t.Fatal(err)
+			}
+		} else if a != owner || b != guest {
+			t.Fatal("account subjects changed on reopen")
+		}
+		members, err := household.EligibleMembers(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(members) != 1 || members[0].ID != "guest" || members[0].Subject != guest || members[0].Generation == "" {
+			t.Fatal("expected only the explicitly enrolled guest")
+		}
+		if pass == 1 && members[0].Generation != generation {
+			t.Fatal("enrollment changed on reopen")
+		}
+		generation = members[0].Generation
+		db.Pool.Close()
+	}
 }
