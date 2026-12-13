@@ -1,4 +1,4 @@
-# Files 0.4 acceptance
+# Files 0.4 acceptance (historical)
 
 This milestone is a local shared-storage browser. It includes listing and
 search, folder history, a direct folder path, upload and cancellation, file
@@ -20,10 +20,10 @@ are outside this milestone.
 - Record which tests used synthetic gateway replies and which exercised native
   Core, Store and Files. Record any unverified environment or hardware separately.
 
-## Store upgrade scenario
+## Historical Store upgrade scenario (0.3.0 → 0.4.0)
 
-Use an isolated Debian/systemd Core with no Files installation, the baseline
-package from accepted main and the candidate package. Do not run this scenario
+This historical procedure used the 0.3.0 baseline and 0.4.0 candidate
+in an isolated Debian/systemd Core with no Files installation. Do not run this scenario
 on a server holding real files. Configure Core and its development proxy as
 described in the [developer documentation](../../docs/development/frontend.md).
 Generate a fresh test ID with `openssl rand -hex 32`. Configure the disposable
@@ -51,14 +51,24 @@ npm run visual:test -w @usecloud/core-frontend -- --project=desktop files-upgrad
 ```
 
 
-## Family Files 0.5.0 candidate — BLOCKED
+## Family Files 0.7.0 candidate — BLOCKED
 
-The historical 0.4 shared-storage acceptance above remains unchanged.
-The separate 0.5 package and web-component registration must be reviewed
-through the ordinary signed 0.4.0 → 0.5.0 Store update and explicit consent
-for the family capability. Verify actual decline retains existing version,
-data and grants, and accepted update preserves Shared storage. This is a
-required future disposable-runtime check, not a completed upgrade.
-See [family foundation](FAMILY-FOUNDATION.md) for the Core family contract,
-PG 004/005 upgrade, dedicated private-root and Debian/systemd lifecycle
-prerequisites. Physical devices and Backup remain unqualified.
+Accepted DS3 main contains Files 0.6.0. The combined Family source reserves
+Files 0.7.0 and its matching versioned web component. The former Family
+qualification pair 0.4.0 → 0.5.0 is historical and was not run; the 0.4
+shared-storage acceptance above remains historical.
+
+- Current candidate signed Debian/systemd clean installation — NOT RUN.
+- Dedicated private-root qualification, native membership/rejoin and actual
+  user end-to-end acceptance — NOT RUN.
+- Future upgrade qualification, accepted DS3 0.6.0 → Family 0.7.0 —
+  deferred, NOT RUN. Explicit consent/decline, exact retained versions,
+  synthetic data and grants, and Shared storage retention require separate
+  acceptance. No upgrade preparation or execution is part of this milestone.
+
+The earlier local PostgreSQL 003→005 migration and actual process-restart
+tests and the combined DS3 synthetic browser journeys provide separate
+evidence. They do not establish native signed installation or private-root
+lifecycle acceptance on this pair. See [family foundation](FAMILY-FOUNDATION.md)
+for the domain contract and prerequisites. Physical devices and Backup remain
+unqualified. No release or production deployment is implied.
