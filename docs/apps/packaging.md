@@ -41,3 +41,7 @@ production requires verified publisher trust. See [signing](../security/app-sign
 Uninstall keeps persistent data by default. Update uses a distinct SemVer,
 new staged artifact, stop/start/health check and rollback foundation. Application
 data migration hooks and crash recovery are not silently simulated.
+
+For the DS3 official application release, see the [versioned release checklist
+and acceptance matrix](ds3-release-checklist.md). A new Core theme does not
+replace immutable already-installed application bundles.

@@ -1,0 +1,87 @@
+/* Story-only presentation; the production package contains none of this layout. */
+.overview {
+  display: grid;
+  gap: 1.25rem;
+  max-width: 65rem;
+  margin-inline: auto;
+  color: var(--uc-on-window-surface);
+}
+.columns {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+.group {
+  min-width: 0;
+  padding: clamp(0.5rem, 2vw, 1rem);
+  border-radius: var(--shape-large);
+  background: var(--uc-window-surface);
+}
+.quick-grid {
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+}
+.preview {
+  display: block;
+  min-height: 5rem;
+  border-radius: var(--shape-medium);
+  border: 1px solid var(--uc-outline);
+  background: var(--uc-surface-container-highest);
+}
+.preview-outline {
+  background: var(--uc-secondary-container);
+}
+.preview-split {
+  background: linear-gradient(
+    90deg,
+    var(--uc-surface-container-highest) 50%,
+    var(--uc-secondary-container) 50%
+  );
+}
+.visual-example {
+  width: min(42rem, 100%);
+}
+@media (min-width: 52.5rem) {
+  .columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.skeleton {
+  min-height: 2rem;
+}
+.menu-target {
+  padding: 1.25rem;
+  background: var(--uc-surface-container);
+  border-radius: var(--shape-large);
+}
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: color-mix(in srgb, var(--uc-scrim) 60%, transparent);
+}
+.dialog {
+  position: fixed;
+  z-index: 1;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(32rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  display: grid;
+  gap: 1rem;
+  padding: clamp(1rem, 4vw, 1.5rem);
+  border-radius: var(--shape-extra-large);
+  background: var(--uc-window-surface);
+  color: var(--uc-on-window-surface);
+  border: 1px solid var(--uc-outline-variant);
+  box-shadow: 0 12px 40px color-mix(in srgb, var(--uc-shadow) 22%, transparent);
+}
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}

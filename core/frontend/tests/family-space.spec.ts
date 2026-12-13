@@ -115,6 +115,8 @@ for (const theme of ['light', 'dark'] as const) {
     await page.keyboard.press('Tab')
     await expectVisibleKeyboardFocus(shared)
     await page.keyboard.press('Tab')
+    await expectFocused(page.getByRole('region', { name: 'Family content' }))
+    await page.keyboard.press('Tab')
     await expectFocused(folderName)
     await folderName.fill('Recipe archive')
     await page.keyboard.press('Tab')

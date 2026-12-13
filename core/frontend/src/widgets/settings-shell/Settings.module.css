@@ -1,14 +1,15 @@
 .heading {
   font: var(--type-title-lg);
-  margin-bottom: 1rem;
+  margin-bottom: 0.65rem;
 }
 .row {
   display: flex;
   min-width: 0;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  padding-block: 0.75rem;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding-block: 0.55rem;
   border-bottom: 1px solid var(--uc-outline-variant);
 }
 .row:last-child {
@@ -27,7 +28,8 @@
   font: var(--type-body-sm);
 }
 .control {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
   max-width: 100%;
 }
 .footer {
@@ -40,8 +42,62 @@
   color: var(--uc-on-surface-variant);
   font: var(--type-body-sm);
 }
-@media (max-width: 599px) {
-  .row {
-    flex-wrap: wrap;
+
+/* Appearance owns only composition; theme selection and other controls use
+   existing shared primitives. */
+.appearance {
+  container: appearance / inline-size;
+  display: grid;
+  gap: 0.75rem;
+}
+.appearance > .heading {
+  margin: 0;
+  font: var(--type-heading);
+}
+.themeRow {
+  display: grid;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem;
+}
+.themeRow > h3 {
+  font: var(--type-title-lg);
+}
+.appearanceLayout {
+  display: grid;
+  gap: 0.75rem;
+  align-items: stretch;
+}
+@container appearance (min-width: 42rem) {
+  .appearanceLayout {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  }
+}
+
+@container appearance (min-width: 42rem) {
+  .themeRow {
+    display: grid;
+    grid-template-columns: minmax(6rem, 0.5fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem;
+  }
+}
+
+.appearanceGroup {
+  min-width: 0;
+  padding: 1rem;
+  border-radius: var(--shape-panel);
+  border: 1px solid var(--uc-outline-variant);
+  background: var(--uc-glass-pane);
+}
+.appearanceGroup > p {
+  margin-block: 0.25rem 0.75rem;
+}
+
+@container appearance (max-width: 41.99rem) {
+  .themeRow,
+  .appearanceGroup {
+    padding: 0.75rem;
   }
 }

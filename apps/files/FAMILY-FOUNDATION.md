@@ -491,3 +491,17 @@ compare the synthetic document and Shared marker bytes before and after
 the normal restart, record exact build identifiers, package/version,
 migration records and guest lifecycle status. This has not been
 executed; the native fixture does not substitute for it.
+
+## DS3 integration version boundary
+
+Main 94e9fd215f3f77055be9f17a965bf75f4e4f4e9c already contains Files 0.6.0
+from DS3. This combined source reserves Files 0.7.0 and
+`usecloud-files-v0-7-0`, with matching manifest, registration, Store recipe,
+lockfile, current test and development artifact paths. Historical 0.5.0 and
+0.6.0 evidence remains historical and is not reused. The changed public
+manifest validator reserves 0.3.0 with permission registry v3 and pinned
+workspace dependents. No other app artifact is released by this source
+alignment; any later rebuilt distributable must have its immutable identity
+reviewed before publication. HostContext and manifest API remain v1. No
+signed install, package publication or private-root/native acceptance on
+this new pair is implied.

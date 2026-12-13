@@ -54,10 +54,7 @@ export function FamilySettings({
     heading.current?.focus()
   }
   return (
-    <section
-      aria-label="Family settings"
-      className="mx-auto max-w-4xl min-w-0 space-y-4 p-4 sm:p-6"
-    >
+    <section aria-label="Family settings" className="mx-auto max-w-4xl min-w-0 space-y-4">
       <header>
         <h2 ref={heading} tabIndex={-1} className="text-title-large font-semibold">
           Family

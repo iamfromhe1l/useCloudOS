@@ -6,7 +6,7 @@ export function Skeleton({ className, ...props }: HTMLAttributes<HTMLDivElement>
   return (
     <div
       aria-hidden="true"
-      className={cn('rounded-shape-small bg-surface-container-highest', className)}
+      className={cn('rounded-shape-row bg-surface-container-highest', className)}
       {...props}
     />
   )
@@ -32,9 +32,12 @@ export function Progress({ value, label }: { value: number; label: string }) {
       aria-valuenow={bounded}
       aria-valuemin={0}
       aria-valuemax={100}
-      className="h-1.5 overflow-hidden rounded-full bg-primary-container"
+      className="uc-progress-track h-1.5 overflow-hidden rounded-full bg-primary-container"
     >
-      <div className="h-full rounded-full bg-primary" style={{ width: bounded + '%' }} />
+      <div
+        className="uc-progress-fill h-full rounded-full bg-primary"
+        style={{ width: bounded + '%' }}
+      />
     </div>
   )
 }

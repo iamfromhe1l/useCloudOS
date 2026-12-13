@@ -3,6 +3,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { parse } from 'yaml'
 
+import { isCompact, openCompactLauncher } from '../tests/compact-shell-fixture'
 import { observeRestore } from './household-restore-observation'
 import { fixtureEntries, note, notePath, observeFiles } from './household-walkthrough-files'
 import { observeCompactStoreOrder } from './household-walkthrough-store'
@@ -191,10 +192,16 @@ for (const theme of ['light', 'dark']) {
     await expect(desktop.getByRole('link', { name: 'Backup' })).toBeVisible()
     await expect(page.getByText('30 GB available', { exact: true })).toBeVisible()
     await capture('01-home')
-    await page
-      .getByRole('navigation', { name: 'Primary navigation' })
-      .getByRole('link', { name: 'Store' })
-      .click()
+    if (isCompact(page)) {
+      const launcher = await openCompactLauncher(page)
+      await launcher.getByRole('menuitem', { name: 'Store', exact: true }).click()
+    } else {
+      await page
+        .getByRole('navigation', { name: 'Primary navigation' })
+        .getByRole('link', { name: 'Store' })
+        .click()
+    }
+    await expect(page).toHaveURL(/\/store$/)
     await page.getByRole('textbox', { name: 'Search applications' }).fill('Files')
     await page.locator('[data-catalog-app="files"]').getByRole('button', { name: /Files/i }).click()
     await expect(page.getByText('Publisher and package trust', { exact: true })).toBeVisible()
@@ -212,7 +219,7 @@ for (const theme of ['light', 'dark']) {
     await expect(confirmed).toBeVisible()
     const confirmedTime = confirmed.locator('..').locator('time')
     await expect(confirmedTime).toHaveAttribute('datetime', new Date(time).toISOString())
-    await expect(confirmedTime).toHaveText('10/14/2026, 12:00:00 PM')
+    await expect(confirmedTime).toHaveText(/^Oct 14, 2026\s*12:00 PM$/)
     const testedRestore = page.getByText('Tested restore', { exact: true })
     await expect(testedRestore).toBeVisible()
     await expect(

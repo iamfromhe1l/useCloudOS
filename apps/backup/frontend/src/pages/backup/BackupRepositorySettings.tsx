@@ -68,7 +68,12 @@ export function BackupRepositorySettings({
           Restic checks repository structure and reads all stored data packs. A restore drill is a
           separate test.
         </p>
-        <Button className="w-fit rounded-xl" tone="neutral" disabled={disabled} onClick={runCheck}>
+        <Button
+          className="w-fit rounded-shape-control"
+          tone="neutral"
+          disabled={disabled}
+          onClick={runCheck}
+        >
           Check repository integrity
         </Button>
       </div>

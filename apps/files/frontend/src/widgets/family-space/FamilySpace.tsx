@@ -79,7 +79,7 @@ export function FamilySpace(props: FamilySpaceProps) {
   }
 
   return (
-    <section aria-label="Family files" className="mx-auto max-w-4xl min-w-0 space-y-4 p-4 sm:p-6">
+    <section aria-label="Family files" className="mx-auto max-w-4xl min-w-0 space-y-4">
       <header>
         <h2 className="text-title-large font-semibold">Family files</h2>
         <p className="mt-1 text-body-small text-on-surface-variant">
