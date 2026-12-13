@@ -1,0 +1,38 @@
+# Offline DS3 guest Store
+
+Run only inside the designated disposable Debian 13 QEMU/KVM guest with no
+network adapter, forwarding or shared host services. Preload dependencies.
+Use loopback only (for Containers, start this before Docker creates a bridge
+or provision the offline daemon without a default bridge). The harness owns
+isolation, a fresh local PostgreSQL database and the synthetic owner.
+
+1. Build from a clean checkout of e034af78b2794a59386110fa6b4478e63dd4ae4b.
+   Stage the binary and infra/systemd/cloud-core.service using the guest
+   install paths in scripts/backend-install. Set USECLOUD_DS3_CORE_SHA256
+   from the trusted build binary before transfer. Before first start provision
+   /etc/cloud-core/cloud-core.env privately with local database and owner
+   bootstrap inputs, CLOUD_CORE_ADDR=127.0.0.1:8080 and
+   CLOUD_CORE_ORIGIN=https://127.0.0.1:8443. Keep secure cookies, production
+   authentication and signature checks. No /etc/usecloud/dev.env. In the
+   guest run systemctl daemon-reload and systemctl start cloud-core.service.
+   The deb staging fixture's private unit root cannot host native app units.
+2. From the trusted build root capture the frontend digest with
+   `node --input-type=module -e "import {distDigest} from './scripts/ds3-native/core-web.mjs'; console.log(distDigest('core/frontend/dist'))"`
+   using this test helper alongside the pinned build. Supply that independent
+   value as USECLOUD_DS3_DIST_SHA256. Stage dist read-only. Set
+   USECLOUD_DS3_INSTANCE_ID to the same disposable ID as the root-owned,
+   guest-runner-readable /run/usecloud-ds3-acceptance-instance marker.
+3. Provision guest-only TLS for IP SAN 127.0.0.1 in /run/usecloud-ds3-web/
+   (cert.pem and private key.pem readable by the serving account). Trust its
+   disposable CA in Chromium and Node including Playwright via NODE_EXTRA_CA_CERTS.
+   Keep TLS verification enabled. From core/frontend as a dedicated non-root
+   guest user with no owner or publisher credentials, run
+   `node ../../scripts/ds3-native/core-web.mjs` in the foreground. Wait for
+   the ready line before running the browser. Any startup failure is fatal.
+4. Follow core/frontend/tests/ds3-native.md with the HTTPS origin above,
+   matching per-app instance ID and independently verified signed artifacts.
+   The harness must provision publisher trust, restart Core between phases,
+   rerun readiness checks and dispose of the guest after testing.
+
+Offline contract test: `node --test scripts/ds3-native/core-web.test.mjs`.
+It opens no sockets and does not establish guest runtime readiness.
