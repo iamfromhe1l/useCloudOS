@@ -6,7 +6,7 @@ export function StaticPlanView({ plan }: { plan: StaticPlan }) {
   return (
     <section
       aria-label="Static import plan"
-      className="min-w-0 space-y-3 rounded-shape-medium border border-outline-variant bg-surface-container p-4 [overflow-wrap:anywhere]"
+      className="min-w-0 space-y-3 rounded-shape-panel border border-outline-variant bg-surface-container p-4 [overflow-wrap:anywhere]"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-title-medium font-semibold">Static import plan</h4>
