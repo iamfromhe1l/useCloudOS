@@ -24,6 +24,7 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
   const [selected, setSelected] = useState('')
   const [tab, setTab] = useState('Overview')
 
+  const navigation = useRef<HTMLElement>(null)
   const scope = useRef<AbortController | null>(null)
   const nextRead = useRef(0)
   const appliedRead = useRef(0)
@@ -112,7 +113,6 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
   const latestSnapshotTrial = last?.snapshot
     ? state?.trials?.find((trial) => trial.snapshot === last.snapshot)
     : undefined
-  const restoreVerified = latestSnapshotTrial?.status === 'succeeded'
 
   return (
     <div className="flex flex-col gap-4">
@@ -142,11 +142,16 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
       )}
       {state?.source && (
         <>
-          <nav className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" aria-label="Backup sections">
+          <nav
+            ref={navigation}
+            className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap"
+            aria-label="Backup sections"
+          >
             {['Overview', 'Restore', 'Activity', 'Settings'].map((section) => (
               <Button
                 className="rounded-xl"
                 key={section}
+                data-section={section}
                 tone={tab === section ? 'primary' : 'neutral'}
                 aria-pressed={tab === section}
                 onClick={() => setTab(section)}
@@ -175,10 +180,17 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
             <>
               <BackupFirstSteps
                 hasBackup={Boolean(last)}
-                restoreVerified={restoreVerified}
+                restoreVerified={latestSnapshotTrial?.status === 'succeeded'}
                 schedule={state.schedule}
                 stateUnavailable={Boolean(loadError)}
-                onOpenSection={(section) => setTab(section)}
+                blockedReason={repositoryBlockedReason}
+                scheduleError={state.scheduleError}
+                onOpenSection={(section) => {
+                  setTab(section)
+                  navigation.current
+                    ?.querySelector<HTMLButtonElement>(`[data-section="${section}"]`)
+                    ?.focus()
+                }}
               />
               <BackupOverview
                 state={state}

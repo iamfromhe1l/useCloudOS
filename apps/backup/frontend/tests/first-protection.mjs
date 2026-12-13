@@ -32,14 +32,17 @@ let backupDone = false
 let trialDone = false
 let scheduleDone = false
 let stateFails = false
+let savedPlan
+let unknown = false
+let scheduleError = ''
+let paused = false
 const unexpected = []
 
 function planState() {
   const base = {
-    name: planName,
-    source,
-    sourceKind: 'directory',
-    destination: 'local',
+    ...savedPlan,
+    ...(unknown && { latestOperation: { kind: 'backup', status: 'unknown' } }),
+    scheduleError,
     mediaConfigured,
     jobs: [],
   }
@@ -60,7 +63,7 @@ function planState() {
     jobs,
     latestOperation: { kind: 'backup', status: 'succeeded', startedAt: confirmedTime },
     ...(trials && { trials }),
-    ...(scheduleDone && { schedule: { cadence: 'daily', next: '2026-12-02T09:00:00Z' } }),
+    ...(scheduleDone && { schedule: { cadence: 'daily', paused, next: '2026-12-02T09:00:00Z' } }),
   }
 }
 
@@ -154,6 +157,7 @@ try {
           url.searchParams.get('create') === '1' &&
           request.method() === 'POST'
         ) {
+          savedPlan = request.postDataJSON()
           if (createFails)
             return route.fulfill({
               status: 400,
@@ -165,7 +169,7 @@ try {
           scheduleDone = false
           return route.fulfill({
             status: 201,
-            json: { id: createdId, name: planName, source },
+            json: { id: createdId, ...savedPlan },
           })
         }
         if (
@@ -201,7 +205,10 @@ try {
               ],
             },
           })
-        if (url.pathname === '/api/apps/backup/state' && url.searchParams.get('plan') === createdId) {
+        if (
+          url.pathname === '/api/apps/backup/state' &&
+          url.searchParams.get('plan') === createdId
+        ) {
           if (stateFails)
             return route.fulfill({
               status: 500,
@@ -217,6 +224,26 @@ try {
       const screenshots = process.env.USECLOUD_BACKUP_SCREENSHOTS
       const sections = page.getByRole('navigation', { name: 'Backup sections' })
       const steps = page.getByRole('region', { name: 'First protection steps' })
+
+      async function openShortcut(section) {
+        const shortcut = steps.getByRole('button', { name: 'Open ' + section })
+        for (let i = 0; i < 15 && !(await shortcut.evaluate((el) => el.matches(':focus'))); i++)
+          await page.keyboard.press('Tab')
+        await expect(shortcut).toBeFocused()
+        await page.keyboard.press('Enter')
+        const selected = sections.getByRole('button', { name: section, exact: true })
+        await expect(selected).toBeFocused()
+        await expect(selected).toHaveAttribute('aria-pressed', 'true')
+      }
+      async function evidence(state) {
+        await steps.scrollIntoViewIfNeeded()
+        await runAxe(page)
+        if (screenshots)
+          await page.screenshot({
+            path: `${screenshots}/${state}-${layout}-${theme}.png`,
+            animations: 'disabled',
+          })
+      }
 
       // No plans and no backup drive: the setup form states the destination is
       // App storage instead of leaving it unexplained.
@@ -314,13 +341,44 @@ try {
       await expect(page.getByRole('button', { name: 'Save backup plan' })).toBeEnabled()
 
       // The accepted plan lands on the first-backup overview, ready to run.
+      assert.deepEqual(savedPlan, {
+        name: planName,
+        source,
+        sourceKind: 'directory',
+        destination: 'local',
+      })
       createFails = false
+      const media = theme === 'dark'
+      const path = media ? '  household  photos ' : source
+      if (media) {
+        await destination.selectOption('media')
+        await page.getByLabel('Folder path within shared storage').fill(path)
+        const preview = page.getByText('Will protect').locator('..').locator('p')
+        assert.equal(
+          await preview.textContent(),
+          'Folder ' + path + ' on the configured backup drive',
+        )
+        if (screenshots)
+          await page.screenshot({
+            path: `${screenshots}/media-${layout}-${theme}.png`,
+            animations: 'disabled',
+          })
+      }
       await page.getByRole('button', { name: 'Save backup plan' }).click()
       await expect(page.getByRole('heading', { name: 'Ready for the first backup' })).toBeVisible()
       await expect(
         page.getByText('Back up your files once to create your first restore point.'),
       ).toBeVisible()
       await expect(page.getByText('No backup yet')).toBeVisible()
+      assert.deepEqual(savedPlan, {
+        name: planName,
+        source: path,
+        sourceKind: 'directory',
+        destination: media ? 'media' : 'local',
+      })
+      await expect(
+        page.getByText(media ? 'Configured backup drive' : 'App storage', { exact: true }),
+      ).toBeVisible()
       const backup = page.getByRole('button', { name: 'Back up now' })
       await expect(backup).toBeVisible()
       await expect(backup).toBeEnabled()
@@ -349,6 +407,21 @@ try {
           path: `${screenshots}/first-backup-ready-${layout}-${theme}.png`,
           animations: 'disabled',
         })
+
+      stateFails = true
+      await expect(steps.getByText('Last known: not yet', { exact: true })).toHaveCount(2)
+      await expect(backup).toBeDisabled()
+      await evidence('stale-empty')
+      unknown = true
+      stateFails = false
+      await expect(
+        steps.getByText('Wait for Backup to confirm the repository is available.'),
+      ).toBeVisible()
+      await expect(steps.getByText(/Run your first backup/)).toHaveCount(0)
+      await expect(backup).toBeDisabled()
+      await evidence('unknown-operation')
+      unknown = false
+      await expect(backup).toBeEnabled()
 
       // The first backup confirms a restore point but is not yet a tested
       // restore, so the overview keeps the trial explicitly unverified.
@@ -385,7 +458,7 @@ try {
 
       // The optional trial restore runs through the existing control and reports
       // a passed check scoped to this server.
-      await sections.getByRole('button', { name: 'Restore', exact: true }).click()
+      await openShortcut('Restore')
       await waitForMotionSettled(page)
       await page.getByLabel('Backup date').selectOption(snapshot)
       await expect(page.getByText('This version has not been tested.')).toBeVisible()
@@ -436,7 +509,7 @@ try {
       // Regular protection is configured through the existing schedule control.
       // The checklist reports the schedule as scheduled, not as completed
       // protection, and states the confirmed facts without a guarantee.
-      await sections.getByRole('button', { name: 'Settings', exact: true }).click()
+      await openShortcut('Settings')
       await waitForMotionSettled(page)
       await page.getByLabel('Backup frequency').selectOption('daily')
       await page.getByRole('button', { name: 'Save schedule' }).click()
@@ -459,15 +532,24 @@ try {
           animations: 'disabled',
         })
 
+      scheduleError = 'The scheduler could not read the next run.'
+      await expect(steps.getByText('Schedule error')).toBeVisible()
+      await expect(steps.getByText(/regular backups are scheduled/)).toHaveCount(0)
+      await evidence('schedule-error')
+      paused = true
+      scheduleError = ''
+      await expect(steps.getByText('Paused', { exact: true })).toBeVisible()
+      await expect(steps.getByRole('button', { name: 'Open Settings' })).toBeVisible()
+      paused = false
+      await expect(steps.getByText(/regular backups are scheduled/)).toBeVisible()
+
       // A held refresh failure must not present the last-known state as current:
       // completed steps become last known and the checklist stops claiming a
       // current success until the state is confirmed again.
       stateFails = true
       await expect(steps.getByText('Last known').first()).toBeVisible()
       await expect(
-        steps.getByText(
-          'Current state is unconfirmed. Wait for Backup to confirm before acting.',
-        ),
+        steps.getByText('Current state is unconfirmed. Wait for Backup to confirm before acting.'),
       ).toBeVisible()
       await expect(
         steps.getByText(

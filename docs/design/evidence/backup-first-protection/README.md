@@ -15,3 +15,19 @@ The setup form explains the relative-path convention with an example, states wha
 | overview-trial-passed  | [PNG](overview-trial-passed-compact-light.png)  | [PNG](overview-trial-passed-compact-dark.png)  | [PNG](overview-trial-passed-desktop-light.png)  | [PNG](overview-trial-passed-desktop-dark.png)  |
 | regular-protection     | [PNG](regular-protection-compact-light.png)     | [PNG](regular-protection-compact-dark.png)     | [PNG](regular-protection-desktop-light.png)     | [PNG](regular-protection-desktop-dark.png)     |
 | stale-state            | [PNG](stale-state-compact-light.png)            | [PNG](stale-state-compact-dark.png)            | [PNG](stale-state-desktop-light.png)            | [PNG](stale-state-desktop-dark.png)            |
+
+## Review follow-up
+
+The original 36 captures above are retained for comparison. The 14 additional
+captures below use the same Chromium journey and synthetic API. Light runs save
+to App storage and dark runs save to a configured drive with a source containing
+leading, repeated and trailing spaces. Each run checks the create request body,
+the returned destination and both Tab/Enter shortcuts. A component test covers
+drive loss and reappearance while the form remains mounted.
+
+| State             | Compact light                              | Compact dark                              | Desktop light                              | Desktop dark                              |
+| ----------------- | ------------------------------------------ | ----------------------------------------- | ------------------------------------------ | ----------------------------------------- |
+| Cached absence    | [PNG](stale-empty-compact-light.png)       | [PNG](stale-empty-compact-dark.png)       | [PNG](stale-empty-desktop-light.png)       | [PNG](stale-empty-desktop-dark.png)       |
+| Unknown operation | [PNG](unknown-operation-compact-light.png) | [PNG](unknown-operation-compact-dark.png) | [PNG](unknown-operation-desktop-light.png) | [PNG](unknown-operation-desktop-dark.png) |
+| Scheduler error   | [PNG](schedule-error-compact-light.png)    | [PNG](schedule-error-compact-dark.png)    | [PNG](schedule-error-desktop-light.png)    | [PNG](schedule-error-desktop-dark.png)    |
+| Drive preview     | —                                          | [PNG](media-compact-dark.png)             | —                                          | [PNG](media-desktop-dark.png)             |

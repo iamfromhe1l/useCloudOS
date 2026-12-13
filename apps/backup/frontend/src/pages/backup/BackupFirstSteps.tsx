@@ -14,37 +14,37 @@ export function BackupFirstSteps({
   restoreVerified,
   schedule,
   stateUnavailable,
+  blockedReason,
+  scheduleError,
   onOpenSection,
 }: {
   hasBackup: boolean
   restoreVerified: boolean
   schedule?: Schedule
   stateUnavailable: boolean
+  blockedReason?: string
+  scheduleError?: string
   onOpenSection: (section: 'Restore' | 'Settings') => void
 }) {
   const paused = Boolean(schedule?.paused)
   const scheduled = Boolean(schedule && !schedule.paused)
 
-  // A completed step during an unavailable read is only last known, never a
-  // current success.
   const stepChip = (done: boolean): Chip =>
-    stateUnavailable && done
-      ? { tone: 'warning', label: 'Last known' }
+    stateUnavailable
+      ? { tone: 'warning', label: done ? 'Last known: done' : 'Last known: not yet' }
       : done
         ? { tone: 'success', label: 'Done' }
         : { tone: 'neutral', label: 'Not yet' }
 
-  // The regular-backup step reflects the schedule's real state: a configured
-  // schedule is "Scheduled" and a paused one is "Paused"; neither is a claim that
-  // copies are currently being made or that files are protected. While the state
-  // is unavailable the schedule itself is only last known.
   const regularChip: Chip = stateUnavailable
     ? { tone: 'warning', label: 'Last known' }
-    : paused
-      ? { tone: 'warning', label: 'Paused' }
-      : scheduled
-        ? { tone: 'info', label: 'Scheduled' }
-        : { tone: 'neutral', label: 'Not yet' }
+    : scheduleError
+      ? { tone: 'warning', label: 'Schedule error' }
+      : paused
+        ? { tone: 'warning', label: 'Paused' }
+        : scheduled
+          ? { tone: 'info', label: 'Scheduled' }
+          : { tone: 'neutral', label: 'Not yet' }
 
   const steps: { label: string; chip: Chip }[] = [
     { label: 'Plan created', chip: stepChip(true) },
@@ -59,6 +59,14 @@ export function BackupFirstSteps({
   let next: { text: string; section?: 'Restore' | 'Settings'; action?: string }
   if (stateUnavailable) {
     next = { text: 'Current state is unconfirmed. Wait for Backup to confirm before acting.' }
+  } else if (blockedReason) {
+    next = { text: blockedReason }
+  } else if (scheduleError) {
+    next = {
+      text: 'Backup could not confirm the schedule. Check Settings before relying on it.',
+      section: 'Settings',
+      action: 'Open Settings',
+    }
   } else if (!hasBackup) {
     next = { text: 'Run your first backup to create a restore point.' }
   } else if (!restoreVerified) {

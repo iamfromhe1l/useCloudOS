@@ -52,3 +52,8 @@ only at 200% text zoom. They do not establish real repository availability,
 successful backup, recovery, export or access to a recovery password. No claims
 are made for full browser zoom, other zoom methods, custom OS text settings,
 other browsers or user research.
+
+The zoom fixture disables transitions and animations inside the Backup shadow
+root throughout the scenario. Its axe results cover static states only.
+The first-protection journey keeps motion enabled and waits for it to settle
+before checking contrast.
