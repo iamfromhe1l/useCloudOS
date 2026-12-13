@@ -19,7 +19,7 @@ the guest via the provisioning unit's OnFailure policy. Timeout is failure.
 ## Inputs still required
 
 * Immutable Debian 13 amd64 raw test image, systemd, no NIC, fresh local
-  PostgreSQL, Core and dist built at e034af78b2794a59386110fa6b4478e63dd4ae4b,
+  PostgreSQL, Core and dist built at 072847be342d65bebc81b8d36fbbc007c6345597,
   production native app units and a fresh registry. Stage /opt/ds3 from
   the reviewed integration tree, including the following source revisions:
   driver da07d47ad14b940f3299c390f176a1d1ab5e1221, Backup
@@ -42,7 +42,7 @@ the guest via the provisioning unit's OnFailure policy. Timeout is failure.
   output directory for ds3-browser. Do not enable debug or recording.
 * Sector-aligned public payload ISO from the reviewed archive build with
   evidence/{sources.txt,signed.sha256,test-public.json} and six signed
-  packages from 6fc74ab4b6bb32cf8924cc2b9404c7a6e3a663fd and the candidate.
+  packages from a4854240db8b979a1a954a9f7056feb936ca7aed and the candidate.
   No signing key. Install pinned Restic 0.20.0 in the guest and provision
   the initial Backup seed and proof directory per tests/ds3-backup-native.md
   under core/frontend on first boot only. Containers requires guest-only

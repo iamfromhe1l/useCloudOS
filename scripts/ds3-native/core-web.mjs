@@ -5,7 +5,7 @@ import { networkInterfaces } from 'node:os'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-const commit = 'e034af78b2794a59386110fa6b4478e63dd4ae4b'
+const commit = '072847be342d65bebc81b8d36fbbc007c6345597'
 const origin = 'https://127.0.0.1:8443'
 const target = 'http://127.0.0.1:8080'
 const marker = '/api/files-acceptance-instance'

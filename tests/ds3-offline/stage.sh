@@ -6,7 +6,8 @@ export LC_ALL=C
 [[ $# == 2 && $EUID != 0 && $(uname -m) == x86_64 ]]
 candidate=$(realpath "$1")
 payload=$(realpath "$2")
-[[ $(git -C "$candidate" rev-parse HEAD) == e034af78b2794a59386110fa6b4478e63dd4ae4b ]]
+[[ $(git -C "$candidate" rev-parse HEAD) == 072847be342d65bebc81b8d36fbbc007c6345597 ]]
+[[ -z $(git -C "$candidate" status --porcelain) ]]
 [[ -s $payload/evidence/signed.sha256 && -s $payload/restic ]]
 helper=$(realpath "$(dirname "$0")/runtime.py")
 dest=$payload/offline

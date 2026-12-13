@@ -59,3 +59,23 @@ The local files-offline.test.sh mode test normally applies real ACLs to its
 temporary fixture. In a single-UID sandbox, explicitly pass --acl-dry-run to
 check the planned entries and writable-mode refusal only. Neither test
 establishes actual guest account access or successful browser launch.
+
+## Exact input pair for the rebased Files gate
+
+The test checkout is based on the reviewed provisioning revision
+0fb36bacb68da1f659a8193891fb22773edf414b, independently of both product
+checkouts. The original archive build and Restic staging scripts come from
+c32f62a3c4bb7777e64544b2900356567d90b46d; no workflow is included here.
+Use clean baseline a4854240db8b979a1a954a9f7056feb936ca7aed and candidate
+072847be342d65bebc81b8d36fbbc007c6345597. Reconstruct the six signed
+archives using the pinned build.sh, then the reviewed restic-stage.sh
+and stage.sh. Recompute the signed package, Core, dist, offline manifest,
+pristine image and ISO digests; never reuse the earlier candidate's hashes
+or image. The new pair has the same manifest versions. First run Files
+clean 0.6.0 through verify-clean, then Files 0.4.0 to 0.6.0 through
+verify-update using a fresh independent overlay.
+
+The previously selected Debian dependency snapshot failed acquisition with
+HTTP 403. No retry, mirror change, or relaxation of signature, TLS or digest
+verification is authorized by this pin update. A reviewed, complete immutable
+Debian input set remains required. No native execution is claimed.

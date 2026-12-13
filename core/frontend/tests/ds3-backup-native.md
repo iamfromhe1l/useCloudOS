@@ -1,7 +1,7 @@
 # Backup guest wiring (not an archive job)
 
 Use two independent disposable Debian 13/systemd guests with no external NIC,
-one per clean/update sequence. Start the exact Core from e034af78b2794a59386110fa6b4478e63dd4ae4b,
+one per clean/update sequence. Start the exact Core from 072847be342d65bebc81b8d36fbbc007c6345597,
 a fresh database, an empty app registry and fresh shared storage. The guest
 fixture must seed only the synthetic shared file `upgrade-file.txt` with
 the 20 UTF-8 bytes `Upgrade file fixture` (no newline), stage verified
@@ -13,7 +13,7 @@ Inside the guest, use a separate browser user with the locked Playwright
 dependencies, local Chromium and read-only access to the signed public payload.
 Set USECLOUD_DS3_PAYLOAD to the payload root (packages/backup-0.16.0.usecloud,
 evidence/test-public.json and evidence/signed.sha256). For update include
-packages/backup-0.15.0.usecloud from 6fc74ab4b6bb32cf8924cc2b9404c7a6e3a663fd.
+packages/backup-0.15.0.usecloud from a4854240db8b979a1a954a9f7056feb936ca7aed.
 Supply USECLOUD_CHROMIUM for a system browser. With prefix USECLOUD_DS3_BACKUP_
 set PHASE (clean or update), ORIGIN (HTTP(S) 127.0.0.1), INSTANCE_ID, PASSWORD
 (private synthetic input), PUBLISHER_KEY (public key ID), NEXT_SHA256 and,

@@ -2,8 +2,8 @@
 
 Use a fresh registry and storage for each app and each clean/update sequence.
 Build Core and Files 0.6.0 / Containers 0.3.0 from
-`e034af78b2794a59386110fa6b4478e63dd4ae4b`, and Files 0.4.0 / Containers
-0.2.0 from `6fc74ab4b6bb32cf8924cc2b9404c7a6e3a663fd`.
+`072847be342d65bebc81b8d36fbbc007c6345597`, and Files 0.4.0 / Containers
+0.2.0 from `a4854240db8b979a1a954a9f7056feb936ca7aed`.
 The guest harness must sign both versions using a separate ephemeral test
 publisher and provision its public trust, a synthetic owner and the isolated
 loopback Core proxy with matching public origin. Never use development auth.

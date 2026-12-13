@@ -2,9 +2,9 @@
 
 Use an approved unprivileged Linux amd64 Debian 13 runner with a trusted
 trixie archive keyring, APT, Python 3.13, dpkg, curl and xz. No guest NIC.
-After c32f62a3c4bb7777e64544b2900356567d90b46d build.sh and restic-stage.sh,
+After the pinned tests/ds3-native-once/build.sh and restic-stage.sh,
 run `bash tests/ds3-offline/stage.sh CANDIDATE PAYLOAD` once on the runner.
-Use the original e034af78 checkout as CANDIDATE. Reject partial output and
+Use the pinned 072847be checkout as CANDIDATE. Reject partial output and
 retain the final manifest SHA256 independently of the payload. Signed APT
 metadata, expiration checks and HTTPS verification must succeed unchanged.
 The fixed trixie main snapshot is a test input only. Availability and

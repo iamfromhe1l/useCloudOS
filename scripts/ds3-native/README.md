@@ -6,7 +6,7 @@ Use loopback only (for Containers, start this before Docker creates a bridge
 or provision the offline daemon without a default bridge). The harness owns
 isolation, a fresh local PostgreSQL database and the synthetic owner.
 
-1. Build from a clean checkout of e034af78b2794a59386110fa6b4478e63dd4ae4b.
+1. Build from a clean checkout of 072847be342d65bebc81b8d36fbbc007c6345597.
    Stage the binary and infra/systemd/cloud-core.service using the guest
    install paths in scripts/backend-install. Set USECLOUD_DS3_CORE_SHA256
    from the trusted build binary before transfer. Before first start provision

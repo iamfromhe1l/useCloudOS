@@ -48,8 +48,8 @@ case $app in
   containers) old=0.2.0; new=0.3.0 ;;
 esac
 sources=$payload/evidence/sources.txt
-grep -Fxq "baseline 6fc74ab4b6bb32cf8924cc2b9404c7a6e3a663fd $app $old" "$sources"
-grep -Fxq "candidate e034af78b2794a59386110fa6b4478e63dd4ae4b $app $new" "$sources"
+grep -Fxq "baseline a4854240db8b979a1a954a9f7056feb936ca7aed $app $old" "$sources"
+grep -Fxq "candidate 072847be342d65bebc81b8d36fbbc007c6345597 $app $new" "$sources"
 (cd "$payload/packages"; sha256sum -c --status ../evidence/signed.sha256)
 key=$(jq -er .keyId "$payload/evidence/test-public.json")
 [[ $key =~ ^[a-f0-9]{64}$ ]]
