@@ -70,7 +70,7 @@ export function FileSelectionBar({
       </p>
       <div className="flex min-w-0 basis-full flex-wrap items-center gap-2 sm:flex-1 sm:basis-auto sm:justify-end">
         <PillButton
-          className="whitespace-nowrap"
+          className="max-w-full wrap-anywhere whitespace-normal"
           tone="quiet"
           disabled={disabled || count === visibleCount || visibleCount === 0}
           onClick={onSelectAll}
@@ -79,7 +79,7 @@ export function FileSelectionBar({
           Select all visible
         </PillButton>
         <PillButton
-          className="whitespace-nowrap"
+          className="max-w-full wrap-anywhere whitespace-normal"
           tone="quiet"
           disabled={disabled || count === 0}
           onClick={onClear}
@@ -88,7 +88,7 @@ export function FileSelectionBar({
           Clear
         </PillButton>
         <PillButton
-          className="whitespace-nowrap"
+          className="max-w-full wrap-anywhere whitespace-normal"
           disabled={!canCopy}
           onClick={() => void copyPaths()}
           aria-label={`Copy ${count} selected ${count === 1 ? 'path' : 'paths'} to clipboard`}
@@ -111,7 +111,7 @@ export function FileSelectionBar({
           />
         )}
         <PillButton
-          className="whitespace-nowrap"
+          className="max-w-full wrap-anywhere whitespace-normal"
           tone="quiet"
           onClick={onExit}
           aria-label="Done and clear selection"

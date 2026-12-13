@@ -9,6 +9,7 @@ content and business domain. Start with [Build your first app](first-app.md).
 - [Backend](backend.md): Unix HTTP services and systemd.
 - [Permissions](permissions.md): requested versus granted capabilities.
 - [Packaging](packaging.md): reproducible ZIP `.usecloud` archives.
+- [DS3 release checklist](ds3-release-checklist.md): versioned package migration and acceptance.
 - [Security](security.md): trust and actual isolation boundaries.
 - [Development](development.md): workspaces, commands and integration proof.
 

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
 const surface =
-  'flex min-h-14 min-w-0 items-center gap-2.5 rounded-shape-medium border border-outline-variant bg-surface-container p-3 [overflow-wrap:anywhere]'
+  'flex min-h-14 min-w-0 flex-wrap items-center gap-3 rounded-shape-panel bg-surface-container p-3 [overflow-wrap:anywhere]'
 import { Icon } from './Icon'
 import { cn } from './lib/cn'
 import { PillButton } from './PillButton'
@@ -27,12 +27,9 @@ export function ErrorState({
   action,
 }: StateProps) {
   return (
-    <div
-      role="alert"
-      className={cn(surface, 'border-error/30 bg-error-container/55 text-on-error-container')}
-    >
+    <div role="alert" className={cn(surface, 'bg-error-container text-on-error-container')}>
       <Icon name="error" className="size-5 shrink-0" />
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 basis-32">
         <p className="font-semibold">{title}</p>
         <p className="mt-1 text-body-small">{message}</p>
       </div>
@@ -43,8 +40,8 @@ export function ErrorState({
 
 export function EmptyState({ title = 'Nothing here yet', message, action }: StateProps) {
   return (
-    <div className="rounded-shape-large border border-dashed border-outline-variant bg-surface-container-low p-8 text-center">
-      <Icon name="info" className="mx-auto size-6 text-on-surface-variant" />
+    <div className="rounded-[var(--shape-expressive)] bg-surface-container-low p-6 text-center [overflow-wrap:anywhere]">
+      <Icon name="info" className="mx-auto size-8 text-on-surface-variant" />
       <h2 className="mt-3 text-title-medium font-semibold text-on-surface">{title}</h2>
       {message ? (
         <p className="mx-auto mt-2 max-w-md text-body-medium text-on-surface-variant">{message}</p>

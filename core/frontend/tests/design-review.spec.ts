@@ -16,7 +16,7 @@ test('real application design review matrix', async ({ page, request }, info) =>
   const registry = await (await request.get(api + '/api/v1/apps')).json()
   if (process.env.USECLOUD_REFRESH_FILES === '1') {
     expect((await request.delete(api + '/api/v1/apps/files?confirm=1')).ok()).toBe(true)
-    const data = await readFile(new URL('../../../artifacts/files-0.4.0.usecloud', import.meta.url))
+    const data = await readFile(new URL('../../../artifacts/files-0.6.0.usecloud', import.meta.url))
     expect((await request.post(api + '/api/v1/apps/install?confirm=1', { data })).ok()).toBe(true)
   }
   if (
@@ -25,18 +25,18 @@ test('real application design review matrix', async ({ page, request }, info) =>
         a.manifest.metadata.id === 'files',
     )
   ) {
-    const data = await readFile(new URL('../../../artifacts/files-0.4.0.usecloud', import.meta.url))
+    const data = await readFile(new URL('../../../artifacts/files-0.6.0.usecloud', import.meta.url))
     const install = await request.post(api + '/api/v1/apps/install?confirm=1', { data })
     expect(install.ok()).toBe(true)
   }
-  for (const id of ['files', 'containers']) {
+  for (const [id, version] of Object.entries({ files: '0.6.0', containers: '0.3.0' })) {
     const installed = registry.applications.find(
       (a: { manifest: { metadata: { id: string } }; updateSnapshot: string }) =>
         a.manifest.metadata.id === id,
     )
-    if (installed && installed.manifest.metadata.version !== '0.2.0') {
+    if (installed && installed.manifest.metadata.version !== version) {
       const data = await readFile(
-        new URL('../../../artifacts/' + id + '-0.2.0.usecloud', import.meta.url),
+        new URL('../../../artifacts/' + id + '-' + version + '.usecloud', import.meta.url),
       )
       const update = await request.post(
         api +

@@ -17,8 +17,7 @@
   border: 1px solid var(--uc-outline-variant);
   border-radius: var(--shape-extra-large);
   color: var(--uc-on-surface);
-  background: color-mix(in srgb, var(--uc-surface-container) 96%, transparent);
-  backdrop-filter: blur(12px);
+  background: var(--uc-surface-container);
   box-shadow: var(--elevation-panel);
   animation: appear 150ms;
 }
@@ -30,10 +29,6 @@
 }
 .title {
   font: var(--type-title-lg);
-}
-.description {
-  color: var(--uc-on-surface-variant);
-  font: var(--type-body-sm);
 }
 .close {
   display: grid;
@@ -52,7 +47,8 @@
   gap: 0.6rem;
   padding: 1.25rem;
   margin-top: 1rem;
-  border-radius: var(--shape-large);
+  border-radius: var(--shape-extra-large) var(--shape-large) var(--shape-extra-large)
+    var(--shape-small);
   background: var(--uc-secondary-container);
   color: var(--uc-on-secondary-container);
 }
@@ -104,8 +100,8 @@
   margin-top: 1rem;
   padding: 0.9rem;
   border-radius: var(--shape-large);
-  color: var(--uc-on-tertiary-container);
-  background: var(--uc-tertiary-container);
+  color: var(--uc-on-surface);
+  background: var(--uc-surface-container-high);
 }
 .notifications h2 {
   font: var(--type-title-sm);
@@ -121,16 +117,6 @@
     bottom: 0.5rem;
     width: auto;
     max-height: calc(100dvh - var(--system-bar-height) - 1rem);
-  }
-}
-:global([data-reduce-transparency='true']) .panel {
-  backdrop-filter: none;
-  background: var(--uc-surface-container-low);
-}
-@media (prefers-reduced-transparency: reduce) {
-  .panel {
-    backdrop-filter: none;
-    background: var(--uc-surface-container-low);
   }
 }
 @keyframes appear {

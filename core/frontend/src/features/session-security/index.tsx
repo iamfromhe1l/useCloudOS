@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { request } from '@/shared/api'
-import { ErrorState, LoadingState, PillButton, StatusChip } from '@/shared/ui'
+import { ErrorState, LoadingState, PillButton, StatusChip, TonalSurface } from '@/shared/ui'
 export function SessionSecurity() {
   const client = useQueryClient()
   const sessions = useQuery({
@@ -26,7 +26,7 @@ export function SessionSecurity() {
     },
   })
   return (
-    <section className="space-y-4">
+    <section className="space-y-3">
       <h2 className="text-title-large">Account security</h2>
       <p className="text-body-small">
         Sessions expire after 24 hours or 12 hours of inactivity. Development auth bypass has no
@@ -34,17 +34,19 @@ export function SessionSecurity() {
       </p>
       {sessions.isPending && <LoadingState />}
       {sessions.isError && <ErrorState message="Session list unavailable." />}
-      <ul className="space-y-2">
-        {sessions.data?.sessions.map((session) => (
-          <li key={session.id} className="rounded-shape-medium bg-surface-container-high p-3">
-            <p>{session.current && <StatusChip>Current session</StatusChip>}</p>
-            <p className="text-body-small">
-              Created {new Date(session.createdAt).toLocaleString()} · Expires{' '}
-              {new Date(session.expiresAt).toLocaleString()}
-            </p>
-          </li>
-        ))}
-      </ul>
+      <TonalSurface className="py-0">
+        <ul className="divide-y divide-outline-variant">
+          {sessions.data?.sessions.map((session) => (
+            <li key={session.id} className="min-w-0 space-y-2 py-3 wrap-anywhere">
+              <p>{session.current && <StatusChip>Current session</StatusChip>}</p>
+              <p className="text-body-small">
+                Created {new Date(session.createdAt).toLocaleString()} · Expires{' '}
+                {new Date(session.expiresAt).toLocaleString()}
+              </p>
+            </li>
+          ))}
+        </ul>
+      </TonalSurface>
       <div className="flex flex-wrap gap-2">
         <PillButton
           disabled={mutation.isPending}

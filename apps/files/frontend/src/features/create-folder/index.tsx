@@ -33,7 +33,7 @@ export function CreateFolder({
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger asChild>
-        <PillButton disabled={disabled} tone="quiet">
+        <PillButton disabled={disabled} tone="neutral" shape="pill">
           New folder
         </PillButton>
       </Dialog.Trigger>
@@ -41,7 +41,7 @@ export function CreateFolder({
         <Dialog.Overlay className="fixed inset-0 z-40 bg-scrim/60" />
         <Dialog.Content
           aria-modal="true"
-          className="fixed top-1/2 left-1/2 z-50 w-[min(90vw,440px)] -translate-x-1/2 -translate-y-1/2 space-y-4 rounded-shape-large bg-surface-container-high p-5 text-on-surface"
+          className="fixed top-1/2 left-1/2 z-50 max-h-[85dvh] w-[min(90vw,440px)] -translate-x-1/2 -translate-y-1/2 space-y-4 overflow-y-auto rounded-shape-overlay bg-surface-container-high p-5 text-on-surface"
         >
           <Dialog.Title className="text-title-large">Create folder</Dialog.Title>
           <Dialog.Description>
@@ -60,11 +60,11 @@ export function CreateFolder({
                 value={name}
                 maxLength={255}
                 onChange={(e) => setName(e.target.value)}
-                className="mt-2 w-full rounded-shape-small border border-outline bg-surface p-3 text-on-surface"
+                className="mt-2 w-full rounded-shape-control border border-outline bg-surface p-3 text-on-surface"
               />
             </label>
             {mutation.isError && <ErrorState message={mutation.error.message} />}
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <PillButton disabled={!name || name.includes('/') || mutation.isPending}>
                 Create
               </PillButton>

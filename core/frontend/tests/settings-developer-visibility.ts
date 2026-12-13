@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 
+import { openShellApplication } from './compact-shell-fixture'
 import { preparePage } from './helpers'
 
 type Evidence = (page: Page, project: string, theme: string, state: string) => Promise<void>
@@ -9,10 +10,7 @@ export function registerDeveloperVisibilityTests(evidence: Evidence) {
     test(`Developer mode presentation preference ${theme}`, async ({ page }, info) => {
       await preparePage(page, theme)
       await page.goto('/')
-      await page
-        .getByRole('toolbar', { name: 'Application launcher' })
-        .getByRole('link', { name: 'Settings', exact: true })
-        .click()
+      await openShellApplication(page, 'Settings')
       const nav = page.getByRole('tablist', { name: 'Settings sections' })
       await nav.getByRole('tab', { name: 'Device info', exact: true }).click()
       const pane = page.getByRole('tabpanel')

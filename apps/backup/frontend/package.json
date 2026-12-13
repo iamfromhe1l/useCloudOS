@@ -1,6 +1,6 @@
 {
   "name": "@usecloud/backup",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,9 +9,9 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@usecloud/app-sdk": "0.1.0",
-    "@usecloud/theme": "0.2.0",
-    "@usecloud/ui": "0.2.0",
+    "@usecloud/app-sdk": "0.1.1",
+    "@usecloud/theme": "0.3.0",
+    "@usecloud/ui": "0.3.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
   }

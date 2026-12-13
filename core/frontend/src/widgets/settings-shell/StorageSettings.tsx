@@ -10,11 +10,25 @@ import {
   TonalSurface,
 } from '@/shared/ui'
 
-function CapacityValue({ label, bytes }: { label: string; bytes: number }) {
+function CapacityValue({
+  label,
+  bytes,
+  prominent = false,
+}: {
+  label: string
+  bytes: number
+  prominent?: boolean
+}) {
   return (
     <div className="min-w-0">
       <dt className="text-body-small text-on-surface-variant">{label}</dt>
-      <dd className="text-title-medium font-semibold [overflow-wrap:anywhere]">
+      <dd
+        className={
+          prominent
+            ? 'text-headline-large font-semibold [overflow-wrap:anywhere]'
+            : 'text-title-medium font-semibold [overflow-wrap:anywhere]'
+        }
+      >
         {formatBytes(bytes)}
       </dd>
     </div>
@@ -33,12 +47,22 @@ function FilesystemCard({ filesystem }: { filesystem: Filesystem }) {
     filesystem.total_bytes > 0
   return (
     <TonalSurface
-      className="space-y-4"
+      className={
+        path === '/data'
+          ? 'space-y-3 border border-outline-variant bg-surface-container-high'
+          : 'space-y-3'
+      }
       role="group"
       aria-label={title + ' (filesystem ' + path + ')'}
     >
       <div className="flex min-w-0 items-start gap-3">
-        <span className="grid size-11 shrink-0 place-items-center rounded-shape-medium bg-tertiary-container text-on-tertiary-container">
+        <span
+          className={
+            path === '/data'
+              ? 'grid size-11 shrink-0 place-items-center rounded-shape-panel-inner bg-primary-container text-on-primary-container'
+              : 'grid size-11 shrink-0 place-items-center rounded-shape-panel-inner bg-secondary-container text-on-secondary-container'
+          }
+        >
           <Icon name="hardDrive" className="size-6" />
         </span>
         <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
@@ -48,10 +72,14 @@ function FilesystemCard({ filesystem }: { filesystem: Filesystem }) {
           </p>
         </div>
       </div>
-      <dl className="grid grid-cols-3 gap-3">
+      <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))] items-end gap-3">
+        <CapacityValue
+          label="Available"
+          bytes={filesystem.available_bytes}
+          prominent={path === '/data'}
+        />
         <CapacityValue label="Capacity" bytes={filesystem.total_bytes} />
         <CapacityValue label="Used" bytes={filesystem.used_bytes} />
-        <CapacityValue label="Available" bytes={filesystem.available_bytes} />
       </dl>
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2 text-body-small">
@@ -129,7 +157,7 @@ export function StorageSettings() {
             query.fetchStatus === 'idle' &&
             filesystems.length > 0 &&
             !filesystems.some((filesystem) => filesystem.mount_point === '/data') && (
-              <div className="rounded-shape-medium bg-surface-container-low p-3">
+              <div className="rounded-shape-panel-inner bg-surface-container-low p-3">
                 <p className="text-label-large font-semibold">Data space not reported</p>
                 <p className="mt-1 text-body-small text-on-surface-variant">
                   No reading for /data. Other readings do not confirm free data space.
@@ -148,9 +176,11 @@ export function StorageSettings() {
               }
             />
           ) : (
-            filesystems.map((filesystem) => (
-              <FilesystemCard key={filesystem.mount_point} filesystem={filesystem} />
-            ))
+            [...filesystems]
+              .sort((a, b) => Number(b.mount_point === '/data') - Number(a.mount_point === '/data'))
+              .map((filesystem) => (
+                <FilesystemCard key={filesystem.mount_point} filesystem={filesystem} />
+              ))
           )}
           <p className="text-body-small text-on-surface-variant">
             Locations can share a filesystem, so capacities are not added together. Some space may

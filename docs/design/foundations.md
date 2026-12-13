@@ -1,4 +1,4 @@
-# Foundations · Design System 2.0
+# Foundations · Design System 3.0
 
 Material You is visible in color-role pairs, selection, expressive widgets,
 personalization and shape hierarchy. OS character comes from independent shell
@@ -10,7 +10,8 @@ Do not impose bento on lists, logs or settings.
 
 Read [color](color.md), [shape](shape.md), [spacing](spacing.md),
 [typography](typography.md) and [motion](motion.md) for implementation tokens.
-Tonal hierarchy precedes shadow. Only transient shell layers use bounded blur.
+Forest/sage tonal hierarchy precedes shadow. One lime action per decision;
+organic expressiveness belongs to a single focal object, not every row. Only transient shell layers use bounded blur.
 No idle animation or GPU wallpaper effects.
 
 Roboto Flex, JetBrains Mono and Material Symbols Rounded remain local.

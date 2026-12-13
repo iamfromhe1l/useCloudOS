@@ -11,7 +11,14 @@ import {
   useAppMutation,
 } from '@/entities/application'
 import { formatBytes } from '@/shared/lib'
-import { EmptyState, ErrorState, LoadingState, PillButton, StatusChip } from '@/shared/ui'
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  PillButton,
+  StatusChip,
+  TonalSurface,
+} from '@/shared/ui'
 
 import { ApplicationPermissions } from './ApplicationPermissions'
 export function InstalledApplications() {
@@ -30,11 +37,11 @@ export function InstalledApplications() {
       />
     )
   return (
-    <div className="space-y-4">
+    <TonalSurface className="divide-y divide-outline-variant py-0">
       {apps.map((app) => (
         <ApplicationManagement key={app.manifest.metadata.id} app={app} />
       ))}
-    </div>
+    </TonalSurface>
   )
 }
 function ApplicationManagement({ app }: { app: InstalledApplication }) {
@@ -53,10 +60,10 @@ function ApplicationManagement({ app }: { app: InstalledApplication }) {
   const action = (name: string) =>
     mutation.mutate({ path: '/api/v1/apps/' + m.metadata.id + '/' + name, method: 'POST' })
   return (
-    <section className="space-y-3 rounded-shape-medium bg-surface-container-high p-4">
-      <div className="flex flex-wrap items-center gap-3">
+    <section className="min-w-0 space-y-3 py-4">
+      <div className="flex min-w-0 flex-wrap items-center gap-3">
         <AppIcon application={toApplication(app)} />
-        <h3 className="text-title-medium font-semibold">{m.metadata.name}</h3>
+        <h3 className="min-w-0 text-title-medium font-semibold wrap-anywhere">{m.metadata.name}</h3>
         <StatusChip tone={app.status === 'failed' ? 'error' : 'neutral'}>{app.status}</StatusChip>
         <span className="text-body-small">
           {m.metadata.version} · {m.runtime.type}
@@ -94,7 +101,10 @@ function ApplicationManagement({ app }: { app: InstalledApplication }) {
       </details>
       <div className="flex flex-wrap items-center gap-2">
         {!manageOnly && (
-          <Link to={'/apps/' + m.metadata.id} className="text-primary underline">
+          <Link
+            to={'/apps/' + m.metadata.id}
+            className="inline-flex min-h-11 items-center text-label-large font-semibold text-primary underline"
+          >
             Open
           </Link>
         )}
@@ -137,7 +147,7 @@ function ApplicationManagement({ app }: { app: InstalledApplication }) {
                 uninstallButton.current.focus()
               }
             }}
-            className="fixed top-1/2 left-1/2 z-50 w-[min(90vw,480px)] -translate-x-1/2 -translate-y-1/2 space-y-4 rounded-shape-large bg-surface-container-high p-6 text-on-surface"
+            className="fixed top-1/2 left-1/2 z-50 max-h-[80dvh] w-[min(90vw,480px)] -translate-x-1/2 -translate-y-1/2 space-y-4 overflow-auto rounded-shape-large bg-surface-container-high p-4 text-on-surface sm:p-6"
           >
             <Dialog.Title className="text-title-large">Remove {m.metadata.name}?</Dialog.Title>
             <Dialog.Description>
@@ -148,7 +158,7 @@ function ApplicationManagement({ app }: { app: InstalledApplication }) {
               <input type="checkbox" checked={purge} onChange={(e) => setPurge(e.target.checked)} />
               Also permanently delete application data
             </label>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <PillButton
                 tone="danger"
                 disabled={mutation.isPending}

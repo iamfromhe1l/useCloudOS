@@ -90,7 +90,7 @@ export function SnapshotBrowser({ planId, snapshot }: { planId: string; snapshot
                 {entry.directory ? (
                   <button
                     type="button"
-                    className="min-w-0 grow rounded-shape-small py-2 text-left break-all hover:text-primary"
+                    className="min-w-0 grow rounded-shape-row py-2 text-left break-all hover:text-primary"
                     onClick={() => navigate(fullPath)}
                   >
                     {entry.name}
@@ -99,7 +99,7 @@ export function SnapshotBrowser({ planId, snapshot }: { planId: string; snapshot
                   <>
                     <span className="min-w-0 grow break-all">{entry.name}</span>
                     <a
-                      className="inline-flex min-h-11 shrink-0 items-center rounded-shape-small px-2 text-primary underline"
+                      className="inline-flex min-h-11 shrink-0 items-center rounded-shape-row px-2 text-primary underline"
                       aria-label={`Download ${entry.name}`}
                       href={
                         '/api/apps/backup/' +
