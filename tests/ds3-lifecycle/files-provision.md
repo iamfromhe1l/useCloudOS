@@ -73,11 +73,28 @@ archives using the pinned build.sh, then run stage.sh with the explicit
 separate Backup gate, restic-stage.sh remains mandatory and its independently
 retained binary SHA-256 and version 0.20.0 are checked by the `backup` profile. Recompute the signed package, Core, dist, offline manifest,
 pristine image and ISO digests; never reuse the earlier candidate's hashes
-or image. The new pair has the same manifest versions. First run Files
-clean 0.6.0 through verify-clean, then Files 0.4.0 to 0.6.0 through
-verify-update using a fresh independent overlay.
+or image. The recorded pair has the same manifest versions. The upgrade gate is
+deferred; use the clean-only entry point below after reviewing refreshed pins.
 
 The previously selected Debian dependency snapshot failed acquisition with
 HTTP 403. No retry, mirror change, or relaxation of signature, TLS or digest
 verification is authorized by this pin update. A reviewed, complete immutable
 Debian input set remains required. No native execution is claimed.
+
+## Files clean only (upgrade deferred)
+
+For the current clean-only acceptance use the existing build entry with
+`build.sh files-clean CANDIDATE OUT`, then `stage.sh CANDIDATE OUT files`.
+The build constructs only the candidate Core and Files 0.6.0 signed archive.
+No baseline checkout, baseline archive or Restic is needed. The trusted
+guest requires exactly one candidate provenance line and one package checksum,
+with no extra package entries. The ISO and signature checks remain mandatory.
+Use only `run.py files clean ...` through the existing clean/verify-clean
+same-guest reboot cycle. Do not execute the deferred update lane.
+
+The earlier exact source pins are intentionally unchanged in this mechanical
+entry-point patch. Before a real run, independently review and refresh those
+pins for the accepted candidate, reconstruct the payload, retain its trusted
+digests, and obtain the immutable Debian guest and verified offline closure,
+including ACL utilities. The previous snapshot HTTP 403 remains unresolved;
+this change does not authorize network acquisition or another attempt.

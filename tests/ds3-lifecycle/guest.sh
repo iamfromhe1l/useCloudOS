@@ -48,15 +48,23 @@ case $app in
   containers) old=0.2.0; new=0.3.0 ;;
 esac
 sources=$payload/evidence/sources.txt
-grep -Fxq "baseline a4854240db8b979a1a954a9f7056feb936ca7aed $app $old" "$sources"
-grep -Fxq "candidate 072847be342d65bebc81b8d36fbbc007c6345597 $app $new" "$sources"
+candidate_sha=072847be342d65bebc81b8d36fbbc007c6345597
+versions=("$old" "$new")
+if [[ $app == files && $lane == clean ]]; then
+  # The clean-only payload has exactly one package and no baseline artifacts.
+  bash tests/ds3-lifecycle/files-clean-inventory.sh "$payload" "$candidate_sha" "$new"
+  versions=("$new")
+else
+  grep -Fxq "baseline a4854240db8b979a1a954a9f7056feb936ca7aed $app $old" "$sources"
+fi
+grep -Fxq "candidate $candidate_sha $app $new" "$sources"
 (cd "$payload/packages"; sha256sum -c --status ../evidence/signed.sha256)
 key=$(jq -er .keyId "$payload/evidence/test-public.json")
 [[ $key =~ ^[a-f0-9]{64}$ ]]
 prefix=USECLOUD_DS3_${app^^}_
 args=("${prefix}PHASE=$phase" "${prefix}INSTANCE_ID=$instance" "${prefix}PUBLISHER_KEY=$key"
       "${prefix}ORIGIN=https://127.0.0.1:8443" "USECLOUD_DS3_PAYLOAD=$payload")
-for version in "$old" "$new"; do
+for version in "${versions[@]}"; do
   file="$app-$version.usecloud"
   archive="$payload/packages/$file"
   hash=$(sha256sum "$archive" | cut -d' ' -f1)

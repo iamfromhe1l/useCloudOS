@@ -3,15 +3,25 @@
 set -Eeuo pipefail
 umask 077
 [[ $# == 3 ]]
-baseline=$(realpath "$1")
+lanes=(baseline candidate)
+apps=(files backup containers)
+if [[ $1 == files-clean ]]; then
+  lanes=(candidate)
+  apps=(files)
+else
+  baseline=$(realpath "$1")
+fi
 candidate=$(realpath "$2")
 out=$(realpath -m "$3")
 [[ ! -e "$out" ]]
 base_sha=a4854240db8b979a1a954a9f7056feb936ca7aed
 head_sha=072847be342d65bebc81b8d36fbbc007c6345597
-[[ $(git -C "$baseline" rev-parse HEAD) == "$base_sha" ]]
+if [[ $1 != files-clean ]]; then
+  [[ $(git -C "$baseline" rev-parse HEAD) == "$base_sha" ]]
+  [[ -z $(git -C "$baseline" status --porcelain) ]]
+fi
 [[ $(git -C "$candidate" rev-parse HEAD) == "$head_sha" ]]
-[[ -z $(git -C "$baseline" status --porcelain) && -z $(git -C "$candidate" status --porcelain) ]]
+[[ -z $(git -C "$candidate" status --porcelain) ]]
 [[ $(go version) == 'go version go1.27.0 linux/amd64' ]]
 [[ $(node --version) == v24.* ]]
 export GOTOOLCHAIN=local GOOS=linux GOARCH=amd64 CGO_ENABLED=0
@@ -19,7 +29,7 @@ mkdir -p "$out/packages" "$out/evidence"
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 (cd "$candidate"; go build -mod=readonly -trimpath -o "$out/usecloud" ./core/backend/cmd/usecloud)
-for lane in baseline candidate; do
+for lane in "${lanes[@]}"; do
   if [[ $lane == baseline ]]; then
     source=$baseline; sha=$base_sha; versions=(0.4.0 0.15.0 0.2.0)
   else
@@ -29,7 +39,6 @@ for lane in baseline candidate; do
     cd "$source"
     npm ci --ignore-scripts --no-audit --no-fund
     npm run build:shared
-    apps=(files backup containers)
     for i in "${!apps[@]}"; do
       app=${apps[i]}; version=${versions[i]}
       npm run build -w "@usecloud/$app"
@@ -75,4 +84,4 @@ for archive in "$out/packages/"*.usecloud; do
   jq -e --slurpfile public "$out/evidence/test-public.json" '.signature.keyId == $public[0].keyId' "$out/evidence/$name.verify.json" >/dev/null
 done
 (cd "$out/packages"; sha256sum -- *.usecloud) > "$out/evidence/signed.sha256"
-printf 'PACK_VERIFY_PASS six reconstructed source artifacts; not registry trust or install/update\n'
+printf 'PACK_VERIFY_PASS %s reconstructed source artifact(s); not registry trust or runtime qualification\n' "$(wc -l < "$out/evidence/signed.sha256")"
