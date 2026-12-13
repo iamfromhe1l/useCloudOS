@@ -155,6 +155,8 @@ test('ordinary nested browsing and search recovery', async ({
   await expect(view).toBeFocused()
   const gridFolder = list.getByRole('button', { name: 'Empty album', exact: true })
   await page.keyboard.press('Tab')
+  await expect(page.getByRole('region', { name: 'Folder contents', exact: true })).toBeFocused()
+  await page.keyboard.press('Tab')
   await expect(gridFolder).toBeFocused()
   await capture('grid')
   await page.keyboard.press('Enter')
