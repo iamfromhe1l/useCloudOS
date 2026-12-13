@@ -44,3 +44,26 @@ func TestVersionContract(t *testing.T) {
 		}
 	}
 }
+
+// The plan endpoint may also be served through the system handler directly in
+// tests. Without a principal from the platform middleware it must fail closed.
+func TestCoreUpdatePlanRequiresAdministratorAndGET(t *testing.T) {
+	handler := newTestHandler(nil)
+	for _, tc := range []struct {
+		method string
+		status int
+	}{
+		{http.MethodGet, http.StatusForbidden},
+		{http.MethodPost, http.StatusMethodNotAllowed},
+		{http.MethodHead, http.StatusMethodNotAllowed},
+	} {
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, httptest.NewRequest(tc.method, "/api/v1/system/core-update-plan", nil))
+		if response.Code != tc.status {
+			t.Fatalf("%s: status %d, want %d", tc.method, response.Code, tc.status)
+		}
+		if tc.status == http.StatusMethodNotAllowed && response.Header().Get("Allow") != "GET" {
+			t.Fatal("GET-only contract missing")
+		}
+	}
+}

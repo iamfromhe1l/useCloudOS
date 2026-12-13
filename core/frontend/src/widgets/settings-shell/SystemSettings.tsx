@@ -14,6 +14,7 @@ import {
 import { Switch } from '@/shared/ui/selection'
 
 import { BuildInfoCopy } from './BuildInfoCopy'
+import { CoreUpdateSettings } from './CoreUpdateSettings'
 import { SettingRow } from './SettingRow'
 import styles from './Settings.module.css'
 export function ComingLater({ title }: { title: string }) {
@@ -131,7 +132,10 @@ export function AccessibilitySettings() {
     </div>
   )
 }
-export function AboutSettings() {
+export function AboutSettings({
+  adminId,
+  sessionConfirmed = true,
+}: { adminId?: string; sessionConfirmed?: boolean } = {}) {
   const build = useCoreBuildVersion()
   const copyButtonRef = useRef<HTMLButtonElement>(null)
   const buildCardRef = useRef<HTMLDivElement>(null)
@@ -224,6 +228,11 @@ export function AboutSettings() {
           <p role="status">Reading the running Core build…</p>
         )}
       </SettingsSection>
+      <CoreUpdateSettings
+        adminId={adminId}
+        sessionConfirmed={sessionConfirmed}
+        developerVisibility={readDeveloperVisibility()}
+      />
     </div>
   )
 }

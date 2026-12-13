@@ -1,0 +1,156 @@
+import { resolve } from 'node:path'
+
+import AxeBuilder from '@axe-core/playwright'
+import { expect, type Locator, type Page, test } from '@playwright/test'
+
+import { assertShellGeometry, preparePage } from './helpers'
+
+const build = {
+  version: 'v0.4.0-fixture',
+  commit: '299a433e11d5',
+  build_time: '2026-12-04T06:35:00Z',
+}
+const steps = [
+  [
+    'verify-target',
+    'Confirm a trusted Core artifact and exact target build through a supported release policy.',
+  ],
+  [
+    'check-compatibility',
+    'Confirm deployment, architecture, database schema and application compatibility.',
+  ],
+  ['prepare-recovery', 'Confirm a verified recovery path and appropriate backup.'],
+  ['install-core', 'An operator separately installs the approved Core artifact.'],
+  ['restart-core', 'An operator explicitly restarts Core after successful installation.'],
+  ['verify-running-build', 'Confirm health and data persistence after restart.'],
+]
+const plan = {
+  running: build,
+  target: null,
+  status: 'unavailable',
+  applicability: 'unknown',
+  compatibility: 'unknown',
+  restart: { required_after_install: true, pending: 'unknown' },
+  blocker: { code: 'TRUSTED_CORE_CHANNEL_UNAVAILABLE', message: 'Synthetic unavailable' },
+  steps: steps.map(([id, description]) => ({ id, description, status: 'blocked' })),
+}
+
+async function tabTo(page: Page, target: Locator) {
+  for (let count = 0; count < 50; count++) {
+    if (await target.evaluate((el) => document.activeElement === el)) break
+    await page.keyboard.press('Tab')
+  }
+  await expect(target).toBeFocused()
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test('administrator reads Core update plan in ' + theme, async ({ page }, info) => {
+    test.skip(!['compact', 'desktop'].includes(info.project.name))
+    await preparePage(page, theme)
+    await page.route('**/api/v1/version', (route) => route.fulfill({ json: build }))
+    let outcome: 'error' | 'valid' | 'unexpected' = 'error'
+    let reads = 0
+    await page.route('**/api/v1/system/core-update-plan', (route) => {
+      expect(route.request().method()).toBe('GET')
+      reads++
+      return outcome === 'error'
+        ? route.fulfill({ status: 503, json: { error: { message: 'fixture technical detail' } } })
+        : route.fulfill({
+            json:
+              outcome === 'unexpected'
+                ? { ...plan, target: { version: 'unverified-target' } }
+                : plan,
+          })
+    })
+    const capture = async (name: string, anchor: Locator) => {
+      await anchor.scrollIntoViewIfNeeded()
+      if (process.env.USECLOUD_CORE_PLAN_EVIDENCE)
+        await page.screenshot({
+          path: resolve(
+            process.env.USECLOUD_CORE_PLAN_EVIDENCE,
+            name + '-' + info.project.name + '-' + theme + '.png',
+          ),
+          animations: 'disabled',
+        })
+    }
+    await page.goto('/settings?section=about')
+    const region = page.getByRole('region', { name: 'Core update status' })
+    await expect(page.getByText('v0.4.0-fixture', { exact: true })).toBeVisible()
+    await expect(region.getByText('Update status has not been checked.')).toBeVisible()
+    expect(reads).toBe(0)
+    const action = region.getByRole('button', { name: 'Check Core update status' })
+    await tabTo(page, action)
+    await page.keyboard.press('Enter')
+    const retry = region.getByRole('button', { name: 'Retry Core update check' })
+    await expect(retry).toBeFocused()
+    await expect(region.getByText(/Could not confirm Core update status/)).toBeVisible()
+    await expect(region.getByText('fixture technical detail')).toHaveCount(0)
+    await capture('error', region)
+    outcome = 'valid'
+    await page.keyboard.press('Enter')
+    await expect(region.getByText('Channel not configured')).toBeVisible()
+    await expect(action).toBeFocused()
+    await expect(region.getByText('v0.4.0-fixture')).toBeVisible()
+    await expect(region.getByText('Technical update plan')).toHaveCount(0)
+    expect(reads).toBe(2)
+    await capture('unavailable', region)
+    outcome = 'unexpected'
+    await page.keyboard.press('Enter')
+    await expect(region.getByText(/Could not confirm Core update status/)).toBeVisible()
+    await expect(region.getByText('Channel not configured')).toHaveCount(0)
+    await expect(region.getByText('unverified-target')).toHaveCount(0)
+    // Existing Device info visibility switch, no role or permission changes.
+    await page.getByRole('tab', { name: 'Device info' }).click()
+    const developer = page.getByRole('switch', { name: 'Developer mode' })
+    await expect(developer).not.toBeChecked()
+    await developer.focus()
+    await page.keyboard.press('Space')
+    await expect(developer).toBeChecked()
+    await page.getByRole('tab', { name: 'About' }).click()
+    await expect(region.getByText('Update status has not been checked.')).toBeVisible()
+    expect(reads).toBe(3)
+    outcome = 'valid'
+    await action.focus()
+    await page.keyboard.press('Enter')
+    await expect(region.getByText('Technical update plan')).toBeVisible()
+    await expect(region.getByText('Unknown', { exact: true })).toHaveCount(3)
+    await expect(region.getByText(steps[5]![1]!)).toBeVisible()
+    await expect(region.getByRole('button')).toHaveCount(1)
+    await expect(action).toBeFocused()
+    await assertShellGeometry(page)
+    const { violations } = await new AxeBuilder({ page })
+      .include('[data-app-window]')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze()
+    expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([])
+    await capture('technical', region.getByRole('heading', { name: 'Technical update plan' }))
+  })
+
+  test(
+    'ordinary user does not request the Core update plan in ' + theme,
+    async ({ page }, info) => {
+      test.skip(!['compact', 'desktop'].includes(info.project.name))
+      await preparePage(page, theme)
+      await page.route('**/api/v1/session', (route) =>
+        route.fulfill({ json: { id: 'fixture-member', username: 'household', role: 'user' } }),
+      )
+      await page.route('**/api/v1/version', (route) => route.fulfill({ json: build }))
+      let reads = 0
+      await page.route('**/api/v1/system/core-update-plan', (route) => {
+        reads++
+        return route.fulfill({ status: 403, json: { error: { message: 'not allowed' } } })
+      })
+      await page.goto('/settings?section=system')
+      const developer = page.getByRole('switch', { name: 'Developer mode' })
+      await developer.click()
+      await page.getByRole('tab', { name: 'About' }).click()
+      const region = page.getByRole('region', { name: 'Core update status' })
+      await expect(
+        region.getByText('Only a signed-in administrator can check the Core update plan.'),
+      ).toBeVisible()
+      await expect(region.getByRole('button')).toHaveCount(0)
+      await expect(page.getByText('v0.4.0-fixture', { exact: true })).toBeVisible()
+      expect(reads).toBe(0)
+    },
+  )
+}
