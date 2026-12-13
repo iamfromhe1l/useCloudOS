@@ -32,16 +32,54 @@ mount_verified() {
   verify_offline
 }
 
+# Only newly staged files from the validated ISO. No parent or group changes.
+runtime_acl() {
+  local runtime=$1 web_uid=$2 browser_uid=$3
+  local readers="u::r-x,u:$web_uid:r-x,u:$browser_uid:r-x,g::---,m::r-x,o::---"
+  local files="u::r--,u:$web_uid:r--,u:$browser_uid:r--,g::---,m::r--,o::---"
+  setfacl --set="$readers" "$runtime"
+  find node_modules -type f -exec setfacl --set="$files" {} +
+  find node_modules -type d -exec setfacl -k {} +
+  find node_modules -type d -exec setfacl --set="$readers" {} +
+}
+
+check_modes() {
+  local bad
+  bad=$(find "$1" node_modules \
+    \( ! -uid "$2" -o -perm /0227 -o ! \( -type d -o \( -type f -links 1 \) \) \) -print -quit) || return 1
+  [[ -z $bad ]]
+}
+
+probe_runtime() {
+  local account=$1 uid=$2 node=$3
+  timeout 30 runuser -u "$account" -- env -u NODE_EXTRA_CA_CERTS bash -eu -c '
+    [[ $(id -u) == "$1" && -x $2 && -r $2 && ! -w $2 && ! -w . && ! -w ${2%/*} ]]
+    bad=$(find node_modules \( -writable -o ! -readable -o \( -type d ! -executable \) \) -print -quit)
+    [[ -z $bad ]]
+    if [[ $3 == ds3-web ]]; then
+      "$2" --input-type=module -e "await import(\"vite\")"
+    else
+      "$2" --input-type=module -e "await import(\"@playwright/test\")"
+      "$2" node_modules/@playwright/test/cli.js --version
+      "$4" --version
+    fi
+  ' _ "$uid" "$node" "$account" "$USECLOUD_CHROMIUM"
+}
+
 stage_node() {
   local runtime=/usr/local/libexec/ds3/node
   if [[ $lane == fresh ]]; then
     [[ ! -e $runtime && ! -L $runtime && ! -e node_modules && ! -L node_modules ]]
-    install -m 0755 "$payload/offline/node" "$runtime"
-    (umask 022; cp -R -T "$payload/offline/node_modules" node_modules)
+    install -m 0500 "$payload/offline/node" "$runtime"
+    cp -R -T "$payload/offline/node_modules" node_modules
+    runtime_acl "$runtime" "$web_uid" "$browser_uid"
   fi
+  check_modes "$runtime" 0
   [[ -x $runtime && -f node_modules/@playwright/test/cli.js ]]
   cmp "$payload/offline/node" "$runtime"
   diff --no-dereference -qr "$payload/offline/node_modules" node_modules
+  probe_runtime ds3-web "$web_uid" "$runtime"
+  probe_runtime ds3-browser "$browser_uid" "$runtime"
 }
 
 inputs() {
@@ -68,7 +106,9 @@ inputs() {
   export USECLOUD_DS3_CORE_SHA256=$core USECLOUD_DS3_DIST_SHA256=$dist USECLOUD_DS3_INSTANCE_ID=$instance
   export USECLOUD_CHROMIUM=/usr/bin/chromium NODE_EXTRA_CA_CERTS=/run/ds3-files-ca.pem
   [[ -x $USECLOUD_CHROMIUM ]]
-  [[ $(id -u ds3-browser) != 0 && $(id -u ds3-web) != 0 && $(id -u ds3-browser) != "$(id -u ds3-web)" ]]
+  web_uid=$(id -u ds3-web)
+  browser_uid=$(id -u ds3-browser)
+  [[ $web_uid != 0 && $browser_uid != 0 && $browser_uid != "$web_uid" ]]
   (umask 022; set -C; printf '%s' "$instance" > /run/usecloud-ds3-acceptance-instance)
 }
 

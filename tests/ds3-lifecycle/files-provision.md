@@ -44,3 +44,18 @@ HTTPS as the synthetic owner. Both boots require a single trusted matching
 publisher, successful logout, then a fresh login by the Files suite.
 The offline shell test stubs external effects. It cannot prove TLS, systemd,
 browser, database, package installation or actual persistence.
+
+The reviewed base also requires the Debian acl utilities, ACL support on
+the guest staging filesystem and existing traversal of the parent directories
+by the two dedicated accounts. Only freshly staged Node and node_modules
+receive named read ACLs (execute for Node and directories). Group and other
+entries are empty. There are no membership changes or parent ACL edits.
+Every boot rejects writable, foreign-owned or unexpected runtime entries.
+Before service startup, both users must pass effective UID and access checks.
+The web user imports Vite and the browser user imports Playwright and checks
+the CLI and Chromium versions. Missing access blocks qualification.
+
+The local files-offline.test.sh mode test normally applies real ACLs to its
+temporary fixture. In a single-UID sandbox, explicitly pass --acl-dry-run to
+check the planned entries and writable-mode refusal only. Neither test
+establishes actual guest account access or successful browser launch.
