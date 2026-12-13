@@ -191,7 +191,7 @@ export function FileListEntries({
                     onClick={(event) => openEntry(entry, event.currentTarget)}
                     className="files-list-row grid min-h-14 min-w-0 flex-1 items-center py-2 text-left"
                   >
-                    <span className="flex min-w-0 items-center gap-3">
+                    <span className="files-list-identity flex min-w-0 items-center gap-3">
                       <FileIcon name={entry.name} directory={entry.kind === 'directory'} />
                       <span className="min-w-0">
                         <span
