@@ -48,6 +48,25 @@ volumes:
       ],
       volumes: complete('cache'),
       warnings: [],
+      plan: {
+        services: [
+          {
+            name: 'web',
+            image: 'example/web:1',
+            ports: [
+              { published: 8080, target: 80, protocol: 'tcp' },
+              { published: 8443, target: 443, protocol: 'tcp' },
+            ],
+            volumes: [
+              { source: 'cache', target: '/data', readOnly: false },
+              { source: 'cache', target: '/cache', readOnly: true },
+            ],
+          },
+          { name: 'worker', image: 'example/worker:2', ports: [], volumes: [] },
+        ],
+        namedVolumes: ['cache'],
+        issues: [],
+      },
     })
   })
 
