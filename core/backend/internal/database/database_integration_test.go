@@ -48,6 +48,8 @@ func isolatedPostgres(t *testing.T) (context.Context, string) {
 	t.Cleanup(func() {
 		cleanup, stop := context.WithTimeout(context.Background(), 5*time.Second)
 		defer stop()
+		// Drop the schema via a fresh connection even after a process restart.
+		pool.Reset()
 		if _, err := pool.Exec(cleanup, "DROP SCHEMA "+identifier+" CASCADE"); err != nil {
 			t.Error(err)
 		}
@@ -316,6 +318,11 @@ func TestPostgresRegistryAndSessions(t *testing.T) {
 
 // Seed the last pre-household schema, then let Core apply 004/005 on Open.
 func TestPostgresFamilyMigrationAndReopen(t *testing.T) {
+	familyMigrationAndReopen(t, func() {})
+}
+
+func familyMigrationAndReopen(t *testing.T, betweenOpens func()) {
+	t.Helper()
 	ctx, connection := isolatedPostgres(t)
 	legacy, err := pgx.Connect(ctx, connection)
 	if err != nil {
@@ -402,5 +409,8 @@ func TestPostgresFamilyMigrationAndReopen(t *testing.T) {
 		}
 		generation = members[0].Generation
 		db.Pool.Close()
+		if pass == 0 {
+			betweenOpens()
+		}
 	}
 }
