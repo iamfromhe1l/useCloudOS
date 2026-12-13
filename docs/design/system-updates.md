@@ -3,7 +3,7 @@
 Settings → About identifies the running Core build. This is separate from the
 Linux host version in Settings → System and from application versions in Store.
 It reads the existing `GET /api/v1/version` endpoint when About is opened; no
-update lookup, installation or background polling is performed. User and
+release-provider lookup or installation is performed. User and
 operator guidance for this surface is in
 [About build info](../operations/about-build-info.md).
 
@@ -189,4 +189,34 @@ the running identity and unavailable state; ordinary or unauthenticated
 accounts cannot read the administrator plan; non-GET requests cannot run
 anything; public version response stays unchanged. No shell process, updater,
 APT lookup, download, write to packaging state or service operation is invoked.
-No UI change is included. Signed update and recovery acceptance remain separate.
+Signed update and recovery acceptance remain separate.
+
+## Read-only Core update status in About
+
+Settings → About adds a Core update status section, separate from the running
+build and the Store application update workflow. A confirmed administrator
+can explicitly select Check Core update status. The request reads only
+`GET /api/v1/system/core-update-plan`; there is no release-provider lookup,
+polling, automatic retry, APT request, installation or restart.
+
+Before the check the status is unconfirmed. During the read or a paused
+connection the UI reports that confirmation is pending. A failed or
+unrecognized response shows a retryable unconfirmed status and hides any old
+plan. Only the known unavailable contract above is interpreted as
+Channel not configured, with the actual running version at the check and
+no inferred target. This does not claim the server is up to date.
+
+The existing SessionGate cache identifies the administrator; About does not
+make a plan request for an ordinary or unconfirmed principal. While session
+confirmation is pending, an existing check button stays focusable but
+cannot initiate a read. The backend continues to enforce authorization.
+Developer mode in Device info controls technical display only: the running
+commit at the check, explicitly unknown applicability, compatibility and
+pending restart, and the blocked future checklist. It does not grant access.
+The check or retry button retains keyboard focus.
+
+Acceptance is limited to this read-only user workflow, its parser, current
+administrator-only backend contract and the synthetic browser cases.
+A supported trusted release provider, signed native installation, deployment
+compatibility, recovery and update execution are separate future work.
+See [browser evidence](evidence/core-update-plan/README.md).
