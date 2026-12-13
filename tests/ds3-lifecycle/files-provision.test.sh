@@ -15,6 +15,7 @@ boot=one
 mkdir -p "$tmp/evidence" "$tmp/var/lib" "$tmp/etc/cloud-core"
 printf '{"keyId":"synthetic","publicKey":"fixture"}' > "$tmp/evidence/test-public.json"
 inputs() { :; }
+stage_node() { :; }
 runuser() { [[ $* == *'SHOW listen_addresses'* ]]; }
 start_store() { echo start; }
 fresh() {

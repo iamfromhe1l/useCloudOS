@@ -12,17 +12,23 @@ sequence. The host driver, package checks and time limits are unchanged.
 Required offline inputs in addition to the driver README:
 
 * Root-owned /etc/ds3-files.pins (0644), one newline-terminated line with
-  three lowercase SHA-256 values separated by spaces: trusted cloud-core
-  binary, B1 distDigest of the candidate build, test-public.json keyId.
+  four lowercase SHA-256 values separated by spaces: trusted cloud-core
+  binary, B1 distDigest of the candidate build, test-public.json keyId and
+  the separately retained SHA-256 of evidence/offline.sha256 from stage.sh.
   Bind the base to that exact build before hashing the image. Stage the
   matching CLI and root-owned dist in core/frontend/dist. Use the complete
-  signed build.sh payload ISO including cloud-core, service, CLI and evidence.
+  signed build.sh payload ISO including cloud-core, service, CLI, evidence
+  and verified offline/ from edce206a506c9d38a284c49171f46fc90b81ca65.
+  Require a trusted immutable ISO and externally pinned ISO digest for run.py.
+  Both boots check that digest before mounting and use the base image verifier
+  before any payload copies or Node invocation. Precreate the empty mountpoint
+  /mnt/usecloud-fixture. Do not preinstall /usr/local/libexec/ds3/node or
+  /opt/ds3/node_modules. Files stages both once and compares them on reboot.
   Keep the test publisher signing key outside both guest inputs.
 * A fresh PostgreSQL cluster, peer auth on the default local Unix socket
   only, no root database role or ds3files database. Include PostgreSQL client
   tools, openssl, curl, jq, libnss3-tools, systemd utilities, iproute2,
-  util-linux, QEMU fw_cfg support and an already provisioned Node/Vite,
-  locked Playwright and Chromium with normal sandbox and TLS verification.
+  util-linux, QEMU fw_cfg support and Python 3.13, diffutils and preprovisioned Chromium with normal sandbox and TLS verification.
 * Separate unprivileged ds3-web and ds3-browser accounts with private homes.
   Supply an empty Chromium-compatible NSS DB at /home/ds3-browser/.pki/nssdb,
   a writable test-results location and no write access to checkout code.

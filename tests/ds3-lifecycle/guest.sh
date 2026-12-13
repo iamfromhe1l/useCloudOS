@@ -23,7 +23,9 @@ source tests/ds3-lifecycle/guest-proof.sh
 [[ $USECLOUD_DS3_CORE_SHA256 =~ ^[0-9a-f]{64}$ ]]
 [[ $(sha256sum /mnt/usecloud-fixture/cloud-core | cut -d' ' -f1) == "$USECLOUD_DS3_CORE_SHA256" ]]
 if [[ $# == 1 && $1 == --attest ]]; then
-  (umask 022; USECLOUD_DS3_INSTANCE_ID=$instance node scripts/ds3-native/core-web.mjs --attest-core)
+  node_bin=node
+  if [[ $app == files ]]; then node_bin=/usr/local/libexec/ds3/node; fi
+  (umask 022; USECLOUD_DS3_INSTANCE_ID=$instance "$node_bin" scripts/ds3-native/core-web.mjs --attest-core)
   check_core
   exit 0
 fi
@@ -83,7 +85,11 @@ password=$(cat /run/ds3-owner-password)
 export "${prefix}PASSWORD=$password"
 unset password
 cd core/frontend
-if ! timeout -k 5 300 runuser -u ds3-browser -- env "${args[@]}" ../../node_modules/.bin/playwright test \
+cli=(../../node_modules/.bin/playwright)
+if [[ $app == files ]]; then
+  cli=(/usr/local/libexec/ds3/node /opt/ds3/node_modules/@playwright/test/cli.js)
+fi
+if ! timeout -k 5 300 runuser -u ds3-browser -- env "${args[@]}" "${cli[@]}" test \
   -c "$config" --forbid-only --reporter=json 2>/dev/null |
   jq -e '.stats | .expected == 1 and .unexpected == 0 and .skipped == 0 and .flaky == 0' >/dev/null 2>&1; then
   unset "${prefix}PASSWORD"

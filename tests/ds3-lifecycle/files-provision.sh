@@ -21,6 +21,29 @@ boot_lane() {
   fi
 }
 
+verify_offline() {
+  # This verifier is part of the pinned guest image, outside the payload.
+  /usr/bin/python3 -I /opt/ds3/tests/ds3-offline/runtime.py verify "$payload" "$offline"
+}
+
+mount_verified() {
+  [[ $(blockdev --getro /dev/vdb) == 1 && $(sha256sum /dev/vdb | cut -d' ' -f1) == "$iso" ]] || return 1
+  mount -t iso9660 -o ro,nosuid,nodev,noexec /dev/vdb "$payload" || return 1
+  verify_offline
+}
+
+stage_node() {
+  local runtime=/usr/local/libexec/ds3/node
+  if [[ $lane == fresh ]]; then
+    [[ ! -e $runtime && ! -L $runtime && ! -e node_modules && ! -L node_modules ]]
+    install -m 0755 "$payload/offline/node" "$runtime"
+    (umask 022; cp -R -T "$payload/offline/node_modules" node_modules)
+  fi
+  [[ -x $runtime && -f node_modules/@playwright/test/cli.js ]]
+  cmp "$payload/offline/node" "$runtime"
+  diff --no-dereference -qr "$payload/offline/node_modules" node_modules
+}
+
 inputs() {
   [[ $EUID == 0 && $(systemd-detect-virt --vm) == qemu && $(uname -m) == x86_64 ]]
   [[ $(cat /proc/1/comm) == systemd && $(ls /sys/class/net) == lo && ! -e /etc/usecloud/dev.env ]]
@@ -30,23 +53,21 @@ inputs() {
   [[ $identity =~ ^files:(clean|update):([0-9a-f]{64}):([0-9a-f]{64})$ ]]
   instance=${BASH_REMATCH[2]} iso=${BASH_REMATCH[3]}
   boot=$(cat /proc/sys/kernel/random/boot_id)
-  [[ $(blockdev --getro /dev/vdb) == 1 && $(sha256sum /dev/vdb | cut -d' ' -f1) == "$iso" ]]
   [[ ! -e $work && ! -e /run/usecloud-ds3-acceptance-instance ]]
-  [[ $(stat -c %u:%a /etc/ds3-files.pins) == 0:644 && ! -L /etc/ds3-files.pins ]]
+  [[ -f /etc/ds3-files.pins && ! -L /etc/ds3-files.pins && $(stat -c %u:%a /etc/ds3-files.pins) == 0:644 ]]
+  read -r core dist publisher offline < /etc/ds3-files.pins
+  for hash in "$core" "$dist" "$publisher" "$offline"; do [[ $hash =~ ^[0-9a-f]{64}$ ]]; done
+  [[ -d $payload && ! -L $payload ]]
+  mount_verified
   mkdir "$work"
-  install -d -m 0755 "$payload"
-  mount -t iso9660 -o ro,nosuid,nodev,noexec /dev/vdb "$payload"
   (cd "$payload"; sha256sum --status -c evidence/core.sha256)
-  # Independent pins provisioned in the reviewed base, never populated from the mounted ISO.
-  read -r core dist publisher < /etc/ds3-files.pins
-  for hash in "$core" "$dist" "$publisher"; do [[ $hash =~ ^[0-9a-f]{64}$ ]]; done
   [[ $(sha256sum "$payload/cloud-core" | cut -d' ' -f1) == "$core" ]]
   cmp "$payload/cloud-core.service" infra/systemd/cloud-core.service
   cmp "$payload/usecloud" /usr/local/libexec/ds3/usecloud
   jq -e --arg k "$publisher" '.keyId==$k' "$payload/evidence/test-public.json" >/dev/null
   export USECLOUD_DS3_CORE_SHA256=$core USECLOUD_DS3_DIST_SHA256=$dist USECLOUD_DS3_INSTANCE_ID=$instance
   export USECLOUD_CHROMIUM=/usr/bin/chromium NODE_EXTRA_CA_CERTS=/run/ds3-files-ca.pem
-  [[ -x $USECLOUD_CHROMIUM && -x node_modules/.bin/playwright ]]
+  [[ -x $USECLOUD_CHROMIUM ]]
   [[ $(id -u ds3-browser) != 0 && $(id -u ds3-web) != 0 && $(id -u ds3-browser) != "$(id -u ds3-web)" ]]
   (umask 022; set -C; printf '%s' "$instance" > /run/usecloud-ds3-acceptance-instance)
 }
@@ -88,7 +109,7 @@ start_store() {
   systemctl start cloud-core.service
   timeout 45 bash -c 'until curl -q --noproxy "*" --max-time 2 -fsS http://127.0.0.1:8080/api/v1/version >/dev/null; do sleep 1; done'
   bash tests/ds3-lifecycle/guest.sh --attest
-  (cd core/frontend; exec runuser -u ds3-web -- node ../../scripts/ds3-native/core-web.mjs) > "$work/web.log" &
+  (cd core/frontend; exec runuser -u ds3-web -- /usr/local/libexec/ds3/node ../../scripts/ds3-native/core-web.mjs) > "$work/web.log" &
   webpid=$!
   timeout 50 bash -c 'until grep -Fxq "DS3 guest Store ready at $1" "$2"; do kill -0 "$3" || exit 1; sleep 1; done' _ "$origin" "$work/web.log" "$webpid"
 }
@@ -122,6 +143,7 @@ publisher_check() {
 main() {
   inputs
   lane=$(boot_lane)
+  stage_node
   listen=$(runuser -u postgres -- psql -XAt -d postgres -c 'SHOW listen_addresses')
   [[ -z $listen ]]
   if [[ $lane == fresh ]]; then fresh; fi
