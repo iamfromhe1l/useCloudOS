@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 
 import { expect, test } from '@playwright/test'
 
-import { signInAtStore } from './ds3-owner'
+import { closeOwnerSession, signInAtStore } from './ds3-owner'
 
 const prefix = 'USECLOUD_DS3_CONTAINERS_'
 const phase = process.env[prefix + 'PHASE']
@@ -209,12 +209,15 @@ test('DS3 signed Containers lifecycle on disposable Core', async ({ page }, info
       .toBe(true)
   }
 
+  let failed = false
   try {
     await signInAtStore(page, origin, input('PASSWORD'))
     if (!verify) {
-      expect((await registry()).some((app) => app.manifest.metadata.id === 'containers')).toBe(
-        false,
-      )
+      const initial = await registry()
+      expect(
+        Array.isArray(initial) && initial.length === 0,
+        'Expected an empty installed app registry',
+      ).toBe(true)
       const next = input('NEXT_PACKAGE')
       expect(sha(await readFile(next))).toBe(nextDigest)
       if (update) {
@@ -229,8 +232,10 @@ test('DS3 signed Containers lifecycle on disposable Core', async ({ page }, info
     }
     await installed('0.3.0', nextDigest)
     await open('0.3.0')
+  } catch (error) {
+    failed = true
+    throw error
   } finally {
-    await request.post('/api/v1/logout', { maxRedirects: 0 }).catch(() => {})
-    await page.context().clearCookies()
+    await closeOwnerSession(page, failed)
   }
 })

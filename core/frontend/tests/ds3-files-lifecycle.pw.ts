@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 
 import { expect, test } from '@playwright/test'
 
-import { signInAtStore } from './ds3-owner'
+import { closeOwnerSession, signInAtStore } from './ds3-owner'
 
 const phase = process.env.USECLOUD_DS3_FILES_PHASE
 const origin = process.env.USECLOUD_DS3_FILES_ORIGIN
@@ -200,6 +200,7 @@ test('DS3 signed Files lifecycle on disposable Core', async ({ page }, info) => 
     await expectInstalled('0.6.0', nextDigest)
   }
 
+  let failed = false
   try {
     await signInAtStore(page, url, required('USECLOUD_DS3_FILES_PASSWORD'))
     if (verify) {
@@ -207,10 +208,11 @@ test('DS3 signed Files lifecycle on disposable Core', async ({ page }, info) => 
       await candidateView()
       return
     }
+    const initial = await registry()
     expect(
-      (await registry()).some((app) => app.manifest.metadata.id === 'files'),
-      'Start this phase with no Files installation in the isolated registry',
-    ).toBe(false)
+      Array.isArray(initial) && initial.length === 0,
+      'Expected an empty installed app registry',
+    ).toBe(true)
     const next = required('USECLOUD_DS3_FILES_NEXT_PACKAGE')
     // Validate the candidate before any old version is installed.
     expect(sha256(await readFile(next))).toBe(nextDigest)
@@ -240,8 +242,10 @@ test('DS3 signed Files lifecycle on disposable Core', async ({ page }, info) => 
     }
     await upload(payloads[1]!)
     await candidateView()
+  } catch (error) {
+    failed = true
+    throw error
   } finally {
-    await request.post('/api/v1/logout', { maxRedirects: 0 }).catch(() => {})
-    await page.context().clearCookies()
+    await closeOwnerSession(page, failed)
   }
 })

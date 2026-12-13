@@ -23,3 +23,21 @@ export async function signInAtStore(page: Page, origin: URL, password: string) {
   ).toBe(true)
   await expect(page.getByRole('button', { name: 'Store options' })).toBeVisible()
 }
+
+export async function closeOwnerSession(page: Page, failed: boolean) {
+  const logout = await page.request.post('/api/v1/logout', { maxRedirects: 0, timeout: 5000 }).then(
+    (response) => response.status() === 204,
+    () => false,
+  )
+  const cleared = await page
+    .context()
+    .clearCookies()
+    .then(
+      () => true,
+      () => false,
+    )
+  if (logout && cleared) return
+  const message = 'Owner cleanup failed: logout=' + logout + ', cookiesCleared=' + cleared
+  if (!failed) throw new Error(message)
+  console.warn(message)
+}
