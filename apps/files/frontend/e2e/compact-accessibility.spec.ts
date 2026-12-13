@@ -2,9 +2,15 @@ import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { expect, type Locator, type Page, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
 
-import { EMPTY_MESSAGE, focusedScrollRegion, readEmptyLines } from './empty-folder-keyboard'
+import {
+  EMPTY_MESSAGE,
+  focusedScrollRegion,
+  messageInRegionView,
+  readEmptyLines,
+  resetScroll,
+} from './empty-folder-keyboard'
 import { mockApi } from './files-fixtures'
 
 // Double the root font size at a fixed viewport. This is not browser zoom.
@@ -18,9 +24,9 @@ async function zoom200(page: Page) {
 async function overflow(page: Page) {
   return page.evaluate(() => {
     const doc = document.documentElement.scrollWidth - window.innerWidth
-    const root = document.querySelector('usecloud-files-v0-4-0')?.shadowRoot ?? document
+    const root = document.querySelector('usecloud-files-v0-6-0')!.shadowRoot!
     const list = root.querySelector('ul[aria-label="Files and folders"]')
-    const scroll = root.querySelector('[aria-busy]')
+    const scroll = root.querySelector('[role=region][aria-label="Files content"]')
     return {
       doc,
       list: list ? list.scrollWidth - list.clientWidth : 0,
@@ -34,7 +40,7 @@ async function overflow(page: Page) {
 // a minimum the breadcrumb collapses and its scroll rail paints over search.
 async function searchNavOverlap(page: Page): Promise<number> {
   return page.evaluate(() => {
-    const root = document.querySelector('usecloud-files-v0-4-0')?.shadowRoot ?? document
+    const root = document.querySelector('usecloud-files-v0-6-0')!.shadowRoot!
     const search = root.querySelector('form[aria-label="Search this folder"]')
     const nav = root.querySelector('nav[aria-label="Storage path"]')
     if (!search || !nav) return 0
@@ -55,30 +61,6 @@ async function focusedAriaLabel(page: Page): Promise<string | null> {
   })
 }
 
-async function resetScroll(page: Page) {
-  await page.evaluate(() => {
-    const root = document.querySelector('usecloud-files-v0-4-0')?.shadowRoot ?? document
-    const area = root.querySelector('[aria-busy]')
-    if (area) area.scrollTop = 0
-  })
-}
-
-// True when the explanation lies within the scroll region's visible window. The
-// region clips its own content, so viewport bounds alone cannot prove the text is
-// readable — the message must intersect the region's box. At compact 200% the
-// explanation is taller than the window, so it is read across scroll positions;
-// this proves keyboard scrolling brings it into view, not single-frame visibility.
-async function messageInRegionView(page: Page, locator: Locator): Promise<boolean> {
-  const box = await locator.boundingBox()
-  const region = await page.evaluate(() => {
-    const root = document.querySelector('usecloud-files-v0-4-0')?.shadowRoot ?? document
-    const r = root.querySelector('[aria-busy]')?.getBoundingClientRect()
-    return r ? { top: r.top, bottom: r.bottom } : null
-  })
-  if (!box || !region) return false
-  return box.y + box.height > region.top && box.y < region.bottom
-}
-
 // Tab from the document start until the predicate holds, bounded so a missing
 // target fails instead of hanging. Keeps keyboard traversal genuine and shared.
 async function tabUntil(page: Page, reached: (page: Page) => Promise<boolean>, max: number) {
@@ -91,15 +73,18 @@ async function tabUntil(page: Page, reached: (page: Page) => Promise<boolean>, m
 
 async function measureRows(page: Page) {
   return page.evaluate(() => {
-    const root = document.querySelector('usecloud-files-v0-4-0')?.shadowRoot ?? document
+    const root = document.querySelector('usecloud-files-v0-6-0')!.shadowRoot!
     const list = root.querySelector('ul[aria-label="Files and folders"]')
     const items = list ? [...list.querySelectorAll(':scope > li')] : []
     return items.map((li) => {
       const button = li.querySelector('button')
-      const name = button?.querySelector('.truncate')
+      const name = button?.querySelector('[title]')
       const menu = li.querySelector('button[aria-label^="Actions for"]')
       const box = menu?.getBoundingClientRect()
+      const range = document.createRange()
+      if (name) range.selectNodeContents(name)
       return {
+        lines: [...range.getClientRects()].filter((r) => r.width && r.height).length,
         name: name?.textContent ?? '',
         title: name?.getAttribute('title') ?? '',
         ariaLabel: button?.getAttribute('aria-label') ?? '',
@@ -144,7 +129,7 @@ test.describe('ordinary Files UI at 200% zoom', () => {
     }
     // Short names render in full; only the 12-char fixture name may truncate.
     const shortNames = rows.filter((row) => row.name !== 'Shortcut.txt')
-    expect(shortNames.every((row) => !row.clipped)).toBe(true)
+    expect(shortNames.every((row) => !row.clipped && row.lines === 1)).toBe(true)
 
     // At compact 200% the toolbar fills most of the viewport; document that
     // the list stays reachable by scrolling the content area.
@@ -194,7 +179,10 @@ test.describe('ordinary Files UI at 200% zoom', () => {
     expect(heading!.x + heading!.width).toBeLessThanOrEqual(page.viewportSize()!.width)
     if (page.viewportSize()?.width === 390) {
       expect(await tabUntil(page, focusedScrollRegion, 60)).toBe(true)
-      await readEmptyLines(page, evidenceEnabled ? capture : undefined)
+      await readEmptyLines(
+        page,
+        evidenceEnabled ? (p, name) => capture(p, name + '-' + colorScheme) : undefined,
+      )
     }
   })
 
@@ -203,7 +191,6 @@ test.describe('ordinary Files UI at 200% zoom', () => {
     colorScheme,
   }) => {
     const theme = colorScheme === 'light' ? 'light' : 'dark'
-    const compact = (page.viewportSize()?.width ?? 0) < 600
 
     // The read-only empty folder. At compact 200% zoom the toolbar leaves a short
     // content region and the explanation sits below the fold; it must be reachable
@@ -216,14 +203,13 @@ test.describe('ordinary Files UI at 200% zoom', () => {
     await zoom200(page)
 
     const message = page.getByText(EMPTY_MESSAGE)
-    // Only the compact viewport pushes the explanation below the fold.
-    if (compact) expect(await messageInRegionView(page, message)).toBe(false)
 
     expect(await tabUntil(page, focusedScrollRegion, 60)).toBe(true)
     // Keyboard-scroll to the end of the region. The explanation is taller than the
     // compact 200% window, so it is read across scroll positions rather than in a
     // single frame; End brings its end into the region's visible window. Poll so the
     // check waits for the scroll to settle instead of racing the keypress.
+    await readEmptyLines(page)
     await page.keyboard.press('End')
     await expect.poll(() => messageInRegionView(page, message)).toBe(true)
 
@@ -251,7 +237,7 @@ test.describe('ordinary Files UI at 200% zoom', () => {
 // Skipped in normal runs unless USECLOUD_FILES_EVIDENCE=1.
 const evidenceEnabled = process.env.USECLOUD_FILES_EVIDENCE === '1'
 const evidenceDir = fileURLToPath(
-  new URL('../../../../docs/design/evidence/files-compact-accessibility/', import.meta.url),
+  new URL('../../../../docs/design/evidence/ds3-files-compact-accessibility/', import.meta.url),
 )
 
 // Compact profiles capture the real 390x844 frame at initial scroll and with

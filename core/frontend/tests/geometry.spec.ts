@@ -14,10 +14,12 @@ test('workspace never scrolls behind shell controls', async ({ page }) => {
   const launcher = page.getByRole('navigation', { name: 'Desktop applications' })
   await launcher.scrollIntoViewIfNeeded()
   const box = await launcher.boundingBox()
-  const dock = await page.locator('[data-dock]').boundingBox()
+  const dock = (await page.locator('[data-dock]').count())
+    ? await page.locator('[data-dock]').boundingBox()
+    : null
+  expect(Boolean(dock)).toBe((page.viewportSize()?.width ?? 1440) >= 600)
   expect(box).not.toBeNull()
-  expect(dock).not.toBeNull()
-  expect(box!.y + box!.height).toBeLessThanOrEqual(dock!.y - 1)
+  expect(box!.y + box!.height).toBeLessThanOrEqual((dock?.y ?? page.viewportSize()!.height) - 1)
 })
 
 test('Home widgets occupy disjoint named grid areas', async ({ page }) => {

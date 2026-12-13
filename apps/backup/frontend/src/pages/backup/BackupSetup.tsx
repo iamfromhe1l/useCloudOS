@@ -31,19 +31,19 @@ export function BackupSetup({ className, pending, mediaConfigured, onSave }: Bac
           Protect a file or folder from shared storage in an encrypted local repository.
         </p>
       </div>
-      <label className="grid gap-2">
+      <label className="grid min-w-0 gap-2">
         Plan name (optional)
         <input
-          className="min-w-0 rounded-xl border border-outline bg-surface p-3"
+          className="min-w-0 rounded-shape-control border border-outline bg-surface p-3"
           value={name}
           maxLength={120}
           onChange={(event) => setName(event.target.value)}
         />
       </label>
-      <label className="grid gap-2">
+      <label className="grid min-w-0 gap-2">
         Source type
         <select
-          className="min-w-0 rounded-xl border border-[var(--uc-outline)] bg-[var(--uc-surface)] p-3"
+          className="min-w-0 rounded-shape-control border border-[var(--uc-outline)] bg-[var(--uc-surface)] p-3"
           value={sourceKind}
           onChange={(event) => {
             setSourceKind(event.target.value)
@@ -54,12 +54,12 @@ export function BackupSetup({ className, pending, mediaConfigured, onSave }: Bac
           <option value="directory">Folder</option>
         </select>
       </label>
-      <label className="grid gap-2">
+      <label className="grid min-w-0 gap-2">
         {sourceKind === 'directory'
           ? 'Folder path within shared storage'
           : 'File path within shared storage'}
         <input
-          className="min-w-0 rounded-xl border border-[var(--uc-outline)] bg-[var(--uc-surface)] p-3"
+          className="min-w-0 rounded-shape-control border border-[var(--uc-outline)] bg-[var(--uc-surface)] p-3"
           value={source}
           onChange={(event) => setSource(event.target.value)}
           placeholder={sourceKind === 'directory' ? 'Documents/Projects' : 'Documents/report.pdf'}
@@ -74,11 +74,11 @@ export function BackupSetup({ className, pending, mediaConfigured, onSave }: Bac
           : 'The path is relative to shared storage. For example, Documents/report.pdf is the report.pdf file inside shared storage.'}
       </p>
       {mediaConfigured || needsChoice ? (
-        <div className="grid gap-2">
-          <label className="grid gap-2">
+        <div className="grid min-w-0 gap-2">
+          <label className="grid min-w-0 gap-2">
             Destination
             <select
-              className="min-w-0 rounded-xl border border-[var(--uc-outline)] bg-[var(--uc-surface)] p-3"
+              className="min-w-0 rounded-shape-control border border-[var(--uc-outline)] bg-[var(--uc-surface)] p-3"
               value={destination}
               onChange={(event) => setDestination(event.target.value)}
             >
@@ -105,9 +105,9 @@ export function BackupSetup({ className, pending, mediaConfigured, onSave }: Bac
         // Without a configured drive there is no choice to make, but the
         // destination must still be stated so the user knows where the copy
         // lands instead of seeing an unexplained gap.
-        <div className="grid gap-2">
+        <div className="grid min-w-0 gap-2">
           <span>Destination</span>
-          <p className="min-w-0 rounded-xl border border-[var(--uc-outline)] bg-[var(--uc-surface)] p-3">
+          <p className="min-w-0 rounded-shape-control border border-[var(--uc-outline)] bg-[var(--uc-surface)] p-3">
             App storage
           </p>
           <p className="text-body-small text-on-surface-variant">
@@ -119,7 +119,7 @@ export function BackupSetup({ className, pending, mediaConfigured, onSave }: Bac
       {/* Preview the entered target and destination before saving so the user
           can confirm what the plan will protect and where the copy lands. */}
       {source.trim() && !needsChoice && (
-        <div className="grid gap-1 rounded-xl border border-[var(--uc-outline)] bg-[var(--uc-surface)] p-3">
+        <div className="grid gap-1 rounded-shape-control border border-[var(--uc-outline)] bg-[var(--uc-surface)] p-3">
           <span className="text-label-medium font-medium text-on-surface-variant">
             Will protect
           </span>
@@ -133,7 +133,7 @@ export function BackupSetup({ className, pending, mediaConfigured, onSave }: Bac
       <div>
         <Button
           tone="primary"
-          className="rounded-xl"
+          className="rounded-shape-control"
           disabled={pending || needsChoice || !source.trim()}
         >
           Save backup plan

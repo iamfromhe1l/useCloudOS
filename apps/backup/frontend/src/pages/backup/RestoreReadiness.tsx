@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { type PlanList, request } from '@/shared/api'
 
 import { trialOutcome } from './BackupTrialRestore'
+import styles from './Workspace.module.css'
 
 function LocalTime({ value }: { value: string }) {
   return <time dateTime={value}>{new Date(value).toLocaleString()}</time>
@@ -45,11 +46,7 @@ export function RestoreReadiness({ openPlan }: { openPlan: (id: string) => void 
       )}
       {!catalog && !error && <Skeleton className="h-40 w-full" />}
       {catalog?.plans.map((plan) => (
-        <section
-          className="grid min-w-0 gap-3 rounded-2xl bg-surface-container p-4"
-          key={plan.id}
-          aria-label={plan.name}
-        >
+        <section className={styles.panel + ' grid gap-3'} key={plan.id} aria-label={plan.name}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="min-w-0 font-medium break-all">{plan.name}</h3>
             <Button
@@ -60,7 +57,7 @@ export function RestoreReadiness({ openPlan }: { openPlan: (id: string) => void 
               Open plan
             </Button>
           </div>
-          <dl className="grid gap-3 sm:grid-cols-3">
+          <dl className={styles.facts}>
             <div>
               <dt className="font-medium">Last successful backup</dt>
               <dd>

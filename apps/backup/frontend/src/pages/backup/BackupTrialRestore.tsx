@@ -53,7 +53,7 @@ export function BackupTrialRestore({
   return (
     <div className="grid gap-2">
       <Button
-        className="w-fit rounded-xl"
+        className="w-fit rounded-shape-control"
         tone="neutral"
         disabled={disabled || running}
         onClick={() => void run()}

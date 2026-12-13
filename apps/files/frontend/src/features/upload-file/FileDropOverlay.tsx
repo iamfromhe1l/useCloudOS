@@ -4,7 +4,7 @@ export function FileDropOverlay() {
   return (
     <div
       role="status"
-      className="pointer-events-none absolute inset-2 z-50 grid place-items-center rounded-shape-large border-2 border-dashed border-primary bg-surface-container-high/95 p-4 text-center text-on-surface"
+      className="pointer-events-none absolute inset-2 z-50 grid place-items-center rounded-shape-large border-2 border-dashed border-primary bg-surface-container-high p-4 text-center text-on-surface"
     >
       <div className="space-y-2">
         <Icon name="upload" className="mx-auto size-8 text-primary" />

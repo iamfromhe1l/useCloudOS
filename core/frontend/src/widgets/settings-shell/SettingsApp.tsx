@@ -15,11 +15,11 @@ export function SettingsApp() {
         storage: <StorageSettings />,
         apps: <AppsSettings />,
         users: (
-          <div className="space-y-8">
+          <div className="min-w-0 space-y-6">
             <SessionSecurity />
             <section
               aria-label="Application publisher trust"
-              className="space-y-3 border-t border-outline-variant pt-5"
+              className="min-w-0 space-y-3 border-t border-outline-variant pt-4"
             >
               <p className="text-body-small text-on-surface-variant">
                 Publisher trust concerns the code that applications may run. It is separate from

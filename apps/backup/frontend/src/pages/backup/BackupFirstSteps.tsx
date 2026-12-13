@@ -2,6 +2,8 @@ import { Button, StatusChip } from '@usecloud/ui'
 
 import type { Schedule } from '@/shared/api'
 
+import styles from './Workspace.module.css'
+
 type Chip = { tone: 'success' | 'neutral' | 'warning' | 'info'; label: string }
 
 // A compact orientation for the first protection journey. It reports the honest
@@ -96,11 +98,8 @@ export function BackupFirstSteps({
   }
 
   return (
-    <section
-      className="grid gap-3 rounded-2xl bg-[var(--uc-surface-container)] p-4 sm:p-6"
-      aria-labelledby="backup-first-steps-title"
-    >
-      <h2 id="backup-first-steps-title" className="text-xl font-medium">
+    <section className={styles.panel + ' grid gap-3'} aria-labelledby="backup-first-steps-title">
+      <h2 id="backup-first-steps-title" className="text-title-large font-medium">
         First protection steps
       </h2>
       <ol className="grid gap-2">
@@ -115,7 +114,7 @@ export function BackupFirstSteps({
         <p className="text-body-small text-on-surface-variant">{next.text}</p>
         {next.section && next.action && (
           <Button
-            className="rounded-xl"
+            shape="control"
             tone="neutral"
             onClick={() => onOpenSection(next.section as 'Restore' | 'Settings')}
           >

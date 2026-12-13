@@ -113,17 +113,14 @@ function matchesQuery(container: ContainerSummary, query: string) {
   )
 }
 
+export function stateGroup(state: string): Exclude<ContainerStateFilter, 'all'> {
+  if (state === 'running') return 'running'
+  if (state === 'exited') return 'stopped'
+  return 'other'
+}
+
 function matchesFilter(container: ContainerSummary, filter: ContainerStateFilter) {
-  switch (filter) {
-    case 'all':
-      return true
-    case 'running':
-      return container.state === 'running'
-    case 'stopped':
-      return container.state === 'exited'
-    default:
-      return container.state !== 'running' && container.state !== 'exited'
-  }
+  return filter === 'all' || stateGroup(container.state) === filter
 }
 
 function compareByName(a: ContainerSummary, b: ContainerSummary) {

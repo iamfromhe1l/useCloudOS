@@ -109,7 +109,13 @@ for (const theme of ['light', 'dark']) {
     await close.focus()
     fail = true
     await page.clock.runFor(32_000)
+    const registryIndicator = page.locator('[aria-label="System bar"] [role="img"]')
     await expect(dialog.getByText('Last known: 1 installed')).toBeVisible()
+    await expect(registryIndicator).toHaveAttribute(
+      'aria-label',
+      'Installed applications unavailable',
+    )
+    await expect(registryIndicator.locator('[data-online]')).toHaveAttribute('data-online', 'false')
     await expect(dialog.getByText('Responding', { exact: true })).toBeVisible()
     await expect(close).toBeFocused()
     await checkA11y(page)
@@ -118,6 +124,8 @@ for (const theme of ['light', 'dark']) {
     fail = false
     await page.clock.runFor(32_000)
     await expect(dialog.getByText('1 installed', { exact: true })).toBeVisible()
+    await expect(registryIndicator).toHaveAttribute('aria-label', 'Installed applications: 1')
+    await expect(registryIndicator.locator('[data-online]')).toHaveAttribute('data-online', 'true')
     await expect(close).toBeFocused()
   })
 }

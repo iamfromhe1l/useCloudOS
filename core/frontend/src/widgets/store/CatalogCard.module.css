@@ -1,8 +1,133 @@
+/* The catalog is a list of destinations, not a dashboard. The sole featured
+   application uses the same identity and actions on a distinct tonal surface. */
+.card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0.85rem 1rem;
+}
+.card:not(.featured) {
+  border-radius: var(--shape-panel-inner);
+  border-block-end: 1px solid var(--uc-outline-variant);
+}
+.information {
+  min-width: 0;
+}
+.identity {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 0.75rem;
+  text-align: left;
+  border-radius: var(--shape-row);
+}
+.identity > :first-child {
+  flex: none;
+}
+.description {
+  margin-top: 0.2rem;
+  font: var(--type-body-md);
+  overflow-wrap: anywhere;
+}
+.metadata {
+  margin-top: 0.25rem;
+}
+.actions {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: flex-end;
+}
+.featured {
+  background: var(--uc-glass-pane);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 1.5rem;
+  min-block-size: 12rem;
+  border: 1px solid var(--uc-outline-variant);
+}
+.featuredLabel {
+  font: var(--type-label-lg);
+  margin-bottom: 0.75rem;
+}
+.featured .description {
+  margin-block: 0.75rem 0.5rem;
+  font: var(--type-body-md);
+  max-width: 38rem;
+}
+.card.detail {
+  border-radius: var(--shape-panel);
+}
+@container catalog (max-width: 40rem) {
+  .card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.65rem;
+    padding: 0.75rem;
+  }
+  .actions {
+    justify-content: flex-start;
+  }
+  .featured {
+    min-block-size: 0;
+    padding: 1rem;
+  }
+}
+
+@container catalog (min-width: 56rem) {
+  .card:not(.detail):not(.featured) .information {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, auto);
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .card:not(.detail):not(.featured) .description,
+  .card:not(.detail):not(.featured) .metadata {
+    margin-top: 0;
+  }
+}
+
+.heroArtwork {
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  inset: 0 0 0 auto;
+  inline-size: 40%;
+  overflow: hidden;
+}
+.heroArtwork i {
+  position: absolute;
+  display: block;
+  inline-size: 10rem;
+  block-size: 15rem;
+  border-radius: 50%;
+  background: var(--uc-secondary-container);
+  transform: rotate(35deg);
+  opacity: 0.65;
+}
+.heroArtwork i:nth-child(1) {
+  inset: -45% 4% auto auto;
+}
+.heroArtwork i:nth-child(2) {
+  inset: 20% 29% auto auto;
+}
+.heroArtwork i:nth-child(3) {
+  inset: 42% -10% auto auto;
+  background: var(--uc-tertiary-container);
+}
+@container catalog (max-width: 56rem) {
+  .heroArtwork {
+    display: none;
+  }
+}
 @media (forced-colors: active) {
-  .open {
-    forced-color-adjust: none;
-    color: ButtonText;
-    background: ButtonFace;
-    border: 1px solid ButtonText;
+  .heroArtwork {
+    display: none;
   }
 }

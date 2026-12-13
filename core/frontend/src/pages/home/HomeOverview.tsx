@@ -1,12 +1,21 @@
+import { Link } from 'react-router-dom'
+
+import { AppIcon, useApplications } from '@/entities/application'
 import { useFilesystems } from '@/entities/storage'
 import { useSystemInfo } from '@/entities/system'
 import { formatBytes } from '@/shared/lib'
-import { Icon } from '@/shared/ui'
+import { ActionGroup, buttonClassName, ExpressiveSurface, Icon } from '@/shared/ui'
 import { QueryRetry } from '@/widgets/desktop'
 
 import styles from './HomeOverview.module.css'
 
 export function HomeOverview() {
+  const shortcuts = useApplications().filter(
+    (app) =>
+      app.installed?.status === 'running' &&
+      app.route &&
+      (app.id === 'files' || app.id === 'backup'),
+  )
   const server = useSystemInfo()
   const storage = useFilesystems()
   const disk = storage.data?.filesystems.find((item) => item.mount_point === '/data')
@@ -18,36 +27,40 @@ export function HomeOverview() {
     disk.available_bytes >= 0 &&
     disk.available_bytes <= disk.total_bytes
 
+  const validUsed =
+    valid &&
+    Number.isFinite(disk.used_bytes) &&
+    disk.used_bytes >= 0 &&
+    disk.used_bytes <= disk.total_bytes
+  const percent = valid ? Math.round((100 * disk.available_bytes) / disk.total_bytes) : undefined
   return (
     <section aria-labelledby="home-overview" className={styles.overview}>
-      <h2 id="home-overview">Your cloud</h2>
-      <div className={styles.cards}>
-        <div className={styles.card}>
-          <Icon name="cloud" className="size-6 shrink-0" />
-          <div>
-            <h3>Server</h3>
-            <p role="status">
-              {server.isError
-                ? 'Server status unavailable'
-                : server.isPending
-                  ? 'Checking server…'
-                  : 'Server responding'}
-            </p>
-            <small>
-              {server.isError
-                ? 'Could not refresh server information.'
-                : 'Based on system information.'}
-            </small>
-            <QueryRetry
-              label="Retry server"
-              failed={server.isError}
-              fetching={server.isFetching}
-              retry={() => void server.refetch()}
-            />
-          </div>
+      <h2 id="home-overview">
+        Your cloud <span>at home</span>
+      </h2>
+      <ExpressiveSurface shape="callout" tone="neutral" className={styles.serverCard}>
+        <Icon name="cloud" className="size-6 shrink-0" />
+        <div>
+          <h3>Server</h3>
+          <p role="status">
+            {server.isError
+              ? 'Server status unavailable'
+              : server.isPending
+                ? 'Checking server…'
+                : 'Server responding'}
+          </p>
+          {server.isSuccess && server.data.hostname && <small>{server.data.hostname}</small>}
+          {server.isError && <small>Could not refresh server information.</small>}
+          <QueryRetry
+            label="Retry server"
+            failed={server.isError}
+            fetching={server.isFetching}
+            retry={() => void server.refetch()}
+          />
         </div>
-        <div className={styles.card}>
-          <Icon name="hardDrive" className="size-6 shrink-0" />
+      </ExpressiveSurface>
+      <div className={styles.cards}>
+        <ExpressiveSurface shape="hero" tone="neutral" className={styles.storageCard}>
           <div>
             <h3>Data storage</h3>
             <p role="status">
@@ -61,7 +74,7 @@ export function HomeOverview() {
             </p>
             <small>
               {!storage.isError && !storage.isPending && valid
-                ? 'Of ' + formatBytes(disk.total_bytes) + ' reported at /data'
+                ? formatBytes(disk.total_bytes) + ' total'
                 : 'No confirmed current capacity for /data.'}
             </small>
             <QueryRetry
@@ -71,8 +84,89 @@ export function HomeOverview() {
               retry={() => void storage.refetch()}
             />
           </div>
-        </div>
+          {valid && !storage.isError && !storage.isPending && (
+            <div
+              className={styles.capacity}
+              role="meter"
+              aria-label="Available data storage"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={percent}
+              aria-valuetext={formatBytes(disk.available_bytes) + ' available'}
+            >
+              <svg
+                className={styles.capacityShape}
+                viewBox="0 0 100 100"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path d="M50 5 C63 5 66 15 77 17 S95 30 92 43 S96 58 88 72 S70 86 60 92 S39 94 29 85 S9 78 8 64 S2 44 12 30 S27 16 36 9 S44 5 50 5Z" />
+              </svg>
+              <svg
+                className={styles.capacityRing}
+                viewBox="0 0 48 48"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <circle cx="24" cy="24" r="19" className={styles.track} />
+                <circle
+                  cx="24"
+                  cy="24"
+                  r="19"
+                  pathLength="100"
+                  strokeDasharray={`${(100 * disk.available_bytes) / disk.total_bytes} 100`}
+                />
+              </svg>
+              <span aria-hidden="true">{percent}%</span>
+            </div>
+          )}
+        </ExpressiveSurface>
+        {validUsed && !storage.isError && !storage.isPending && (
+          <ExpressiveSurface shape="callout" tone="neutral" className={styles.usageCard}>
+            <Icon name="hardDrive" className="size-8" />
+            <div>
+              <h3>Used space</h3>
+              <p>{formatBytes(disk.used_bytes)}</p>
+              <small>Of {formatBytes(disk.total_bytes)} total</small>
+            </div>
+            <div className={styles.usageTrack} aria-hidden="true">
+              <span style={{ width: (100 * disk.used_bytes) / disk.total_bytes + '%' }} />
+            </div>
+          </ExpressiveSurface>
+        )}
       </div>
+      {shortcuts.length > 0 && (
+        <nav aria-label="App shortcuts" className={styles.shortcuts}>
+          <ActionGroup aria-label="Quick actions" className={styles.actionGroup}>
+            {shortcuts.map((app) => (
+              <Link
+                key={app.id}
+                to={app.route!}
+                aria-label={app.id === 'files' ? 'Browse files' : 'Open Backup'}
+                aria-describedby={'home-shortcut-' + app.id}
+                className={buttonClassName({
+                  tone: 'quiet',
+                  shape: 'control',
+                  className: styles.shortcut,
+                })}
+              >
+                <AppIcon application={app} size="list" />
+                <span className={styles.shortcutCopy}>
+                  <span className={styles.shortcutLabel}>
+                    {app.id === 'files' ? 'Browse files' : 'Open Backup'}
+                  </span>
+                  <span id={'home-shortcut-' + app.id} className={styles.shortcutDescription}>
+                    {app.id === 'files'
+                      ? 'Find documents and folders in your storage.'
+                      : 'Manage backup plans and check your recovery options.'}
+                  </span>
+                </span>
+                <Icon name="chevronRight" className={styles.shortcutArrow} />
+              </Link>
+            ))}
+          </ActionGroup>
+        </nav>
+      )}
     </section>
   )
 }

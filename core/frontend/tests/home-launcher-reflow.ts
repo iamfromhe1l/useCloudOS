@@ -120,7 +120,10 @@ export function registerHomeLauncherReflowTests() {
       const tiles = nav.getByRole('link')
       expect(await tiles.count()).toBe(names.length + 2)
       const workspace = await page.locator('[data-workspace]').boundingBox()
-      const dock = await page.locator('[data-dock]').boundingBox()
+      const dock = (await page.locator('[data-dock]').count())
+        ? await page.locator('[data-dock]').boundingBox()
+        : null
+      expect(Boolean(dock)).toBe((page.viewportSize()?.width ?? 1440) >= 600)
       for (const name of [...names, 'Settings', 'Store']) {
         const launcher = nav.getByRole('link', { name, exact: true })
         await tabTo(page, launcher)
@@ -135,7 +138,7 @@ export function registerHomeLauncherReflowTests() {
         expect(box!.x).toBeGreaterThanOrEqual(workspace!.x)
         expect(box!.x + box!.width).toBeLessThanOrEqual(workspace!.x + workspace!.width + 1)
         expect(box!.y).toBeGreaterThanOrEqual(workspace!.y)
-        expect(box!.y + box!.height).toBeLessThanOrEqual(dock!.y)
+        expect(box!.y + box!.height).toBeLessThanOrEqual(dock?.y ?? page.viewportSize()!.height)
         if (name === names[names.length - 1])
           await capture(page, info.project.name, theme, 'focused-launcher')
         const actions = nav.getByRole('button', { name: 'Actions for ' + name })
@@ -144,7 +147,9 @@ export function registerHomeLauncherReflowTests() {
         await expect(actions).toBeInViewport({ ratio: 1 })
         const actionBox = await actions.boundingBox()
         expect(actionBox!.y).toBeGreaterThanOrEqual(workspace!.y)
-        expect(actionBox!.y + actionBox!.height).toBeLessThanOrEqual(dock!.y)
+        expect(actionBox!.y + actionBox!.height).toBeLessThanOrEqual(
+          dock?.y ?? page.viewportSize()!.height,
+        )
         if (name === names[names.length - 1]) {
           await page.keyboard.press('Enter')
           await expect(page.getByRole('menuitem', { name: 'Open', exact: true })).toBeVisible()

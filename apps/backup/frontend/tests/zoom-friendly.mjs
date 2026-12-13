@@ -56,10 +56,10 @@ async function runAxe(page) {
 // The app renders in an open shadow root, so the override is injected there.
 async function freezeMotion(page) {
   await page.waitForFunction(() =>
-    Boolean(globalThis.document.querySelector('usecloud-backup-v0-15-0')?.shadowRoot),
+    Boolean(globalThis.document.querySelector('usecloud-backup-v0-16-0')?.shadowRoot),
   )
   await page.evaluate(() => {
-    const host = globalThis.document.querySelector('usecloud-backup-v0-15-0')
+    const host = globalThis.document.querySelector('usecloud-backup-v0-16-0')
     const style = globalThis.document.createElement('style')
     style.textContent = '*,*::before,*::after{transition:none!important;animation:none!important}'
     host.shadowRoot.append(style)
@@ -80,7 +80,7 @@ async function zoom200(page) {
 // (the same check the household audit applies with assertTextFits).
 async function measureOverflow(page) {
   return page.evaluate(() => {
-    const host = globalThis.document.querySelector('usecloud-backup-v0-15-0')
+    const host = globalThis.document.querySelector('usecloud-backup-v0-16-0')
     const root = host?.shadowRoot
     const result = {
       document: globalThis.document.documentElement.scrollWidth - globalThis.innerWidth,
@@ -198,10 +198,12 @@ try {
         if (url.pathname === '/')
           return route.fulfill({
             contentType: 'text/html',
-            body: `<!doctype html><html lang="en" data-theme="${theme}"><title>Backup fixture</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="data:,"><link rel="stylesheet" href="/theme.css"><body style="margin:0;height:100vh;background:var(--uc-surface);color:var(--uc-on-surface);font-family:system-ui"><usecloud-backup-v0-15-0></usecloud-backup-v0-15-0><script type="module">import '/dist/index.js'; document.querySelector('usecloud-backup-v0-15-0').host = {version:1,styles:['/dist/style.css'],permissions:[]};</script>`,
+            body: `<!doctype html><html lang="en" data-theme="${theme}"><title>Backup fixture</title><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="data:,"><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/tokens.css"><body style="margin:0;height:100vh;background:var(--uc-surface);color:var(--uc-on-surface);font-family:system-ui"><usecloud-backup-v0-16-0></usecloud-backup-v0-16-0><script type="module">import '/dist/index.js'; document.querySelector('usecloud-backup-v0-16-0').host = {version:1,styles:['/dist/style.css'],permissions:[]};</script>`,
           })
         if (url.pathname === '/theme.css')
           return route.fulfill({ path: 'packages/theme/styles/theme.css' })
+        if (url.pathname === '/tokens.css')
+          return route.fulfill({ path: 'packages/theme/styles/tokens.css' })
         if (url.pathname.startsWith('/dist/') && dist.has(url.pathname.slice(6)))
           return route.fulfill({ path: app + url.pathname })
         if (url.pathname === '/api/apps/backup/state' && url.searchParams.has('plans'))

@@ -1,0 +1,115 @@
+[
+  {
+    "project": "desktop",
+    "normal": {
+      "centerError": 0,
+      "textInside": true,
+      "rootFont": "16px",
+      "font": "19px",
+      "outer": 28,
+      "icon": 20,
+      "inset": 8,
+      "topInset": 8,
+      "title": {
+        "x": 673.296875,
+        "y": 78.171875,
+        "width": 93.40625,
+        "height": 23
+      }
+    },
+    "beforeHome": {
+      "width": 65.96875,
+      "height": 54,
+      "border": "1px",
+      "color": "rgb(190, 221, 116)",
+      "bg": "rgba(0, 0, 0, 0)"
+    },
+    "beforeApp": {
+      "width": 65.96875,
+      "height": 54,
+      "border": "1px",
+      "color": "rgba(0, 0, 0, 0)",
+      "bg": "rgba(0, 0, 0, 0)"
+    },
+    "afterHome": {
+      "width": 65.96875,
+      "height": 54,
+      "border": "1px",
+      "color": "rgba(0, 0, 0, 0)",
+      "bg": "rgba(0, 0, 0, 0)"
+    },
+    "afterApp": {
+      "width": 65.96875,
+      "height": 54,
+      "border": "1px",
+      "color": "rgb(190, 221, 116)",
+      "bg": "rgba(0, 0, 0, 0)"
+    }
+  },
+  {
+    "project": "compact",
+    "normal": {
+      "centerError": 0.015625,
+      "textInside": true,
+      "rootFont": "16px",
+      "font": "19px",
+      "outer": 20,
+      "icon": 12,
+      "inset": 8,
+      "topInset": 8,
+      "title": {
+        "x": 148.28125,
+        "y": 76.171875,
+        "width": 93.40625,
+        "height": 23
+      }
+    },
+    "beforeHome": {
+      "width": 72.453125,
+      "height": 60,
+      "border": "1px",
+      "color": "rgb(190, 221, 116)",
+      "bg": "rgba(0, 0, 0, 0)"
+    },
+    "beforeApp": {
+      "width": 89.6875,
+      "height": 60,
+      "border": "1px",
+      "color": "rgba(0, 0, 0, 0)",
+      "bg": "rgba(0, 0, 0, 0)"
+    },
+    "afterHome": {
+      "width": 72.453125,
+      "height": 60,
+      "border": "1px",
+      "color": "rgba(0, 0, 0, 0)",
+      "bg": "rgba(0, 0, 0, 0)"
+    },
+    "afterApp": {
+      "width": 89.6875,
+      "height": 60,
+      "border": "1px",
+      "color": "rgb(190, 221, 116)",
+      "bg": "rgba(0, 0, 0, 0)"
+    }
+  },
+  {
+    "project": "compact-200",
+    "enlarged": {
+      "centerError": 0,
+      "textInside": true,
+      "rootFont": "32px",
+      "font": "38px",
+      "outer": 40,
+      "icon": 24,
+      "inset": 16,
+      "topInset": 83.296875,
+      "title": {
+        "x": 101.59375,
+        "y": 135,
+        "width": 186.8125,
+        "height": 44
+      }
+    }
+  }
+]

@@ -1,0 +1,318 @@
+{
+  "chromium": "156.0.8078.79",
+  "results": [
+    {
+      "name": "story-desktop-dark-moss",
+      "measurement": {
+        "width": 1440,
+        "scroll": 1440,
+        "font": true
+      }
+    },
+    {
+      "name": "axe-desktop-dark-moss",
+      "violations": []
+    },
+    {
+      "name": "story-compact-dark-moss",
+      "measurement": {
+        "width": 390,
+        "scroll": 390,
+        "font": true
+      }
+    },
+    {
+      "name": "axe-compact-dark-moss",
+      "violations": []
+    },
+    {
+      "name": "story-desktop-dark-lavender",
+      "measurement": {
+        "width": 1440,
+        "scroll": 1440,
+        "font": true
+      }
+    },
+    {
+      "name": "axe-desktop-dark-lavender",
+      "violations": []
+    },
+    {
+      "name": "story-compact-dark-lavender",
+      "measurement": {
+        "width": 390,
+        "scroll": 390,
+        "font": true
+      }
+    },
+    {
+      "name": "axe-compact-dark-lavender",
+      "violations": []
+    },
+    {
+      "name": "story-desktop-light-moss",
+      "measurement": {
+        "width": 1440,
+        "scroll": 1440,
+        "font": true
+      }
+    },
+    {
+      "name": "axe-desktop-light-moss",
+      "violations": []
+    },
+    {
+      "name": "story-compact-light-moss",
+      "measurement": {
+        "width": 390,
+        "scroll": 390,
+        "font": true
+      }
+    },
+    {
+      "name": "axe-compact-light-moss",
+      "violations": []
+    },
+    {
+      "name": "story-desktop-light-lavender",
+      "measurement": {
+        "width": 1440,
+        "scroll": 1440,
+        "font": true
+      }
+    },
+    {
+      "name": "axe-desktop-light-lavender",
+      "violations": []
+    },
+    {
+      "name": "story-compact-light-lavender",
+      "measurement": {
+        "width": 390,
+        "scroll": 390,
+        "font": true
+      }
+    },
+    {
+      "name": "axe-compact-light-lavender",
+      "violations": []
+    },
+    {
+      "name": "ordinary-selected-unfocused",
+      "selected": true,
+      "focused": false,
+      "style": {
+        "borderStyle": "double",
+        "borderWidth": "3px",
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineOffset": "0px",
+        "focusVisible": false
+      }
+    },
+    {
+      "name": "ordinary-selected-unfocused",
+      "measurement": {
+        "width": 1440,
+        "scroll": 1440,
+        "font": true
+      }
+    },
+    {
+      "name": "ordinary-selected-focused",
+      "selected": true,
+      "focused": true,
+      "style": {
+        "borderStyle": "double",
+        "borderWidth": "3px",
+        "outlineStyle": "solid",
+        "outlineWidth": "2px",
+        "outlineOffset": "3px",
+        "focusVisible": true
+      }
+    },
+    {
+      "name": "ordinary-selected-focused",
+      "measurement": {
+        "width": 1440,
+        "scroll": 1440,
+        "font": true
+      }
+    },
+    {
+      "name": "ordinary-retains-selection-after-arrow",
+      "selected": true,
+      "focused": false,
+      "style": {
+        "borderStyle": "double",
+        "borderWidth": "3px",
+        "outlineStyle": "none",
+        "outlineWidth": "2px",
+        "outlineOffset": "3px",
+        "focusVisible": false
+      }
+    },
+    {
+      "name": "ordinary-focused-unselected",
+      "selected": false,
+      "focused": true,
+      "style": {
+        "borderStyle": "solid",
+        "borderWidth": "3px",
+        "outlineStyle": "solid",
+        "outlineWidth": "2px",
+        "outlineOffset": "3px",
+        "focusVisible": true
+      }
+    },
+    {
+      "name": "ordinary-selected-with-space",
+      "selected": true,
+      "focused": true,
+      "style": {
+        "borderStyle": "double",
+        "borderWidth": "3px",
+        "outlineStyle": "solid",
+        "outlineWidth": "2px",
+        "outlineOffset": "3px",
+        "focusVisible": true
+      }
+    },
+    {
+      "name": "switch-unchecked-focused",
+      "selected": false,
+      "focused": true,
+      "style": {
+        "borderStyle": "solid",
+        "borderWidth": "3px",
+        "outlineStyle": "solid",
+        "outlineWidth": "2px",
+        "outlineOffset": "3px",
+        "focusVisible": true
+      }
+    },
+    {
+      "name": "switch-checked-focused",
+      "selected": true,
+      "focused": true,
+      "style": {
+        "borderStyle": "double",
+        "borderWidth": "3px",
+        "outlineStyle": "solid",
+        "outlineWidth": "2px",
+        "outlineOffset": "3px",
+        "focusVisible": true
+      }
+    },
+    {
+      "name": "switch-checked-focused",
+      "measurement": {
+        "width": 1440,
+        "scroll": 1440,
+        "font": true
+      }
+    },
+    {
+      "name": "switch-checked-unfocused",
+      "selected": true,
+      "focused": false,
+      "style": {
+        "borderStyle": "double",
+        "borderWidth": "3px",
+        "outlineStyle": "none",
+        "outlineWidth": "2px",
+        "outlineOffset": "3px",
+        "focusVisible": false
+      }
+    },
+    {
+      "name": "switch-checked-unfocused",
+      "measurement": {
+        "width": 1440,
+        "scroll": 1440,
+        "font": true
+      }
+    },
+    {
+      "name": "visual-selected-unfocused",
+      "selected": true,
+      "focused": false,
+      "style": {
+        "borderStyle": "double",
+        "borderWidth": "3px",
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineOffset": "0px",
+        "focusVisible": false
+      }
+    },
+    {
+      "name": "visual-selected-unfocused",
+      "measurement": {
+        "width": 390,
+        "scroll": 390,
+        "font": true
+      }
+    },
+    {
+      "name": "visual-selected-focused",
+      "selected": true,
+      "focused": true,
+      "style": {
+        "borderStyle": "double",
+        "borderWidth": "3px",
+        "outlineStyle": "solid",
+        "outlineWidth": "2px",
+        "outlineOffset": "3px",
+        "focusVisible": true
+      }
+    },
+    {
+      "name": "visual-selected-focused",
+      "measurement": {
+        "width": 390,
+        "scroll": 390,
+        "font": true
+      }
+    },
+    {
+      "name": "visual-retains-selection-after-arrow",
+      "selected": true,
+      "focused": false,
+      "style": {
+        "borderStyle": "double",
+        "borderWidth": "3px",
+        "outlineStyle": "none",
+        "outlineWidth": "2px",
+        "outlineOffset": "3px",
+        "focusVisible": false
+      }
+    },
+    {
+      "name": "visual-focused-unselected",
+      "selected": false,
+      "focused": true,
+      "style": {
+        "borderStyle": "solid",
+        "borderWidth": "3px",
+        "outlineStyle": "solid",
+        "outlineWidth": "2px",
+        "outlineOffset": "3px",
+        "focusVisible": true
+      }
+    },
+    {
+      "name": "visual-selected-with-space",
+      "selected": true,
+      "focused": true,
+      "style": {
+        "borderStyle": "double",
+        "borderWidth": "3px",
+        "outlineStyle": "solid",
+        "outlineWidth": "2px",
+        "outlineOffset": "3px",
+        "focusVisible": true
+      }
+    }
+  ]
+}
