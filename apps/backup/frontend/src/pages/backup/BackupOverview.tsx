@@ -133,14 +133,20 @@ export function BackupOverview({
       <div className="grid gap-1">
         <div className="flex flex-wrap items-center gap-2">
           <h2 id="backup-overview-title" className="text-xl font-medium">
-            {last ? 'Restore point available' : 'Ready for the first backup'}
+            {last
+              ? 'Restore point available'
+              : blocked
+                ? 'First backup'
+                : 'Ready for the first backup'}
           </h2>
           {stateUnavailable && <StatusChip tone="warning">Last known</StatusChip>}
         </div>
         <p className="text-body-small text-on-surface-variant">
           {last
             ? 'Your files have a confirmed backup. A completed backup does not by itself confirm a tested restore.'
-            : 'Back up your files once to create your first restore point.'}
+            : blocked
+              ? 'No restore point has been confirmed yet.'
+              : 'Back up your files once to create your first restore point.'}
         </p>
         {stateUnavailable && (
           <p className="text-body-small text-on-surface-variant">
