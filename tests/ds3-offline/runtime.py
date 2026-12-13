@@ -1,0 +1,121 @@
+"""Resolve only DS3 browser tooling from the exact candidate npm lock."""
+import base64
+import hashlib
+import io
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tarfile
+
+LOCK = "20b44e2f4eb1da625d2163782a1d5ae94780ee4d94ce1317e0b63608a5244804"
+
+
+def closure(raw):
+    if hashlib.sha256(raw).hexdigest() != LOCK:
+        raise ValueError("candidate lock mismatch")
+    packages = json.loads(raw)["packages"]
+    selected = {}
+
+    def visit(name, parent=""):
+        path = "node_modules/" + name
+        while parent:
+            nested = parent + "/" + path
+            if nested in packages:
+                path = nested
+                break
+            parent = parent.rpartition("/node_modules/")[0]
+        if path in selected:
+            return
+        entry = packages[path]
+        if not (entry["resolved"].startswith("https://registry.npmjs.org/")
+                and entry["integrity"].startswith("sha512-")):
+            raise ValueError("unverified dependency")
+        selected[path] = entry
+        for dep in entry.get("dependencies", {}):
+            visit(dep, path)
+        for dep in entry.get("optionalDependencies", {}):
+            if dep.endswith("linux-x64-gnu"):
+                visit(dep, path)
+
+    visit("vite")
+    visit("@playwright/test")
+    return selected
+
+
+def check_plan(plan, debs):
+    expected = {}
+    for line in plan.splitlines():
+        if line.startswith("'"):
+            url, filename, size, _ = line.split()
+            if not url.startswith("'https://snapshot.debian.org/") or filename in expected:
+                raise ValueError("unexpected APT source or duplicate")
+            expected[filename] = int(size)
+    if not expected or expected != {p.name: p.stat().st_size for p in debs}:
+        raise ValueError("incomplete APT closure")
+
+
+def index_hashes(lines, wanted):
+    found = {}
+    record = {}
+    for line in lines:
+        if line.strip():
+            key, _, value = line.partition(": ")
+            if key in ("Package", "Version", "Architecture", "SHA256"):
+                record[key] = value.strip()
+            continue
+        key = tuple(record.get(k) for k in ("Package", "Version", "Architecture"))
+        if key in wanted:
+            found[key] = record["SHA256"]
+        record.clear()
+    return found
+
+
+def main():
+    if sys.argv[1] == "plan":
+        debs = sorted(Path("offline/debs").glob("*.deb"))
+        check_plan(Path("plan").read_text(), debs)
+        records = {}
+        for path in debs:
+            fields = subprocess.check_output(["dpkg-deb", "--show",
+                "--showformat=${Package}\t${Version}\t${Architecture}", path], text=True)
+            if fields.split("\t")[-1] not in ("amd64", "all"):
+                raise ValueError("unexpected architecture")
+            records[tuple(fields.split("\t"))] = path
+        if len(records) != len(debs):
+            raise ValueError("duplicate package identity")
+        index, = Path("offline/lists").glob("*_binary-amd64_Packages*")
+        with subprocess.Popen(["/usr/lib/apt/apt-helper", "cat-file", index],
+                              stdout=subprocess.PIPE, text=True) as proc:
+            hashes = index_hashes(proc.stdout, records)
+            if proc.wait() != 0:
+                raise ValueError("unreadable signed index")
+        for identity, path in records.items():
+            with path.open("rb") as stream:
+                digest = hashlib.file_digest(stream, "sha256").hexdigest()
+            if hashes.get(identity) != digest:
+                raise ValueError("deb missing from index or digest mismatch")
+            print(*identity, path.name, digest, sep="\t")
+    elif sys.argv[1] == "runtime":
+        for path, entry in closure(Path(sys.argv[2]).read_bytes()).items():
+            data = subprocess.check_output(["curl", "-fsS", "--proto", "=https",
+                                             "--max-time", "90", entry["resolved"]])
+            integrity = "sha512-" + base64.b64encode(hashlib.sha512(data).digest()).decode()
+            if integrity != entry["integrity"]:
+                raise ValueError("npm integrity mismatch")
+            target = Path("offline", path)
+            with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as package:
+                for member in package:
+                    if member.isdir():
+                        continue
+                    if not member.isfile() or not member.name.startswith("package/"):
+                        raise ValueError("unexpected npm entry")
+                    member.name = member.name.removeprefix("package/")
+                    package.extract(member, target, filter="data")
+            print(path, entry["version"], integrity, sep="\t")
+    else:
+        raise ValueError("unknown stage")
+
+
+if __name__ == "__main__":
+    main()
