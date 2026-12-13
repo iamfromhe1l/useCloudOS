@@ -1,0 +1,19 @@
+[Unit]
+Description=Disposable offline DS3 Files acceptance
+ConditionVirtualization=qemu
+ConditionPathExists=/sys/firmware/qemu_fw_cfg/by_name/opt/ds3/raw
+After=local-fs.target postgresql.service
+Requires=postgresql.service
+FailureAction=poweroff
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/ds3
+ExecStart=/bin/bash tests/ds3-lifecycle/files-provision.sh
+TimeoutStartSec=9min
+StandardOutput=null
+StandardError=null
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
