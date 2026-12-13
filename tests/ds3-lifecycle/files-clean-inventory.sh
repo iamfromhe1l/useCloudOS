@@ -6,6 +6,7 @@ set -euo pipefail
 payload=$1
 sha=$2
 file=files-$3.usecloud
+[[ ! -e $payload/restic && ! -L $payload/restic ]]
 [[ -d $payload/packages && ! -L $payload/packages ]]
 shopt -s nullglob dotglob
 entries=("$payload/packages/"*)

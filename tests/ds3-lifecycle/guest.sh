@@ -13,6 +13,8 @@ done
 identity=$(tr -d '\000' < /sys/firmware/qemu_fw_cfg/by_name/opt/ds3/raw)
 [[ $identity =~ ^(files|backup|containers):(clean|update):[0-9a-f]{64}:[0-9a-f]{64}$ ]]
 IFS=: read -r app lane instance sha <<< "$identity"
+# Current Files qualification is clean-only, including attestation.
+if [[ $app == files ]]; then [[ $lane == clean ]]; fi
 [[ $(blockdev --getro /dev/vdb) == 1 && $(findmnt -nro SOURCE -M /mnt/usecloud-fixture) == /dev/vdb ]]
 [[ $(sha256sum /dev/vdb | cut -d' ' -f1) == "$sha" ]]
 marker=/run/usecloud-ds3-acceptance-instance
@@ -41,6 +43,7 @@ else
   mkdir -m 700 "$root"
   printf '%s' "$boot" > "$root/boot"
 fi
+if [[ $app == files ]]; then [[ $phase == clean || $phase == verify-clean ]]; fi
 payload=/mnt/usecloud-fixture
 case $app in
   files) old=0.4.0; new=0.6.0 ;;

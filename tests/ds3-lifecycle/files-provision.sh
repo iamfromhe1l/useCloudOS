@@ -9,6 +9,7 @@ web=/run/usecloud-ds3-web
 origin=https://127.0.0.1:8443
 
 boot_lane() {
+  [[ $identity =~ ^files:clean:[0-9a-f]{64}:[0-9a-f]{64}$ ]] || return 1
   if [[ -e $state ]]; then
     [[ -f $state/identity && $(cat "$state/identity") == "$identity" &&
        -f /var/lib/ds3-lifecycle/initial && $(cat /var/lib/ds3-lifecycle/initial) == "$identity" &&
@@ -88,8 +89,8 @@ inputs() {
   . /etc/os-release
   [[ $ID == debian && $VERSION_ID == 13 ]]
   identity=$(tr -d '\000' < /sys/firmware/qemu_fw_cfg/by_name/opt/ds3/raw)
-  [[ $identity =~ ^files:(clean|update):([0-9a-f]{64}):([0-9a-f]{64})$ ]]
-  instance=${BASH_REMATCH[2]} iso=${BASH_REMATCH[3]}
+  [[ $identity =~ ^files:clean:([0-9a-f]{64}):([0-9a-f]{64})$ ]]
+  instance=${BASH_REMATCH[1]} iso=${BASH_REMATCH[2]}
   boot=$(cat /proc/sys/kernel/random/boot_id)
   [[ ! -e $work && ! -e /run/usecloud-ds3-acceptance-instance ]]
   [[ -f /etc/ds3-files.pins && ! -L /etc/ds3-files.pins && $(stat -c %u:%a /etc/ds3-files.pins) == 0:644 ]]
@@ -97,6 +98,7 @@ inputs() {
   for hash in "$core" "$dist" "$publisher" "$offline"; do [[ $hash =~ ^[0-9a-f]{64}$ ]]; done
   [[ -d $payload && ! -L $payload ]]
   mount_verified
+  [[ ! -e $payload/restic && ! -L $payload/restic ]]
   mkdir "$work"
   (cd "$payload"; sha256sum --status -c evidence/core.sha256)
   [[ $(sha256sum "$payload/cloud-core" | cut -d' ' -f1) == "$core" ]]
@@ -182,8 +184,15 @@ publisher_check() {
 
 main() {
   inputs
-  lane=$(boot_lane)
+  lane=$(boot_lane) || return 1
   stage_node
+  # No dependency-triggered service start before the lane and boot checks.
+  if systemctl is-active --quiet postgresql.service ||
+     systemctl is-active --quiet postgresql@17-main.service ||
+     systemctl is-active --quiet cloud-core.service; then
+    return 1
+  fi
+  systemctl start postgresql.service
   listen=$(runuser -u postgres -- psql -XAt -d postgres -c 'SHOW listen_addresses')
   [[ -z $listen ]]
   if [[ $lane == fresh ]]; then fresh; fi

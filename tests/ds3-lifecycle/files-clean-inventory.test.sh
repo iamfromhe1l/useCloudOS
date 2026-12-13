@@ -23,4 +23,12 @@ reject
 printf synthetic >"$work/packages/$file"
 printf '\n' >>"$work/evidence/signed.sha256"
 reject
-echo 'synthetic clean inventory: positive and four negative cases PASS'
+(cd "$work/packages"; sha256sum "$file") >"$work/evidence/signed.sha256"
+touch "$work/restic"
+reject
+rm "$work/restic"
+ln -s "$work/nonexistent" "$work/restic"
+reject
+rm "$work/restic"
+verify
+echo 'synthetic clean inventory: positive and six negative cases PASS'

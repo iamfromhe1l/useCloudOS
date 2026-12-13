@@ -2,8 +2,7 @@
 Description=Disposable offline DS3 Files acceptance
 ConditionVirtualization=qemu
 ConditionPathExists=/sys/firmware/qemu_fw_cfg/by_name/opt/ds3/raw
-After=local-fs.target postgresql.service
-Requires=postgresql.service
+After=local-fs.target
 FailureAction=poweroff
 
 [Service]

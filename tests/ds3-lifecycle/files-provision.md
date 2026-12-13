@@ -89,8 +89,21 @@ The build constructs only the candidate Core and Files 0.6.0 signed archive.
 No baseline checkout, baseline archive or Restic is needed. The trusted
 guest requires exactly one candidate provenance line and one package checksum,
 with no extra package entries. The ISO and signature checks remain mandatory.
-Use only `run.py files clean ...` through the existing clean/verify-clean
-same-guest reboot cycle. Do not execute the deferred update lane.
+Use only `python3 run-files-clean.py files clean BASE.raw BASE_SHA256 PAYLOAD.iso ISO_SHA256`.
+The current entry point rejects all other app/lane choices before the
+generic driver sees any files or starts QEMU. The guest rejects any Files
+identity other than clean before provisioning, and derives verify-clean
+only from the matching persistent identity and a distinct boot ID.
+The historical generic driver remains available in its reviewed history;
+do not execute the deferred update lane.
+
+The pristine clean guest must have PostgreSQL and Core stopped at boot;
+disable automatic PostgreSQL/cluster and Core starts in that disposable
+image. The Files service no longer requires PostgreSQL at unit start.
+It checks the clean identity, trusted ISO/offline inventory and reboot
+marker before starting the local PostgreSQL service explicitly; an already
+active PostgreSQL (including 17-main) or Core service stops qualification.
+The clean ISO must contain no Restic entry, including a dangling symlink.
 
 The earlier exact source pins are intentionally unchanged in this mechanical
 entry-point patch. Before a real run, independently review and refresh those
