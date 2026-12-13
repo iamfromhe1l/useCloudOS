@@ -51,3 +51,23 @@ snapshot ID. Verification requires a changed boot ID, checks the running
 signed candidate and grants, then downloads the same snapshot again without
 installing, changing the seed, creating a plan or taking another snapshot.
 Keep proof local and discard it with the guest.
+
+## Required guest binding and completion
+
+Before either phase, the trusted guest provisioner must supply regular,
+root-owned, non-group/non-world-writable files under /run. The existing
+usecloud-ds3-acceptance-instance must match the HTTPS marker. The additional
+ds3-backup-binding line must contain exactly the instance ID, live cloud-core
+systemd InvocationID and effective CLOUD_CORE_SHARED_ROOT separated by spaces.
+Generate it inside the trusted test unit at each Core start from the actual
+launch settings, never from browser input. Do not expose the unit environment.
+The test also checks both active services and the ReadOnlyPaths that Core
+generated for Backup. Missing evidence stops the test before mutation.
+
+Core owns the shared directory (root:usecloud-storage, 02770). A browser user
+without existing traversal and fixture-only file access cannot run this phase.
+Do not grant group membership or relax directory permissions. Provisioning this
+boundary remains a native prerequisite. Only after successful owner logout
+and cookie cleanup may the initial phase write its exclusive proof. Require
+successful Playwright exit and one passed test before recording INITIAL or
+rebooting. Never resume a failed lane.

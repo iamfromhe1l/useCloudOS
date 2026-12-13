@@ -2,34 +2,70 @@
 // Run only on an explicitly authorized, disposable guest with a fresh registry,
 // synthetic owner, and a separately provisioned instance marker.
 // The existing archive-only workflow MUST NOT invoke this spec.
+import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { constants } from 'node:fs'
 import { open, readFile, realpath, writeFile } from 'node:fs/promises'
-import { basename, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 
 import { expect, test } from '@playwright/test'
 
 import { closeOwnerSession, signInAtStore } from './ds3-owner'
 
 const phase = process.env.USECLOUD_DS3_BACKUP_PHASE ?? ''
+const localMarker = '/run/usecloud-ds3-acceptance-instance'
 const update = phase.endsWith('update')
 const verify = phase.startsWith('verify-')
 const original = Buffer.from('Upgrade file fixture')
 const changed = Buffer.from('Changed file fixture')
 const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
 
-async function sourceFile(path: string, mutate: boolean) {
-  if ((await realpath(path)) !== path) throw new Error('Unexpected fixture path')
-  const file = await open(
-    path,
-    constants.O_NOFOLLOW | (mutate ? constants.O_RDWR : constants.O_RDONLY),
+async function trusted(path: string) {
+  const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW)
+  try {
+    const st = await file.stat()
+    if (!st.isFile() || st.uid !== 0 || st.mode & 0o022 || st.size > 1024)
+      throw new Error('Untrusted fixture record')
+    return (await file.readFile('utf8')).trim()
+  } finally {
+    await file.close()
+  }
+}
+
+function property(unit: string, name: string) {
+  return execFileSync('/usr/bin/systemctl', ['show', unit, '--value', '-p', name], {
+    encoding: 'utf8',
+    timeout: 3000,
+  }).trim()
+}
+
+async function confirmRoot(instance: string, shared: string) {
+  const app = 'usecloud-app-backup.service'
+  const core = 'cloud-core.service'
+  const id = property(core, 'InvocationID')
+  if (
+    !/^[a-f0-9]{32}$/.test(id) ||
+    property(core, 'ActiveState') !== 'active' ||
+    property(app, 'ActiveState') !== 'active' ||
+    property(app, 'ReadOnlyPaths') !== shared ||
+    (await trusted(localMarker)) !== instance ||
+    (await trusted('/run/ds3-backup-binding')) !== [instance, id, shared].join(' ')
   )
+    throw new Error('Unconfirmed active Backup root')
+}
+
+async function sourceFile(path: string, mutate: boolean, instance: string) {
+  if ((await realpath(path)) !== path) throw new Error('Unexpected fixture path')
+  await confirmRoot(instance, dirname(path))
+  const mode = mutate ? constants.O_RDWR : constants.O_RDONLY
+  const file = await open(path, constants.O_NOFOLLOW | mode)
   try {
     const stat = await file.stat()
     if (!stat.isFile() || stat.nlink !== 1 || stat.size !== original.length)
       throw new Error('Invalid fixture')
     if (mutate) {
       expect((await file.readFile()).equals(original)).toBe(true)
+      await confirmRoot(instance, dirname(path))
       expect((await file.write(changed, 0, changed.length, 0)).bytesWritten).toBe(changed.length)
       await file.sync()
     }
@@ -43,25 +79,20 @@ test(
   phase + ' signed Backup preserves plan, history, snapshot identity and original restored bytes',
   async ({ page, baseURL }) => {
     test.setTimeout(240_000)
-    const origin = new URL(baseURL ?? 'about:blank')
-    expect(
-      origin.origin === baseURL?.replace(/\/$/, '') &&
-        ['http:', 'https:'].includes(origin.protocol) &&
-        origin.hostname === '127.0.0.1' &&
-        !origin.username &&
-        !origin.password,
-    ).toBe(true)
+    if (!baseURL || !/^https?:\/\/127\.0\.0\.1(:[0-9]+)?\/?$/.test(baseURL))
+      throw new Error('Expected guest loopback')
+    const origin = new URL(baseURL)
     const instance = process.env.USECLOUD_DS3_BACKUP_INSTANCE_ID ?? ''
     if (!/^[0-9a-f]{64}$/.test(instance)) throw new Error('Invalid instance identity')
     const marker = await page.request.get('/api/files-acceptance-instance', { maxRedirects: 0 })
     expect(marker.status()).toBe(200)
-    if ((await marker.text()) !== instance) throw new Error('Disposable instance mismatch')
+    if ((await marker.text()) !== instance || (await trusted(localMarker)) !== instance)
+      throw new Error('Disposable instance mismatch')
     const payload = process.env.USECLOUD_DS3_PAYLOAD
     if (!payload) throw new Error('Provide the exact artifact payload')
-    const publicRecord = JSON.parse(
-      await readFile(join(payload, 'evidence/test-public.json'), 'utf8'),
-    )
-    const digests = await readFile(join(payload, 'evidence/signed.sha256'), 'utf8')
+    const evidence = join(payload, 'evidence')
+    const publicRecord = JSON.parse(await readFile(join(evidence, 'test-public.json'), 'utf8'))
+    const digests = await readFile(join(evidence, 'signed.sha256'), 'utf8')
     const artifact = (version: string) =>
       join(payload, 'packages', 'backup-' + version + '.usecloud')
     const key = process.env.USECLOUD_DS3_BACKUP_PUBLISHER_KEY ?? ''
@@ -70,14 +101,10 @@ test(
     const hashes = new Map<string, string>()
     for (const version of update ? ['0.15.0', '0.16.0'] : ['0.16.0']) {
       const file = artifact(version)
-      const actual = createHash('sha256')
-        .update(await readFile(file))
-        .digest('hex')
-      const expected =
-        version === '0.16.0'
-          ? process.env.USECLOUD_DS3_BACKUP_NEXT_SHA256
-          : process.env.USECLOUD_DS3_BACKUP_BASE_SHA256
-      expect(actual).toBe(expected)
+      const bytes = await readFile(file)
+      const actual = createHash('sha256').update(bytes).digest('hex')
+      const lane = version === '0.16.0' ? 'NEXT' : 'BASE'
+      expect(actual).toBe(process.env['USECLOUD_DS3_BACKUP_' + lane + '_SHA256'])
       hashes.set(version, actual)
       expect(digests.split('\n')).toContain(actual + '  ' + basename(file))
     }
@@ -102,26 +129,15 @@ test(
     const installed = async () =>
       (await registry()).find((app) => app.manifest.metadata.id === 'backup')
     const checkInstalled = async (version: string) => {
-      await expect
-        .poll(
-          async () => {
-            const app = await installed()
-            return [app?.manifest.metadata.version, app?.status, app?.trust]
-          },
-          { timeout: 45000 },
-        )
-        .toEqual([version, 'running', 'verified'])
-      const record = await installed()
-      expect(record?.publisherKey).toBe(key)
-      expect(record?.publisherRevoked ?? false).toBe(false)
-      expect(record?.digest).toBe(hashes.get(version))
-      for (const list of [
-        record?.manifest.permissions,
-        record?.grants,
-        record?.effectivePermissions,
-      ]) {
+      const expected = { status: 'running', trust: 'verified', manifest: { metadata: { version } } }
+      await expect.poll(installed, { timeout: 45000 }).toMatchObject(expected)
+      const app = await installed()
+      expect(app?.publisherKey).toBe(key)
+      expect(app?.publisherRevoked ?? false).toBe(false)
+      expect(app?.digest).toBe(hashes.get(version))
+      const lists = [app?.manifest.permissions, app?.grants, app?.effectivePermissions]
+      for (const list of lists)
         expect(list?.slice().sort()).toEqual(['background.run', 'storage.shared.read'])
-      }
     }
     const install = async (action: 'Install' | 'Update', version: string) => {
       await page.goto('/store')
@@ -153,17 +169,17 @@ test(
       await expect(page.locator('usecloud-backup-v' + version.replaceAll('.', '-'))).toBeVisible()
     }
     const tab = (name: string) => page.getByRole('button', { name, exact: true }).click()
-    const plans = async () => {
-      const response = await page.request.get('/api/apps/backup/state?plans=1')
+    const readState = async (query: string) => {
+      const response = await page.request.get('/api/apps/backup/state?' + query)
       expect(response.ok()).toBe(true)
-      return (await response.json()).plans as { id: string; name: string; source: string }[]
+      return response.json()
     }
+    const plans = async () =>
+      (await readState('plans=1')).plans as { id: string; name: string; source: string }[]
     const history = async (id: string) => {
-      const response = await page.request.get(
-        '/api/apps/backup/state?plan=' + encodeURIComponent(id),
+      const { source, sourceKind, destination, jobs, trials, schedule } = await readState(
+        'plan=' + encodeURIComponent(id),
       )
-      expect(response.ok()).toBe(true)
-      const { source, sourceKind, destination, jobs, trials, schedule } = await response.json()
       return { source, sourceKind, destination, jobs, trials, schedule }
     }
     const restored = async (snapshot: string) => {
@@ -181,12 +197,11 @@ test(
     const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
     if (!uuid.test(boot)) throw new Error('Missing boot identity')
     const prior = verify ? JSON.parse(await readFile(proof, 'utf8')) : undefined
-    if (
-      verify &&
-      (typeof prior?.boot !== 'string' || !uuid.test(prior.boot) || prior.boot === boot)
-    )
-      throw new Error('Guest reboot not proven')
+    const previous = prior?.boot
+    const rebooted = typeof previous === 'string' && uuid.test(previous) && previous !== boot
+    if (verify && !rebooted) throw new Error('Guest reboot not proven')
     let failed = false
+    let completed: string
     try {
       await signInAtStore(page, origin, password).catch(() => {
         throw new Error('Disposable Store sign-in failed')
@@ -198,10 +213,8 @@ test(
         await page.goto('/apps/backup')
         await expect(page.locator('usecloud-backup-v0-16-0')).toBeVisible()
       } else {
-        expect(
-          Array.isArray(initial) && initial.length === 0,
-          'Expected an empty installed app registry',
-        ).toBe(true)
+        const empty = Array.isArray(initial) && initial.length === 0
+        expect(empty, 'Expected an empty installed app registry').toBe(true)
         await install('Install', update ? '0.15.0' : '0.16.0')
         expect(await plans()).toEqual([])
         await page.getByLabel('Plan name (optional)').fill('DS3 synthetic file plan')
@@ -214,10 +227,8 @@ test(
       }
       const before = await plans()
       expect(before).toHaveLength(1)
-      expect(before[0]).toMatchObject({
-        name: 'DS3 synthetic file plan',
-        source: 'upgrade-file.txt',
-      })
+      const plan = { name: 'DS3 synthetic file plan', source: 'upgrade-file.txt' }
+      expect(before[0]).toMatchObject(plan)
       const state = await history(before[0]!.id)
       const successful = state.jobs.filter(
         (job: { kind: string; status: string; snapshot?: string }) =>
@@ -227,7 +238,7 @@ test(
       const snapshot = successful[0].snapshot as string
       const fingerprint = digest([instance, update, key, ...hashes, before, state, snapshot])
       if (verify) expect(prior.fingerprint).toBe(fingerprint)
-      await sourceFile(source, !verify)
+      await sourceFile(source, !verify, instance)
       const oldBytes = await restored(snapshot)
       expect(oldBytes).toEqual(original)
       if (verify) return
@@ -238,16 +249,17 @@ test(
         expect(await plans()).toEqual(before)
         expect(await history(before[0]!.id)).toEqual(state)
         expect((await installed())?.grants.slice().sort()).toEqual(old!.grants.slice().sort())
-        await sourceFile(source, false)
+        await sourceFile(source, false, instance)
         expect(await restored(snapshot)).toEqual(oldBytes)
       }
-      await sourceFile(source, false)
-      await writeFile(proof, JSON.stringify({ boot, fingerprint }), { flag: 'wx', mode: 0o600 })
+      await sourceFile(source, false, instance)
+      completed = JSON.stringify({ boot, fingerprint })
     } catch (error) {
       failed = true
       throw error
     } finally {
       await closeOwnerSession(page, failed)
     }
+    await writeFile(proof, completed, { flag: 'wx', mode: 0o600 })
   },
 )
