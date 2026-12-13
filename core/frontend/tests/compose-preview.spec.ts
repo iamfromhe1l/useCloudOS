@@ -86,6 +86,12 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(result.getByText('cache', { exact: true })).toBeVisible()
     await expect(result).toBeFocused()
     await accessible(page)
+    const plan = result.getByRole('region', { name: 'Static import plan' })
+    await expect(plan.getByText('Subset checks passed')).toBeVisible()
+    await expect(plan.getByText('Port: 8080 → 80 (tcp)')).toBeVisible()
+    await expect(plan.getByText('Volume: cache → /data (read/write)')).toBeVisible()
+    await plan.scrollIntoViewIfNeeded()
+    await screenshot('static-plan-ready')
     await screenshot('ready')
 
     const multi = `services:
@@ -120,6 +126,31 @@ volumes:
     await expect(result.getByText(/ignored fields — restart, environment/)).toBeVisible()
     await expect(result).not.toContainText('local-example')
     await accessible(page)
+    await expect(plan.getByText('Incomplete plan')).toBeVisible()
+    await expect(plan.getByText('services.worker.environment', { exact: true })).toBeVisible()
+    await expect(plan).not.toContainText('local-example')
+    await source.fill(`services:
+  web:
+    image: example/web:1
+    ports: ["8080:80"]
+    volumes: ["missing:/data"]
+  other:
+    image: example/other:1
+    ports: ["8080:81"]`)
+    await preview.focus()
+    await preview.press('Enter')
+    await expect(result).toBeFocused()
+    await expect(plan.getByText('Incomplete plan')).toBeVisible()
+    await expect(plan.getByText(/Published port 8080\/tcp is declared more than once/)).toHaveCount(
+      2,
+    )
+    await expect(plan.getByText(/Named volume reference is missing/)).toBeVisible()
+    await expect(plan.getByText(/^Port: 8080/)).toHaveCount(0)
+    await accessible(page)
+    await plan.scrollIntoViewIfNeeded()
+    await screenshot('static-plan-conflict')
+    await source.fill(warningExample)
+    await preview.click()
     await screenshot('warning')
 
     const omitted =
@@ -152,6 +183,7 @@ volumes:
     await page.getByRole('button', { name: 'Clear', exact: true }).click()
     await expect(source).toHaveValue('')
     await expect(result.getByText('No preview yet')).toBeVisible()
+    await expect(plan).toHaveCount(0)
     const chooser = page.waitForEvent('filechooser')
     await page.getByRole('button', { name: 'Choose file', exact: true }).click()
     await (
@@ -163,6 +195,8 @@ volumes:
     await screenshot('file-loaded')
     await preview.click()
     await expect(result.getByText('example/web:1', { exact: true })).toBeVisible()
+    await expect(plan.getByText('Subset checks passed')).toBeVisible()
+    await expect(plan.getByText('Port: 8080 → 80 (tcp)')).toBeVisible()
     const oversized = page.waitForEvent('filechooser')
     await page.getByRole('button', { name: 'Choose file', exact: true }).click()
     await (
@@ -184,6 +218,7 @@ volumes:
     await preview.press('Enter')
     await expect(result.getByText('example/web:1', { exact: true })).toBeVisible()
     await expect(source).toHaveValue(example)
+    await expect(plan.getByText('Subset checks passed')).toBeVisible()
     await expect(result).toBeFocused()
     expect(appRequests).toEqual([])
     const back = page.getByRole('link', { name: 'Back to containers' })
@@ -213,7 +248,9 @@ volumes:
       await page.getByRole('textbox', { name: 'Compose YAML' }).fill(example)
       await page.getByRole('button', { name: 'Preview', exact: true }).click()
       await expect(
-        page.getByRole('region', { name: 'Compose preview' }).getByText('example/web:1'),
+        page
+          .getByRole('region', { name: 'Compose preview' })
+          .getByText('example/web:1', { exact: true }),
       ).toBeVisible()
       await accessible(page)
     },

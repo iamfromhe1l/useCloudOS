@@ -1,6 +1,7 @@
 import { ErrorState, Icon, StatusChip } from '@/shared/ui'
 
 import type { ComposePreview, PreviewValues } from './parseCompose'
+import { StaticPlanView } from './StaticPlanView'
 
 function Values({ field, empty = 'None declared' }: { field: PreviewValues; empty?: string }) {
   return (
@@ -42,6 +43,7 @@ export function ComposePreviewResult({ result }: { result: ComposePreview }) {
     return <ErrorState title="Cannot preview Compose" message={result.message} />
   return (
     <div className="min-w-0 space-y-3">
+      <StaticPlanView plan={result.plan} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-title-medium font-semibold">Declared services</h3>
         <StatusChip tone="neutral">
