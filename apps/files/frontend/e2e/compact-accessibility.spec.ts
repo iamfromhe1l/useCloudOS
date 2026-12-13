@@ -2,9 +2,15 @@ import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { expect, type Locator, type Page, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
 
-import { EMPTY_MESSAGE, focusedScrollRegion, readEmptyLines } from './empty-folder-keyboard'
+import {
+  EMPTY_MESSAGE,
+  focusedScrollRegion,
+  messageInRegionView,
+  readEmptyLines,
+  resetScroll,
+} from './empty-folder-keyboard'
 import { mockApi } from './files-fixtures'
 
 // Double the root font size at a fixed viewport. This is not browser zoom.
@@ -53,32 +59,6 @@ async function focusedAriaLabel(page: Page): Promise<string | null> {
     while (el && el.shadowRoot?.activeElement) el = el.shadowRoot.activeElement
     return el?.getAttribute('aria-label')
   })
-}
-
-async function resetScroll(page: Page) {
-  await page.evaluate(() => {
-    const root = document.querySelector('usecloud-files-v0-6-0')!.shadowRoot!
-    const area = root.querySelector('[role=region][aria-label="Files content"]')
-    if (area) area.scrollTop = 0
-  })
-}
-
-// True when the explanation lies within the scroll region's visible window. The
-// region clips its own content, so viewport bounds alone cannot prove the text is
-// readable — the message must intersect the region's box. At compact 200% the
-// explanation is taller than the window, so it is read across scroll positions;
-// this proves keyboard scrolling brings it into view, not single-frame visibility.
-async function messageInRegionView(page: Page, locator: Locator): Promise<boolean> {
-  const box = await locator.boundingBox()
-  const region = await page.evaluate(() => {
-    const root = document.querySelector('usecloud-files-v0-6-0')!.shadowRoot!
-    const r = root
-      .querySelector('[role=region][aria-label="Files content"]')
-      ?.getBoundingClientRect()
-    return r ? { top: Math.max(0, r.top), bottom: Math.min(innerHeight, r.bottom) } : null
-  })
-  if (!box || !region) return false
-  return box.y + box.height > region.top && box.y < region.bottom
 }
 
 // Tab from the document start until the predicate holds, bounded so a missing

@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 
 // The read-only empty-folder explanation, shared by the regression and evidence.
 export const EMPTY_MESSAGE = 'Shared storage is read-only, so files cannot be added here.'
@@ -64,4 +64,30 @@ export async function focusedScrollRegion(page: Page): Promise<boolean> {
       el.hasAttribute('tabindex')
     )
   })
+}
+
+export async function resetScroll(page: Page) {
+  await page.evaluate(() => {
+    const root = document.querySelector('usecloud-files-v0-6-0')!.shadowRoot!
+    const area = root.querySelector('[role=region][aria-label="Files content"]')
+    if (area) area.scrollTop = 0
+  })
+}
+
+// True when the explanation lies within the scroll region's visible window. The
+// region clips its own content, so viewport bounds alone cannot prove the text is
+// readable — the message must intersect the region's box. At compact 200% the
+// explanation is taller than the window, so it is read across scroll positions;
+// this proves keyboard scrolling brings it into view, not single-frame visibility.
+export async function messageInRegionView(page: Page, locator: Locator): Promise<boolean> {
+  const box = await locator.boundingBox()
+  const region = await page.evaluate(() => {
+    const root = document.querySelector('usecloud-files-v0-6-0')!.shadowRoot!
+    const r = root
+      .querySelector('[role=region][aria-label="Files content"]')
+      ?.getBoundingClientRect()
+    return r ? { top: Math.max(0, r.top), bottom: Math.min(innerHeight, r.bottom) } : null
+  })
+  if (!box || !region) return false
+  return box.y + box.height > region.top && box.y < region.bottom
 }
