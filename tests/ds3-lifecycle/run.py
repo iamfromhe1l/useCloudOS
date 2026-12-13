@@ -46,7 +46,7 @@ def run(app, lane, image, image_sha, payload, payload_sha):
     with tempfile.TemporaryDirectory() as work:
         # One fresh overlay, retained across the guest's own systemd reboot.
         subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", "-F", "raw",
-                        "-b", str(image), "guest.qcow2"], cwd=work, check=True)
+                        "-b", str(image), "guest.qcow2"], cwd=work, check=True, timeout=30)
         subprocess.run([
             "qemu-system-x86_64", "-machine", "q35", "-accel", "tcg,thread=multi",
             "-cpu", "max", "-smp", "2", "-m", "3072", "-display", "none",

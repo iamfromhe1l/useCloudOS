@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Guest systemd oneshot, after the independently provisioned Store is ready.
+# Guest systemd oneshots before Store startup and after its readiness check.
 set -euo pipefail
 umask 077
 [[ $EUID == 0 && $(systemd-detect-virt --vm) == qemu ]]
@@ -18,6 +18,17 @@ IFS=: read -r app lane instance sha <<< "$identity"
 marker=/run/usecloud-ds3-acceptance-instance
 [[ -f $marker && ! -L $marker && $(stat -c %u "$marker") == 0 && $(cat "$marker") == "$instance" ]]
 systemctl is-active --quiet cloud-core.service
+cd /opt/ds3
+source tests/ds3-lifecycle/guest-proof.sh
+[[ $USECLOUD_DS3_CORE_SHA256 =~ ^[0-9a-f]{64}$ ]]
+[[ $(sha256sum /mnt/usecloud-fixture/cloud-core | cut -d' ' -f1) == "$USECLOUD_DS3_CORE_SHA256" ]]
+if [[ $# == 1 && $1 == --attest ]]; then
+  (umask 022; USECLOUD_DS3_INSTANCE_ID=$instance node scripts/ds3-native/core-web.mjs --attest-core)
+  check_core
+  exit 0
+fi
+[[ $# == 0 ]]
+check_core
 root=/var/lib/ds3-lifecycle
 boot=$(cat /proc/sys/kernel/random/boot_id)
 phase=$lane
@@ -28,7 +39,6 @@ else
   mkdir -m 700 "$root"
   printf '%s' "$boot" > "$root/boot"
 fi
-cd /opt/ds3
 payload=/mnt/usecloud-fixture
 case $app in
   files) old=0.4.0; new=0.6.0 ;;
@@ -57,6 +67,7 @@ for version in "$old" "$new"; do
 done
 config=playwright.ds3-native.config.ts
 if [[ $app == backup ]]; then
+  check_seed_access
   config=playwright.ds3-backup.config.ts
   /usr/local/bin/restic version | grep -E '^restic 0\.20\.0 ' >/dev/null
 elif [[ $app == containers ]]; then
@@ -72,13 +83,18 @@ password=$(cat /run/ds3-owner-password)
 export "${prefix}PASSWORD=$password"
 unset password
 cd core/frontend
-timeout -k 5 300 runuser -u ds3-browser -- env "${args[@]}" ../../node_modules/.bin/playwright test \
+if ! timeout -k 5 300 runuser -u ds3-browser -- env "${args[@]}" ../../node_modules/.bin/playwright test \
   -c "$config" --forbid-only --reporter=json 2>/dev/null |
-  jq -e '.stats | .expected == 1 and .unexpected == 0 and .skipped == 0 and .flaky == 0' >/dev/null 2>&1
+  jq -e '.stats | .expected == 1 and .unexpected == 0 and .skipped == 0 and .flaky == 0' >/dev/null 2>&1; then
+  unset "${prefix}PASSWORD"
+  if [[ $app == backup ]]; then check_seed_access; fi
+  exit 1
+fi
 unset "${prefix}PASSWORD"
 if [[ $app == containers ]]; then
   ../../scripts/ds3-containers-volume-guest verify "$lane" >/dev/null
 fi
+check_core
 if [[ $phase == "$lane" ]]; then
   printf '%s' "$identity" > "$root/initial"
   event=INITIAL
