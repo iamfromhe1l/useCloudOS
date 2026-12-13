@@ -18,7 +18,7 @@ async function zoom200(page: Page) {
 async function overflow(page: Page) {
   return page.evaluate(() => {
     const doc = document.documentElement.scrollWidth - window.innerWidth
-    const root = document.querySelector('usecloud-files-v0-4-0')?.shadowRoot ?? document
+    const root = document.querySelector('usecloud-files-v0-5-0')!.shadowRoot!
     const list = root.querySelector('ul[aria-label="Files and folders"]')
     const scroll = root.querySelector('[aria-busy]')
     return {
@@ -34,7 +34,7 @@ async function overflow(page: Page) {
 // a minimum the breadcrumb collapses and its scroll rail paints over search.
 async function searchNavOverlap(page: Page): Promise<number> {
   return page.evaluate(() => {
-    const root = document.querySelector('usecloud-files-v0-4-0')?.shadowRoot ?? document
+    const root = document.querySelector('usecloud-files-v0-5-0')!.shadowRoot!
     const search = root.querySelector('form[aria-label="Search this folder"]')
     const nav = root.querySelector('nav[aria-label="Storage path"]')
     if (!search || !nav) return 0
@@ -57,7 +57,7 @@ async function focusedAriaLabel(page: Page): Promise<string | null> {
 
 async function resetScroll(page: Page) {
   await page.evaluate(() => {
-    const root = document.querySelector('usecloud-files-v0-4-0')?.shadowRoot ?? document
+    const root = document.querySelector('usecloud-files-v0-5-0')!.shadowRoot!
     const area = root.querySelector('[aria-busy]')
     if (area) area.scrollTop = 0
   })
@@ -71,7 +71,7 @@ async function resetScroll(page: Page) {
 async function messageInRegionView(page: Page, locator: Locator): Promise<boolean> {
   const box = await locator.boundingBox()
   const region = await page.evaluate(() => {
-    const root = document.querySelector('usecloud-files-v0-4-0')?.shadowRoot ?? document
+    const root = document.querySelector('usecloud-files-v0-5-0')!.shadowRoot!
     const r = root.querySelector('[aria-busy]')?.getBoundingClientRect()
     return r ? { top: r.top, bottom: r.bottom } : null
   })
@@ -91,7 +91,7 @@ async function tabUntil(page: Page, reached: (page: Page) => Promise<boolean>, m
 
 async function measureRows(page: Page) {
   return page.evaluate(() => {
-    const root = document.querySelector('usecloud-files-v0-4-0')?.shadowRoot ?? document
+    const root = document.querySelector('usecloud-files-v0-5-0')!.shadowRoot!
     const list = root.querySelector('ul[aria-label="Files and folders"]')
     const items = list ? [...list.querySelectorAll(':scope > li')] : []
     return items.map((li) => {
