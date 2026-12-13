@@ -3,25 +3,44 @@
 // synthetic owner, and a separately provisioned instance marker.
 // The existing archive-only workflow MUST NOT invoke this spec.
 import { createHash } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
+import { constants } from 'node:fs'
+import { open, readFile, realpath, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 
 import { expect, test } from '@playwright/test'
 
 import { closeOwnerSession, signInAtStore } from './ds3-owner'
 
-const update = process.env.USECLOUD_DS3_BACKUP_PHASE === 'update'
-test.use({
-  baseURL: process.env.USECLOUD_DS3_BACKUP_ORIGIN,
-  trace: 'off',
-  video: 'off',
-  screenshot: 'off',
-  acceptDownloads: true,
-})
+const phase = process.env.USECLOUD_DS3_BACKUP_PHASE ?? ''
+const update = phase.endsWith('update')
+const verify = phase.startsWith('verify-')
+const original = Buffer.from('Upgrade file fixture')
+const changed = Buffer.from('Changed file fixture')
+const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
+
+async function sourceFile(path: string, mutate: boolean) {
+  if ((await realpath(path)) !== path) throw new Error('Unexpected fixture path')
+  const file = await open(
+    path,
+    constants.O_NOFOLLOW | (mutate ? constants.O_RDWR : constants.O_RDONLY),
+  )
+  try {
+    const stat = await file.stat()
+    if (!stat.isFile() || stat.nlink !== 1 || stat.size !== original.length)
+      throw new Error('Invalid fixture')
+    if (mutate) {
+      expect((await file.readFile()).equals(original)).toBe(true)
+      expect((await file.write(changed, 0, changed.length, 0)).bytesWritten).toBe(changed.length)
+      await file.sync()
+    }
+    expect((await readFile(path)).equals(changed)).toBe(true)
+  } finally {
+    await file.close()
+  }
+}
+
 test(
-  update
-    ? 'signed Backup update preserves plan, grants and restored bytes'
-    : 'clean signed Backup installs and restores synthetic bytes',
+  phase + ' signed Backup preserves plan, history, snapshot identity and original restored bytes',
   async ({ page, baseURL }) => {
     test.setTimeout(240_000)
     const origin = new URL(baseURL ?? 'about:blank')
@@ -38,7 +57,6 @@ test(
     expect(marker.status()).toBe(200)
     if ((await marker.text()) !== instance) throw new Error('Disposable instance mismatch')
     const payload = process.env.USECLOUD_DS3_PAYLOAD
-    expect(Boolean(payload)).toBe(true)
     if (!payload) throw new Error('Provide the exact artifact payload')
     const publicRecord = JSON.parse(
       await readFile(join(payload, 'evidence/test-public.json'), 'utf8'),
@@ -83,6 +101,28 @@ test(
     }
     const installed = async () =>
       (await registry()).find((app) => app.manifest.metadata.id === 'backup')
+    const checkInstalled = async (version: string) => {
+      await expect
+        .poll(
+          async () => {
+            const app = await installed()
+            return [app?.manifest.metadata.version, app?.status, app?.trust]
+          },
+          { timeout: 45000 },
+        )
+        .toEqual([version, 'running', 'verified'])
+      const record = await installed()
+      expect(record?.publisherKey).toBe(key)
+      expect(record?.publisherRevoked ?? false).toBe(false)
+      expect(record?.digest).toBe(hashes.get(version))
+      for (const list of [
+        record?.manifest.permissions,
+        record?.grants,
+        record?.effectivePermissions,
+      ]) {
+        expect(list?.slice().sort()).toEqual(['background.run', 'storage.shared.read'])
+      }
+    }
     const install = async (action: 'Install' | 'Update', version: string) => {
       await page.goto('/store')
       await page.getByRole('button', { name: 'Store options' }).click()
@@ -103,32 +143,7 @@ test(
       if (action === 'Install')
         await expect(dialog.getByText('Version ' + version + ' ·')).toBeVisible()
       await dialog.getByRole('button', { name: 'Confirm and grant requested permissions' }).click()
-      await expect
-        .poll(
-          async () => {
-            const app = await installed()
-            return (
-              app && {
-                version: app.manifest.metadata.version,
-                status: app.status,
-                trust: app.trust,
-              }
-            )
-          },
-          { timeout: 45_000 },
-        )
-        .toEqual({ version, status: 'running', trust: 'verified' })
-      const record = await installed()
-      expect(record?.publisherKey).toBe(key)
-      expect(record?.publisherRevoked ?? false).toBe(false)
-      expect(record?.digest).toBe(hashes.get(version))
-      for (const list of [
-        record?.manifest.permissions,
-        record?.grants,
-        record?.effectivePermissions,
-      ]) {
-        expect(list?.slice().sort()).toEqual(['background.run', 'storage.shared.read'])
-      }
+      await checkInstalled(version)
       if (action === 'Update') {
         await expect(dialog.getByText('Update complete. Installed version 0.16.0.')).toBeVisible()
         await dialog.getByRole('button', { name: 'Close', exact: true }).click()
@@ -159,25 +174,44 @@ test(
       return readFile(await (await pending).path())
     }
 
+    const root = join('/var/lib/ds3-backup-fixture', instance)
+    const source = join(root, 'shared', 'upgrade-file.txt')
+    const proof = join(root, 'proof', 'snapshot.json')
+    const boot = (await readFile('/proc/sys/kernel/random/boot_id', 'utf8')).trim()
+    const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
+    if (!uuid.test(boot)) throw new Error('Missing boot identity')
+    const prior = verify ? JSON.parse(await readFile(proof, 'utf8')) : undefined
+    if (
+      verify &&
+      (typeof prior?.boot !== 'string' || !uuid.test(prior.boot) || prior.boot === boot)
+    )
+      throw new Error('Guest reboot not proven')
     let failed = false
     try {
       await signInAtStore(page, origin, password).catch(() => {
         throw new Error('Disposable Store sign-in failed')
       })
       const initial = await registry()
-      expect(
-        Array.isArray(initial) && initial.length === 0,
-        'Expected an empty installed app registry',
-      ).toBe(true)
-      await install('Install', update ? '0.15.0' : '0.16.0')
-      expect(await plans()).toEqual([])
-      await page.getByLabel('Plan name (optional)').fill('DS3 synthetic file plan')
-      await page.getByLabel('File path within shared storage').fill('upgrade-file.txt')
-      await tab('Save backup plan')
-      await tab('Back up now')
-      await expect(page.getByRole('heading', { name: 'Restore point available' })).toBeVisible({
-        timeout: 45_000,
-      })
+      if (verify) {
+        expect(initial).toHaveLength(1)
+        await checkInstalled('0.16.0')
+        await page.goto('/apps/backup')
+        await expect(page.locator('usecloud-backup-v0-16-0')).toBeVisible()
+      } else {
+        expect(
+          Array.isArray(initial) && initial.length === 0,
+          'Expected an empty installed app registry',
+        ).toBe(true)
+        await install('Install', update ? '0.15.0' : '0.16.0')
+        expect(await plans()).toEqual([])
+        await page.getByLabel('Plan name (optional)').fill('DS3 synthetic file plan')
+        await page.getByLabel('File path within shared storage').fill('upgrade-file.txt')
+        await tab('Save backup plan')
+        await tab('Back up now')
+        await expect(page.getByRole('heading', { name: 'Restore point available' })).toBeVisible({
+          timeout: 45_000,
+        })
+      }
       const before = await plans()
       expect(before).toHaveLength(1)
       expect(before[0]).toMatchObject({
@@ -191,16 +225,24 @@ test(
       )
       expect(successful).toHaveLength(1)
       const snapshot = successful[0].snapshot as string
+      const fingerprint = digest([instance, update, key, ...hashes, before, state, snapshot])
+      if (verify) expect(prior.fingerprint).toBe(fingerprint)
+      await sourceFile(source, !verify)
       const oldBytes = await restored(snapshot)
-      expect(oldBytes).toEqual(Buffer.from('Upgrade file fixture'))
-      if (!update) return
-      const old = await installed()
-      expect(old).toBeDefined()
-      await install('Update', '0.16.0')
-      expect(await plans()).toEqual(before)
-      expect(await history(before[0]!.id)).toEqual(state)
-      expect((await installed())?.grants.slice().sort()).toEqual(old!.grants.slice().sort())
-      expect(await restored(snapshot)).toEqual(oldBytes)
+      expect(oldBytes).toEqual(original)
+      if (verify) return
+      if (update) {
+        const old = await installed()
+        expect(old).toBeDefined()
+        await install('Update', '0.16.0')
+        expect(await plans()).toEqual(before)
+        expect(await history(before[0]!.id)).toEqual(state)
+        expect((await installed())?.grants.slice().sort()).toEqual(old!.grants.slice().sort())
+        await sourceFile(source, false)
+        expect(await restored(snapshot)).toEqual(oldBytes)
+      }
+      await sourceFile(source, false)
+      await writeFile(proof, JSON.stringify({ boot, fingerprint }), { flag: 'wx', mode: 0o600 })
     } catch (error) {
       failed = true
       throw error

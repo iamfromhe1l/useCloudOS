@@ -1,7 +1,7 @@
 # Backup guest wiring (not an archive job)
 
 Use two independent disposable Debian 13/systemd guests with no external NIC,
-one per phase. Start the exact Core from e034af78b2794a59386110fa6b4478e63dd4ae4b,
+one per clean/update sequence. Start the exact Core from e034af78b2794a59386110fa6b4478e63dd4ae4b,
 a fresh database, an empty app registry and fresh shared storage. The guest
 fixture must seed only the synthetic shared file `upgrade-file.txt` with
 the 20 UTF-8 bytes `Upgrade file fixture` (no newline), stage verified
@@ -24,8 +24,30 @@ From core/frontend run `npx --no-install playwright test -c playwright.ds3-backu
 Clean installs 0.16.0. Update first installs 0.15.0. Both use Store login,
 create a plan, take a snapshot and compare downloaded bytes. Update then
 uses Store to upgrade and compares plan, history, grants and the same snapshot
-bytes. A restart, scheduled backup and disaster recovery are outside this check.
+bytes. Scheduled backup and disaster recovery are outside this check.
 The archive-only guest lacks the running services and browser prerequisites.
 
-Both phases require a confirmed empty registry after normal Store login.
+Both initial phases require a confirmed empty registry after normal Store login.
 The shared owner helper logs out and clears cookies even on failure.
+
+## Restart verification
+
+In the disposable guest only, provision a private persistent directory
+`/var/lib/ds3-backup-fixture/<INSTANCE_ID>` before starting. Its `shared`
+directory must be the actual shared root used by Backup. The fixture user
+needs write access only to the synthetic seed file there and a separate
+private `proof` directory outside shared storage. Do not change app grants.
+Use a dedicated regular file without links. After a successful snapshot
+the test checks the seed bytes, changes them to `Changed file fixture` and
+checks the download against the original bytes before and after update.
+
+Only after a successful clean or update phase, reboot the **same** guest
+normally with its disk intact. Do not reseed, copy proof across guests or
+replace the instance marker. Repeat the command with PHASE=verify-clean or
+verify-update and the same other inputs. A service restart alone must fail.
+The exclusive proof file contains the previous kernel boot ID and a digest
+binding the instance, lane, publisher, package hashes, plan, history and
+snapshot ID. Verification requires a changed boot ID, checks the running
+signed candidate and grants, then downloads the same snapshot again without
+installing, changing the seed, creating a plan or taking another snapshot.
+Keep proof local and discard it with the guest.
