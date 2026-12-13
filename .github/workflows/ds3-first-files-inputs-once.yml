@@ -1,0 +1,34 @@
+name: DS3 Files public metadata once
+on:
+  push:
+    branches: [test/ds3-first-files-inputs-once]
+    paths: [.github/workflows/ds3-first-files-inputs-once.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  metadata:
+    if: >-
+      github.repository == 'iamfromhe1l/useCloudOS' &&
+      github.event.repository.visibility == 'public' &&
+      github.event.repository.private == false &&
+      github.ref == 'refs/heads/test/ds3-first-files-inputs-once' &&
+      github.event.created == true && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Verify pinned public metadata and resolve Files inputs
+        shell: bash
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          exec 2>/dev/null
+          cd "$RUNNER_TEMP"
+          if ! curl -q -fsS --proto '=https' --retry 0 --max-time 12 --max-filesize 16384 \
+            https://raw.githubusercontent.com/iamfromhe1l/useCloudOS/206031605937216bea40a5a93e67cc6f9b461751/tests/ds3-offline/files-metadata.sh -o check.sh ||
+            ! echo 'aa5ea218e4910cffc0fafa5d171e0dfb1e8fb74d3574dd6a4dc75aa691ae4bd7  check.sh' | sha256sum -c --status; then
+            echo FILES_META_BLOCKED_SCRIPT
+            exit 1
+          fi
+          bash check.sh | grep -Ex 'FILES_META_(BLOCKED_(ENV|NODE|KEY|RELEASE|FRESHNESS|INDEX|APT|PLAN)|(NODE|INDEX|PLAN)_OK)'
