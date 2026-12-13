@@ -156,3 +156,37 @@ separate test. The [subsequent signed APT A→B run](../architecture/core-releas
 combined repository trust and installed/running build checks in one disposable guest.
 
 A [separate disposable Debian run](../architecture/core-release-readiness.md#explicit-downgrade-with-an-unchanged-schema) also verified an explicit A→B→A package downgrade with same-source builds and no schema changes. The running build changed only after an operator restarted Core. This is not a recovery procedure for incompatible migrations or existing installations.
+
+## Read-only Core update plan (backend milestone)
+
+The authenticated, administrator-only endpoint
+`GET /api/v1/system/core-update-plan` extends the existing System diagnostics
+without changing About or the version endpoint. It reads the same in-process
+build identity. Its current response contract is:
+
+- `running`: the unchanged version/commit/build_time contract.
+- `target: null`, `status: "unavailable"`: no verified eligible Core target
+  can be established, because no production trusted Core channel exists.
+- `applicability: "unknown"` and `compatibility: "unknown"`: no claim about
+  version ordering, host/deployment, application or schema compatibility.
+- `restart.required_after_install: true` describes a future explicit operator
+  restart after successful installation; `restart.pending: "unknown"` makes
+  no assertion about any installed-but-not-running build.
+- `blocker`: stable code `TRUSTED_CORE_CHANNEL_UNAVAILABLE` and a readable
+  explanation; `steps`: a blocked informational checklist with IDs and
+  descriptions. No step is executable and no restart is requested.
+
+This milestone deliberately stops at a truthful unavailable plan. The existing
+disposable fixture package manifest records claimed installed identity only,
+and neither it, APT host updates nor the app catalog is a trusted release
+provider. A future supported provider must establish artifact trust, freshness,
+exact target, applicability to the running build, deployment and architecture,
+database and application compatibility, and recovery prerequisites before any
+target is exposed. This is additional roadmap scope.
+
+Acceptance for this backend slice: real authenticated API routing confirms
+the running identity and unavailable state; ordinary or unauthenticated
+accounts cannot read the administrator plan; non-GET requests cannot run
+anything; public version response stays unchanged. No shell process, updater,
+APT lookup, download, write to packaging state or service operation is invoked.
+No UI change is included. Signed update and recovery acceptance remain separate.
