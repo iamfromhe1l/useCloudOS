@@ -13,7 +13,9 @@ report START
 report ENV_OK
 payload=/mnt/usecloud-fixture
 phase=STAGE
-stage=$(mktemp -d /run/ds3-inspect.XXXXXX)
+# Follow the Debian OCI fixture: executable tools belong in guest libexec.
+mkdir -p /usr/local/libexec
+stage=$(mktemp -d /usr/local/libexec/ds3-inspect.XXXXXX)
 install -m 0700 "$payload/usecloud" "$stage/usecloud"
 report STAGE_OK
 phase=DIGESTS
