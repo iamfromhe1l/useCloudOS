@@ -47,6 +47,38 @@ volumes:
     expect(result.issues.length).toBe(8)
   })
 
+  it('excludes a case-only collision even when one declaration has unsupported options', () => {
+    const result = plan(`
+services:
+  web:
+    image: example/web:1
+    volumes: ["cache:/data", "Cache:/other", "good:/ok"]
+volumes:
+  cache:
+  Cache: {external: true}
+  good:
+`)
+    expect(result.namedVolumes).toEqual(['good'])
+    expect(result.services[0]?.volumes).toEqual([
+      { source: 'good', target: '/ok', readOnly: false },
+    ])
+    expect(result.issues).toEqual(
+      expect.arrayContaining([
+        {
+          field: 'volumes.Cache',
+          reason: 'Only literal names with empty declarations are included.',
+        },
+        { field: 'volumes.cache', reason: 'Case-only name collision; declaration excluded.' },
+        { field: 'volumes.Cache', reason: 'Case-only name collision; declaration excluded.' },
+      ]),
+    )
+    expect(
+      result.issues.filter(
+        (i) => i.field === 'services.web.volumes' && i.reason.includes('mount excluded'),
+      ),
+    ).toHaveLength(2)
+  })
+
   it('excludes duplicate mount targets even when both references exist', () => {
     const result = plan(`
 services:

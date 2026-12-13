@@ -131,6 +131,7 @@ export function buildStaticPlan(root: YAMLMap, services: YAMLMap): StaticPlan {
   const issues: PlanIssue[] = []
   const result: PlannedService[] = []
   const namedVolumes: string[] = []
+  const declaredVolumeNames: string[] = []
   unsupported(root, ['services', 'volumes'], 'document', issues)
   if (root.has('volumes')) {
     const declarations = root.get('volumes', true)
@@ -139,6 +140,7 @@ export function buildStaticPlan(root: YAMLMap, services: YAMLMap): StaticPlan {
     else
       for (const { key, value } of declarations.items) {
         const name = literal(key)
+        if (namePattern.test(name)) declaredVolumeNames.push(name)
         if (
           !namePattern.test(name) ||
           !(value == null || scalar(value) === null || (isMap(value) && !value.items.length))
@@ -192,15 +194,15 @@ export function buildStaticPlan(root: YAMLMap, services: YAMLMap): StaticPlan {
   const portKey = (port: Port) => port.published + '/' + port.protocol
   const portCounts = counts(result.flatMap((service) => service.ports.map(portKey)))
   const serviceNames = counts(result.map(({ name }) => name.toLowerCase()))
-  const volumeNames = counts(namedVolumes.map((name) => name.toLowerCase()))
-  const usableVolumes = namedVolumes.filter((name) => {
-    if (volumeNames.get(name.toLowerCase()) === 1) return true
+  const volumeNames = counts(declaredVolumeNames.map((name) => name.toLowerCase()))
+  for (const name of declaredVolumeNames) {
+    if (volumeNames.get(name.toLowerCase()) === 1) continue
     issues.push({
       field: 'volumes.' + name,
       reason: 'Case-only name collision; declaration excluded.',
     })
-    return false
-  })
+  }
+  const usableVolumes = namedVolumes.filter((name) => volumeNames.get(name.toLowerCase()) === 1)
   const accepted = result.filter((service) => {
     if (serviceNames.get(service.name.toLowerCase()) === 1) return true
     issues.push({
