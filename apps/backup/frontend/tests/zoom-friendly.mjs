@@ -249,6 +249,13 @@ try {
       await assertNoHorizontalOverflow(page, `overview ${layout} ${theme}`)
       await runAxe(page)
 
+      // Capture the navigation before focus moves down to Back up now.
+      if (screenshots)
+        await page.screenshot({
+          path: `${screenshots}/sections-zoom-200-${layout}-${theme}.png`,
+          animations: 'disabled',
+        })
+
       // Keyboard: every section tab and the primary action are reachable and in view.
       for (const name of ['Overview', 'Restore', 'Activity', 'Settings']) {
         await assertReachable(

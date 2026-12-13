@@ -144,7 +144,7 @@ export function BackupPlan({ planId, reloadPlans }: BackupPlanProps) {
         <>
           <nav
             ref={navigation}
-            className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap"
+            className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-2 sm:flex sm:flex-wrap"
             aria-label="Backup sections"
           >
             {['Overview', 'Restore', 'Activity', 'Settings'].map((section) => (

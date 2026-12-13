@@ -57,3 +57,13 @@ The zoom fixture disables transitions and animations inside the Backup shadow
 root throughout the scenario. Its axe results cover static states only.
 The first-protection journey keeps motion enabled and waits for it to settle
 before checking contrast.
+
+## Section navigation before scrolling
+
+Chromium 156 on Debian 13 with DejaVu Sans as the test process system font.
+At 200% root text size, the original two-column layout overflowed the Overview
+button by 8 CSS pixels in compact light mode. The responsive grid fits the
+labels in one column at this width. The standard overflow checks reported zero
+overflow in both themes after reflow. The hosted runner font was not verified.
+
+[Compact light](sections-zoom-200-compact-light.png) · [Compact dark](sections-zoom-200-compact-dark.png) · [Desktop light](sections-zoom-200-desktop-light.png) · [Desktop dark](sections-zoom-200-desktop-dark.png)
