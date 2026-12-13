@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Standalone fixture for the approved disposable Debian/QEMU guest only.
+# Do not invoke on a developer workstation or the system-under-test host.
+set -Eeuo pipefail
+
+action=${1:-}
+mode=${2:-}
+[[ $action == seed || $action == verify ]] || { echo 'Expected seed or verify' >&2; exit 1; }
+[[ $mode == clean || $mode == update ]] || { echo 'Expected clean or update' >&2; exit 1; }
+instance=${USECLOUD_DS3_CONTAINERS_INSTANCE_ID:?Disposable instance ID required}
+[[ $instance =~ ^[0-9a-f]{64}$ ]] || exit 1
+[[ "$(cat /proc/1/comm)" == systemd ]] || { echo 'Not a systemd guest' >&2; exit 1; }
+virt=$(systemd-detect-virt --vm)
+[[ $virt == qemu || $virt == kvm ]] || { echo 'Not the approved isolated QEMU guest type' >&2; exit 1; }
+# shellcheck disable=SC1091
+. /etc/os-release
+[[ $ID == debian && $VERSION_ID == 13 ]] || { echo 'Expected Debian 13 guest' >&2; exit 1; }
+marker=/run/usecloud-ds3-acceptance-instance
+[[ -f $marker && ! -L $marker && "$(stat -c %u "$marker")" == 0 ]] || exit 1
+[[ "$(cat "$marker")" == "$instance" ]] || { echo 'Disposable guest marker mismatch' >&2; exit 1; }
+unset DOCKER_HOST DOCKER_CONTEXT DOCKER_TLS_VERIFY DOCKER_CERT_PATH
+[[ -S /var/run/docker.sock ]] || { echo 'Expected isolated guest Docker socket' >&2; exit 1; }
+guest_docker() { command docker --host unix:///var/run/docker.sock "$@"; }
+guest_docker info >/dev/null
+
+name="ds3-containers-$mode-fixture"
+volume="ds3-containers-$mode-proof"
+label=usecloud.ds3.fixture
+payload='DS3 Containers synthetic volume payload'
+expected=$(printf '%s\n' "$payload" | sha256sum | cut -d' ' -f1)
+
+if [[ $action == seed ]]; then
+  image=${USECLOUD_DS3_CONTAINERS_IMAGE_ID:?Preloaded Alpine-compatible image ID required}
+  [[ $image =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
+  [[ "$(guest_docker image inspect --format '{{.Id}}' "$image")" == "$image" ]] || exit 1
+  # An existing name is a hard stop: never overwrite or delete fixture data.
+  existing_containers=$(guest_docker container ls -a --format '{{.Names}}')
+  if grep -Fxq "$name" <<<"$existing_containers"; then
+    echo 'Fixture container already exists' >&2; exit 1
+  fi
+  existing_volumes=$(guest_docker volume ls --format '{{.Name}}')
+  if grep -Fxq "$volume" <<<"$existing_volumes"; then
+    echo 'Fixture volume already exists' >&2; exit 1
+  fi
+  guest_docker volume create --label "$label=$instance" "$volume" >/dev/null
+  # Seed once. The persistent service is read-only and never recreates the payload.
+  guest_docker run --rm --pull=never --network none --read-only --cap-drop=ALL \
+    --mount "type=volume,source=$volume,target=/proof" --entrypoint /bin/sh "$image" \
+    -c 'printf "%s\n" "$1" > /proof/payload.txt' sh "$payload"
+  guest_docker run -d --pull=never --network none --read-only --cap-drop=ALL \
+    --name "$name" --label "$label=$instance" --restart unless-stopped \
+    --mount "type=volume,source=$volume,target=/proof,readonly" \
+    --entrypoint /bin/sh "$image" -c 'while :; do echo ds3-containers-volume-proof; sleep 5; done' >/dev/null
+fi
+
+# Check the real mounted volume and immutable identity, not just a service log.
+container=$(guest_docker container inspect "$name")
+vol=$(guest_docker volume inspect "$volume")
+jq -e --arg name "/$name" --arg id "$instance" --arg volume "$volume" '
+  length == 1 and .[0].Name == $name and .[0].State.Running == true and
+  .[0].Config.Labels["usecloud.ds3.fixture"] == $id and
+  ([.[0].Mounts[] | select(.Type == "volume" and .Name == $volume and .Destination == "/proof" and .RW == false)] | length == 1)
+' <<<"$container" >/dev/null
+jq -e --arg volume "$volume" --arg id "$instance" '
+  length == 1 and .[0].Name == $volume and .[0].Labels["usecloud.ds3.fixture"] == $id
+' <<<"$vol" >/dev/null
+actual=$(guest_docker exec "$name" sha256sum /proof/payload.txt | cut -d' ' -f1)
+[[ $actual == "$expected" ]] || { echo 'Fixture volume payload changed' >&2; exit 1; }
+proof=$(jq -n --arg containerId "$(jq -r '.[0].Id' <<<"$container")" \
+  --arg volume "$volume" --arg createdAt "$(jq -r '.[0].CreatedAt' <<<"$vol")" \
+  --arg sha256 "$actual" '{containerId:$containerId,volume:$volume,volumeCreatedAt:$createdAt,sha256:$sha256}')
+if [[ $action == verify ]]; then
+  reference=${USECLOUD_DS3_CONTAINERS_PROOF_FILE:?Seed proof JSON required}
+  jq -e --argjson actual "$proof" '. == $actual' "$reference" >/dev/null
+fi
+printf '%s\n' "$proof"
