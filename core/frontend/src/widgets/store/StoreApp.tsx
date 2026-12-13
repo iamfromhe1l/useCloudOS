@@ -10,6 +10,7 @@ import { CatalogDetail } from './CatalogDetail'
 import { CatalogFilters, CatalogResultCount } from './CatalogFilters'
 import { CatalogRows } from './CatalogRows'
 import { CatalogSearch } from './CatalogSearch'
+import { FirstAppGuide } from './FirstAppGuide'
 import type { MigrationReview } from './migrationReview'
 import { StoreMigrationView } from './StoreMigrationView'
 import { StoreOptions } from './StoreOptions'
@@ -50,6 +51,14 @@ export function StoreApp() {
   // A failed refresh leaves stale data on screen; the status must not assert it as current.
   // Zero matches keep the live region mounted so the empty result is announced, not just shown.
   const showStatus = showResults && !catalog.isError && !(installedOnly && registry.isError)
+  const firstApp =
+    registry.isSuccess &&
+    registry.fetchStatus === 'idle' &&
+    !registry.isStale &&
+    registry.data.applications.length === 0
+  const catalogConfirmed = catalog.isSuccess && catalog.fetchStatus === 'idle' && !catalog.isStale
+  const introduceApps =
+    firstApp && catalogConfirmed && !filtered && !installedOnly && visibleCount > 0
   const detail = apps.find((a) => a.manifest.metadata.id === selected)
   useEffect(() => {
     const previous = restoreLocalFocus.current
@@ -160,13 +169,17 @@ export function StoreApp() {
                 <Skeleton className="h-40" />
               </div>
             )}
-            {installedOnly && registry.isError && (
+            {registry.isError && (
               <ErrorState
                 title={
                   registry.data ? 'Could not refresh installed apps' : 'Installed apps unavailable'
                 }
                 message={
-                  registry.data ? 'Showing last known results.' : 'You can still browse all apps.'
+                  registry.data
+                    ? installedOnly
+                      ? 'Showing last known results.'
+                      : 'Installed app status is last known. You can still browse the catalog.'
+                    : 'You can still browse all apps.'
                 }
                 action={
                   <PillButton disabled={registry.isFetching} onClick={registryRetry.retry}>
@@ -175,6 +188,7 @@ export function StoreApp() {
                 }
               />
             )}
+            {introduceApps && <FirstAppGuide />}
             {showResults && featured && (
               <CatalogCard
                 candidate={featured}
@@ -207,8 +221,12 @@ export function StoreApp() {
                   filtered
                     ? 'Try another name, description, or author.'
                     : installedOnly
-                      ? 'See Settings for installed apps that are not in the catalog.'
-                      : 'Your installed applications are still available from Home.'
+                      ? firstApp && catalogConfirmed
+                        ? 'No apps are installed yet. Choose All apps to browse the catalog.'
+                        : 'See Settings for installed apps that are not in the catalog.'
+                      : firstApp && catalogConfirmed
+                        ? 'There are no packages available in the local catalog yet. Home and Settings remain available.'
+                        : 'Your installed applications are still available from Home.'
                 }
               />
             )}

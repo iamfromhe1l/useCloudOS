@@ -1,6 +1,6 @@
 # useCloudOS Design Contract
 
-STATUS: DESIGN SYSTEM 3.0 — INTEGRATION IN PROGRESS
+STATUS: DESIGN SYSTEM 3.0 — ACCEPTED IN MAIN
 
 useCloudOS is a personal cloud operating environment, not a web dashboard.
 
@@ -13,9 +13,10 @@ Before ANY frontend UI change: read docs/design/*, starting here.
 The architecture remains frozen; DS 3.0 changes visual composition and interaction,
 not platform boundaries.
 
-[DS3 shared contract and migration](ds3-foundation.md). DS2 screenshots and
-previous audit records are historical evidence. Consumer shell/app chapters are
-migrated by their respective owners on the integration branch.
+[DS3 shared contract and migration](ds3-foundation.md). DS3 was accepted in main through PR #109. DS2 screenshots and previous audit
+records are historical evidence. The source versions Files 0.6.0 and Backup
+0.16.0 do not confirm a package release or signed clean installation. Native
+upgrade qualification is deferred.
 
 ## Authoritative contract
 
