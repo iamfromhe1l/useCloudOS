@@ -3,7 +3,7 @@
 Settings → About identifies the running Core build. This is separate from the
 Linux host version in Settings → System and from application versions in Store.
 It reads the existing `GET /api/v1/version` endpoint when About is opened; no
-update lookup, installation or background polling is performed. User and
+release-provider lookup or installation is performed. User and
 operator guidance for this surface is in
 [About build info](../operations/about-build-info.md).
 
@@ -156,3 +156,67 @@ separate test. The [subsequent signed APT A→B run](../architecture/core-releas
 combined repository trust and installed/running build checks in one disposable guest.
 
 A [separate disposable Debian run](../architecture/core-release-readiness.md#explicit-downgrade-with-an-unchanged-schema) also verified an explicit A→B→A package downgrade with same-source builds and no schema changes. The running build changed only after an operator restarted Core. This is not a recovery procedure for incompatible migrations or existing installations.
+
+## Read-only Core update plan (backend milestone)
+
+The authenticated, administrator-only endpoint
+`GET /api/v1/system/core-update-plan` extends the existing System diagnostics
+without changing About or the version endpoint. It reads the same in-process
+build identity. Its current response contract is:
+
+- `running`: the unchanged version/commit/build_time contract.
+- `target: null`, `status: "unavailable"`: no verified eligible Core target
+  can be established, because no production trusted Core channel exists.
+- `applicability: "unknown"` and `compatibility: "unknown"`: no claim about
+  version ordering, host/deployment, application or schema compatibility.
+- `restart.required_after_install: true` describes a future explicit operator
+  restart after successful installation; `restart.pending: "unknown"` makes
+  no assertion about any installed-but-not-running build.
+- `blocker`: stable code `TRUSTED_CORE_CHANNEL_UNAVAILABLE` and a readable
+  explanation; `steps`: a blocked informational checklist with IDs and
+  descriptions. No step is executable and no restart is requested.
+
+This milestone deliberately stops at a truthful unavailable plan. The existing
+disposable fixture package manifest records claimed installed identity only,
+and neither it, APT host updates nor the app catalog is a trusted release
+provider. A future supported provider must establish artifact trust, freshness,
+exact target, applicability to the running build, deployment and architecture,
+database and application compatibility, and recovery prerequisites before any
+target is exposed. This is additional roadmap scope.
+
+Acceptance for this backend slice: real authenticated API routing confirms
+the running identity and unavailable state; ordinary or unauthenticated
+accounts cannot read the administrator plan; non-GET requests cannot run
+anything; public version response stays unchanged. No shell process, updater,
+APT lookup, download, write to packaging state or service operation is invoked.
+Signed update and recovery acceptance remain separate.
+
+## Read-only Core update status in About
+
+Settings → About adds a Core update status section, separate from the running
+build and the Store application update workflow. A confirmed administrator
+can explicitly select Check Core update status. The request reads only
+`GET /api/v1/system/core-update-plan`; there is no release-provider lookup,
+polling, automatic retry, APT request, installation or restart.
+
+Before the check the status is unconfirmed. During the read or a paused
+connection the UI reports that confirmation is pending. A failed or
+unrecognized response shows a retryable unconfirmed status and hides any old
+plan. Only the known unavailable contract above is interpreted as
+Channel not configured, with the actual running version at the check and
+no inferred target. This does not claim the server is up to date.
+
+The existing SessionGate cache identifies the administrator; About does not
+make a plan request for an ordinary or unconfirmed principal. While session
+confirmation is pending, an existing check button stays focusable but
+cannot initiate a read. The backend continues to enforce authorization.
+Developer mode in Device info controls technical display only: the running
+commit at the check, explicitly unknown applicability, compatibility and
+pending restart, and the blocked future checklist. It does not grant access.
+The check or retry button retains keyboard focus.
+
+Acceptance is limited to this read-only user workflow, its parser, current
+administrator-only backend contract and the synthetic browser cases.
+A supported trusted release provider, signed native installation, deployment
+compatibility, recovery and update execution are separate future work.
+See [browser evidence](evidence/core-update-plan/README.md).
