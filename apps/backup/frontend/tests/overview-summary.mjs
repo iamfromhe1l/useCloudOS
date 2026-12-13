@@ -54,6 +54,22 @@ let trials
 // When true the state endpoint answers 503, simulating an unavailable Backup.
 let unavailable = false
 
+async function expectStaleOverview(page, heading) {
+  const overview = page.getByRole('region', { name: heading, exact: true })
+  await expect(overview.getByText('Last known', { exact: true })).toBeVisible()
+  await expect(
+    overview.getByText(
+      'Current availability is unconfirmed. This overview shows the last known state.',
+      { exact: true },
+    ),
+  ).toBeVisible()
+  const schedule = page
+    .getByRole('region', { name: 'First protection steps', exact: true })
+    .getByRole('listitem')
+    .filter({ hasText: 'Regular backups (optional)' })
+  await expect(schedule.getByText('Last known', { exact: true })).toBeVisible()
+}
+
 async function runAxe(page) {
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
@@ -220,12 +236,12 @@ try {
       await expect(page.getByText('No backup yet', { exact: true })).toBeVisible()
       unavailable = true
       await expect(page.getByText('Backup is unavailable')).toBeVisible()
-      await expect(page.getByText('Last known', { exact: true })).toBeVisible()
-      await expect(page.getByText('Current availability is unconfirmed')).toBeVisible()
+      await expectStaleOverview(page, 'First backup')
       await expect(page.getByText('No backup yet (last known)')).toBeVisible()
       await expect(page.getByText('No backup attempts yet (last known)')).toBeVisible()
       await expect(page.getByText('Never checked (last known)')).toBeVisible()
-      await expect(page.getByRole('heading', { name: 'Ready for the first backup' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Ready for the first backup' })).toHaveCount(0)
+      await expect(page.getByText('No restore point has been confirmed yet.')).toBeVisible()
       await expect(backup).toBeDisabled()
       await runAxe(page)
       if (screenshots)
@@ -238,6 +254,7 @@ try {
       await expect(page.getByText('No backup attempts yet', { exact: true })).toBeVisible()
       await expect(page.getByText('Last known', { exact: true })).toHaveCount(0)
       await expect(page.getByText('Backup is unavailable')).toHaveCount(0)
+      await expect(page.getByRole('heading', { name: 'Ready for the first backup' })).toBeVisible()
       await expect(backup).toBeEnabled()
 
       // 503 after cached running values: a saved running backup and check are
@@ -251,7 +268,7 @@ try {
       await expect(page.getByText('Last reported: running').first()).toBeVisible()
       await expect(page.getByText('In progress')).toHaveCount(0)
       await expect(page.getByText('Last known backup attempt')).toBeVisible()
-      await expect(page.getByText('Last known', { exact: true })).toBeVisible()
+      await expectStaleOverview(page, 'Restore point available')
       // The tested-restore hint waits for the connection instead of offering a
       // trial restore while the read fails.
       await expect(page.getByText('Wait for the connection to be restored')).toBeVisible()
@@ -280,7 +297,7 @@ try {
       await expect(page.getByText('Passed (last known)')).toBeVisible()
       await expect(page.getByText('Last known backup attempt')).toBeVisible()
       await expect(page.getByText('Failed', { exact: true })).toBeVisible()
-      await expect(page.getByText('Last known', { exact: true })).toBeVisible()
+      await expectStaleOverview(page, 'Restore point available')
       await expect(page.getByRole('heading', { name: 'Restore point available' })).toBeVisible()
       // The tested-restore hint waits for the connection instead of offering a
       // trial restore while the read fails.
@@ -310,8 +327,7 @@ try {
       await expect(page.getByText('Last known', { exact: true })).toHaveCount(0)
       unavailable = true
       await expect(page.getByText('Trial passed (last known)')).toBeVisible()
-      await expect(page.getByText('Last known', { exact: true })).toBeVisible()
-      await expect(page.getByText('Current availability is unconfirmed')).toBeVisible()
+      await expectStaleOverview(page, 'Restore point available')
       await expect(backup).toBeDisabled()
       await runAxe(page)
       if (screenshots)
