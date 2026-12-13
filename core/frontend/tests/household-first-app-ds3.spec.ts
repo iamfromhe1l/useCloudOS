@@ -111,6 +111,7 @@ test.describe('functional', () => {
     test('Home first application keyboard journey ' + theme, async ({ page }, info) => {
       test.skip(!['compact', 'desktop'].includes(info.project.name))
       const { state, mutations } = await fixture(page, theme)
+      await page.clock.install({ time: new Date('2026-10-14T20:43:00Z') })
       const capture = async (name: string) => {
         if (process.env.USECLOUD_FIRST_APP_EVIDENCE)
           await page.screenshot({
@@ -135,6 +136,11 @@ test.describe('functional', () => {
       await guide.scrollIntoViewIfNeeded()
       await accessible(page)
       await capture('store')
+      const confirmedReads = state.registryReads
+      // Let the ordinary 5 s query TTL expire without any real re-read.
+      await page.clock.runFor(6000)
+      expect(state.registryReads).toBe(confirmedReads)
+      await expect(guide).toBeVisible()
       const open = page.getByRole('button', { name: 'View application' })
       await tabTo(page, open)
       await page.keyboard.press('Enter')
@@ -145,6 +151,7 @@ test.describe('functional', () => {
       await page.keyboard.press('Enter')
       await expect(open).toBeFocused()
       await expect(open).toBeInViewport()
+      await expect(guide).toBeVisible()
       const search = page.getByRole('textbox', { name: 'Search applications' })
       await search.fill('Files')
       await expect(guide).toHaveCount(0)
@@ -161,7 +168,7 @@ test.describe('functional', () => {
       })
       state.registryMode = 'hold'
       const reads = state.registryReads
-      await page.clock.setFixedTime(new Date('2026-10-14T20:43:10Z'))
+      await page.clock.setFixedTime(new Date('2026-10-14T20:43:20Z'))
       await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
       await expect.poll(() => state.registryReads).toBeGreaterThan(reads)
       await expect(guide).toHaveCount(0)

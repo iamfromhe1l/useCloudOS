@@ -10,7 +10,7 @@ import { CatalogDetail } from './CatalogDetail'
 import { CatalogFilters, CatalogResultCount } from './CatalogFilters'
 import { CatalogRows } from './CatalogRows'
 import { CatalogSearch } from './CatalogSearch'
-import { FirstAppGuide } from './FirstAppGuide'
+import { FirstAppGuide, useConfirmedRead } from './FirstAppGuide'
 import type { MigrationReview } from './migrationReview'
 import { StoreMigrationView } from './StoreMigrationView'
 import { StoreOptions } from './StoreOptions'
@@ -51,12 +51,8 @@ export function StoreApp() {
   // A failed refresh leaves stale data on screen; the status must not assert it as current.
   // Zero matches keep the live region mounted so the empty result is announced, not just shown.
   const showStatus = showResults && !catalog.isError && !(installedOnly && registry.isError)
-  const firstApp =
-    registry.isSuccess &&
-    registry.fetchStatus === 'idle' &&
-    !registry.isStale &&
-    registry.data.applications.length === 0
-  const catalogConfirmed = catalog.isSuccess && catalog.fetchStatus === 'idle' && !catalog.isStale
+  const firstApp = useConfirmedRead(registry) && registry.data?.applications.length === 0
+  const catalogConfirmed = useConfirmedRead(catalog)
   const introduceApps =
     firstApp && catalogConfirmed && !filtered && !installedOnly && visibleCount > 0
   const detail = apps.find((a) => a.manifest.metadata.id === selected)
