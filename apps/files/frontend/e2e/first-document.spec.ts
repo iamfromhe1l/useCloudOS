@@ -73,7 +73,7 @@ test('first document in a folder, uncertain upload and deliberate retry', async 
     await page.evaluate(async () => {
       await document.fonts.ready
       // Wait for the enabled/disabled tonal transition to settle before contrast checks.
-      const root = document.querySelector('usecloud-files-v0-4-0')?.shadowRoot
+      const root = document.querySelector('usecloud-files-v0-6-0')?.shadowRoot
       const animations =
         root
           ?.getAnimations()
@@ -84,7 +84,7 @@ test('first document in a folder, uncertain upload and deliberate retry', async 
     expect(
       (
         await new AxeBuilder({ page })
-          .include('usecloud-files-v0-4-0')
+          .include('usecloud-files-v0-6-0')
           .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
           .analyze()
       ).violations,

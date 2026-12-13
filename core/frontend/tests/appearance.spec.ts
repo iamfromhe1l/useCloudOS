@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 
+import { isCompact, openCompactLauncher } from './compact-shell-fixture'
 import { preparePage } from './helpers'
 test.beforeEach(async ({ page }, info) => preparePage(page, info.title))
 test('wallpaper upload, extraction, persistence, fit, removal and reset', async ({ page }) => {
@@ -51,6 +52,17 @@ test('accent swatches, theme modes and keyboard dock', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
   await page.getByRole('radio', { name: 'Dark', exact: true }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  if (isCompact(page)) {
+    const menu = await openCompactLauncher(page)
+    await page.keyboard.press('Home')
+    await expect(menu.getByRole('menuitem', { name: 'Home', exact: true })).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await expect(menu.getByRole('menuitem', { name: 'Settings', exact: true })).toBeFocused()
+    await page.keyboard.press('End')
+    await expect(menu.getByRole('menuitem', { name: 'Close application' })).toBeFocused()
+    await page.keyboard.press('Escape')
+    return
+  }
   const home = page.getByRole('link', { name: 'Home', exact: true })
   await home.focus()
   await home.press('ArrowRight')

@@ -12,7 +12,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 function dashboardFetch(
   registryAvailable = true,
-  data?: { total_bytes: number; available_bytes: number },
+  data?: { total_bytes: number; available_bytes: number; used_bytes?: number },
 ) {
   return vi.fn((input: RequestInfo | URL) => {
     const path = String(input)
@@ -104,6 +104,17 @@ describe('DashboardPage', () => {
     vi.stubGlobal('fetch', dashboardFetch(true, disk))
     renderPage(<DashboardPage />)
     expect(await screen.findByText('Data space unknown')).toBeVisible()
+  })
+
+  it('reports actual used storage rather than assuming unavailable capacity is used', async () => {
+    vi.stubGlobal(
+      'fetch',
+      dashboardFetch(true, { total_bytes: 100, available_bytes: 50, used_bytes: 25 }),
+    )
+    renderPage(<DashboardPage />)
+    expect(await screen.findByText('50 B available')).toBeVisible()
+    expect(await screen.findByText('Used space')).toBeVisible()
+    expect(screen.getByText('25 B', { exact: true })).toBeVisible()
   })
 
   it('withholds cached capacity and server status on background errors and restores them after recovery', async () => {

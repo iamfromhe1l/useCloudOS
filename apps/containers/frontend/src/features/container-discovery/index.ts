@@ -15,5 +15,6 @@ export {
   hasDiscoveryParams,
   isContainerDiscovery,
   readContainerNavigationState,
+  stateGroup,
 } from './discovery'
 export { useContainerDiscovery } from './useContainerDiscovery'

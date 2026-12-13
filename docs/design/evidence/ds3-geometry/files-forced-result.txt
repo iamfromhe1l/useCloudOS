@@ -1,0 +1,30 @@
+{
+  "primary": [
+    {
+      "name": "Upload files",
+      "fg": "rgb(255, 255, 255)",
+      "bg": "rgb(0, 0, 0)"
+    }
+  ],
+  "violations": []
+}
+{"reverted":1}
+{
+  "baseline": [
+    {
+      "id": "color-contrast",
+      "impact": "serious",
+      "nodes": [
+        {
+          "target": [
+            [
+              "usecloud-files-v0-4-0",
+              ".border-primary"
+            ]
+          ],
+          "summary": "Fix any of the following:\n  Element has insufficient color contrast of 1.51 (foreground color: #233100, background color: #000000, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+        }
+      ]
+    }
+  ]
+}

@@ -19,7 +19,6 @@ import {
   previewImageFormat,
 } from '@/shared/api'
 
-import { FileDetailsDialog } from './FileDetailsDialog'
 import { FileOperationDialog, type Operation } from './FileOperationDialog'
 import { FilePreviewDialog } from './FilePreviewDialog'
 export function EntryActions({
@@ -27,16 +26,17 @@ export function EntryActions({
   open,
   writable,
   portal,
+  onDetails,
   children,
 }: {
   entry: FileEntry
   open: () => void
   writable: boolean
   portal: HTMLElement
+  onDetails: (returnFocus: () => void) => void
   children: (menu: ReactNode) => ReactElement
 }) {
   const [previewKind, setPreviewKind] = useState<'text' | PreviewImageFormat | null>(null)
-  const [detailsOpen, setDetailsOpen] = useState(false)
   const [operation, setOperation] = useState<Operation | null>(null)
   const [target, setTarget] = useState('')
   const actionButton = useRef<HTMLButtonElement>(null)
@@ -88,7 +88,10 @@ export function EntryActions({
     actionButton.current?.focus()
   }
   function keepDialogFocus(event: Event) {
-    if (dialogRequested.current) event.preventDefault()
+    if (dialogRequested.current) {
+      event.preventDefault()
+      dialogRequested.current = false
+    }
   }
   const imageFormat = previewImageFormat(entry)
   const items = (context: boolean) => {
@@ -136,7 +139,7 @@ export function EntryActions({
           className={menuItemClass}
           onSelect={() => {
             dialogRequested.current = true
-            setDetailsOpen(true)
+            onDetails(restoreActionFocus)
           }}
         >
           Details
@@ -196,13 +199,6 @@ export function EntryActions({
         name={entry.name}
         returnFocus={restoreActionFocus}
       />
-      <FileDetailsDialog
-        open={detailsOpen}
-        onClose={() => setDetailsOpen(false)}
-        entry={entry}
-        portal={portal}
-        returnFocus={restoreActionFocus}
-      />
       <FileOperationDialog
         operation={operation}
         close={() => setOperation(null)}
@@ -221,3 +217,6 @@ export function EntryActions({
     </>
   )
 }
+
+export { FileDetailsDialog } from './FileDetailsDialog'
+export { FileDetailsMetadata } from './FileDetailsMetadata'

@@ -1,0 +1,31 @@
+/* Radix exposes the collision-adjusted viewport room on each menu content.
+   A rem minimum must never exceed that available width at enlarged text. */
+.menu {
+  --menu-inline-room: max(
+    0px,
+    min(
+      calc(100vw - 24px),
+      var(
+        --radix-dropdown-menu-content-available-width,
+        var(--radix-context-menu-content-available-width, calc(100vw - 24px))
+      )
+    )
+  );
+  --menu-block-room: max(
+    0px,
+    min(
+      calc(100dvh - 24px),
+      var(
+        --radix-dropdown-menu-content-available-height,
+        var(--radix-context-menu-content-available-height, calc(100dvh - 24px))
+      )
+    )
+  );
+  box-sizing: border-box;
+  min-inline-size: min(13rem, var(--menu-inline-room));
+  max-inline-size: var(--menu-inline-room);
+  max-block-size: var(--menu-block-room);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: var(--shape-panel-gap, 0.5rem);
+}

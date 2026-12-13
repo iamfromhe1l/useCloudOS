@@ -12,10 +12,11 @@ export const containerKeys = {
   logs: (id: string) => ['containers', id, 'logs'] as const,
 }
 const path = (id: string) => '/containers/' + encodeURIComponent(id)
-export const useContainers = () =>
+export const useContainers = (enabled = true) =>
   useQuery({
     queryKey: containerKeys.all,
     queryFn: () => request<ContainersResponse>('/containers'),
+    enabled,
   })
 export const useContainer = (id: string) =>
   useQuery({

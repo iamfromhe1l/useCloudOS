@@ -202,7 +202,7 @@ describe('ContainersPage discovery navigation', () => {
     expect(searchBox()).toHaveFocus()
   })
 
-  it('returns focus to the search field after Reset filters', async () => {
+  it('returns focus to the search field after Reset all', async () => {
     stubList()
     renderPage(<ContainersPage />, '/containers')
     const user = userEvent.setup()
@@ -210,7 +210,7 @@ describe('ContainersPage discovery navigation', () => {
 
     await user.type(searchBox(), 'missing')
     await screen.findByRole('heading', { name: 'No matches' })
-    await user.click(screen.getByRole('button', { name: 'Reset filters' }))
+    await user.click(screen.getByRole('button', { name: 'Reset all' }))
 
     expect(await screen.findByRole('heading', { name: 'jellyfin' })).toBeInTheDocument()
     expect(searchBox()).toHaveFocus()

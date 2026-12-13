@@ -8,11 +8,20 @@ import {
   ContainerSort,
   discoveryToSearchParams,
   readContainerNavigationState,
+  stateGroup,
   useContainerDiscovery,
 } from '@/features/container-discovery'
 import { ContainerActions } from '@/features/container-lifecycle'
 import { ApiError } from '@/shared/api'
-import { EmptyState, ErrorState, Icon, LoadingState, PillButton, RetryAction } from '@/shared/ui'
+import {
+  EmptyState,
+  ErrorState,
+  ExpressiveSurface,
+  Icon,
+  LoadingState,
+  PillButton,
+  RetryAction,
+} from '@/shared/ui'
 import { AppContent } from '@/shared/ui/AppContent'
 
 import styles from './ContainersApp.module.css'
@@ -79,6 +88,8 @@ export function ContainersApp() {
   const errorTitle = unavailable ? 'Docker is unavailable' : 'Unable to load containers'
   const errorMessage = unavailable ? 'Docker is unavailable.' : 'Failed to load containers.'
   const total = containers.length
+  const counts = { running: 0, stopped: 0, other: 0 }
+  for (const item of containers) counts[stateGroup(item.state)]++
   const subtitle = query.data
     ? hasConditions
       ? 'Showing ' + visible.length + ' of ' + total + ' containers'
@@ -95,7 +106,34 @@ export function ContainersApp() {
     />
   )
   return (
-    <AppContent subtitle={subtitle} subtitleLive actions={refresh}>
+    <AppContent
+      subtitle={subtitle}
+      subtitleLive
+      actions={
+        <>
+          {refresh}
+          <Link
+            to={{ pathname: '/containers/compose-preview', search: location.search }}
+            className="inline-flex min-h-11 items-center justify-center rounded-shape-control bg-secondary-container px-4 text-label-large font-semibold text-on-secondary-container focus-visible:outline-2 focus-visible:outline-primary"
+          >
+            Compose preview
+          </Link>
+        </>
+      }
+    >
+      {query.data && total > 0 && (
+        <section aria-label="Container states" className={styles.summary}>
+          <ExpressiveSurface shape="callout" tone="primary">
+            <strong>{counts.running}</strong> Running
+          </ExpressiveSurface>
+          <div>
+            <strong>{counts.stopped}</strong> Stopped
+          </div>
+          <div>
+            <strong>{counts.other}</strong> Other
+          </div>
+        </section>
+      )}
       <div className={styles.toolbar}>
         <ContainerSearch
           value={conditions.query}
@@ -109,12 +147,6 @@ export function ContainersApp() {
             Reset
           </PillButton>
         )}
-        <Link
-          to={{ pathname: '/containers/compose-preview', search: location.search }}
-          className="inline-flex min-h-11 items-center justify-center rounded-shape-medium bg-primary px-4 text-label-large font-semibold text-on-primary focus-visible:outline-2 focus-visible:outline-primary"
-        >
-          Compose preview
-        </Link>
       </div>
       <div className={styles.content}>
         {query.isPending && <LoadingState />}
@@ -139,7 +171,7 @@ export function ContainersApp() {
         {query.data && !total && (
           <EmptyState
             title="No containers found"
-            message="Containers created in the VM will appear here."
+            message="Containers on this device will appear here."
           />
         )}
         {query.data && total > 0 && !visible.length && (
@@ -148,7 +180,7 @@ export function ContainersApp() {
             message="No containers match the current search and filters."
             action={
               <PillButton tone="quiet" onClick={resetAndFocus}>
-                Reset filters
+                Reset all
               </PillButton>
             }
           />

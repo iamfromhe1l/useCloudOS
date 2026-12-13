@@ -1,35 +1,81 @@
 .window {
   display: flex;
-  width: min(100%, 104rem);
-  height: var(--workspace-height);
+  position: fixed;
+  inset-block-start: calc(var(--system-bar-height) + var(--workspace-top-gap));
+  inset-block-end: calc(var(--dock-height) + var(--dock-bottom) + var(--workspace-bottom-gap));
+  /* The normal cap is represented by effective physical insets, not a
+     discontinuous max-width. Both edges interpolate during maximize/restore. */
+  --normal-window-inset: max(
+    var(--workspace-inline),
+    calc((100vw - var(--workspace-window-max-inline)) / 2)
+  );
+  left: max(var(--normal-window-inset), env(safe-area-inset-left));
+  right: max(var(--normal-window-inset), env(safe-area-inset-right));
+  transition:
+    inset var(--motion-standard) ease-out,
+    border-radius var(--motion-standard) ease-out;
   min-height: 0;
-  margin-inline: auto;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid var(--uc-outline-variant);
-  border-radius: var(--shape-extra-large);
-  color: var(--uc-on-surface);
-  background: var(--uc-surface-container-low);
+  border: 1px solid var(--uc-glass-edge);
+  --window-radius: var(--shape-window);
+  --window-header-inline-inset: var(--space-4);
+  --app-icon-window-radius: max(
+    0px,
+    calc(var(--window-radius) - var(--window-header-inline-inset))
+  );
+  border-radius: var(--window-radius);
+  color: var(--uc-on-window-surface);
+  background: transparent;
+  isolation: isolate;
   box-shadow: var(--elevation-window);
 }
+/* A non-ancestor glass plane: never establish a containing block for fixed
+   application portals. The window keeps its ordinary clipping and radius. */
+.window::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  background: var(--uc-glass-fill);
+  backdrop-filter: var(--uc-glass-blur);
+}
 .titlebar {
-  display: flex;
-  min-height: 3.75rem;
+  container: window-title / inline-size;
+  min-height: 2.875rem;
   flex: none;
+  /* Horizontal breathing room includes the window's 1px border. Keep the
+     compact block padding and derive the identity radius from the real inset. */
+  padding: calc(var(--shape-window-gap) - 1px) calc(var(--window-header-inline-inset) - 1px);
+  border-block-end: 1px solid var(--uc-glass-edge, var(--uc-outline-variant));
+  color: var(--uc-on-shell-surface);
+  background: transparent;
+}
+.titleRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, auto);
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.5rem 0.75rem 0.5rem 1rem;
-  border-bottom: 1px solid var(--uc-outline-variant);
-  background: var(--uc-surface-container);
+  gap: var(--space-3);
+}
+.titleLeading,
+.titleControls {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.titleLeading {
+  align-self: start;
+}
+.titleControls {
+  justify-content: flex-end;
 }
 .identity {
   min-width: 0;
-  flex: 1;
-}
-.titlebar > span {
-  width: 2rem;
-  height: 2rem;
-  border-radius: var(--shape-small);
+  text-align: start;
 }
 .titlebar h1 {
   cursor: default;
@@ -37,22 +83,25 @@
 .identity h1 {
   letter-spacing: var(--type-tracking-title);
   font: var(--type-title-lg);
+  font-weight: 650;
 }
 .identity p {
   font: var(--type-body-sm);
   color: var(--uc-on-surface-variant);
 }
 .identity h1,
-.identity p {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.identity p,
+.identity :is(h1, p) > span {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
 }
 .actions {
   display: flex;
-  flex: none;
+  min-width: 0;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 .content {
   min-width: 0;
@@ -62,15 +111,73 @@
 }
 @media (max-width: 599px) {
   .window {
-    border-inline: 0;
-    border-radius: 0;
+    --window-radius: var(--shape-window-inner);
+    --window-header-inline-inset: var(--space-3);
   }
-  .titlebar {
-    padding: 0.6rem;
-    gap: 0.5rem;
+}
+/* Keep the title beside its app icon with right-aligned actions.
+   When text-relative space is constrained, give the title an independent
+   full row; icon/controls keep their target sizes on the second row. */
+@container window-title (max-width: 32rem) {
+  .titleRow {
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, auto);
+    gap: var(--space-2);
   }
-  .titlebar > span {
-    width: 2.25rem;
-    height: 2.25rem;
+}
+@container window-title (max-width: 20rem) {
+  .titleRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'title title' 'leading controls';
   }
+  .titleLeading {
+    grid-area: leading;
+  }
+  .identity {
+    grid-area: title;
+  }
+  .titleControls {
+    grid-area: controls;
+  }
+}
+
+.window[data-maximized='true'] {
+  left: env(safe-area-inset-left);
+  right: env(safe-area-inset-right);
+  inset-block-end: env(safe-area-inset-bottom);
+  --window-radius: var(--shape-window-inner);
+}
+.sizeControl {
+  position: relative;
+  width: 0.95rem;
+  height: 0.85rem;
+  border: 1.5px solid currentColor;
+  border-radius: calc(var(--shape-xs) / 2);
+}
+.window[data-maximized='true'] .sizeControl::before {
+  content: '';
+  position: absolute;
+  inset: -0.28rem -0.28rem 0.18rem 0.18rem;
+  border-top: 1.5px solid;
+  border-right: 1.5px solid;
+  border-radius: inherit;
+}
+@media (prefers-reduced-motion: reduce) {
+  .window {
+    transition: none;
+  }
+}
+
+@media (min-width: 840px) {
+  .identity h1 {
+    font-size: 1.5rem;
+    line-height: 1.25;
+  }
+}
+
+.compactActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
 }
