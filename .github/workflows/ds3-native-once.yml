@@ -44,6 +44,7 @@ jobs:
         id: restic-stage
         shell: bash
         run: bash harness/tests/ds3-native-once/restic-stage.sh "$RUNNER_TEMP/ds3-payload"
+      # Verify archive tools staged in private guest libexec by the trusted test fixture.
       - name: Debian 13 TCG archive verification (no lifecycle)
         id: guest-inspect
         shell: bash
