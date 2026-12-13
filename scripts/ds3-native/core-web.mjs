@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { lstatSync, readFileSync, readdirSync } from 'node:fs'
+import { lstatSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { networkInterfaces } from 'node:os'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -32,7 +32,80 @@ export function distDigest(root) {
   return hash.digest('hex')
 }
 
-export function previewOptions(instance, tls) {
+const binary = '/usr/local/bin/cloud-core'
+const proofPath = '/run/usecloud-ds3-core-proof'
+let phase = 'guest'
+function service() {
+  const fields = Object.fromEntries(
+    run('systemctl', 'show', 'cloud-core.service', '-p', 'MainPID,InvocationID,ActiveState')
+      .split('\n')
+      .map((line) => line.split('=')),
+  )
+  requireCheck(
+    fields.ActiveState === 'active' &&
+      /^[1-9]\d*$/.test(fields.MainPID) &&
+      /^[a-f0-9]{32}$/.test(fields.InvocationID),
+  )
+  return { pid: fields.MainPID, invocation: fields.InvocationID }
+}
+
+function startTicks(pid) {
+  const line = readFileSync('/proc/' + pid + '/stat', 'utf8')
+  const fields = line.slice(line.lastIndexOf(') ') + 2).split(' ')
+  requireCheck(line.startsWith(pid + ' (') && /^[RSD]$/.test(fields[0]) && /^\d+$/.test(fields[19]))
+  return fields[19]
+}
+
+function inode(stat) {
+  requireCheck(stat.isFile() && stat.uid === 0n && !(stat.mode & 0o022n))
+  return stat.dev + ':' + stat.ino
+}
+
+function installed() {
+  return inode(lstatSync(binary, { bigint: true }))
+}
+
+export function checkBinding(proof, current, ticks, file, digest, instance) {
+  requireCheck(
+    proof.pid === current.pid &&
+      proof.invocation === current.invocation &&
+      proof.ticks === ticks &&
+      proof.file === file &&
+      proof.instance === instance &&
+      /^[0-9a-f]{64}$/.test(digest) &&
+      proof.digest === digest,
+  )
+}
+
+function bindCore(instance, attest) {
+  const expected = process.env.USECLOUD_DS3_CORE_SHA256
+  const current = service()
+  let proof
+  if (attest) {
+    const exe = '/proc/' + current.pid + '/exe'
+    const file = inode(statSync(exe, { bigint: true }))
+    proof = {
+      ...current,
+      instance,
+      file,
+      ticks: startTicks(current.pid),
+      digest: createHash('sha256').update(readFileSync(exe)).digest('hex'),
+    }
+    requireCheck(inode(statSync(exe, { bigint: true })) === file)
+  } else {
+    inode(lstatSync(proofPath, { bigint: true }))
+    proof = JSON.parse(readFileSync(proofPath, 'utf8'))
+  }
+  const verify = (live) =>
+    checkBinding(proof, live, startTicks(current.pid), installed(), expected, instance)
+  verify(current)
+  requireCheck(createHash('sha256').update(readFileSync(binary)).digest('hex') === expected)
+  verify(service())
+  if (attest) writeFileSync(proofPath, JSON.stringify(proof), { flag: 'wx', mode: 0o644 })
+  return () => verify(service())
+}
+
+export function previewOptions(instance, tls, verify) {
   requireCheck(/^[a-f0-9]{64}$/.test(instance))
   const upstream = { target, changeOrigin: false }
   return {
@@ -61,6 +134,12 @@ export function previewOptions(instance, tls) {
               res.writeHead(400).end()
               return
             }
+            try {
+              verify()
+            } catch {
+              res.writeHead(503).end()
+              return
+            }
             if (req.url !== marker) return next()
             res
               .writeHead(req.method === 'GET' ? 200 : 405, { 'Cache-Control': 'no-store' })
@@ -73,8 +152,12 @@ export function previewOptions(instance, tls) {
 }
 
 async function start() {
+  const attest = process.argv.length === 3 && process.argv[2] === '--attest-core'
+  requireCheck(
+    attest ? process.getuid() === 0 : process.argv.length === 2 && process.getuid() !== 0,
+  )
   const base = '/run/usecloud-ds3-acceptance-instance'
-  requireCheck(process.getuid() !== 0 && readFileSync('/proc/1/comm', 'utf8').trim() === 'systemd')
+  requireCheck(readFileSync('/proc/1/comm', 'utf8').trim() === 'systemd')
   requireCheck(
     /^13(?:\.|$)/.test(readFileSync('/etc/debian_version', 'utf8').trim()) &&
       ['qemu', 'kvm'].includes(run('systemd-detect-virt', '--vm')),
@@ -88,24 +171,28 @@ async function start() {
   requireCheck(stat.isFile() && stat.uid === 0 && !(stat.mode & 0o022))
   const instance = readFileSync(base, 'utf8').trim()
   requireCheck(instance === process.env.USECLOUD_DS3_INSTANCE_ID && /^[a-f0-9]{64}$/.test(instance))
-  requireCheck(run('systemctl', 'is-active', 'cloud-core.service') === 'active')
-  const binary = '/usr/local/bin/cloud-core'
-  requireCheck(
-    lstatSync(binary).isFile() &&
-      createHash('sha256').update(readFileSync(binary)).digest('hex') ===
-        process.env.USECLOUD_DS3_CORE_SHA256,
-  )
+  phase = 'binding'
+  const verify = bindCore(instance, attest)
+  if (attest) return
+  phase = 'listener'
   const listeners = run('ss', '-Hlnt', 'sport = :8080').split('\n')
   requireCheck(listeners.length === 1 && listeners[0].split(/\s+/)[3] === '127.0.0.1:8080')
+  phase = 'frontend'
   requireCheck(distDigest('dist') === process.env.USECLOUD_DS3_DIST_SHA256)
   requireCheck(process.env.NODE_TLS_REJECT_UNAUTHORIZED !== '0')
+  phase = 'tls'
   const { preview } = await import('vite')
   await preview(
-    previewOptions(instance, {
-      cert: readFileSync('/run/usecloud-ds3-web/cert.pem'),
-      key: readFileSync('/run/usecloud-ds3-web/key.pem'),
-    }),
+    previewOptions(
+      instance,
+      {
+        cert: readFileSync('/run/usecloud-ds3-web/cert.pem'),
+        key: readFileSync('/run/usecloud-ds3-web/key.pem'),
+      },
+      verify,
+    ),
   )
+  phase = 'api'
   const get = (path) =>
     fetch(origin + path, { redirect: 'error', signal: AbortSignal.timeout(5000) })
   const response = await get('/api/v1/version')
@@ -114,18 +201,19 @@ async function start() {
   requireCheck([commit, commit.slice(0, 12)].includes(version.commit))
   requireCheck((await get('/api/v1/session')).status === 401)
   requireCheck((await (await get(marker)).text()) === instance)
+  phase = 'store'
   const store = await get('/store')
   requireCheck(
     store.ok && Buffer.from(await store.arrayBuffer()).equals(readFileSync('dist/index.html')),
   )
+  phase = 'binding'
+  verify()
   console.log('DS3 guest Store ready at ' + origin)
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   start().catch(() => {
-    console.error(
-      'DS3 guest Store unavailable: check isolation, service, build and TLS prerequisites',
-    )
+    console.error('DS3 guest Store unavailable: ' + phase)
     process.exit(1)
   })
 }

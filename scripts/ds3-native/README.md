@@ -36,3 +36,21 @@ isolation, a fresh local PostgreSQL database and the synthetic owner.
 
 Offline contract test: `node --test scripts/ds3-native/core-web.test.mjs`.
 It opens no sockets and does not establish guest runtime readiness.
+
+## Mandatory guest service proof
+
+After step 2 and before each web start, the already trusted guest orchestrator
+runs `node scripts/ds3-native/core-web.mjs --attest-core` from a trusted,
+root-owned checkout with the instance ID and independently supplied Core
+digest. This root-only command exits before importing Vite or opening a port.
+It checks systemd MainPID and InvocationID, process start ticks, executable
+device/inode and SHA-256 against the installed binary and trusted digest.
+It exclusively creates /run/usecloud-ds3-core-proof. Use umask 022 so the
+web account can read the proof. Never grant it access to root process binaries
+via procfs or elevated capabilities.
+
+Before an intentional Core restart, stop the preview and have the orchestrator
+retire its old proof. Repeat attestation and start a fresh non-root preview.
+A stale proof, unreadable process metadata, systemd query failure or blocked
+procfs access stops qualification. Do not relax guest policy. Each web request
+rechecks the service identity and installed inode before forwarding.
