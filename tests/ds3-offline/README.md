@@ -10,11 +10,21 @@ metadata, expiration checks and HTTPS verification must succeed unchanged.
 The fixed trixie main snapshot is a test input only. Availability and
 compatibility with the pinned QCOW2 require confirmation before dispatch.
 
+The Node archive SHA-256 is the linux-x64.tar.xz entry in the official
+[Node v24.24.0 checksums](https://nodejs.org/dist/v24.24.0/SHASUMS256.txt).
+
 Guest handoff for B2:
 
-1. Verify the expected evidence/offline.sha256 digest and run
-   `sha256sum -c evidence/offline.sha256` from the read-only payload root.
-   Retain the existing Core, Restic and signed package checks separately.
+1. Pin the finished ISO SHA-256 in the trusted orchestrator and check it
+   before attachment. Mount read-only, nosuid,nodev,noexec. Before copying,
+   installing or running Node, invoke the reviewed validator from the trusted
+   guest bootstrap with the runner's independently supplied manifest digest:
+   `python3 -I /trusted/runtime.py verify /mnt/usecloud-fixture "$OFFLINE_SHA256"`.
+   Abort on any error. Never source the expected digest or validator from
+   the unchecked payload. This checks exactly the offline/ subtree, rejecting
+   extras, empty directories, links, special files and noncanonical manifests.
+   Keep Core, Restic and signed package checks separate. Use fresh empty
+   staging directories to avoid merging with unverified files.
 2. Copy offline/lists and offline/debs to private writable APT lists and
    archives directories in the guest. Use offline/sources.list as sole source
    with the Debian keyring. Keep the guest dpkg status. Simulate the roots

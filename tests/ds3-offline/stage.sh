@@ -59,14 +59,17 @@ bb=$(find busybox -type f -name busybox)
 for applet in sh sleep sha256sum; do grep -Fx "$applet" offline/applets >/dev/null; done
 rmdir offline/debs/partial
 rm -f offline/debs/lock
+# https://nodejs.org/dist/v24.24.0/SHASUMS256.txt (linux-x64.tar.xz)
 node=node-v24.24.0-linux-x64.tar.xz
 curl -fsSL --proto '=https' --proto-redir '=https' --max-time 120 "https://nodejs.org/dist/v24.24.0/$node" -o "$node"
 echo "e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17  $node" | sha256sum -c
 tar -xJf "$node" --strip-components=2 -C offline node-v24.24.0-linux-x64/bin/node
 python3 "$helper" runtime "$candidate/package-lock.json" >offline/npm.tsv
-(cd offline; ./node --input-type=module -e "await import('vite'); await import('@playwright/test')")
 [[ ! -e $dest ]]
 mv -T offline "$dest"
 cd "$payload"
-find offline -type f -print0 | sort -z | xargs -0 sha256sum >evidence/offline.sha256
-sha256sum evidence/offline.sha256
+python3 -I "$helper" inventory >evidence/offline.sha256
+digest=$(sha256sum evidence/offline.sha256 | cut -d' ' -f1)
+python3 -I "$helper" verify "$payload" "$digest"
+(cd offline; ./node --input-type=module -e "await import('vite'); await import('@playwright/test')")
+printf '%s  evidence/offline.sha256\n' "$digest"

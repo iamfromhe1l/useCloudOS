@@ -1,8 +1,56 @@
+import hashlib
+import os
 from pathlib import Path
 import tempfile
 import unittest
 
-from runtime import check_plan, closure, index_hashes
+from runtime import check_plan, closure, index_hashes, inventory, verify
+
+
+class Handoff(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.node = self.root / "offline/node"
+        self.node.parent.mkdir()
+        self.node.write_bytes(b"fixture")
+        self.manifest = self.root / "evidence/offline.sha256"
+        self.manifest.parent.mkdir()
+        self.data = inventory(self.root)
+        self.manifest.write_bytes(self.data)
+        self.digest = hashlib.sha256(self.data).hexdigest()
+
+    def test_exact(self):
+        verify(self.root, self.digest)
+        with self.assertRaises(ValueError):
+            verify(self.root, "0" * 64)
+
+    def test_noncanonical(self):
+        for bad in (self.data * 2, self.data.replace(b"/node", b"/../node"),
+                    self.data.replace(b"/node", b"//node"), self.data.rstrip()):
+            self.manifest.write_bytes(bad)
+            with self.assertRaises(ValueError):
+                verify(self.root, hashlib.sha256(bad).hexdigest())
+
+    def test_unexpected_entries(self):
+        extra = self.node.with_name("extra")
+        for create in (extra.touch, lambda: extra.symlink_to(self.node),
+                       lambda: extra.hardlink_to(self.node), lambda: os.mkfifo(extra)):
+            create()
+            with self.assertRaises(ValueError):
+                verify(self.root, self.digest)
+            extra.unlink()
+        extra.mkdir()
+        with self.assertRaises(ValueError):
+            verify(self.root, self.digest)
+        extra.rmdir()
+        self.node.write_bytes(b"changed")
+        with self.assertRaises(ValueError):
+            verify(self.root, self.digest)
+        self.node.unlink()
+        with self.assertRaises(ValueError):
+            verify(self.root, self.digest)
 
 
 class OfflineInputs(unittest.TestCase):

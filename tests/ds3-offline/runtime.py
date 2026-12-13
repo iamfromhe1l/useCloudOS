@@ -4,6 +4,8 @@ import hashlib
 import io
 import json
 from pathlib import Path
+import re
+import stat
 import subprocess
 import sys
 import tarfile
@@ -71,8 +73,55 @@ def index_hashes(lines, wanted):
     return found
 
 
+def regular(path):
+    info = path.lstat()
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        raise ValueError("expected a single-link regular file")
+
+
+def inventory(root):
+    # Derive names exclusively from the immutable tree, never from manifest input.
+    files = {}
+
+    def walk(directory):
+        if not stat.S_ISDIR(directory.lstat().st_mode):
+            raise ValueError("expected a directory")
+        entries = list(directory.iterdir())
+        if not entries:
+            raise ValueError("unexpected empty directory")
+        for path in entries:
+            if not re.fullmatch(r"[A-Za-z0-9_+@.,:%=~-]+", path.name):
+                raise ValueError("ambiguous bundle path")
+            if stat.S_ISDIR(path.lstat().st_mode):
+                walk(path)
+            else:
+                regular(path)
+                with path.open("rb") as stream:
+                    files[path.relative_to(root).as_posix()] = hashlib.file_digest(
+                        stream, "sha256").hexdigest()
+
+    walk(root / "offline")
+    return "".join(f"{files[name]}  {name}\n" for name in sorted(files)).encode("ascii")
+
+
+def verify(root, expected):
+    manifest = root / "evidence/offline.sha256"
+    if not stat.S_ISDIR(root.lstat().st_mode) or not stat.S_ISDIR(manifest.parent.lstat().st_mode):
+        raise ValueError("invalid payload path")
+    regular(manifest)
+    data = manifest.read_bytes()
+    if hashlib.sha256(data).hexdigest() != expected:
+        raise ValueError("untrusted offline manifest")
+    if data != inventory(root):
+        raise ValueError("offline inventory mismatch")
+
+
 def main():
-    if sys.argv[1] == "plan":
+    if sys.argv[1] == "verify" and len(sys.argv) == 4:
+        verify(Path(sys.argv[2]), sys.argv[3])
+    elif sys.argv[1] == "inventory" and len(sys.argv) == 2:
+        sys.stdout.buffer.write(inventory(Path.cwd()))
+    elif sys.argv[1] == "plan":
         debs = sorted(Path("offline/debs").glob("*.deb"))
         check_plan(Path("plan").read_text(), debs)
         records = {}
