@@ -29,16 +29,16 @@ import (
 // A test-only Runtime for the real manager. One pre-provisioned fixture
 // owns these observations. No dispatcher, container client or fallback runtime.
 type groupRuntime struct {
-	id, digest string
-	plan       g.GroupPlan
-	observed   map[string]g.ServiceObservation
-	failStart  string
-	steps      []string
-	calls      int
+	id, version, digest string
+	plan                g.GroupPlan
+	observed            map[string]g.ServiceObservation
+	failStart           string
+	steps               []string
+	calls               int
 }
 
 func (f *groupRuntime) matches(a registry.Application) bool {
-	return a.Manifest.Metadata.ID == f.id && a.Digest == f.digest
+	return a.Manifest.Metadata.ID == f.id && a.Manifest.Metadata.Version == f.version && a.Digest == f.digest
 }
 
 func (f *groupRuntime) Status(_ context.Context, a registry.Application) string {
@@ -95,22 +95,13 @@ func (f *groupRuntime) apply(ctx context.Context, a registry.Application, intent
 }
 
 func TestSignedGroupCoreLifecycle(t *testing.T) {
-	raw, err := os.ReadFile("../manifest/groupcandidate/testdata/group-candidate.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	signed, _ := apppackage.SignedGroupFixture(t, raw)
-	candidate, err := g.ParseGroupCandidate(raw)
-	if err != nil {
-		t.Fatal(err)
-	}
+	signed, candidate, digest := apppackage.ReviewedGroupFixture(t)
 	plan, err := candidate.Plan()
 	if err != nil {
 		t.Fatal(err)
 	}
 	id := candidate.Metadata.ID
-	digest := fmt.Sprintf("%x", sha256.Sum256(signed))
-	runtime := &groupRuntime{id: id, digest: digest, plan: plan, observed: map[string]g.ServiceObservation{}}
+	runtime := &groupRuntime{id: id, version: candidate.Metadata.Version, digest: digest, plan: plan, observed: map[string]g.ServiceObservation{}}
 	for _, service := range plan.Start {
 		runtime.observed[service] = g.ServiceObservation{Execution: g.ExecutionStopped}
 	}
@@ -251,12 +242,16 @@ func TestSignedGroupCoreLifecycle(t *testing.T) {
 		}
 	}
 	// Metadata alone cannot authorize this test runtime to act for a different archive.
-	other := app
-	other.Digest = fmt.Sprintf("%x", sha256.Sum256(raw))
-	seed(other)
-	request("POST", actionPath+"start", nil, 503)
-	if len(runtime.steps) != 0 || len(updates) != 1 || (<-updates).Type != "app.failed" {
-		t.Fatal("mismatched archive triggered a transition")
+	wrongVersion := app
+	wrongVersion.Manifest.Metadata.Version = prior.Manifest.Metadata.Version
+	wrongDigest := app
+	wrongDigest.Digest = prior.Digest
+	for _, other := range []registry.Application{wrongVersion, wrongDigest} {
+		seed(other)
+		request("POST", actionPath+"start", nil, 503)
+		if len(runtime.steps) != 0 || len(updates) != 1 || (<-updates).Type != "app.failed" {
+			t.Fatal("mismatched distribution triggered a transition")
+		}
 	}
 	seed(app)
 	runtime.failStart = candidate.Runtime.Group.FrontendService

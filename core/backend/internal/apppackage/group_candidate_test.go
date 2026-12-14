@@ -16,13 +16,18 @@ import (
 // The ordinary Sign/Inspect entry points deliberately reject this declaration.
 func groupArchive(t *testing.T, raw, sig []byte) []byte {
 	t.Helper()
+	return fixtureArchive(t, raw, nil, sig)
+}
+
+func fixtureArchive(t *testing.T, raw, source, sig []byte) []byte {
+	t.Helper()
 	var b bytes.Buffer
 	w := zip.NewWriter(&b)
 	for _, entry := range []struct {
 		name string
 		data []byte
 	}{
-		{"manifest.yaml", raw}, {signaturePath, sig},
+		{"manifest.yaml", raw}, {"source.txt", source}, {signaturePath, sig},
 	} {
 		if entry.data == nil {
 			continue
@@ -65,7 +70,8 @@ func TestSignedGroupCandidateRemainsUninstallable(t *testing.T) {
 	if sig, err := verifySignature(groupZip(t, unsigned)); err != nil || sig != nil {
 		t.Fatal("unexpected unsigned signature")
 	}
-	signed, encoded := SignedGroupFixture(t, raw)
+	key := fixtureSigningKey(t)
+	signed, encoded := signFixture(t, raw, nil, key, "test-only")
 	if _, err := Inspect(signed); err == nil {
 		t.Fatal("signed candidate admitted by production package inspection")
 	}
@@ -81,28 +87,32 @@ func TestSignedGroupCandidateRemainsUninstallable(t *testing.T) {
 	}
 }
 
-// SignedGroupFixture exposes only a test archive, never an installable Package.
-// The external API test uses the same signing and verification as the integrity test.
-func SignedGroupFixture(t *testing.T, raw []byte) ([]byte, []byte) {
+func fixtureSigningKey(t *testing.T) ed25519.PrivateKey {
 	t.Helper()
-	unsigned := groupArchive(t, raw, nil)
-	pub, key, err := ed25519.GenerateKey(rand.Reader)
+	_, key, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
+	return key
+}
+
+func signFixture(t *testing.T, raw, source []byte, key ed25519.PrivateKey, publisher string) ([]byte, []byte) {
+	t.Helper()
+	unsigned := fixtureArchive(t, raw, source, nil)
+	pub := key.Public().(ed25519.PublicKey)
 	digest, err := canonicalDigest(groupZip(t, unsigned))
 	if err != nil {
 		t.Fatal(err)
 	}
 	s := Signature{FormatVersion: 1, Algorithm: "Ed25519", KeyID: Fingerprint(pub),
-		PublicKey: base64.StdEncoding.EncodeToString(pub), PublisherID: "test-only",
+		PublicKey: base64.StdEncoding.EncodeToString(pub), PublisherID: publisher,
 		PublisherName: "Synthetic fixture", Digest: digest}
 	s.Value = base64.StdEncoding.EncodeToString(ed25519.Sign(key, signingMessage(s)))
 	encoded, err := json.Marshal(s)
 	if err != nil {
 		t.Fatal(err)
 	}
-	signed := groupArchive(t, raw, encoded)
+	signed := fixtureArchive(t, raw, source, encoded)
 	if actual, err := verifySignature(groupZip(t, signed)); err != nil || actual == nil || actual.KeyID != s.KeyID {
 		t.Fatalf("signature integrity: %v", err)
 	}
