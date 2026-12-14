@@ -1,0 +1,31 @@
+apiVersion: usecloud.io/v1
+kind: App
+metadata:
+  id: group-fixture
+  name: Group fixture
+  description: Synthetic managed OCI declaration
+  version: 0.1.0
+  author: Synthetic fixture
+platform:
+  minVersion: 0.1.0
+  hostVersion: 1
+runtime:
+  type: managed-oci-group
+  group:
+    schemaVersion: 1
+    frontendService: web
+    services:
+      - id: web
+        image: example.invalid/fixture/web@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+        dependsOn: [database]
+        internalPort: 8080
+        persistentData: true
+      - id: database
+        image: example.invalid/fixture/database@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        persistentData: true
+navigation:
+  desktop: false
+  dock: false
+  icon: folder
+  colorRole: primary
+permissions: [storage.app-data]
