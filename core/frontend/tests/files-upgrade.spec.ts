@@ -3,35 +3,44 @@ import { join } from 'node:path'
 
 import { expect, test } from '@playwright/test'
 
+import {
+  assertRetainedPermissions,
+  assertSharedPermissions,
+  pairedRegistryEntry,
+  readFilesRegistry,
+} from './files-upgrade-assertions'
+import {
+  pairedFilesArtifacts,
+  selectFilesUpgradePair,
+  selectsExplicitPair,
+  sha256,
+} from './files-upgrade-inputs'
+
 const baseArtifact = process.env.USECLOUD_FILES_BASE_PACKAGE
+const explicitPair = selectsExplicitPair(process.env)
 test.use({
   trace: 'off',
   storageState: { cookies: [], origins: [] },
   launchOptions: { executablePath: process.env.USECLOUD_CHROMIUM },
 })
 
-interface FilesApp {
-  manifest: { metadata: { id: string; version: string } }
-  status: string
-  trust?: string
-}
+const scenario = explicitPair
+  ? 'Store paired QA upgrades Files 0.6.0 to 0.7.0 with explicit consent'
+  : 'Store sideloads Files 0.3.0 then upgrades to 0.4.0 preserving data'
 
-test('Store sideloads Files 0.3.0 then upgrades to 0.4.0 preserving data', async ({
-  page,
-  request,
-  baseURL,
-}, testInfo) => {
+test(scenario, async ({ page, request, baseURL }, testInfo) => {
   const upgradeArtifact = process.env.USECLOUD_FILES_PACKAGE
   const publisherRecord = process.env.USECLOUD_FILES_PUBLISHER_RECORD
   const screenshots = process.env.USECLOUD_FILES_SCREENSHOT_DIR
   test.skip(
     process.env.USECLOUD_FILES_UPGRADE !== '1' ||
-      !baseArtifact ||
-      !upgradeArtifact ||
+      (!explicitPair && (!baseArtifact || !upgradeArtifact)) ||
       testInfo.project.name !== 'desktop',
     'Requires a fresh, isolated disposable Debian/systemd Core and both Files packages',
   )
   test.setTimeout(240_000)
+  const pair = selectFilesUpgradePair(process.env)
+  const pinned = pair.paired ? await pairedFilesArtifacts(process.env) : undefined
   const instance = process.env.USECLOUD_FILES_INSTANCE_ID
   const password = process.env.USECLOUD_FILES_PASSWORD
   const origin = new URL(baseURL ?? 'about:blank')
@@ -53,25 +62,55 @@ test('Store sideloads Files 0.3.0 then upgrades to 0.4.0 preserving data', async
     true,
   )
 
-  async function registry(): Promise<FilesApp[]> {
-    const response = await request.get('/api/v1/apps', { maxRedirects: 0 })
-    expect(response.ok()).toBe(true)
-    const { applications } = await response.json()
-    return applications
-  }
-
-  async function sideload(artifact: string, action: string, version: string) {
+  const registry = () => readFilesRegistry(request)
+  const installed = async () =>
+    (await registry()).find(({ manifest }) => manifest.metadata.id === 'files')
+  async function review(
+    artifact: string | { name: string; mimeType: string; buffer: Buffer },
+    action: string,
+    version: string,
+  ) {
     await page.goto('/store')
     await page.getByRole('button', { name: 'Store options' }).click()
     await page.getByRole('menuitem', { name: 'Install from .usecloud file' }).click()
     await page.getByLabel('Select application package').setInputFiles(artifact)
     const dialog = page.getByRole('dialog', { name: action + ' Files', exact: true })
-    await dialog.getByRole('button', { name: 'Confirm and grant requested permissions' }).click()
+    const confirm = dialog.getByRole('button', {
+      name: 'Confirm and grant requested permissions',
+    })
+    await expect(confirm).toBeEnabled()
+    if (pinned) {
+      const versionText =
+        action === 'Update'
+          ? 'Installed version ' + pair.base + ' · Target version ' + version + '.'
+          : 'Version ' + version + ' · native.'
+      await expect(dialog.getByText(versionText, { exact: false })).toBeVisible()
+      await expect(dialog.getByText(/Verified publisher/)).toBeVisible()
+      await dialog.getByText('Publisher and integrity details', { exact: true }).click()
+      await expect(dialog.getByText(pinned.publisherKey, { exact: true })).toBeVisible()
+    }
+    return { dialog, confirm }
+  }
+  async function sideload(
+    artifact: string | { name: string; mimeType: string; buffer: Buffer },
+    action: string,
+    version: string,
+  ) {
+    const { dialog, confirm } = await review(artifact, action, version)
+    await confirm.click()
+    if (pair.paired && action === 'Update') {
+      await expect(
+        dialog
+          .getByRole('status')
+          .filter({ hasText: 'Update complete. Installed version ' + version + '.' }),
+      ).toBeVisible({ timeout: 45_000 })
+      await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+    }
     await expect(dialog).toBeHidden({ timeout: 45_000 })
     await expect
       .poll(
         async () => {
-          const app = (await registry()).find(({ manifest }) => manifest.metadata.id === 'files')
+          const app = await installed()
           if (publisherRecord && app?.manifest.metadata.version === version) {
             expect(app.trust).toBe('verified')
           }
@@ -97,14 +136,18 @@ test('Store sideloads Files 0.3.0 then upgrades to 0.4.0 preserving data', async
     await page.context().addCookies(cookies)
     if (publisherRecord) {
       const trust = await request.post('/api/v1/publishers', {
-        data: JSON.parse(await readFile(publisherRecord, 'utf8')),
+        data: pinned?.publisherRecord ?? JSON.parse(await readFile(publisherRecord, 'utf8')),
         maxRedirects: 0,
       })
       expect(trust.status()).toBe(204)
     }
-    await sideload(baseArtifact!, 'Install', '0.3.0')
+    await sideload(pinned?.base.file ?? baseArtifact!, 'Install', pair.base)
+    const before = pinned
+      ? pairedRegistryEntry(await installed(), pair.base, pinned.base.digest, pinned.publisherKey)
+      : undefined
+    if (before) assertSharedPermissions(before)
     await page.goto('/apps/files')
-    await expect(page.locator('usecloud-files-v0-3-0')).toBeVisible()
+    await expect(page.locator('usecloud-files-v' + pair.base.replaceAll('.', '-'))).toBeVisible()
 
     const name = 'upgrade-proof-' + Date.now() + '.txt'
     const content = 'Files upgrade synthetic payload ' + Date.now()
@@ -124,18 +167,62 @@ test('Store sideloads Files 0.3.0 then upgrades to 0.4.0 preserving data', async
     await report.getByRole('button', { name: 'Close', exact: true }).click()
     await expect(page.getByRole('button', { name, exact: true })).toBeVisible()
 
+    const contentURL = '/api/apps/files/content?path=' + encodeURIComponent(name)
+    async function verifyContent() {
+      const download = await request.get(contentURL, { maxRedirects: 0 })
+      expect(download.ok()).toBe(true)
+      const bytes = await download.body()
+      expect(bytes).toEqual(Buffer.from(content))
+      return sha256(bytes)
+    }
+    const beforeHash = pinned ? await verifyContent() : undefined
     if (screenshots) {
       await mkdir(screenshots, { recursive: true })
-      await page.screenshot({ path: join(screenshots, 'files-0.3.0-before-upgrade.png') })
+      await page.screenshot({
+        path: join(screenshots, 'files-' + pair.base + '-before-upgrade.png'),
+      })
     }
 
-    await sideload(upgradeArtifact!, 'Update', '0.4.0')
+    let submissions = 0
+    if (pinned && before) {
+      page.on('request', (req) => {
+        if (req.method() === 'POST' && new URL(req.url()).pathname === '/api/v1/apps/update')
+          submissions++
+      })
+      const { dialog } = await review(pinned.target.file, 'Update', pair.target)
+      await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
+      await expect(dialog).toBeHidden()
+      const cancelled = pairedRegistryEntry(
+        await installed(),
+        pair.base,
+        pinned.base.digest,
+        pinned.publisherKey,
+      )
+      expect(cancelled.grants).toEqual(before.grants)
+      expect(cancelled.effectivePermissions).toEqual(before.effectivePermissions)
+      expect(cancelled.updateSnapshot).toBe(before.updateSnapshot)
+      expect(await verifyContent()).toBe(beforeHash)
+      expect(submissions).toBe(0)
+      await page.goto('/apps/files')
+      await expect(page.locator('usecloud-files-v' + pair.base.replaceAll('.', '-'))).toBeVisible()
+      await expect(page.getByRole('button', { name, exact: true })).toBeVisible()
+    }
+    await sideload(pinned?.target.file ?? upgradeArtifact!, 'Update', pair.target)
+    if (pinned && before) {
+      const after = pairedRegistryEntry(
+        await installed(),
+        pair.target,
+        pinned.target.digest,
+        pinned.publisherKey,
+      )
+      assertRetainedPermissions(before, after)
+      expect(await verifyContent()).toBe(beforeHash)
+      expect(submissions).toBe(1)
+    }
     await page.goto('/apps/files')
-    await expect(page.locator('usecloud-files-v0-4-0')).toBeVisible()
+    await expect(page.locator('usecloud-files-v' + pair.target.replaceAll('.', '-'))).toBeVisible()
     await expect(page.getByRole('button', { name, exact: true })).toBeVisible()
-    const download = await request.get('/api/apps/files/content?path=' + encodeURIComponent(name))
-    expect(download.ok()).toBe(true)
-    expect(await download.body()).toEqual(Buffer.from(content))
+    await verifyContent()
 
     const downloadEvent = page.waitForEvent('download')
     await page.getByRole('button', { name: 'Actions for ' + name }).click()
@@ -144,7 +231,9 @@ test('Store sideloads Files 0.3.0 then upgrades to 0.4.0 preserving data', async
     expect(saved.suggestedFilename()).toBe(name)
     expect(await readFile(await saved.path())).toEqual(Buffer.from(content))
     if (screenshots) {
-      await page.screenshot({ path: join(screenshots, 'files-0.4.0-after-upgrade.png') })
+      await page.screenshot({
+        path: join(screenshots, 'files-' + pair.target + '-after-upgrade.png'),
+      })
     }
   } finally {
     await request.post('/api/v1/logout', { maxRedirects: 0 }).catch(() => {})
