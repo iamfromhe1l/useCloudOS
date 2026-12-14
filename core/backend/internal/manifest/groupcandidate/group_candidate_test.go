@@ -110,6 +110,15 @@ func TestGroupCandidateLexicalTieAndCount(t *testing.T) {
 	}
 }
 
+var (
+	readyObservation     = groupcandidate.ServiceObservation{Execution: groupcandidate.ExecutionRunning, Health: groupcandidate.HealthReady}
+	startingObservation  = groupcandidate.ServiceObservation{Execution: groupcandidate.ExecutionRunning, Health: groupcandidate.HealthStarting}
+	unhealthyObservation = groupcandidate.ServiceObservation{Execution: groupcandidate.ExecutionRunning, Health: groupcandidate.HealthUnhealthy}
+	absentObservation    = groupcandidate.ServiceObservation{Execution: groupcandidate.ExecutionAbsent}
+	stoppedObservation   = groupcandidate.ServiceObservation{Execution: groupcandidate.ExecutionStopped}
+	unknownObservation   = groupcandidate.ServiceObservation{}
+)
+
 func TestGroupCandidateObservation(t *testing.T) {
 	c, err := groupcandidate.ParseGroupCandidate(candidateFixture(t))
 	if err != nil {
@@ -123,20 +132,20 @@ func TestGroupCandidateObservation(t *testing.T) {
 		db, web groupcandidate.ServiceObservation
 		want    string
 	}{
-		{groupcandidate.ServiceReady, groupcandidate.ServiceReady, "ready"},
-		{groupcandidate.ServiceReady, groupcandidate.ServiceStarting, "starting"},
-		{groupcandidate.ServiceReady, groupcandidate.ServiceFailed, "degraded"},
-		{groupcandidate.ServiceFailed, "", "failed"},
-		{groupcandidate.ServiceReady, groupcandidate.ServiceAbsent, "degraded"},
-		{groupcandidate.ServiceStopped, groupcandidate.ServiceAbsent, "stopped"},
-		{groupcandidate.ServiceReady, "", "unknown"},
-		{groupcandidate.ServiceReady, "running", "unknown"},
+		{readyObservation, readyObservation, "ready"},
+		{readyObservation, startingObservation, "starting"},
+		{readyObservation, unhealthyObservation, "degraded"},
+		{unhealthyObservation, unknownObservation, "failed"},
+		{readyObservation, absentObservation, "degraded"},
+		{stoppedObservation, absentObservation, "stopped"},
+		{readyObservation, unknownObservation, "unknown"},
+		{readyObservation, groupcandidate.ServiceObservation{Execution: groupcandidate.ExecutionRunning}, "unknown"},
 	} {
 		got := p.Observe(map[string]groupcandidate.ServiceObservation{"database": tc.db, "web": tc.web})
 		if got.State != tc.want || len(got.Services) != 2 {
-			t.Fatalf("%s/%s: %+v, want %s", tc.db, tc.web, got, tc.want)
+			t.Fatalf("%+v/%+v: %+v, want %s", tc.db, tc.web, got, tc.want)
 		}
-		if tc.web == "" && got.Services["web"] != groupcandidate.ServiceUnknown {
+		if tc.web == unknownObservation && got.Services["web"] != unknownObservation {
 			t.Fatal("missing observation lost")
 		}
 	}

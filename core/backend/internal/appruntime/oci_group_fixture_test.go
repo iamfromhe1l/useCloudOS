@@ -35,6 +35,16 @@ type groupFixture struct {
 	fail         string
 }
 
+var (
+	fixtureReady          = g.ServiceObservation{Execution: g.ExecutionRunning, Health: g.HealthReady}
+	fixtureStarting       = g.ServiceObservation{Execution: g.ExecutionRunning, Health: g.HealthStarting}
+	fixtureUnhealthy      = g.ServiceObservation{Execution: g.ExecutionRunning, Health: g.HealthUnhealthy}
+	fixtureAbsent         = g.ServiceObservation{Execution: g.ExecutionAbsent}
+	fixtureStopped        = g.ServiceObservation{Execution: g.ExecutionStopped}
+	fixtureUnknown        = g.ServiceObservation{}
+	fixtureRunningUnknown = g.ServiceObservation{Execution: g.ExecutionRunning}
+)
+
 type fixtureContainer struct {
 	image  string
 	labels map[string]string
@@ -154,7 +164,7 @@ func (f *groupFixture) transport(r *http.Request) (*http.Response, error) {
 			f.t.Fatalf("incorrect fixture creation policy: %s", id)
 		}
 		f.mutations = append(f.mutations, "create:"+id)
-		f.containers[id] = &fixtureContainer{image: payload.Image, labels: payload.Labels, state: g.ServiceStopped}
+		f.containers[id] = &fixtureContainer{image: payload.Image, labels: payload.Labels, state: fixtureStopped}
 		w.WriteHeader(http.StatusCreated)
 	default:
 		id, action := "", ""
@@ -177,37 +187,42 @@ func (f *groupFixture) transport(r *http.Request) (*http.Response, error) {
 		case r.Method == "GET" && action == "/json":
 			state := map[string]any{"Running": false, "Status": "exited"}
 			switch c.state {
-			case g.ServiceReady, g.ServiceStarting:
+			case fixtureReady, fixtureStarting:
 				health := "healthy"
-				if c.state == g.ServiceStarting {
+				if c.state == fixtureStarting {
 					health = "starting"
 				}
 				state = map[string]any{"Running": true, "Status": "running", "Health": map[string]string{"Status": health}}
-			case g.ServiceFailed:
+			case fixtureUnhealthy:
 				state = map[string]any{"Running": true, "Status": "running", "Health": map[string]string{"Status": "unhealthy"}}
-			case g.ServiceUnknown:
+			case fixtureRunningUnknown:
 				state = map[string]any{"Running": true, "Status": "running"}
+			case fixtureUnknown:
+				state = map[string]any{"Status": "unknown"}
 			}
 			write(map[string]any{"Config": map[string]any{"Image": c.image, "Labels": c.labels}, "State": state})
 		case r.Method == "POST" && action == "/start":
 			f.mutations = append(f.mutations, "start:"+id)
 			if f.fail == "start:"+id {
-				c.state = g.ServiceFailed
+				c.state = fixtureUnhealthy
 				w.WriteHeader(500)
 				break
 			}
-			c.state = g.ServiceReady
+			c.state = fixtureReady
 			if f.hold == id {
-				c.state = g.ServiceStarting
+				c.state = fixtureStarting
 			}
 			w.WriteHeader(http.StatusNoContent)
 		case r.Method == "POST" && action == "/stop":
+			if c.state.Execution != g.ExecutionRunning {
+				f.t.Fatal("stopped service without confirmed running state")
+			}
 			f.mutations = append(f.mutations, "stop:"+id)
-			c.state = g.ServiceStopped
+			c.state = fixtureStopped
 			w.WriteHeader(http.StatusNoContent)
 		case r.Method == "DELETE" && action == "":
 			f.mutations = append(f.mutations, "remove:"+id)
-			if c.state != g.ServiceStopped {
+			if c.state != fixtureStopped {
 				f.t.Fatal("removed unconfirmed stopped service")
 			}
 			if f.fail == "remove:"+id {
@@ -228,24 +243,28 @@ func (f *groupFixture) observations(ctx context.Context, version string) (map[st
 	for _, id := range f.plan.Start {
 		s, err := f.engine.inspectOwned(ctx, version, f.name(id), f.labels(id), f.service(id).Image)
 		if missing(err) {
-			out[id] = g.ServiceAbsent
+			out[id] = fixtureAbsent
 			continue
 		}
 		if err != nil {
 			return nil, err
 		}
-		out[id] = g.ServiceUnknown
+		out[id] = fixtureUnknown
 		if !s.State.Running && (s.State.Status == "exited" || s.State.Status == "created") {
-			out[id] = g.ServiceStopped
+			out[id] = fixtureStopped
 		}
-		if s.State.Running && s.State.Health != nil {
+		if s.State.Running && s.State.Status == "running" {
+			out[id] = fixtureRunningUnknown
+			if s.State.Health == nil {
+				continue
+			}
 			switch s.State.Health.Status {
 			case "healthy":
-				out[id] = g.ServiceReady
+				out[id] = fixtureReady
 			case "starting":
-				out[id] = g.ServiceStarting
+				out[id] = fixtureStarting
 			case "unhealthy":
-				out[id] = g.ServiceFailed
+				out[id] = fixtureUnhealthy
 			}
 		}
 	}
@@ -338,7 +357,7 @@ func TestGroupFixtureLifecycleThroughOCITransport(t *testing.T) {
 	if f.containers["web"] != nil {
 		t.Fatal("dependent started before readiness")
 	}
-	f.containers["database"].state = g.ServiceReady
+	f.containers["database"].state = fixtureReady
 	f.hold = ""
 	f.finish(g.StartGroup)
 	f.finish(g.StartGroup)
@@ -388,13 +407,14 @@ func TestGroupFixtureFailClosedThroughOCITransport(t *testing.T) {
 		f := newGroupFixture(t)
 		f.finish(g.StartGroup)
 		n := len(f.mutations)
+		f.containers["web"].state = fixtureUnhealthy
 		f.containers["web"].labels["io.usecloud.service"] = "foreign"
 		if _, err := f.advance(context.Background(), g.StopGroup); err == nil || len(f.mutations) != n {
 			t.Fatal("foreign mutation")
 		}
 		f.checkData()
 	})
-	t.Run("partial failure and unknown", func(t *testing.T) {
+	t.Run("partial failure stop and restart", func(t *testing.T) {
 		f := newGroupFixture(t)
 		f.fail = "start:web"
 		for i := 0; i < 4; i++ {
@@ -408,10 +428,30 @@ func TestGroupFixtureFailClosedThroughOCITransport(t *testing.T) {
 			t.Fatal("partial failure hidden")
 		}
 		n := len(f.mutations)
-		f.containers["web"].state = g.ServiceUnknown
-		s, err := f.advance(context.Background(), g.StopGroup)
-		if err != nil || s.Action != "blocked" || len(f.mutations) != n {
-			t.Fatal("unknown state allowed mutation")
+		f.finish(g.StopGroup)
+		f.checkData()
+		f.fail = ""
+		f.finish(g.StartGroup)
+		f.checkData()
+		want := []string{"stop:web", "stop:database", "start:database", "start:web"}
+		if !slices.Equal(f.mutations[n:], want) {
+			t.Fatalf("wrong recovery order: %v", f.mutations[n:])
+		}
+		obs, err = f.observations(context.Background(), "/v1.56")
+		if err != nil || f.plan.Observe(obs).State != "ready" {
+			t.Fatal("fixture restart did not reach ready")
+		}
+	})
+	t.Run("unknown execution or health", func(t *testing.T) {
+		f := newGroupFixture(t)
+		f.finish(g.StartGroup)
+		n := len(f.mutations)
+		for _, unknown := range []g.ServiceObservation{fixtureUnknown, fixtureRunningUnknown} {
+			f.containers["web"].state = unknown
+			s, err := f.advance(context.Background(), g.StopGroup)
+			if err != nil || s.Action != "blocked" || len(f.mutations) != n {
+				t.Fatal("unknown state allowed mutation")
+			}
 		}
 		f.checkData()
 	})

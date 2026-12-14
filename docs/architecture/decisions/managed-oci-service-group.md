@@ -267,8 +267,10 @@ imports of candidate package are in Go test files.
 
 The isolated candidate planner now proposes one transition at a time from
 fresh observations: create/start in topological order, explicitly wait for
-positive readiness, stop/remove in reverse order, and block on unknown or
-failed evidence. Removal requires every service stopped or absent before
+positive readiness, stop/remove in reverse order, and block on unknown
+evidence. Start also blocks on unhealthy running services. Stop permits
+explicitly running/unhealthy services after ownership verification; health
+alone never authorizes a mutation. Removal requires every service stopped or absent before
 any mutation. A restart is completed stop followed by new start. No update
 or purge intent is accepted.
 
@@ -314,3 +316,36 @@ unchanged. The new planner has no production caller; no real container or
 Immich image was fetched or run. Real Engine/registry/data retention,
 trust admission, actual mount safety, timeout/crash recovery, dependency
 networking, LAN ingress, update and purge remain NOT RUN or deferred.
+
+## Delta: recover an unhealthy owned fixture and run CI for the foundation
+
+Execution evidence (absent/stopped/running/unknown) and health evidence
+(starting/healthy/unhealthy/unknown) are independent. Known running and unhealthy
+does not mean stopped or unknown execution. It blocks Start, but permits Stop
+in reverse dependency order after ownership and image-reference verification.
+Unknown execution or unknown health on a running service remains fail-closed;
+health without known execution cannot authorize mutation. Remove still
+requires all services confirmed stopped or absent.
+
+The fixture regression exercises partial start failure with an independently
+observed running/unhealthy dependent, Stop of the owned dependent then its
+dependency, and Start in forward order to ready; the fixture sentinels are
+unchanged. Unknown execution/health and mismatched ownership continue to block
+operations. No real timeout/cancellation or crash recovery is implied.
+
+The existing Core backend native job now runs race tests and vet for
+groupcandidate, apppackage, appruntime and appmanager. Its pull-request path
+filters cover those sources, the parent manifest contract and registry/
+registrytest dependencies; existing jobs, triggers, permissions and steps
+remain. The separate Files backend job retains its existing manifest tests;
+the Core addition runs only the groupcandidate subpackage, not that suite
+again. This is ordinary test qualification, not a release gate.
+
+Local delta evidence (verified scratch Go 1.27.4, cached dependencies offline):
+the new CI step's exact race-test and vet commands passed for all four
+packages. After separating the failure/restart and unknown-state fixture
+cases, the focused appruntime race test passed both top-level tests and
+all seven negative/recovery subcases, and appruntime vet passed. YAML parsed;
+the workflow diff preserves the existing job, runner, timeout, permissions,
+push trigger, concurrency and previous steps. Hosted CI evidence is tracked
+on the exact PR head.

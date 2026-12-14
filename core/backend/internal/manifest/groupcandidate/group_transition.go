@@ -18,8 +18,9 @@ type Step struct {
 	Service string
 }
 
-// Next advances at most one service. Unknown and failed evidence stops all
-// mutation. Remove requires all services known stopped/absent before the
+// Next advances at most one service. Unknown evidence stops all mutation.
+// Failed health blocks start but not stop of a confirmed running service.
+// Remove requires all services known stopped/absent before the
 // first removal, and preserves the caller's persistent data.
 func (p GroupPlan) Next(intent Intent, input map[string]ServiceObservation) Step {
 	blocked := Step{Action: "blocked"}
@@ -28,10 +29,11 @@ func (p GroupPlan) Next(intent Intent, input map[string]ServiceObservation) Step
 	}
 	s := p.Observe(input).Services
 	for _, id := range p.Start {
-		if s[id] == ServiceUnknown || s[id] == ServiceFailed {
+		state := s[id].state()
+		if state == "unknown" || intent == StartGroup && state == "failed" {
 			return blocked
 		}
-		if intent == RemoveGroup && s[id] != ServiceAbsent && s[id] != ServiceStopped {
+		if intent == RemoveGroup && state != "absent" && state != "stopped" {
 			return blocked
 		}
 	}
@@ -40,26 +42,26 @@ func (p GroupPlan) Next(intent Intent, input map[string]ServiceObservation) Step
 		// Topological order conservatively waits for positive readiness of
 		// every preceding service, including independent services.
 		for _, id := range p.Start {
-			switch s[id] {
-			case ServiceReady:
+			switch s[id].state() {
+			case "ready":
 				continue
-			case ServiceStarting:
+			case "starting":
 				return Step{Action: "wait", Service: id}
-			case ServiceAbsent:
+			case "absent":
 				return Step{Action: "create", Service: id}
-			case ServiceStopped:
+			case "stopped":
 				return Step{Action: "start", Service: id}
 			}
 		}
 	case StopGroup:
 		for _, id := range p.Stop {
-			if s[id] == ServiceReady || s[id] == ServiceStarting {
+			if s[id].Execution == ExecutionRunning {
 				return Step{Action: "stop", Service: id}
 			}
 		}
 	case RemoveGroup:
 		for _, id := range p.Stop {
-			if s[id] == ServiceStopped {
+			if s[id].Execution == ExecutionStopped {
 				return Step{Action: "remove", Service: id}
 			}
 		}

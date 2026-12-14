@@ -1,25 +1,53 @@
 package groupcandidate
 
-// ServiceObservation is explicitly supplied synthetic evidence; the evaluator
-// does not infer readiness from an Engine running flag or cached state.
-type ServiceObservation string
+// ExecutionState and HealthState are independent, explicitly observed evidence.
+// Their zero values mean unknown; health alone never proves execution.
+type ExecutionState string
+type HealthState string
 
 const (
-	ServiceUnknown  ServiceObservation = "unknown"
-	ServiceAbsent   ServiceObservation = "absent"
-	ServiceStopped  ServiceObservation = "stopped"
-	ServiceStarting ServiceObservation = "starting"
-	ServiceReady    ServiceObservation = "ready"
-	ServiceFailed   ServiceObservation = "failed"
+	ExecutionUnknown ExecutionState = ""
+	ExecutionAbsent  ExecutionState = "absent"
+	ExecutionStopped ExecutionState = "stopped"
+	ExecutionRunning ExecutionState = "running"
+
+	HealthUnknown   HealthState = ""
+	HealthStarting  HealthState = "starting"
+	HealthReady     HealthState = "healthy"
+	HealthUnhealthy HealthState = "unhealthy"
 )
+
+type ServiceObservation struct {
+	Execution ExecutionState
+	Health    HealthState
+}
+
+func (s ServiceObservation) state() string {
+	switch s.Execution {
+	case ExecutionAbsent, ExecutionStopped:
+		if s.Health == HealthUnknown {
+			return string(s.Execution)
+		}
+	case ExecutionRunning:
+		switch s.Health {
+		case HealthStarting:
+			return "starting"
+		case HealthReady:
+			return "ready"
+		case HealthUnhealthy:
+			return "failed"
+		}
+	}
+	return "unknown"
+}
 
 type GroupObservation struct {
 	State    string
 	Services map[string]ServiceObservation
 }
 
-// Observe reports only required service IDs from the validated plan. Missing
-// and invalid observations are unknown, including absent health evidence.
+// Observe preserves independent execution and health evidence. Missing or
+// inconsistent observations produce unknown, not an assumed stopped or ready.
 func (p GroupPlan) Observe(input map[string]ServiceObservation) GroupObservation {
 	out := GroupObservation{State: "unknown", Services: map[string]ServiceObservation{}}
 	if len(p.Start) == 0 {
@@ -27,22 +55,21 @@ func (p GroupPlan) Observe(input map[string]ServiceObservation) GroupObservation
 	}
 	var unknown, failed, active, inactive, ready int
 	for _, id := range p.Start {
-		state := input[id]
-		switch state {
-		case ServiceAbsent, ServiceStopped:
+		observation := input[id]
+		switch observation.state() {
+		case "absent", "stopped":
 			inactive++
-		case ServiceStarting:
+		case "starting":
 			active++
-		case ServiceReady:
+		case "ready":
 			active++
 			ready++
-		case ServiceFailed:
+		case "failed":
 			failed++
 		default:
-			state = ServiceUnknown
 			unknown++
 		}
-		out.Services[id] = state
+		out.Services[id] = observation
 	}
 	switch {
 	case failed > 0 && active > 0:
