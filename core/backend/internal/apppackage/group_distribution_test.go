@@ -20,9 +20,13 @@ import (
 const reviewedContent = "56fc298f2bc026e3a1fcd7a3e7e2c25c18dc80b45818aef813db58a1f0f6b146"
 const fixtureSource = "synthetic/photo-stack@revision-1"
 
+func reviewFixture(data []byte, digest, keyID string) (g.GroupCandidate, error) {
+	return reviewGroupArchive(data, digest, keyID, reviewedContent, "group-fixture", "0.1.0")
+}
+
 // Inputs are bounded in-memory test fixtures only. The caller supplies its
 // own expected key and archive digest, never an identity read from the ZIP.
-func reviewFixture(data []byte, digest, keyID string) (g.GroupCandidate, error) {
+func reviewGroupArchive(data []byte, digest, keyID, content, id, version string) (g.GroupCandidate, error) {
 	var empty g.GroupCandidate
 	if fmt.Sprintf("%x", sha256.Sum256(data)) != digest {
 		return empty, errors.New("archive mismatch")
@@ -35,7 +39,7 @@ func reviewFixture(data []byte, digest, keyID string) (g.GroupCandidate, error) 
 	if err != nil || sig == nil || sig.KeyID != keyID || sig.PublisherID != "test-only" || sig.PublisherName != "Synthetic fixture" {
 		return empty, errors.New("unapproved signature")
 	}
-	if sig.Digest != reviewedContent {
+	if sig.Digest != content {
 		return empty, errors.New("unreviewed source or manifest")
 	}
 	// Parse the verified entry, never the pre-signing input or another manifest.
@@ -52,7 +56,7 @@ func reviewFixture(data []byte, digest, keyID string) (g.GroupCandidate, error) 
 	if err != nil {
 		return empty, err
 	}
-	if candidate.Metadata.ID != "group-fixture" || candidate.Metadata.Version != "0.1.0" {
+	if candidate.Metadata.ID != id || candidate.Metadata.Version != version {
 		return empty, errors.New("unexpected release")
 	}
 	return candidate, nil
