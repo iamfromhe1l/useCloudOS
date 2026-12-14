@@ -37,8 +37,8 @@ platform's configured roots. It requires one matching group revision, the
 existing declared and granted storage.app-data capability alone, and the
 expected app directory. A missing row, an ordinary OCI row, unknown local
 backing, a noncanonical path, an overlapping peer, or a shared or Family
-root overlapping the app-data tree blocks placement. Empty Family means
-explicitly disabled, as in Systemd. A caller without configuration evidence
+root overlapping the app-data tree blocks placement. Empty Family requires an independent
+FamilyVerifiedDisabled observation. Missing or contradictory evidence fails. A caller without configuration evidence
 cannot assert local placement. There is no production group row today.
 
 DataIdentity is an ephemeral comparison value. It cannot grant access.

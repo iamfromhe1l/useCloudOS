@@ -84,6 +84,15 @@ func TestDataPlacementRejectsAmbiguousOwnership(t *testing.T) {
 			t.Fatal("invalid placement produced identity")
 		}
 	}
+	disabled := roots
+	disabled.Family = ""
+	check(t, disabled, apps)
+	disabled.FamilyVerifiedDisabled = true
+	if _, err := plan.CheckPlacement(disabled, apps); err != nil {
+		t.Fatal(err)
+	}
+	disabled.Family = roots.Family
+	check(t, disabled, apps)
 	check(t, roots, nil)
 	check(t, roots, apps[1:])
 	check(t, roots, append(slices.Clone(apps), apps[0]))

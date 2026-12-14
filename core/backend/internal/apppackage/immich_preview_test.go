@@ -82,7 +82,8 @@ func checkPlatformImage(img upstreamImage, ref string, index, leaf []byte, src i
 	return nil
 }
 
-func TestImmichReleasePreview(t *testing.T) {
+func ReviewedImmichFixture(t *testing.T) (g.GroupCandidate, string) {
+	t.Helper()
 	raw := previewRead(t, previewDir, "candidate.yaml")
 	source := previewRead(t, previewDir, "source.json")
 	key := fixtureSigningKey(t)
@@ -94,6 +95,13 @@ func TestImmichReleasePreview(t *testing.T) {
 	if _, err := Inspect(archive); err == nil {
 		t.Fatal("production inspection admitted preview")
 	}
+	return c, fmt.Sprintf("%x", sha256.Sum256(archive))
+}
+
+func TestImmichReleasePreview(t *testing.T) {
+	c, _ := ReviewedImmichFixture(t)
+	raw := previewRead(t, previewDir, "candidate.yaml")
+	source := previewRead(t, previewDir, "source.json")
 	var src immichSource
 	if err := json.Unmarshal(source, &src); err != nil {
 		t.Fatal(err)

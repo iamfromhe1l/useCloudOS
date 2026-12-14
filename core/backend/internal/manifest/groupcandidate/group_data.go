@@ -83,10 +83,10 @@ func (d DataIdentity) CheckContinuity(next DataIdentity) error {
 
 // DataRoots describes platform configuration, never package input. Local
 // means the whole proposed app-data tree is known to be local. Unknown is
-// false. Empty Family means the configured family root is disabled.
+// false. An empty Family requires independent confirmation of disablement.
 type DataRoots struct {
-	AppData, Shared, Family string
-	Local                   bool
+	AppData, Shared, Family       string
+	Local, FamilyVerifiedDisabled bool
 }
 
 func canonicalRoot(s string) bool {
@@ -102,6 +102,9 @@ func overlaps(a, b string) bool {
 // access: symlinks, aliases, mount boundaries and ownership require separate
 // checks at use time. There is no filesystem or Engine interaction here.
 func (p DataPlan) CheckPlacement(roots DataRoots, apps []registry.Application) (DataIdentity, error) {
+	if (roots.Family == "") != roots.FamilyVerifiedDisabled {
+		return DataIdentity{}, errors.New("unknown or contradictory Family configuration")
+	}
 	if p.app == "" || !canonicalRoot(roots.AppData) || !canonicalRoot(roots.Shared) || !roots.Local {
 		return DataIdentity{}, errors.New("local app data and configured shared root required")
 	}

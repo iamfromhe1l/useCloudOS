@@ -97,9 +97,9 @@ establish publisher trust or prove the images boot.
 ## Decisions before an installable module
 
 - Approve the packager and review process for pinned upstream updates and revocation.
-- Choose private networking, service-specific secret delivery, volume ownership,
+- Verify enforcement of the [private LAN plan](group-local-https.md), service-specific secret delivery, volume ownership,
   rollback and ML provisioning policy before group admission.
-- Approve local naming, TLS, enrollment and readiness authority before Open.
+- The product model allows explicit local HTTPS. Validate local naming, certificate trust, enrollment and readiness authority before Open.
 - Assign independent evidence for an authorized original revision (On server)
   and a recoverable copy with consistent database state (Backed up).
   Both remain unknown here. Runtime health proves neither.
