@@ -108,3 +108,24 @@ func SignedGroupFixture(t *testing.T, raw []byte) ([]byte, []byte) {
 	}
 	return signed, encoded
 }
+
+// OrdinaryOCIFixture uses the same ZIP layout as the group, without a signature
+// or a database-backed publisher lookup. No image is fetched.
+func OrdinaryOCIFixture(t *testing.T) []byte {
+	t.Helper()
+	return groupArchive(t, []byte(`apiVersion: usecloud.io/v1
+kind: App
+metadata:
+  id: ordinary-oci
+  name: Ordinary OCI
+  version: 0.1.0
+  author: Synthetic fixture
+platform: {minVersion: 0.1.0, hostVersion: 1}
+runtime:
+  type: container
+  image: example.invalid/fixture/control@sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  internalPort: 8080
+navigation: {icon: folder, colorRole: primary}
+permissions: []
+`), nil)
+}

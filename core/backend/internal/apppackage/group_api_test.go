@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -33,6 +34,7 @@ type groupRuntime struct {
 	observed   map[string]g.ServiceObservation
 	failStart  string
 	steps      []string
+	calls      int
 }
 
 func (f *groupRuntime) matches(a registry.Application) bool {
@@ -40,6 +42,7 @@ func (f *groupRuntime) matches(a registry.Application) bool {
 }
 
 func (f *groupRuntime) Status(_ context.Context, a registry.Application) string {
+	f.calls++
 	if !f.matches(a) {
 		return "unknown"
 	}
@@ -51,12 +54,15 @@ func (f *groupRuntime) Status(_ context.Context, a registry.Application) string 
 }
 
 func (f *groupRuntime) Start(ctx context.Context, a registry.Application) error {
+	f.calls++
 	return f.apply(ctx, a, g.StartGroup)
 }
 func (f *groupRuntime) Stop(ctx context.Context, a registry.Application) error {
+	f.calls++
 	return f.apply(ctx, a, g.StopGroup)
 }
-func (*groupRuntime) Remove(context.Context, registry.Application) error {
+func (f *groupRuntime) Remove(context.Context, registry.Application) error {
+	f.calls++
 	return errors.New("fixture cannot remove")
 }
 
@@ -116,6 +122,10 @@ func TestSignedGroupCoreLifecycle(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(catalog, "fixture.usecloud"), signed, 0600); err != nil {
 		t.Fatal(err)
 	}
+	control := apppackage.OrdinaryOCIFixture(t)
+	if err := os.WriteFile(filepath.Join(catalog, "ordinary.usecloud"), control, 0600); err != nil {
+		t.Fatal(err)
+	}
 	manager := &appmanager.Manager{Repository: repo, Runtime: runtime, Bus: bus}
 	api := platform.HTTP{Manager: manager, Database: &database.Database{}, CatalogRoot: catalog, Auth: auth.Auth{Development: true}}
 	handler := api.Bind(http.NotFoundHandler())
@@ -139,6 +149,19 @@ func TestSignedGroupCoreLifecycle(t *testing.T) {
 		}
 		return result.Applications
 	}
+	// An empty catalog or a blanket rejection of archives must fail this test.
+	var inspected apppackage.Package
+	if err := json.Unmarshal(request("POST", "apps/inspect", control, 200), &inspected); err != nil {
+		t.Fatal(err)
+	}
+	controlDigest := fmt.Sprintf("%x", sha256.Sum256(control))
+	if inspected.Manifest.Metadata.ID != "ordinary-oci" || inspected.Manifest.Runtime.Type != "container" || inspected.Digest != controlDigest || inspected.Trust != "unsigned" {
+		t.Fatalf("unexpected OCI inspection: %+v", inspected)
+	}
+	entries := list("catalog")
+	if len(entries) != 1 || entries[0].Digest != controlDigest || !reflect.DeepEqual(entries[0].Manifest, inspected.Manifest) {
+		t.Fatalf("expected only the inspected OCI control: %+v", entries)
+	}
 	for _, path := range []string{"apps/inspect", "apps/install?confirm=1"} {
 		if !bytes.Contains(request("POST", path, signed, 400), []byte("INVALID_PACKAGE")) {
 			t.Fatal("unexpected rejection")
@@ -147,7 +170,7 @@ func TestSignedGroupCoreLifecycle(t *testing.T) {
 	request("POST", "catalog/"+id+"/install?confirm=1&digest="+digest, nil, 404)
 	actionPath := "apps/" + id + "/"
 	request("POST", actionPath+"start", nil, 404)
-	if len(list("catalog")) != 0 || len(list("apps")) != 0 || len(runtime.steps) != 0 || len(updates) != 0 {
+	if len(list("apps")) != 0 || runtime.calls != 0 || len(updates) != 0 {
 		t.Fatal("candidate escaped admission boundary")
 	}
 
@@ -159,6 +182,31 @@ func TestSignedGroupCoreLifecycle(t *testing.T) {
 		t.Helper()
 		if err := repo.Save(t.Context(), a); err != nil {
 			t.Fatal(err)
+		}
+	}
+	// Target a real fixture row with its current snapshot, so rejection cannot
+	// be attributed to a missing target, stale consent or an omitted digest.
+	prior := app
+	prior.Manifest.Metadata.Version = "0.0.1"
+	prior.Digest = fmt.Sprintf("%x", sha256.Sum256([]byte("previous fixture")))
+	seed(prior)
+	query := "?confirm=1&expectedSnapshot=" + prior.Snapshot()
+	for _, tc := range []struct {
+		path   string
+		body   []byte
+		status int
+		code   string
+	}{
+		{"apps/update" + query, signed, 400, "INVALID_PACKAGE"},
+		{"catalog/" + id + "/update" + query + "&digest=" + digest, nil, 404, "NOT_FOUND"},
+	} {
+		reply := request("POST", tc.path, tc.body, tc.status)
+		if !bytes.Contains(reply, []byte(tc.code)) {
+			t.Fatalf("%s: %s", tc.path, reply)
+		}
+		rows, err := repo.List(t.Context())
+		if err != nil || !reflect.DeepEqual(rows, []registry.Application{prior}) || runtime.calls != 0 || len(updates) != 0 {
+			t.Fatalf("%s changed state: rows=%+v err=%v runtime calls=%d events=%d", tc.path, rows, err, runtime.calls, len(updates))
 		}
 	}
 	seed(app)
