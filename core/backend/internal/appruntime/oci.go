@@ -113,22 +113,52 @@ type containerState struct {
 
 func containerName(a registry.Application) string { return "usecloud-app-" + a.Manifest.Metadata.ID }
 func (o OCI) inspect(ctx context.Context, version string, a registry.Application) (containerState, error) {
+	return o.inspectOwned(ctx, version, containerName(a), map[string]string{"io.usecloud.app": a.Manifest.Metadata.ID}, "")
+}
+
+// inspectOwned is the low-level ownership boundary. The caller derives the
+// container identity from trusted platform state, never from a browser input.
+// Legacy callers keep their existing app-label check; the group fixture
+// additionally requires service/version labels and the exact image reference.
+func (o OCI) inspectOwned(ctx context.Context, version, name string, labels map[string]string, image string) (containerState, error) {
 	var state containerState
-	r, err := o.request(ctx, "GET", version+"/containers/"+containerName(a)+"/json", nil)
+	r, err := o.request(ctx, "GET", version+"/containers/"+name+"/json", nil)
 	if err != nil {
 		return state, err
 	}
 	defer r.Body.Close()
 	err = json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&state)
-	if err == nil && state.Config.Labels["io.usecloud.app"] != a.Manifest.Metadata.ID {
-		return state, errors.New("refusing to manage a container not owned by this platform app")
+	if err != nil {
+		return state, err
 	}
-	return state, err
+	for key, expected := range labels {
+		if state.Config.Labels[key] != expected {
+			return state, errors.New("refusing to manage a container not owned by this platform app")
+		}
+	}
+	if image != "" && state.Config.Image != image {
+		return state, errors.New("refusing to manage a container with a different image reference")
+	}
+	return state, nil
 }
 func missing(err error) bool {
 	var engine engineError
 	return errors.As(err, &engine) && engine.Status == 404
 }
+
+// ociHostConfig is shared request construction, not a group networking policy.
+// Group fixture tests always pass false for bridge.
+func ociHostConfig(bridge, mountData bool, dataPath string) map[string]any {
+	host := map[string]any{"CapDrop": []string{"ALL"}, "SecurityOpt": []string{"no-new-privileges:true"}, "Privileged": false, "NetworkMode": "none", "RestartPolicy": map[string]string{"Name": "unless-stopped"}}
+	if bridge {
+		host["NetworkMode"] = "bridge"
+	}
+	if mountData {
+		host["Mounts"] = []map[string]any{{"Type": "bind", "Source": dataPath, "Target": "/data"}}
+	}
+	return host
+}
+
 func (o OCI) Start(ctx context.Context, a registry.Application) error {
 	if a.Has("network.lan") != a.Has("network.internet") {
 		return errors.New("OCI network policy currently supports none or explicitly granted LAN and Internet together")
@@ -197,13 +227,7 @@ func (o OCI) Start(ctx context.Context, a registry.Application) error {
 			}
 			r.Body.Close()
 		}
-		host := map[string]any{"CapDrop": []string{"ALL"}, "SecurityOpt": []string{"no-new-privileges:true"}, "Privileged": false, "NetworkMode": "none", "RestartPolicy": map[string]string{"Name": "unless-stopped"}}
-		if a.Has("network.lan") && a.Has("network.internet") {
-			host["NetworkMode"] = "bridge"
-		}
-		if a.Has("storage.app-data") {
-			host["Mounts"] = []map[string]any{{"Type": "bind", "Source": a.DataPath, "Target": "/data"}}
-		}
+		host := ociHostConfig(a.Has("network.lan") && a.Has("network.internet"), a.Has("storage.app-data"), a.DataPath)
 		body := map[string]any{"Image": a.Manifest.Runtime.Image, "Labels": map[string]string{"io.usecloud.app": a.Manifest.Metadata.ID, "io.usecloud.version": a.Manifest.Metadata.Version}, "HostConfig": host}
 		if len(a.Manifest.Runtime.Command) > 0 {
 			body["Cmd"] = a.Manifest.Runtime.Command

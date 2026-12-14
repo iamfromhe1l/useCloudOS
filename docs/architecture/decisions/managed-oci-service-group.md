@@ -1,6 +1,6 @@
 # RFC: Managed OCI Service Group Foundation
 
-Status: **proposed, not admitted or installable**. Review baseline:
+Status: **synthetic foundation implemented; production admission proposed, not installable**. Review baseline:
 `ec15745be39b615e97d63ac4586f599e36121077`. This is a platform lifecycle
 contract, not an Immich package, Compose executor, or a networking decision.
 
@@ -233,7 +233,7 @@ mixed with group declaration rejected. This is static public-schema evidence,
 not Go parsing/signature testing or a group lifecycle result. No production
 implementation changed. Go toolchain/Engine/group execution: NOT RUN.
 
-## Candidate implementation checkpoint
+## Historical candidate analysis checkpoint (ab9ed23)
 
 - New analysis-only Go package `internal/manifest/groupcandidate` implements
   strict bounded YAML declaration, shared envelope checks, explicit candidate
@@ -262,3 +262,55 @@ with legacy container runtime passes, and mixed group/legacy fails solely at
 runtime. Confirmed by clean diff that production parser, inspector, signer,
 manager, runtime and public schema files were not changed; all external
 imports of candidate package are in Go test files.
+
+## Synthetic lifecycle foundation: verified next slice
+
+The isolated candidate planner now proposes one transition at a time from
+fresh observations: create/start in topological order, explicitly wait for
+positive readiness, stop/remove in reverse order, and block on unknown or
+failed evidence. Removal requires every service stopped or absent before
+any mutation. A restart is completed stop followed by new start. No update
+or purge intent is accepted.
+
+Existing `appruntime.OCI` extracts two shared low-level building blocks:
+ownership-checked inspection (legacy callers retain the app label check)
+and the existing safe HostConfig construction. The group test harness uses
+these, cached-image platform preflight and the existing OCI HTTP request
+transport (a test-owned RoundTripper, no socket/listener). The harness is
+test-only, not a Runtime or registry application; its names/labels and
+/data fixture mounting are not approved production identity or networking
+policies. It requires matching app/service/version labels and exact declared
+image reference before mutating any fixture service. Image-reference matching
+is not resolved image-ID or distribution integrity verification.
+
+Confirmed by synthetic tests:
+
+- All cached platforms must be known compatible before any create/start.
+  Last-service incompatible and unknown cases make zero mutations.
+- Database readiness gates dependent creation; repeated ready start adds no
+  mutations; reverse stop/remove, restart and same fixture identity reinstall
+  have the exact recorded request ordering.
+- Wrong service labels/image reference fail closed with zero further mutation;
+  partial start failure yields degraded, unknown readiness blocks progress,
+  and failed removal keeps the unremoved fixture container for retry.
+- Fixture-specific temporary directory sentinel bytes remain unchanged across
+  stop/start/remove/reinstall and failure. The fake Engine checks the intended
+  mount request and does not mount or mutate the filesystem. These are
+  simulated ownership/data observations, **not** actual persistence,
+  registry transaction or filesystem isolation guarantees.
+
+Verification with local scratch Go 1.27.4 (official archive SHA-256
+`7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840`,
+verified before extraction):
+`go test ./internal/manifest/groupcandidate ./internal/apppackage ./internal/appruntime ./internal/appmanager`
+passed all four packages, including existing legacy tests. After adding
+unknown-image and image-reference negative cases, the focused
+`go test ./internal/appruntime -run TestGroupFixture -v` passed both tests
+and all six failure subcases using the populated scratch module cache offline.
+
+Group production manifest parser, public JSON Schema, package inspection,
+signature primitives, manager, dispatch, Store and permissions remain
+unchanged. The new planner has no production caller; no real container or
+Immich image was fetched or run. Real Engine/registry/data retention,
+trust admission, actual mount safety, timeout/crash recovery, dependency
+networking, LAN ingress, update and purge remain NOT RUN or deferred.
