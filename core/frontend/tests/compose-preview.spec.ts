@@ -4,6 +4,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page, test } from '@playwright/test'
 
 import { assertShellGeometry, preparePage } from './helpers'
+import { registerImmichPreflight } from './immich-preflight.cases'
 
 const example = `services:
   web:
@@ -256,3 +257,5 @@ volumes:
     },
   )
 }
+
+registerImmichPreflight(accessible)

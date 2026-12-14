@@ -35,3 +35,27 @@ describe('Compose preview input', () => {
     expect(screen.getByRole('button', { name: 'Preview', exact: true })).toBeDisabled()
   })
 })
+
+it('ignores a pending release comparison after the input is cleared', async () => {
+  const user = userEvent.setup()
+  const pending = Promise.withResolvers<ArrayBuffer>()
+  const digest = vi.fn(() => pending.promise)
+  vi.stubGlobal('crypto', { subtle: { digest } })
+  try {
+    renderPage(<ComposePreviewForm />)
+    await user.type(
+      screen.getByRole('textbox', { name: 'Compose YAML' }),
+      'services:\n  immich-server:\n    image: example/server:1',
+    )
+    await user.click(screen.getByRole('button', { name: 'Preview', exact: true }))
+    expect(digest).toHaveBeenCalledOnce()
+    await user.click(screen.getByRole('button', { name: 'Clear' }))
+    pending.resolve(new ArrayBuffer(32))
+    await pending.promise
+    await user.tab()
+    expect(screen.getByText('No preview yet')).toBeVisible()
+    expect(screen.queryByRole('region', { name: 'Static import plan' })).not.toBeInTheDocument()
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})

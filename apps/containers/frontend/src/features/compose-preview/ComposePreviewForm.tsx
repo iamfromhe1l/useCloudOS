@@ -3,11 +3,13 @@ import { type ChangeEvent, useEffect, useRef, useState } from 'react'
 import { PillButton, StatusChip } from '@/shared/ui'
 
 import { ComposePreviewResult } from './ComposePreviewResult'
-import { type ComposePreview, MAX_COMPOSE_BYTES, parseCompose } from './parseCompose'
+import { ImmichPreflight } from './ImmichPreflight'
+import { MAX_COMPOSE_BYTES } from './parseCompose'
+import { type LocalPreview, reviewInput } from './releaseRequirements'
 
 export function ComposePreviewForm() {
   const [source, setSource] = useState('')
-  const [result, setResult] = useState<ComposePreview>({ kind: 'empty' })
+  const [result, setResult] = useState<LocalPreview>({ kind: 'empty' })
   const [reading, setReading] = useState(false)
   const [fileName, setFileName] = useState('')
   const readGeneration = useRef(0)
@@ -74,14 +76,18 @@ export function ComposePreviewForm() {
           className="min-w-0 space-y-2 rounded-shape-large bg-surface-container p-3 sm:space-y-3 sm:p-4"
           onSubmit={(event) => {
             event.preventDefault()
-            setResult(parseCompose(source))
+            const generation = ++readGeneration.current
+            void reviewInput(source).then((next) => {
+              if (generation === readGeneration.current) setResult(next)
+            })
           }}
         >
           <label htmlFor="compose-source" className="block text-title-medium font-semibold">
             Compose YAML
           </label>
           <p id="compose-help" className="text-body-small text-on-surface-variant">
-            Paste a single YAML document or select a local .yml or .yaml file (up to 64 KiB).
+            Paste Compose YAML or choose a local file (up to 64 KiB). Immich v3.4.2 also supports a
+            pinned plan review.
           </p>
           <textarea
             id="compose-source"
@@ -140,11 +146,20 @@ export function ComposePreviewForm() {
           className="min-w-0 space-y-3 rounded-shape-medium focus-visible:outline-2 focus-visible:outline-primary"
         >
           <div role="status" className="sr-only">
-            {result.kind === 'ready'
-              ? 'Preview ready: ' + result.services.length + ' services.'
-              : ''}
+            {result.kind === 'immich'
+              ? 'Immich requirements ready. Installation blocked.'
+              : result.kind === 'ready'
+                ? 'Preview ready: ' + result.services.length + ' services.'
+                : ''}
           </div>
-          <ComposePreviewResult result={result} />
+          {result.kind === 'immich' ? (
+            <>
+              <ImmichPreflight fromCompose={!!result.declared} />
+              {result.declared && <ComposePreviewResult result={result.declared} />}
+            </>
+          ) : (
+            <ComposePreviewResult result={result} />
+          )}
         </section>
       </div>
     </div>
