@@ -12,6 +12,8 @@ import { CatalogRows } from './CatalogRows'
 import { CatalogSearch } from './CatalogSearch'
 import { FirstAppGuide, useConfirmedRead } from './FirstAppGuide'
 import type { MigrationReview } from './migrationReview'
+import { showArchiveGuide } from './photo-archive'
+import { PhotoArchiveGuide } from './PhotoArchiveGuide'
 import { StoreMigrationView } from './StoreMigrationView'
 import { StoreOptions } from './StoreOptions'
 import { type SetupPlan, StoreProfileView } from './StoreProfileView'
@@ -53,6 +55,7 @@ export function StoreApp() {
   const showStatus = showResults && !catalog.isError && !(installedOnly && registry.isError)
   const firstApp = useConfirmedRead(registry) && registry.data?.applications.length === 0
   const catalogConfirmed = useConfirmedRead(catalog)
+  const archiveGuide = showArchiveGuide(search, catalogConfirmed, installedOnly, visibleCount)
   const introduceApps =
     firstApp && catalogConfirmed && !filtered && !installedOnly && visibleCount > 0
   const detail = apps.find((a) => a.manifest.metadata.id === selected)
@@ -204,7 +207,8 @@ export function StoreApp() {
                 }
               />
             )}
-            {showStatus && !featured && results.length === 0 && (
+            {showStatus && archiveGuide && <PhotoArchiveGuide />}
+            {showStatus && !archiveGuide && !featured && results.length === 0 && (
               <EmptyState
                 title={
                   filtered

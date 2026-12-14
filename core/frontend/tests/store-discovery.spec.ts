@@ -210,3 +210,43 @@ test('Store keeps cached Installed cards and reports a background refresh error'
 })
 
 registerStoreFriendlyDetailTests()
+
+test('Store explains Immich without offering a package or claiming protection', async ({
+  page,
+}) => {
+  await preparePage(page, mode)
+  await mockCatalog(page)
+  await page.goto('/store')
+  const search = page.getByRole('textbox', { name: 'Search applications' })
+  await search.fill('  IMMICH  ')
+  const guide = page.getByRole('region', { name: 'Immich photo archive' })
+  await expect(guide.getByText('On server · Unknown')).toBeVisible()
+  await expect(guide.getByText('Backed up · Unknown')).toBeVisible()
+  await expect(guide.locator('button')).toHaveCount(0)
+  const review = guide.getByRole('link', { name: 'Review installed apps' })
+  await expect(review).toHaveAttribute('href', '/settings?section=apps')
+  await expect(page.locator('[data-catalog-app]')).toHaveCount(0)
+  await expect(search).toBeFocused()
+  await assertShellGeometry(page)
+  if (process.env.USECLOUD_STORE_EVIDENCE === '1') {
+    await page.evaluate(() => document.fonts.ready)
+    await page.screenshot({
+      path: test.info().outputPath(`store-immich-${mode}.png`),
+      animations: 'disabled',
+    })
+  }
+  const { violations } = await new AxeBuilder({ page })
+    .include('[data-app-window]')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze()
+  expect(violations.filter(({ impact }) => impact === 'critical' || impact === 'serious')).toEqual(
+    [],
+  )
+  const installed = page.getByRole('button', { name: 'Installed', exact: true })
+  await installed.press('Enter')
+  await expect(guide).toHaveCount(0)
+  await expect(page.getByText('No matching applications')).toBeVisible()
+  await page.getByRole('button', { name: 'All apps', exact: true }).press('Enter')
+  await review.press('Enter')
+  await expect(page).toHaveURL(/\/settings\?section=apps$/)
+})

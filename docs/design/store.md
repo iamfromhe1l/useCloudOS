@@ -184,3 +184,78 @@ the mounted Store and can be cleared; no uploaded JSON is sent or stored.
 
 See [user guide](../users/moving-server.md) and
 [synthetic browser evidence](evidence/household-migration-review/README.md).
+
+### Immich discovery checkpoint
+
+In All apps, a confirmed empty search for Immich or a photo archive offers local
+guidance. It is outside the package list, count and Installed filter. The guide
+links only to Settings → Apps. It has no package identity or launch action. Its two unknowns
+describe missing evidence. No registry or Backup entry is interpreted as proof.
+
+Future integration requires review before implementation:
+
+1. Admit a reviewed multi-service package through a separate runtime contract.
+   #113 only validates synthetic candidates. Bind the official package to a
+   trusted publisher and reviewed digest. Never promote a name match.
+2. Show installed status from confirmed registry identity. Keep failed or stopped
+   installations manageable in Settings. Offer Open only for a ready instance
+   with a platform-approved separate local origin. Open the original UI with
+   no opener, referrer, shell credentials, automatic publication, family grants
+   or SSO. Reject arbitrary manifest URLs and same-origin fallback.
+3. Require authorized, current evidence for each fact independently. On server
+   needs the original for the selected archive item. Backed up needs a completed
+   recoverable snapshot covering that revision and consistent database state.
+   Neither runtime health nor a successful unrelated Backup job qualifies.
+   Deletion can leave an older backup intact. Missing, stale or inaccessible
+   evidence stays unknown. Show absence only on explicit authoritative evidence.
+
+#### Proposed read contracts for review only
+
+Today, `GET /api/v1/catalog` returns package metadata. `GET /api/v1/apps`
+returns `InstalledApplication` (manifest, digest, trust, publisher key,
+revocation and runtime status). Neither identifies the official distribution
+nor attests a local origin. `AppFrontend.external.url` is manifest input.
+Backup's `PlanSummary.latestBackup` and `latestTrial` refer to a plan and
+snapshot. Neither proves asset coverage. Store makes no additional requests.
+
+The following proposed responses are independent. No routes, tokens or
+permissions are allocated by this checkpoint.
+
+```ts
+type Distribution = {
+  appId: string
+  publisherKey: string
+  digest: string
+  product: 'immich'
+}
+type Launch =
+  | { state: 'unavailable' }
+  | { state: 'ready'; instanceId: string; digest: string; origin: string; expiresAt: string }
+type Fact<T> =
+  | { state: 'unknown' }
+  | { state: 'absent'; checkedAt: string; expiresAt: string }
+  | { state: 'present'; checkedAt: string; expiresAt: string; proof: T }
+type AssetStatus = {
+  instanceId: string
+  assetRef: string
+  revision: string
+  onServer: Fact<{ originalVerified: true }>
+  backedUp: Fact<{ snapshotRef: string; consistentDatabase: true; originalVerified: true }>
+}
+```
+
+Decisions required before wiring:
+
+- Who curates the distribution binding, handles key rotation and revocation,
+  and authorizes upgrades? Verify all three identity fields against current
+  registry and trust policy. A revoked or mismatched key blocks launch.
+- Which platform authority resolves a fresh launch for the current user and
+  instance? Require an approved isolated local origin, host-only shell cookies,
+  no shared credentials, no redirects to arbitrary destinations and explicit
+  user navigation. Deny stale responses, digest changes and unavailable runtime.
+- Which app owns per-user authorization and maps opaque asset revisions to
+  verified originals and coherent, retained snapshots? Keep these facts in
+  the authorized archive context, never the public catalog. Define expiry,
+  retention invalidation and database consistency checks before claiming
+  coverage. Scope mismatches invalidate both facts. Expiry of one fact only
+  invalidates that fact. Do not expose paths, tokens or asset names to Store.
