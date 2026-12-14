@@ -28,23 +28,51 @@ const familyPath = '/api/apps/files/family/'
 const corePath = '/api/v1/family/members'
 /** Fictional response snapshots for ordinary UI interactions only. This is not
  * an implementation of authority or a substitute for the native backend tests. */
-export async function familySpaceFixture(page: Page, baseURL: string | undefined, theme: string) {
-  const unexpected: string[] = []
-  const calls: string[] = []
-  const state = {
-    actor: 'admin' as Actor,
+export function createFamilyHousehold(pilot = false) {
+  return {
+    pilot,
     enrolled: false,
     incoming: true,
     unavailable: false,
     holdUpload: undefined as Promise<void> | undefined,
+    folders: new Map<string, ReturnType<typeof folder>>(),
+    entries: new Map<string, Entry[]>(),
+    content: new Map<string, Buffer>(),
+    share: undefined as
+      { folder: string; member: string; access: Access; active: boolean } | undefined,
   }
-  let personal: ReturnType<typeof folder> | undefined
-  const entries: Entry[] = []
-  let share: { member: string; access: Access; active: boolean } | undefined
+}
+
+export async function familySpaceFixture(
+  page: Page,
+  baseURL: string | undefined,
+  theme: string,
+  household = createFamilyHousehold(),
+  actor: Actor = 'admin',
+) {
+  const unexpected: string[] = []
+  const calls: string[] = []
+  const state = {
+    actor,
+    get unavailable() {
+      return household.unavailable
+    },
+    set unavailable(value: boolean) {
+      household.unavailable = value
+    },
+    get holdUpload() {
+      return household.holdUpload
+    },
+    set holdUpload(value: Promise<void> | undefined) {
+      household.holdUpload = value
+    },
+  }
+  // Existing single-page callers retain their mutable controls. Independent
+  // page fixtures use a fixed actor and share only fictional server state.
   const familyOffered = () =>
     state.actor === 'river' ||
     state.actor === 'replacement' ||
-    (state.actor === 'sam' && state.enrolled)
+    (state.actor === 'sam' && household.enrolled)
   await page.route('**/*', (route) => {
     const request = route.request()
     const url = new URL(request.url())
@@ -76,17 +104,17 @@ export async function familySpaceFixture(page: Page, baseURL: string | undefined
       return route.fulfill({
         json: {
           accounts: [
-            { id: 'core-account-sam', name: 'Sam Example', member: state.enrolled },
+            { id: 'core-account-sam', name: 'Sam Example', member: household.enrolled },
             { id: 'core-account-river', name: 'River Example', member: true },
           ],
         },
       })
     expect(path).toBe(corePath + '/core-account-sam')
     expect(['PUT', 'DELETE']).toContain(method)
-    state.enrolled = method === 'PUT'
+    household.enrolled = method === 'PUT'
     if (method === 'DELETE') {
-      state.incoming = false
-      if (share) share = { ...share, active: false }
+      household.incoming = false
+      if (household.share) household.share = { ...household.share, active: false }
     }
     return route.fulfill({ status: 204 })
   })
@@ -100,12 +128,21 @@ export async function familySpaceFixture(page: Page, baseURL: string | undefined
       return route.fulfill({ status: 503, json: { error: { message: 'Synthetic unavailable' } } })
     if (resource === 'folders') {
       if (method === 'POST') {
-        personal = folder('sam-folder', request.postDataJSON().name, true, true)
+        const id = household.pilot
+          ? 'pilot-folder-' + household.folders.size
+          : household.folders.size === 0
+            ? 'sam-folder'
+            : 'sam-folder-' + household.folders.size
+        const personal = folder(id, request.postDataJSON().name, true, true)
+        household.folders.set(id, personal)
+        household.entries.set(id, [])
         return route.fulfill({ status: 201, json: personal })
       }
-      const myFolders = state.actor === 'sam' && personal ? [personal] : []
+      const myFolders = state.actor === 'sam' ? [...household.folders.values()] : []
+      const share = household.share
+      const personal = share && household.folders.get(share.folder)
       const sharedWithMe =
-        state.actor === 'sam' && state.incoming
+        state.actor === 'sam' && household.incoming
           ? [folder('river-folder', 'River shared', false, false)]
           : state.actor === 'river' && personal && share?.active
             ? [folder(personal.id, personal.name, false, share.access === 'edit')]
@@ -114,19 +151,23 @@ export async function familySpaceFixture(page: Page, baseURL: string | undefined
     }
     if (resource === 'members')
       return route.fulfill({ json: { members: [{ id: 'picker-river', name: 'River Example' }] } })
+    const id = url.searchParams.get('folder') ?? ''
     if (resource === 'grants') {
-      if (method === 'GET') return route.fulfill({ json: { grants: share ? [share] : [] } })
+      const share = household.share
+      if (method === 'GET')
+        return route.fulfill({ json: { grants: share?.folder === id ? [share] : [] } })
       if (method === 'PUT') {
         const data = request.postDataJSON()
         expect(data.member).toBe('picker-river')
-        share = { member: data.member, access: data.access, active: true }
+        household.share = { folder: id, member: data.member, access: data.access, active: true }
       } else if (method === 'DELETE') {
         expect(url.searchParams.get('member')).toBe('picker-river')
-        if (share) share = { ...share, active: false }
+        if (household.share) household.share = { ...household.share, active: false }
       }
       return route.fulfill({ status: 204 })
     }
     const path = url.searchParams.get('path') ?? ''
+    const entries = household.entries.get(id) ?? []
     if (resource === 'entries') {
       const contents =
         url.searchParams.get('folder') === 'river-folder'
@@ -153,16 +194,27 @@ export async function familySpaceFixture(page: Page, baseURL: string | undefined
     if (resource === 'content') {
       if (method === 'PUT') {
         await state.holdUpload
-        entries.push(entry(path, 'file'))
+        const bytes = request.postDataBuffer()
+        expect(bytes).not.toBeNull()
+        if (household.pilot) {
+          // The built-preview fixture stores the actual synthetic upload so
+          // native browser attachment navigation can retrieve those bytes.
+          const response = await route.fetch()
+          expect(response.status()).toBe(204)
+        }
+        household.content.set(id + '/' + path, bytes!)
+        entries.push({ ...entry(path, 'file'), size: bytes!.length })
         return route.fulfill({ status: 204 })
       }
+      const bytes = household.content.get(id + '/' + path)
+      if (!bytes) return route.fulfill({ status: 404 })
       return route.fulfill({
         status: 200,
         headers: {
           'Content-Type': 'application/octet-stream',
-          'Content-Disposition': 'attachment; filename="Fictional.txt"',
+          'Content-Disposition': 'attachment; filename="' + path.split('/').at(-1) + '"',
         },
-        body: 'Fictional content only',
+        body: bytes,
       })
     }
     unexpected.push(method + ' ' + url.pathname)
