@@ -1,9 +1,11 @@
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { useApplicationRegistry } from '@/entities/application'
 import { useNotifications } from '@/entities/notification'
 import { useFilesystems } from '@/entities/storage'
 import { useSystemInfo } from '@/entities/system'
+import { HouseholdCommandSearch } from '@/features/household-helper'
 import { useTheme } from '@/shared/config/theme'
 import { formatBytes, formatPercentage } from '@/shared/lib'
 import { Icon, InfoRow, QuickSettingTile, StatusChip } from '@/shared/ui'
@@ -12,12 +14,26 @@ import styles from './ControlCenter.module.css'
 import { StatusRetry } from './StatusRetry'
 export function ControlCenterContent({ close = () => {} }: { close?: () => void }) {
   const navigate = useNavigate()
+  const [helperOpen, setHelperOpen] = useState(false)
   const system = useSystemInfo()
   const notifications = useNotifications()
   const registry = useApplicationRegistry()
   const storage = useFilesystems()
   const { resolvedMode, setMode } = useTheme()
   const disk = storage.data?.filesystems.find((item) => item.mount_point === '/')
+  const dataDisk =
+    storage.isSuccess && storage.fetchStatus === 'idle'
+      ? storage.data.filesystems.find((item) => item.mount_point === '/data')
+      : undefined
+  const availableBytes =
+    dataDisk &&
+    Number.isFinite(dataDisk.total_bytes) &&
+    dataDisk.total_bytes > 0 &&
+    Number.isFinite(dataDisk.available_bytes) &&
+    dataDisk.available_bytes >= 0 &&
+    dataDisk.available_bytes <= dataDisk.total_bytes
+      ? dataDisk.available_bytes
+      : undefined
   const count = registry.data?.applications.length
   const applicationDescription = registry.isPending
     ? 'Checking applications…'
@@ -140,6 +156,25 @@ export function ControlCenterContent({ close = () => {} }: { close?: () => void 
           />
         </dl>
       </section>
+      <details
+        className="mt-4 rounded-shape-panel bg-surface-container-high p-3"
+        onToggle={(event) => setHelperOpen(event.currentTarget.open)}
+      >
+        <summary className="min-h-11 cursor-pointer content-center text-title-medium font-semibold focus-visible:outline-2 focus-visible:outline-focus-ring">
+          Household command search
+        </summary>
+        {helperOpen && (
+          <HouseholdCommandSearch
+            availableBytes={availableBytes}
+            applications={
+              registry.isSuccess && registry.fetchStatus === 'idle'
+                ? registry.data.applications
+                : undefined
+            }
+            close={close}
+          />
+        )}
+      </details>
       <section className={styles.notifications}>
         <div>
           <h2>Notifications</h2>

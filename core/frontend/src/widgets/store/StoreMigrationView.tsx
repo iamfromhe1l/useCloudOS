@@ -187,8 +187,8 @@ function InventoryReview({
               </p>
               <p className="text-body-small text-on-surface-variant">
                 Review missing apps individually in Store. A different version is not an instruction
-                to update or downgrade. Package presence does not confirm service readiness or data
-                restoration.
+                to update or downgrade. Package presence does not confirm compatibility, service
+                readiness or data restoration.
               </p>
             </TonalSurface>
             {apps.length === 0 ? (

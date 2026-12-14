@@ -73,3 +73,18 @@ it('distinguishes presence, version comparison and unknown independently of cata
   expect(localStatus(app, new Map([['files', undefined]]))).toBe('unspecified')
   expect(localStatus({ id: 'files' }, new Map([['files', '1.0.0']]))).toBe('unspecified')
 })
+
+it('exports a bounded partial inventory that Store can read when more than 256 apps are installed', () => {
+  const fixtures = Array.from({ length: MAX_INVENTORY_APPS + 1 }, (_, index) => ({
+    manifest: { metadata: { id: 'example-' + index, name: 'Example', version: '1.0.0' } },
+  }))
+  const projected = migrationInventory(fixtures)
+  expect(projected.apps).toHaveLength(MAX_INVENTORY_APPS)
+  expect(projected.omitted).toBe(1)
+  expect(projected.limitOmitted).toBe(1)
+  expect(parseInventory(inventoryText(projected.apps))).toEqual({
+    status: 'ready',
+    apps: projected.apps,
+  })
+  expect(projected.apps.at(-1)?.id).toBe('example-255')
+})
