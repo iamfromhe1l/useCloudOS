@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -55,6 +55,35 @@ it('ignores a pending release comparison after the input is cleared', async () =
     await user.tab()
     expect(screen.getByText('No preview yet')).toBeVisible()
     expect(screen.queryByRole('region', { name: 'Static import plan' })).not.toBeInTheDocument()
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+it('respects keyboard focus moved away while the release digest is pending', async () => {
+  const user = userEvent.setup()
+  const pending = Promise.withResolvers<ArrayBuffer>()
+  const digest = vi.fn(() => pending.promise)
+  vi.stubGlobal('crypto', { subtle: { digest } })
+  try {
+    renderPage(<ComposePreviewForm />)
+    await user.type(
+      screen.getByRole('textbox', { name: 'Compose YAML' }),
+      'services:\n  immich-server:\n    image: example/server:1',
+    )
+    await user.tab()
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'Preview', exact: true })).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(digest).toHaveBeenCalledOnce()
+    await user.tab()
+    const clear = screen.getByRole('button', { name: 'Clear' })
+    expect(clear).toHaveFocus()
+    await act(async () => {
+      pending.resolve(new ArrayBuffer(32))
+    })
+    expect(screen.getByRole('region', { name: 'Static import plan' })).toBeVisible()
+    expect(clear).toHaveFocus()
   } finally {
     vi.unstubAllGlobals()
   }

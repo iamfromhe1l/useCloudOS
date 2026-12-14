@@ -156,6 +156,7 @@ func TestImmichReleasePreview(t *testing.T) {
 	if _, err := data.CheckPlacement(g.DataRoots{}, nil); err == nil {
 		t.Fatal("missing placement evidence accepted")
 	}
+	checkReleaseProjection(t, raw, src, c, plan, data)
 	if *releaseDir != "" {
 		compareReleaseAssets(t, src, c, data)
 	}

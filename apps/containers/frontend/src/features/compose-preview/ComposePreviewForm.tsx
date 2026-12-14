@@ -3,23 +3,27 @@ import { type ChangeEvent, useEffect, useRef, useState } from 'react'
 import { PillButton, StatusChip } from '@/shared/ui'
 
 import { ComposePreviewResult } from './ComposePreviewResult'
-import { ImmichPreflight } from './ImmichPreflight'
-import { MAX_COMPOSE_BYTES } from './parseCompose'
-import { type LocalPreview, reviewInput } from './releaseRequirements'
+import { type ComposePreview, MAX_COMPOSE_BYTES } from './parseCompose'
+import { reviewInput } from './releaseRequirements'
 
 export function ComposePreviewForm() {
   const [source, setSource] = useState('')
-  const [result, setResult] = useState<LocalPreview>({ kind: 'empty' })
+  const [result, setResult] = useState<ComposePreview>({ kind: 'empty' })
   const [reading, setReading] = useState(false)
   const [fileName, setFileName] = useState('')
   const readGeneration = useRef(0)
   const input = useRef<HTMLInputElement>(null)
   const preview = useRef<HTMLElement>(null)
+  const pendingFocus = useRef<HTMLElement | null>(null)
   useEffect(() => {
-    if (result.kind !== 'empty') preview.current?.focus()
+    if (result.kind === 'empty') return
+    const trigger = pendingFocus.current
+    pendingFocus.current = null
+    if (trigger?.matches(':focus')) preview.current?.focus()
   }, [result])
 
   function changeSource(value: string) {
+    pendingFocus.current = null
     readGeneration.current++
     setReading(false)
     setFileName('')
@@ -39,6 +43,7 @@ export function ComposePreviewForm() {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
+    pendingFocus.current = null
     const generation = ++readGeneration.current
     setSource('')
     setFileName('')
@@ -77,6 +82,7 @@ export function ComposePreviewForm() {
           onSubmit={(event) => {
             event.preventDefault()
             const generation = ++readGeneration.current
+            pendingFocus.current = (event.nativeEvent as SubmitEvent).submitter
             void reviewInput(source).then((next) => {
               if (generation === readGeneration.current) setResult(next)
             })
@@ -86,8 +92,8 @@ export function ComposePreviewForm() {
             Compose YAML
           </label>
           <p id="compose-help" className="text-body-small text-on-surface-variant">
-            Paste Compose YAML or choose a local file (up to 64 KiB). Immich v3.4.2 also supports a
-            pinned plan review.
+            Paste Compose YAML or choose a local file (up to 64 KiB). A matching release plan also
+            shows its requirements.
           </p>
           <textarea
             id="compose-source"
@@ -113,7 +119,14 @@ export function ComposePreviewForm() {
             <PillButton type="button" tone="neutral" onClick={() => input.current?.click()}>
               Choose file
             </PillButton>
-            <PillButton type="submit" tone="primary" disabled={reading || !source.trim()}>
+            <PillButton
+              onBlur={() => {
+                pendingFocus.current = null
+              }}
+              type="submit"
+              tone="primary"
+              disabled={reading || !source.trim()}
+            >
               Preview
             </PillButton>
             <PillButton
@@ -146,20 +159,13 @@ export function ComposePreviewForm() {
           className="min-w-0 space-y-3 rounded-shape-medium focus-visible:outline-2 focus-visible:outline-primary"
         >
           <div role="status" className="sr-only">
-            {result.kind === 'immich'
-              ? 'Immich requirements ready. Installation blocked.'
+            {result.kind === 'group'
+              ? result.profile.plan.name + ' requirements ready. Installation blocked.'
               : result.kind === 'ready'
                 ? 'Preview ready: ' + result.services.length + ' services.'
                 : ''}
           </div>
-          {result.kind === 'immich' ? (
-            <>
-              <ImmichPreflight fromCompose={!!result.declared} />
-              {result.declared && <ComposePreviewResult result={result.declared} />}
-            </>
-          ) : (
-            <ComposePreviewResult result={result} />
-          )}
+          <ComposePreviewResult result={result} />
         </section>
       </div>
     </div>

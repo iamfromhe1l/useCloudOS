@@ -91,6 +91,19 @@ Compose preview remains available, but release matching is unavailable.
 No API, Engine, host inspection, file lookup, environment expansion or
 credential input is required. Editing, clearing or replacing the input
 discards the report and the manual choices. Stale digest results are ignored.
+When the comparison completes, focus moves to the report only if Preview
+still has focus. The keyboard regression delays the real browser digest,
+tabs to Clear and checks focus again after the report renders.
+
+The group result uses the existing ComposePreview contract. Its bundled
+[display profile](../../apps/containers/frontend/src/features/compose-preview/profiles/immich-v3.4.2.json)
+lists services in planned start order with each private container target.
+The apppackage release test compares the profile's plan against both
+fingerprints, release metadata, GroupPlan.Start and DataPlan.Target.
+Only the checked-in profile supplies the explanatory text. The browser
+has no placement grants or host paths from the registry. It cannot verify
+physical separation or enforce retention. Stops and failed starts must
+preserve volumes, and changing their owner or location requires review.
 
 The manual comparison covers unknown architecture, incompatible platforms,
 an amd64 match with CPU and memory still unverified, overlapping storage,

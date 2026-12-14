@@ -1,6 +1,6 @@
 import { isMap, isScalar, isSeq, parseDocument, type YAMLMap } from 'yaml'
 
-import { buildStaticPlan, type StaticPlan } from './staticPlan'
+import { buildStaticPlan, type ReleaseProfile, type StaticPlan } from './staticPlan'
 
 export const MAX_COMPOSE_BYTES = 64 * 1024
 const MAX_SERVICES = 40
@@ -20,6 +20,11 @@ export interface ComposeService {
 }
 
 export type ComposePreview =
+  | {
+      kind: 'group'
+      profile: ReleaseProfile
+      declared?: Extract<ComposePreview, { kind: 'ready' }>
+    }
   | { kind: 'empty' }
   | { kind: 'error'; message: string }
   | {

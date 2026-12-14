@@ -36,6 +36,12 @@ export function registerImmichPreflight(accessible: (page: Page) => Promise<void
       await expect(report.getByText('Local address')).toBeVisible()
       await expect(report.getByText('Private network')).toBeVisible()
       await expect(report.getByText('Volume ownership')).toBeVisible()
+      await expect(report.locator('ol li')).toHaveText([
+        /database.*\/var\/lib\/postgresql\/data/,
+        /immich-machine-learning.*\/cache/,
+        /redis.*No volume/,
+        /immich-server.*\/data/,
+      ])
       await accessible(page)
       if (process.env.USECLOUD_COMPOSE_EVIDENCE)
         await page.screenshot({
@@ -64,6 +70,28 @@ export function registerImmichPreflight(accessible: (page: Page) => Promise<void
       await report.getByRole('button', { name: 'Separate local volume' }).click()
       await expect(report.getByText(/x86-64-v2/)).toBeVisible()
       await expect(report.getByText('Installation blocked')).toBeVisible()
+      const clear = page.getByRole('button', { name: 'Clear', exact: true })
+      await clear.click()
+      await input.setInputFiles(fileURLToPath(candidate))
+      await expect(preview).toBeEnabled()
+      // Delay the real digest so keyboard navigation wins the race deterministically.
+      await page.evaluate(() => {
+        const original = crypto.subtle.digest.bind(crypto.subtle)
+        const gate = new Promise<void>((resolve) => {
+          window.addEventListener('finish-comparison', () => resolve(), { once: true })
+        })
+        crypto.subtle.digest = async (...args: Parameters<SubtleCrypto['digest']>) => {
+          crypto.subtle.digest = original
+          await gate
+          return original(...args)
+        }
+      })
+      await preview.press('Enter')
+      await page.keyboard.press('Tab')
+      await expect(clear).toBeFocused()
+      await page.evaluate(() => window.dispatchEvent(new Event('finish-comparison')))
+      await expect(report).toBeVisible()
+      await expect(clear).toBeFocused()
       const source = page.getByRole('textbox', { name: 'Compose YAML' })
       await source.fill((await source.inputValue()).replace('3.4.2', '3.4.3'))
       await expect(report).toHaveCount(0)

@@ -1,16 +1,16 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { immichRequirements, locations, reviewInput, targets } from './releaseRequirements'
+import profile from './profiles/immich-v3.4.2.json'
+import { locations, releaseRequirements, reviewInput, targets } from './releaseRequirements'
 
 describe('Immich release comparison', () => {
   it('keeps network, origin, mount and secret gaps for every manual combination', () => {
     for (const target of targets)
       for (const location of locations) {
-        const result = immichRequirements(target, location)
+        const result = releaseRequirements(profile, target, location)
         expect(result.issues.map((issue) => issue.field)).toEqual([
           'Private network',
           'Local address',
-          'Volume ownership',
           'Database credential',
         ])
         if (target === 'Linux arm64' || target === 'Other')
