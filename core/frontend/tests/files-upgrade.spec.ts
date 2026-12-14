@@ -4,12 +4,15 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 
 import {
+  assertCoreBuild,
+  assertFamilyConsent,
   assertRetainedPermissions,
   assertSharedPermissions,
   pairedRegistryEntry,
   readFilesRegistry,
 } from './files-upgrade-assertions'
 import {
+  pairedCoreBuild,
   pairedFilesArtifacts,
   selectFilesUpgradePair,
   selectsExplicitPair,
@@ -41,6 +44,7 @@ test(scenario, async ({ page, request, baseURL }, testInfo) => {
   test.setTimeout(240_000)
   const pair = selectFilesUpgradePair(process.env)
   const pinned = pair.paired ? await pairedFilesArtifacts(process.env) : undefined
+  const expectedCore = pinned ? pairedCoreBuild(process.env) : undefined
   const instance = process.env.USECLOUD_FILES_INSTANCE_ID
   const password = process.env.USECLOUD_FILES_PASSWORD
   const origin = new URL(baseURL ?? 'about:blank')
@@ -61,6 +65,8 @@ test(scenario, async ({ page, request, baseURL }, testInfo) => {
   expect((await marker.text()) === instance, 'Test instance ID must match the isolated proxy').toBe(
     true,
   )
+
+  if (expectedCore) await assertCoreBuild(request, expectedCore)
 
   const registry = () => readFilesRegistry(request)
   const installed = async () =>
@@ -88,6 +94,9 @@ test(scenario, async ({ page, request, baseURL }, testInfo) => {
       await expect(dialog.getByText(/Verified publisher/)).toBeVisible()
       await dialog.getByText('Publisher and integrity details', { exact: true }).click()
       await expect(dialog.getByText(pinned.publisherKey, { exact: true })).toBeVisible()
+      await assertFamilyConsent(dialog, action === 'Update')
+      if (action === 'Update')
+        pairedRegistryEntry(await installed(), pair.base, pinned.base.digest, pinned.publisherKey)
     }
     return { dialog, confirm }
   }

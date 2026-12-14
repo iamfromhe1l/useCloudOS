@@ -1,4 +1,32 @@
-import { type APIRequestContext, expect } from '@playwright/test'
+import { type APIRequestContext, expect, type Locator } from '@playwright/test'
+
+const familyPermission = 'files.family'
+
+export async function assertFamilyConsent(dialog: Locator, updating: boolean) {
+  const row = dialog.getByRole('listitem').filter({
+    hasText: 'Read, edit and share family folders within assigned access',
+  })
+  if (!updating) {
+    await expect(row).toHaveCount(0)
+    return
+  }
+  await expect(dialog.getByText(/— NEW access/)).toHaveCount(1)
+  await expect(row).toHaveCount(1)
+  await expect(row.getByText(/— NEW access/)).toBeVisible()
+  const details = row.locator('details')
+  await details.getByText('Technical identifier', { exact: true }).click()
+  await expect(details).toHaveAttribute('open', '')
+  await expect(details).toHaveText(/^Technical identifier\s*files\.family$/)
+}
+
+export async function assertCoreBuild(
+  request: APIRequestContext,
+  expected: { version: string; commit: string; build_time: string },
+) {
+  const response = await request.get('/api/v1/version', { maxRedirects: 0 })
+  expect(response.ok()).toBe(true)
+  expect(await response.json()).toEqual(expect.objectContaining(expected))
+}
 
 export interface FilesApp {
   manifest: { metadata: { id: string; version: string }; permissions: string[] }
@@ -39,6 +67,12 @@ export function pairedRegistryEntry(
   if (!app || !Array.isArray(app.grants) || !Array.isArray(app.effectivePermissions)) {
     throw new Error('Expected confirmed Files registry permission state')
   }
+  if (version === '0.6.0') {
+    // Base and cancelled target must not have the Family capability.
+    expect(app.manifest.permissions).not.toContain(familyPermission)
+    expect(app.grants).not.toContain(familyPermission)
+    expect(app.effectivePermissions).not.toContain(familyPermission)
+  }
   return { ...app, grants: app.grants, effectivePermissions: app.effectivePermissions }
 }
 
@@ -47,10 +81,15 @@ export function assertRetainedPermissions(
   after: ReturnType<typeof pairedRegistryEntry>,
 ) {
   const oldPermissions = before.manifest.permissions
-  expect(after.manifest.permissions).toEqual(expect.arrayContaining(oldPermissions))
-  expect(after.grants.filter((p) => oldPermissions.includes(p)).sort()).toEqual(
-    [...before.grants].sort(),
+  expect([...after.manifest.permissions].sort()).toEqual(
+    [...oldPermissions, familyPermission].sort(),
   )
+  expect([...after.grants].sort()).toEqual([...before.grants, familyPermission].sort())
+  // EffectivePermissions is a platform capability projection, not evidence
+  // of family membership or access to a private/shared folder.
+  expect(
+    after.effectivePermissions.filter((p) => !oldPermissions.includes(p) && p !== familyPermission),
+  ).toEqual([])
   expect(after.effectivePermissions.filter((p) => oldPermissions.includes(p)).sort()).toEqual(
     [...before.effectivePermissions].sort(),
   )

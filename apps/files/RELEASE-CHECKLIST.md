@@ -63,7 +63,14 @@ Shared storage, loopback-only proxy and matching disposable instance marker as
 above. Both local packages must have been signed by the same disposable
 publisher; supply its public record (not the signing key). Use the SHA-256
 values from the recorded QA package provenance, not hashes guessed from
-filenames. No package acquisition or secret handling is part of this test.
+filenames. Record the full source commit for each package and Core, the
+actual Core version/commit/build_time from its `/api/v1/version` endpoint,
+and the unique disposable instance marker. The reported commit may be a
+12-digit Git abbreviation; retain the full source SHA in the QA record.
+Confirm the test proxy corresponds to that fresh instance, not another Core
+running a similar version. The paired test checks the exact reported build
+and instance marker before login. No package acquisition or secret handling
+is part of this test.
 
 Set the disposable owner password in the local process environment beforehand
 (without shell history or logs). With the documented proxy already prepared:
@@ -73,6 +80,9 @@ USECLOUD_FILES_UPGRADE=1 \
 USECLOUD_FILES_INSTANCE_ID="$test_instance_id" \
 USECLOUD_FILES_BASE_VERSION=0.6.0 \
 USECLOUD_FILES_TARGET_VERSION=0.7.0 \
+USECLOUD_FILES_CORE_VERSION="$recorded_core_version" \
+USECLOUD_FILES_CORE_COMMIT="$recorded_reported_core_commit" \
+USECLOUD_FILES_CORE_BUILD_TIME="$recorded_core_build_time" \
 USECLOUD_FILES_BASE_PACKAGE=/private/qa/files-0.6.0.usecloud \
 USECLOUD_FILES_PACKAGE=/private/qa/files-0.7.0.usecloud \
 USECLOUD_FILES_BASE_PACKAGE_SHA256="$recorded_base_sha256" \
@@ -86,22 +96,28 @@ digest inputs, and checks the publisher fingerprint against the public record.
 It verifies Store's displayed version, verified publisher and registry digest;
 then uploads a synthetic file on the base version. Cancel must submit no update,
 retain version/digest, permission grants, effective permissions, update
-snapshot and uploaded SHA-256. Confirm must submit exactly one update, show
-the target-version success, retain old requested permissions and their actual
-grants/effective permissions, and show the target versioned Files element with
+snapshot and uploaded SHA-256. `files.family` must be absent from the base
+and cancelled registry permissions, grants and effective permissions; the
+target consent dialog must show it as the only NEW access with its technical
+identifier. Confirm must submit exactly one update, show target-version
+success, and add exactly `files.family` to requested permissions and grants
+while retaining old grants and effective permissions. The new platform grant
+does not establish family membership or access to any private folder: the
+paired replay does not enroll members or exercise family routes. Show the
+target versioned Files element with
 the same bytes both through the gateway and browser download. No data purge or
 cleanup of an existing installation occurs. Keep the stand disposable.
 
 Optional screenshots use the existing directory parameter and versioned
 filenames. Without explicit version/digest parameters the original 0.3.0 →
 0.4.0 scenario remains the default; without opt-in it is skipped as before.
-The package-free input regression runs independently:
+The package-free input and grant-delta regression runs independently and through the existing OCI frontend CI job:
 
 ```sh
 node --test core/frontend/tests/files-upgrade-inputs-check.mjs
 ```
 
-The local input regression uses opaque synthetic bytes, not signed packages.
+The local input regression uses opaque synthetic bytes, not signed packages; permission assertions use synthetic registry records.
 Passing it or the no-package skip is not proof of a native update. Actual
 paired signed Store replay requires the prepared disposable stand and must be
 recorded separately.

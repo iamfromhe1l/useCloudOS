@@ -25,6 +25,23 @@ export function selectFilesUpgradePair(env: NodeJS.ProcessEnv) {
   return { paired: true, base: '0.6.0', target: '0.7.0' } as const
 }
 
+export function pairedCoreBuild(env: NodeJS.ProcessEnv) {
+  const version = env.USECLOUD_FILES_CORE_VERSION
+  const commit = env.USECLOUD_FILES_CORE_COMMIT
+  const buildTime = env.USECLOUD_FILES_CORE_BUILD_TIME
+  if (
+    !version ||
+    !commit ||
+    !/^(?:[0-9a-f]{12}|[0-9a-f]{40})$/.test(commit) ||
+    !buildTime ||
+    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(buildTime) ||
+    !Number.isFinite(Date.parse(buildTime))
+  ) {
+    throw new Error('Paired QA requires the recorded Core version, commit and UTC build time')
+  }
+  return { version, commit, build_time: buildTime }
+}
+
 export function sha256(bytes: Buffer) {
   return createHash('sha256').update(bytes).digest('hex')
 }

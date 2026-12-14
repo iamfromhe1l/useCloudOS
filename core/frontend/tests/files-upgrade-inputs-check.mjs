@@ -4,7 +4,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
-import { pairedFilesArtifacts, selectFilesUpgradePair, sha256 } from './files-upgrade-inputs.ts'
+import {
+  pairedFilesArtifacts,
+  pairedCoreBuild,
+  selectFilesUpgradePair,
+  sha256,
+} from './files-upgrade-inputs.ts'
+import { assertRetainedPermissions, pairedRegistryEntry } from './files-upgrade-assertions.ts'
 
 test('legacy default and explicit pair selection', () => {
   assert.deepEqual(selectFilesUpgradePair({}), { paired: false, base: '0.3.0', target: '0.4.0' })
@@ -81,4 +87,82 @@ test('pin exact synthetic bytes and decline missing or mismatched inputs', async
   } finally {
     await rm(root, { recursive: true, force: true })
   }
+})
+
+test('require an exact recorded Core build for paired QA', () => {
+  const env = {
+    USECLOUD_FILES_CORE_VERSION: 'qa-build',
+    USECLOUD_FILES_CORE_COMMIT: 'a'.repeat(12),
+    USECLOUD_FILES_CORE_BUILD_TIME: '2026-12-13T10:00:00Z',
+  }
+  assert.deepEqual(pairedCoreBuild(env), {
+    version: env.USECLOUD_FILES_CORE_VERSION,
+    commit: env.USECLOUD_FILES_CORE_COMMIT,
+    build_time: env.USECLOUD_FILES_CORE_BUILD_TIME,
+  })
+  for (const changed of [
+    { USECLOUD_FILES_CORE_VERSION: undefined },
+    { USECLOUD_FILES_CORE_COMMIT: 'unknown' },
+    { USECLOUD_FILES_CORE_BUILD_TIME: 'unknown' },
+  ])
+    assert.throws(() => pairedCoreBuild({ ...env, ...changed }), /recorded Core/)
+})
+
+test('only files.family is newly granted; no membership assumption', () => {
+  const baseDigest = 'a'.repeat(64)
+  const targetDigest = 'b'.repeat(64)
+  const publisherKey = 'c'.repeat(64)
+  const family = 'files.family'
+  const old = ['storage.shared.read', 'storage.shared.write', 'notifications.send']
+  const grants = old.slice(0, 2) // old notification request was not granted
+  const entry = {
+    manifest: { metadata: { id: 'files', version: '0.6.0' }, permissions: old },
+    status: 'running',
+    digest: baseDigest,
+    publisherKey,
+    trust: 'verified',
+    updateSnapshot: 'd'.repeat(64),
+    grants,
+    effectivePermissions: grants,
+  }
+  const before = pairedRegistryEntry(entry, '0.6.0', baseDigest, publisherKey)
+  assert.throws(() =>
+    pairedRegistryEntry(
+      { ...entry, grants: [...grants, family] },
+      '0.6.0',
+      baseDigest,
+      publisherKey,
+    ),
+  )
+  assert.throws(() =>
+    pairedRegistryEntry(
+      { ...entry, manifest: { ...entry.manifest, permissions: [...old, family] } },
+      '0.6.0',
+      baseDigest,
+      publisherKey,
+    ),
+  )
+  const after = pairedRegistryEntry(
+    {
+      ...entry,
+      manifest: { metadata: { id: 'files', version: '0.7.0' }, permissions: [...old, family] },
+      digest: targetDigest,
+      grants: [...grants, family],
+    },
+    '0.7.0',
+    targetDigest,
+    publisherKey,
+  )
+  assert.doesNotThrow(() => assertRetainedPermissions(before, after))
+  assert.doesNotThrow(() =>
+    assertRetainedPermissions(before, { ...after, effectivePermissions: [...grants, family] }),
+  )
+  for (const bad of [
+    { ...after, grants },
+    { ...after, grants: [...grants, family, 'notifications.send'] },
+    { ...after, grants: ['storage.shared.read', family] },
+    { ...after, effectivePermissions: [...grants, 'notifications.send'] },
+    { ...after, manifest: { ...after.manifest, permissions: [...old, family, 'docker.manage'] } },
+  ])
+    assert.throws(() => assertRetainedPermissions(before, bad))
 })
