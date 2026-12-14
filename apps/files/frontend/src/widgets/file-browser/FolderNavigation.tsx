@@ -11,6 +11,7 @@ export function FolderNavigation({
   canGoForward,
   back,
   forward,
+  up,
   navigate,
   locationRef,
 }: {
@@ -20,6 +21,7 @@ export function FolderNavigation({
   canGoForward: boolean
   back: () => void
   forward: () => void
+  up: () => void
   navigate: (path: string) => void
   locationRef: RefObject<HTMLButtonElement | null>
 }) {
@@ -44,7 +46,7 @@ export function FolderNavigation({
           label="Up one folder"
           title="Up one folder"
           disabled={!path}
-          onClick={() => navigate(path.slice(0, Math.max(0, path.lastIndexOf('/'))))}
+          onClick={up}
           icon={<Icon name="arrowBack" className="size-5 rotate-90" />}
         />
         <GoToFolder portal={portal} navigate={navigate} />

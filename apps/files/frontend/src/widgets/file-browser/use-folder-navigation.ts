@@ -31,9 +31,29 @@ export function useFolderNavigation(resetFolderView: () => void) {
 
   function stepHistory(type: 'back' | 'forward') {
     if (type === 'back' ? !canGoBack : !canGoForward) return
+    // A history button becomes disabled at its boundary. Transfer focus to
+    // the new current breadcrumb instead of leaving focus on a disabled node.
+    if (type === 'back' ? history.index === 1 : history.index === history.paths.length - 2)
+      focusLocation.current = true
     dispatch({ type })
     resetFolderView()
   }
 
-  return { path, canGoBack, canGoForward, navigate, navigateFromEntry, stepHistory, locationRef }
+  function up() {
+    if (!path) return
+    const parent = path.slice(0, Math.max(0, path.lastIndexOf('/')))
+    if (!parent) focusLocation.current = true
+    navigate(parent)
+  }
+
+  return {
+    path,
+    canGoBack,
+    canGoForward,
+    navigate,
+    navigateFromEntry,
+    stepHistory,
+    up,
+    locationRef,
+  }
 }

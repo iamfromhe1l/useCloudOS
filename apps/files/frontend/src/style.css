@@ -181,3 +181,16 @@
     gap: 0.25rem;
   }
 }
+
+/* The measured workspace and footer determine whether sticking is safe.
+   The same DOM and action state are retained in either mode. */
+.files-layout[data-sticky-selection] {
+  scroll-padding-block-end: var(--files-selection-clearance);
+}
+.files-layout[data-sticky-selection] div:has(> .files-selection-bar) {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 2;
+  background: var(--uc-surface-container-lowest, var(--uc-surface));
+  border-radius: var(--shape-window-inner);
+}
