@@ -143,8 +143,21 @@ func TestImmichReleasePreview(t *testing.T) {
 	if plan.Observe(observed).State != "unknown" || plan.Next(g.StartGroup, observed).Action != "blocked" {
 		t.Fatal("missing database evidence permitted start")
 	}
+	data, err := c.PlanData(g.DataOwners{Media: "immich-server", Postgres: "database", ModelCache: "immich-machine-learning"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range plan.Start {
+		target, ok := data.Target(id)
+		if ok {
+			t.Logf("required private target: %s %s", id, target)
+		}
+	}
+	if _, err := data.CheckPlacement(g.DataRoots{}, nil); err == nil {
+		t.Fatal("missing placement evidence accepted")
+	}
 	if *releaseDir != "" {
-		compareReleaseAssets(t, src, c)
+		compareReleaseAssets(t, src, c, data)
 	}
 	t.Log("BLOCKED: no group admission or private service wiring")
 	t.Log("UNBOUND: media /data, local DB /var/lib/postgresql/data, model-cache /cache, DB credential, DB shared memory 128mb")
@@ -153,7 +166,7 @@ func TestImmichReleasePreview(t *testing.T) {
 
 // Only parse the exact upstream release files after verifying their hashes.
 // No Compose expansion, environment sourcing or command execution.
-func compareReleaseAssets(t *testing.T, src immichSource, c g.GroupCandidate) {
+func compareReleaseAssets(t *testing.T, src immichSource, c g.GroupCandidate, data g.DataPlan) {
 	t.Helper()
 	read := func(name string) []byte {
 		data := previewRead(t, *releaseDir, name)
@@ -208,17 +221,23 @@ func compareReleaseAssets(t *testing.T, src immichSource, c g.GroupCandidate) {
 			t.Fatalf("Compose mismatch for %s", s.ID)
 		}
 	}
+	for id, source := range map[string]string{"immich-server": "${UPLOAD_LOCATION}", "database": "${DB_DATA_LOCATION}", "immich-machine-learning": "model-cache"} {
+		target, ok := data.Target(id)
+		if !ok || !slices.Contains(compose.Services[id].Volumes, source+":"+target) {
+			t.Fatalf("private volume mismatch: %s", id)
+		}
+	}
 	server, db, ml := compose.Services["immich-server"], compose.Services["database"], compose.Services["immich-machine-learning"]
 	if !slices.Equal(server.EnvFile, []string{".env"}) || !slices.Equal(ml.EnvFile, []string{".env"}) {
 		t.Fatal("upstream environment sources changed")
 	}
-	if !slices.Contains(server.Volumes, "${UPLOAD_LOCATION}:/data") || !slices.Contains(server.Ports, "2283:2283") {
+	if !slices.Contains(server.Ports, "2283:2283") {
 		t.Fatal("media or upstream port mapping changed")
 	}
-	if !slices.Contains(db.Volumes, "${DB_DATA_LOCATION}:/var/lib/postgresql/data") || db.ShmSize != "128mb" {
+	if db.ShmSize != "128mb" {
 		t.Fatal("database volume or shared memory changed")
 	}
-	if !slices.Contains(ml.Volumes, "model-cache:/cache") || ml.Environment["MACHINE_LEARNING_MODEL_REVISION"] != "v2" {
+	if ml.Environment["MACHINE_LEARNING_MODEL_REVISION"] != "v2" {
 		t.Fatal("model cache or revision changed")
 	}
 	for name, value := range map[string]string{"POSTGRES_PASSWORD": "${DB_PASSWORD}", "POSTGRES_USER": "${DB_USERNAME}", "POSTGRES_DB": "${DB_DATABASE_NAME}", "POSTGRES_INITDB_ARGS": "--data-checksums"} {
