@@ -74,3 +74,54 @@ read-only behavior still apply. The existing Compose frontend CI runs the
 synthetic journey for the added ready/incomplete states.
 
 See [static plan browser evidence](evidence/compose-static-plan/README.md).
+
+## Immich v3.4.2 installation preflight
+
+Open Containers → Compose preview. With the editor empty choose **Review
+Immich v3.4.2** to compare a server architecture and database location
+against the bundled profile. No digest match is claimed in this mode.
+Clear resets the comparison. [Desktop dark example](evidence/compose-preview/built-in-desktop-dark.png).
+
+To compare a file instead, select the unmodified
+[pinned Linux amd64 candidate](../../core/backend/internal/apppackage/testdata/immich-v3.4.2/candidate.yaml)
+or the [release Compose file](https://github.com/immich-app/immich/releases/download/v3.4.2/docker-compose.yml).
+Choose Preview. The release file retains the standard Compose report below
+the requirements. The pinned declaration is a group plan, so it has no
+Compose import controls. See the [release evidence](../architecture/immich-release-preview.md).
+
+The existing editor limits apply. Browser SHA-256 compares the decoded UTF-8
+text with the two reviewed fingerprints. A match selects guidance only.
+A changed plan cannot produce this report. Without Web Crypto the ordinary
+Compose preview remains available, but release matching is unavailable.
+No API, Engine, host inspection, file lookup, environment expansion or
+credential input is required. Editing, clearing or replacing the input
+discards the report and the manual choices. Stale digest results are ignored.
+When the comparison completes, focus moves to the report only if Preview
+still has focus. The keyboard regression delays the real browser digest,
+tabs to Clear and checks focus again after the report renders.
+
+The group result uses the existing ComposePreview contract. Its bundled
+[display profile](../../apps/containers/frontend/src/features/compose-preview/profiles/immich-v3.4.2.json)
+lists services in planned start order with each private container target.
+The apppackage release test compares the profile's plan against both
+fingerprints, release metadata, GroupPlan.Start and DataPlan.Target.
+Only the checked-in profile supplies the explanatory text. The browser
+has no placement grants or host paths from the registry. It cannot verify
+physical separation or enforce retention. Stops and failed starts must
+preserve volumes, and changing their owner or location requires review.
+
+The manual comparison covers unknown architecture, incompatible platforms,
+an amd64 match with CPU and memory still unverified, overlapping storage,
+network database storage and a separate local volume. All combinations
+remain blocked. The report retains private network, isolated root origin,
+per-service volume ownership and app-scoped credential gaps. No choice
+authorizes a mount or records a target. No installation or Open action exists.
+
+The browser cases in compose-preview.spec.ts run against the checked-in
+candidate. With IMMICH_COMPOSE_ASSET pointing at the original release YAML
+they additionally exercise the upstream file and the general static report.
+The browser uses a synthetic Containers list. The preflight checks that no
+Containers API request or write occurs after entering preview.
+
+[Desktop dark overview](evidence/compose-preview/preflight-desktop-dark.png)
+and [remaining requirements](evidence/compose-preview/requirements-desktop-dark.png).

@@ -3,7 +3,8 @@ import { type ChangeEvent, useEffect, useRef, useState } from 'react'
 import { PillButton, StatusChip } from '@/shared/ui'
 
 import { ComposePreviewResult } from './ComposePreviewResult'
-import { type ComposePreview, MAX_COMPOSE_BYTES, parseCompose } from './parseCompose'
+import { type ComposePreview, MAX_COMPOSE_BYTES } from './parseCompose'
+import { profiles, reviewInput } from './releaseRequirements'
 
 export function ComposePreviewForm() {
   const [source, setSource] = useState('')
@@ -13,11 +14,16 @@ export function ComposePreviewForm() {
   const readGeneration = useRef(0)
   const input = useRef<HTMLInputElement>(null)
   const preview = useRef<HTMLElement>(null)
+  const pendingFocus = useRef<HTMLElement | null>(null)
   useEffect(() => {
-    if (result.kind !== 'empty') preview.current?.focus()
+    if (result.kind === 'empty') return
+    const trigger = pendingFocus.current
+    pendingFocus.current = null
+    if (trigger?.matches(':focus')) preview.current?.focus()
   }, [result])
 
   function changeSource(value: string) {
+    pendingFocus.current = null
     readGeneration.current++
     setReading(false)
     setFileName('')
@@ -37,6 +43,7 @@ export function ComposePreviewForm() {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
+    pendingFocus.current = null
     const generation = ++readGeneration.current
     setSource('')
     setFileName('')
@@ -74,14 +81,19 @@ export function ComposePreviewForm() {
           className="min-w-0 space-y-2 rounded-shape-large bg-surface-container p-3 sm:space-y-3 sm:p-4"
           onSubmit={(event) => {
             event.preventDefault()
-            setResult(parseCompose(source))
+            const generation = ++readGeneration.current
+            pendingFocus.current = (event.nativeEvent as SubmitEvent).submitter
+            void reviewInput(source).then((next) => {
+              if (generation === readGeneration.current) setResult(next)
+            })
           }}
         >
           <label htmlFor="compose-source" className="block text-title-medium font-semibold">
             Compose YAML
           </label>
           <p id="compose-help" className="text-body-small text-on-surface-variant">
-            Paste a single YAML document or select a local .yml or .yaml file (up to 64 KiB).
+            Paste Compose YAML or choose a local file (up to 64 KiB). A matching release plan also
+            shows its requirements.
           </p>
           <textarea
             id="compose-source"
@@ -107,7 +119,14 @@ export function ComposePreviewForm() {
             <PillButton type="button" tone="neutral" onClick={() => input.current?.click()}>
               Choose file
             </PillButton>
-            <PillButton type="submit" tone="primary" disabled={reading || !source.trim()}>
+            <PillButton
+              onBlur={() => {
+                pendingFocus.current = null
+              }}
+              type="submit"
+              tone="primary"
+              disabled={reading || !source.trim()}
+            >
               Preview
             </PillButton>
             <PillButton
@@ -119,6 +138,27 @@ export function ComposePreviewForm() {
               Clear
             </PillButton>
           </div>
+          {!source && !reading && (result.kind === 'empty' || result.kind === 'group') && (
+            <div className="space-y-2 border-t border-outline-variant pt-3">
+              <h3 className="text-title-medium font-semibold">Release requirements</h3>
+              <p className="text-body-small text-on-surface-variant">
+                Compare a planned server and storage layout without a file.
+              </p>
+              {profiles.map((profile) => (
+                <PillButton
+                  key={profile.plan.candidate}
+                  type="button"
+                  tone="neutral"
+                  onClick={(event) => {
+                    pendingFocus.current = event.currentTarget
+                    setResult({ kind: 'group', profile, origin: 'bundled' })
+                  }}
+                >
+                  Review {profile.plan.name} {profile.plan.release}
+                </PillButton>
+              ))}
+            </div>
+          )}
           {fileName && (
             <p
               role="status"
@@ -140,9 +180,11 @@ export function ComposePreviewForm() {
           className="min-w-0 space-y-3 rounded-shape-medium focus-visible:outline-2 focus-visible:outline-primary"
         >
           <div role="status" className="sr-only">
-            {result.kind === 'ready'
-              ? 'Preview ready: ' + result.services.length + ' services.'
-              : ''}
+            {result.kind === 'group'
+              ? result.profile.plan.name + ' requirements ready. Installation blocked.'
+              : result.kind === 'ready'
+                ? 'Preview ready: ' + result.services.length + ' services.'
+                : ''}
           </div>
           <ComposePreviewResult result={result} />
         </section>

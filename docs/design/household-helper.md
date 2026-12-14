@@ -19,3 +19,19 @@ permission, filesystem, user data, or product integration is introduced.
 
 [Browser evidence](evidence/household-helper/README.md) is from the local
 Storybook story only. Product placement and real data access are outside scope.
+
+## Optional product search
+
+Control Center now offers an explicitly opened household command search.
+The original fixed English/Russian phrase matcher is shared; the example
+values remain Storybook-only. Production reads the existing Control Center
+capacity/registry responses, not new endpoints. It offers Settings → Storage,
+admin-only Settings → Apps. Backup time and an authorized destination are
+not inferred: the existing registry response does not bind effective permissions
+to a participant, so the search offers no Backup link. No Backup API is queried. Invalid/unavailable readings are
+unknown; no failed registry entries is not a health check.
+
+Queries are local component state, cleared when the disclosure closes.
+Results only navigate on an explicit activation; no model, network request
+from the search itself, shell, command execution, mutation, history or
+additional permission. The native server and real backup remain NOT RUN.

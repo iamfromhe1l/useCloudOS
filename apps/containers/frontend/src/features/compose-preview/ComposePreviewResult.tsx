@@ -1,5 +1,6 @@
 import { ErrorState, Icon, StatusChip } from '@/shared/ui'
 
+import { GroupPreflight } from './GroupPreflight'
 import type { ComposePreview, PreviewValues } from './parseCompose'
 import { StaticPlanView } from './StaticPlanView'
 
@@ -27,6 +28,17 @@ function Values({ field, empty = 'None declared' }: { field: PreviewValues; empt
 }
 
 export function ComposePreviewResult({ result }: { result: ComposePreview }) {
+  if (result.kind === 'group')
+    return (
+      <>
+        <GroupPreflight
+          key={result.profile.plan.candidate}
+          profile={result.profile}
+          origin={result.origin}
+        />
+        {result.declared && <ComposePreviewResult result={result.declared} />}
+      </>
+    )
   if (result.kind === 'empty')
     return (
       <div className="flex min-h-16 min-w-0 items-start gap-3 rounded-shape-panel border border-dashed border-outline-variant bg-surface-container-low p-3 sm:p-4">
