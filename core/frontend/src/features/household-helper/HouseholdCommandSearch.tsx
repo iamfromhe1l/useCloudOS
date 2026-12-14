@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import type { InstalledApplication } from '@/entities/application'
@@ -45,22 +45,19 @@ function result(topic: HouseholdTopic, { availableBytes, applications }: Props, 
       action: 'Review apps',
     }
   }
-  const backup = applications?.find((app) => app.manifest.metadata.id === 'backup')
-  const canRead =
-    backup?.status === 'running' &&
-    !backup.publisherRevoked &&
-    Boolean(backup.manifest.frontend) &&
-    backup.effectivePermissions?.includes('storage.shared.read')
+  // The existing global registry response has no participant identity.
+  // Even an idle successful response cannot prove that its effective grants
+  // belong to the current account after a session change.
   return {
     title: 'Last Backup',
-    description: canRead
-      ? 'The time of the last backup is not available here. A completed copy is not a tested restore.'
-      : 'The last backup and an authorized Backup destination could not be confirmed here.',
-    ...(canRead ? { to: '/apps/backup', action: 'Open Backup' } : {}),
+    description:
+      'The last backup and an authorized Backup destination could not be confirmed here.',
   }
 }
 
 export function HouseholdCommandSearch(props: Props) {
+  const form = useRef<HTMLFormElement>(null)
+  const focusedAction = useRef<HTMLAnchorElement | null>(null)
   const [input, setInput] = useState('')
   const [submitted, setSubmitted] = useState<string | null>(null)
   const session = useQuery({
@@ -74,12 +71,32 @@ export function HouseholdCommandSearch(props: Props) {
   const results = topics.map((topic) =>
     result(topic, confirmed ? props : { close: props.close }, admin),
   )
+  // Focus is captured before a render can remove the action; a layout check
+  // runs before Radix's deferred focus recovery. Never move focus if another
+  // control already owns it, or if the disclosure was closed.
+  useLayoutEffect(() => {
+    const previous = focusedAction.current
+    if (!previous || previous.isConnected) return
+    focusedAction.current = null
+    if (document.activeElement === document.body) {
+      form.current?.querySelector('input')?.focus()
+    }
+  })
   return (
-    <div className="space-y-3">
+    <div
+      className="space-y-3"
+      onFocusCapture={(event) => {
+        focusedAction.current = event.target instanceof HTMLAnchorElement ? event.target : null
+      }}
+      onBlurCapture={(event) => {
+        if (event.relatedTarget) focusedAction.current = null
+      }}
+    >
       <p className="text-body-small text-on-surface-variant">
         Find existing information and screens. Nothing is executed or saved.
       </p>
       <form
+        ref={form}
         className="space-y-3"
         onSubmit={(event) => {
           event.preventDefault()
@@ -138,7 +155,7 @@ export function HouseholdCommandSearch(props: Props) {
         <TonalSurface key={item.title} role="group" aria-label={item.title} className="space-y-2">
           <h3 className="text-title-medium font-semibold">{item.title}</h3>
           <p className="text-body-small">{item.description}</p>
-          {confirmed && item.to && (
+          {confirmed && item.to && item.action && (
             <Link
               to={item.to}
               onClick={props.close}

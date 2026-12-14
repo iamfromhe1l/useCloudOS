@@ -13,10 +13,14 @@ test('optional household commands use current role and safe destinations', async
   test.setTimeout(60_000)
   const theme = info.project.name === 'desktop' ? 'dark' : 'light'
   await preparePage(page, theme)
+  await page.clock.install({ time: new Date('2026-10-14T20:43:00Z') })
   const manifest = parse(
     await readFile(new URL('../../../apps/backup/manifest/manifest.yaml', import.meta.url), 'utf8'),
   )
   let role = 'admin'
+  let participant = 'synthetic-admin'
+  let sessionGate: Promise<void> | undefined
+  let releaseSession: (() => void) | undefined
   let allowed = true
   let registryAvailable = true
   let storageAvailable = true
@@ -25,9 +29,10 @@ test('optional household commands use current role and safe destinations', async
     unexpected++
     return route.abort()
   })
-  await page.route('**/api/v1/session', (route) =>
-    route.fulfill({ json: { id: 'synthetic', username: 'synthetic', role } }),
-  )
+  await page.route('**/api/v1/session', async (route) => {
+    await sessionGate
+    return route.fulfill({ json: { id: participant, username: participant, role } })
+  })
   await page.route('**/api/v1/apps', (route) =>
     route.fulfill({
       status: registryAvailable ? 200 : 503,
@@ -109,10 +114,10 @@ test('optional household commands use current role and safe destinations', async
   await expect(center.getByText('3 matching topic(s)')).toBeVisible()
   await expect(center.getByText('30 GB available on the data filesystem.')).toBeVisible()
   await expect(center.getByText('1 installed app(s) reported failed.')).toBeVisible()
-  await expect(center.getByRole('link', { name: 'Open Backup' })).toHaveAttribute(
-    'href',
-    '/apps/backup',
-  )
+  await expect(center.getByRole('link', { name: 'Open Backup' })).toHaveCount(0)
+  await expect(
+    center.getByText(/authorized Backup destination could not be confirmed/),
+  ).toBeVisible()
   await expect(center.getByText('Private diagnostic sentinel')).toHaveCount(0)
   await center.getByRole('group', { name: 'Data space' }).scrollIntoViewIfNeeded()
   expect(await center.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
@@ -129,6 +134,41 @@ test('optional household commands use current role and safe destinations', async
     path: info.outputPath('household-commands-' + theme + '.png'),
     animations: 'disabled',
   })
+  const reviewApps = center.getByRole('link', { name: 'Review apps' })
+  const clear = center.getByRole('button', { name: 'Clear', exact: true })
+  await clear.focus()
+  sessionGate = new Promise<void>((resolve) => {
+    releaseSession = resolve
+  })
+  const firstRefresh = page.waitForRequest('**/api/v1/session')
+  await page.clock.runFor(61_000)
+  await firstRefresh
+  await expect(reviewApps).toHaveCount(0)
+  await expect(clear).toBeFocused()
+  releaseSession!()
+  sessionGate = undefined
+  await expect(reviewApps).toBeVisible()
+  await expect(clear).toBeFocused()
+  await reviewApps.focus()
+  sessionGate = new Promise<void>((resolve) => {
+    releaseSession = resolve
+  })
+  const sessionRequest = page.waitForRequest('**/api/v1/session')
+  await page.clock.runFor(61_000)
+  await sessionRequest
+  await expect(reviewApps).toHaveCount(0)
+  await expect(input).toBeFocused()
+  // Switch principal in the same mounted SPA while the registry may still
+  // contain the prior participant's affirmative effective permissions.
+  participant = 'synthetic-member'
+  role = 'user'
+  releaseSession!()
+  sessionGate = undefined
+  await expect(
+    center.getByText('Ask the server owner to review application failures.'),
+  ).toBeVisible()
+  await expect(center.getByRole('link', { name: 'Open Backup' })).toHaveCount(0)
+  await expect(input).toBeFocused()
   await input.fill('unrelated request')
   await expect(center.getByRole('group', { name: 'Data space' })).toHaveCount(0)
   await input.press('Enter')
@@ -155,6 +195,7 @@ test('optional household commands use current role and safe destinations', async
   await expect(center).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Open control center' })).toBeFocused()
   role = 'admin'
+  participant = 'synthetic-admin'
   registryAvailable = false
   storageAvailable = false
   center = await open()
