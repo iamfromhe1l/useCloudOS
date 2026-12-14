@@ -138,7 +138,7 @@ export function HomeOverview() {
       </div>
       <HomeAttention
         availableFraction={
-          valid && !storage.isError && !storage.isPending
+          valid && storage.isSuccess && storage.fetchStatus === 'idle'
             ? disk.available_bytes / disk.total_bytes
             : undefined
         }

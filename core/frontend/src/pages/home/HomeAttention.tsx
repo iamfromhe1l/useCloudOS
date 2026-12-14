@@ -9,7 +9,7 @@ import { buttonClassName, Icon, TonalSurface } from '@/shared/ui'
 const lowSpaceFraction = 0.1
 
 export function HomeAttention({ availableFraction }: { availableFraction?: number }) {
-  const registry = useApplicationRegistry()
+  const registry = useApplicationRegistry({ observeOnly: true })
   // SessionGate owns the session cache. Do not fetch an additional identity or
   // show administrative information when the current role is unconfirmed.
   const session = useQuery({
@@ -20,7 +20,7 @@ export function HomeAttention({ availableFraction }: { availableFraction?: numbe
   const admin = session.isSuccess && session.fetchStatus === 'idle' && session.data.role === 'admin'
   const lowSpace = availableFraction !== undefined && availableFraction <= lowSpaceFraction
   const failedApps =
-    admin && registry.isSuccess
+    admin && registry.isSuccess && registry.fetchStatus === 'idle'
       ? registry.data.applications.filter((app) => app.status === 'failed').length
       : 0
   if (!lowSpace && !failedApps) return null
