@@ -4,6 +4,21 @@ export interface PlanIssue {
   field: string
   reason: string
 }
+// Read-only release projection. No host paths, trust flags or grants.
+export interface ReleaseProfile {
+  plan: {
+    name: string
+    release: string
+    platform: string
+    candidate: string
+    compose: string
+    services: { name: string; target: string }[]
+  }
+  hardware: string
+  database: string
+  issues: PlanIssue[]
+}
+
 interface Port {
   published: number
   target: number

@@ -1,0 +1,36 @@
+apiVersion: usecloud.io/v1
+kind: App
+metadata:
+  id: immich
+  name: Immich
+  description: Offline distribution review for Linux amd64
+  version: 3.4.2
+  author: useCloudOS packaging review
+platform:
+  minVersion: 0.1.0
+  hostVersion: 1
+runtime:
+  type: managed-oci-group
+  group:
+    schemaVersion: 1
+    frontendService: immich-server
+    services:
+      - id: immich-server
+        image: ghcr.io/immich-app/immich-server@sha256:17eee2e51be12fe7c2d0bc0b5a851c5ffbdf62fca97b975373df7c5d62a13b4b
+        dependsOn: [redis, database]
+        internalPort: 2283
+        persistentData: true
+      - id: immich-machine-learning
+        image: ghcr.io/immich-app/immich-machine-learning@sha256:72db2089878746176c1a5083272cd2d73e4270f839596b42bdf6b12887bbbb89
+        persistentData: true
+      - id: redis
+        image: docker.io/valkey/valkey@sha256:ac9c858b86dc81f3482d53a9d854547379a5f41e012500f839ab257c399063e0
+      - id: database
+        image: ghcr.io/immich-app/postgres@sha256:b1d33572a9a0634aa6d344077467ad32847812a37fa3859f702952cba22a2f55
+        persistentData: true
+navigation:
+  desktop: false
+  dock: false
+  icon: folder
+  colorRole: primary
+permissions: [storage.app-data]
