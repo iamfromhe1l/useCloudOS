@@ -7,10 +7,12 @@ export function StoreOptions({
   triggerRef,
   toggleSideload,
   openMigration,
+  openGithub,
 }: {
   triggerRef: RefObject<HTMLButtonElement | null>
   toggleSideload: () => void
   openMigration: () => void
+  openGithub: () => void
 }) {
   return (
     <DropdownMenu.Root>
@@ -25,6 +27,9 @@ export function StoreOptions({
         </DropdownMenu.Item>
         <DropdownMenu.Item className={menuItemClass} onSelect={openMigration}>
           Review application inventory
+        </DropdownMenu.Item>
+        <DropdownMenu.Item className={menuItemClass} onSelect={openGithub}>
+          Review GitHub repository
         </DropdownMenu.Item>
       </MenuContent>
     </DropdownMenu.Root>

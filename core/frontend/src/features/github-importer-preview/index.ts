@@ -1,4 +1,5 @@
 export { GithubRepositoryPreview } from './GithubRepositoryPreview'
+export { PublicRepositoryReview } from './PublicRepositoryReview'
 export {
   normalizeRepositoryReference,
   previewRepository,

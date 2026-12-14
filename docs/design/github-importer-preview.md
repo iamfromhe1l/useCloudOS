@@ -1,10 +1,44 @@
-# GitHub importer — offline repository metadata preview
+# GitHub repository review
+
+## Store · explicit public lookup
+
+Open Store → Store options → Review GitHub repository. Enter a public
+`owner/repository` and choose **Check GitHub** or press Enter. Opening the
+view and typing make no external request. Server administrators can request
+one public metadata check. The server sends the name to GitHub, which can
+see its egress IP. Never enter confidential identifiers. Editing, clearing
+or leaving cancels the pending result but cannot recall a request already
+sent. No history or repository data is persisted by the feature.
+
+GitHub supplies the canonical name, default branch, archive flag and fork
+flag. Store derives the review plan locally. Archived repositories prompt a
+pause. A fork needs an upstream comparison. A mutable branch needs an
+immutable revision before package review. No files, releases, packages,
+workflows, signatures or Compose declarations are inspected. No catalog,
+installation, permission or publisher state is changed.
+
+A missing public result also covers private repositories. Rate limits,
+unavailability and unsupported responses have separate guidance. Renames
+are never followed. Clear returns focus to the input and All applications
+restores the Store options trigger.
+
+[Desktop dark plan](evidence/github-importer-preview/plan-desktop-dark.png)
+and [rate limit](evidence/github-importer-preview/limited-desktop-dark.png)
+show the real Store with fixture HTTP responses. See the
+[network boundary](../architecture/networking.md#store-public-repository-metadata).
+Run `tests/store-github.spec.ts` with the Core frontend Playwright runner
+on desktop and compact. Set `GITHUB_REVIEW_EVIDENCE` to a scratch directory
+for captures. The browser checks keyboard navigation and scoped axe in both
+themes. The platform test substitutes an HTTP transport. Neither verifies
+live production DNS, TLS, egress or the current GitHub service.
+
+## Offline Storybook preview from #55
 
 Roadmap 11 begins with a **local, read-only preview**, not a GitHub client or
 installer. The isolated Storybook feature uses synthetic, already-supplied
 repository metadata. It is not integrated into the production Store.
 
-## Input and result
+### Input and result
 
 Enter a repository root reference such as
 `https://github.com/example-owner/example-library` or
@@ -33,7 +67,7 @@ well-formed reference without a fixture receives Local metadata unavailable.
 It does not mean the repository does not exist. Editing the reference discards
 the old preview; Clear resets the form and restores focus.
 
-## Scope and integration handoff
+### Scope of the offline example
 
 The component lives in private Core feature `github-importer-preview` and uses
 the existing Design System components. The accepted
@@ -53,7 +87,7 @@ no claims about live GitHub. Assistive-technology announcement behavior should
 be verified separately at production integration; scoped axe does not establish
 that live announcements are delivered as intended.
 
-## Acceptance
+### Offline acceptance
 
 - Keyboard Preview/Enter and Clear, deterministic reference normalization,
   empty, ready, partial metadata, unavailable and invalid states.

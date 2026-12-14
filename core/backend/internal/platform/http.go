@@ -36,6 +36,10 @@ func JSON(w http.ResponseWriter, status int, value any) {
 	_ = json.NewEncoder(w).Encode(value)
 }
 func (h HTTP) Bind(system http.Handler) http.Handler {
+	return h.bind(system, githubTransport())
+}
+
+func (h HTTP) bind(system http.Handler, github http.RoundTripper) http.Handler {
 	protected := http.NewServeMux()
 	protected.HandleFunc("GET /api/v1/session", func(w http.ResponseWriter, r *http.Request) { JSON(w, 200, auth.User(r.Context())) })
 	protected.HandleFunc("GET /api/v1/sessions", h.Auth.Sessions)
@@ -57,6 +61,7 @@ func (h HTTP) Bind(system http.Handler) http.Handler {
 	protected.HandleFunc("POST /api/v1/apps/{id}/{action}", h.action)
 	protected.HandleFunc("DELETE /api/v1/apps/{id}", h.uninstall)
 	protected.HandleFunc("GET /api/v1/catalog", h.catalog)
+	protected.Handle("POST /api/v1/catalog/github/preview", githubPreview(github))
 	protected.HandleFunc("POST /api/v1/catalog/{id}/install", h.catalogInstall)
 	protected.HandleFunc("POST /api/v1/catalog/{id}/update", h.catalogInstall)
 	protected.HandleFunc("GET /api/v1/permissions", func(w http.ResponseWriter, r *http.Request) {

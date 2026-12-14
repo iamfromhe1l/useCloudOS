@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { AppWindow, useApplicationRegistry, useCatalog } from '@/entities/application'
+import { PublicRepositoryReview } from '@/features/github-importer-preview'
 import { InstallApp } from '@/features/install-app'
 import { AppLayout, EmptyState, ErrorState, PillButton, Skeleton } from '@/shared/ui'
 
@@ -19,7 +20,7 @@ import { StoreRecipesView } from './StoreRecipesView'
 import { useCatalogDetailNavigation } from './use-catalog-detail-navigation'
 import { useRetrySearchFocus } from './use-retry-search-focus'
 
-type LocalView = 'recipes' | 'profiles' | 'migration'
+type LocalView = 'github' | 'recipes' | 'profiles' | 'migration'
 
 export function StoreApp() {
   const catalog = useCatalog()
@@ -89,6 +90,7 @@ export function StoreApp() {
                   triggerRef={optionsRef}
                   toggleSideload={() => setSideload(!sideload)}
                   openMigration={() => openLocalView('migration')}
+                  openGithub={() => openLocalView('github')}
                 />
               </header>
               <div className="flex min-w-0 flex-wrap items-center gap-2 border-b border-outline-variant pb-2">
@@ -118,6 +120,8 @@ export function StoreApp() {
           <StoreRecipesView back={backFromLocalView} />
         ) : localView === 'profiles' ? (
           <StoreProfileView back={backFromLocalView} plan={plan} setPlan={setPlan} />
+        ) : localView === 'github' ? (
+          <PublicRepositoryReview back={backFromLocalView} />
         ) : localView === 'migration' ? (
           <StoreMigrationView
             back={backFromLocalView}
