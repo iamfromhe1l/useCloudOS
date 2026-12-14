@@ -131,6 +131,7 @@ export function FileList({
         aria-hidden="true"
       />
       <AppLayout
+        className="files-layout"
         profile="document-browser"
         aria-busy={busy}
         bodyLabel="Files content"

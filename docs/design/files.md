@@ -14,7 +14,7 @@ the rendered entries, not the entire directory. Copy paths copies selected
 paths relative to shared storage, without modifying files. Download ZIP prepares a bounded local archive of selected regular files without write access. Duplicate files previews
 destination names and creates same-folder copies without replacing files. Selection
 must contain only regular files; each transfer has a separate reported result. Navigating, paging,
-submitting a search, changing sort or hidden files, or choosing Done clears the selection. Done restores focus to Select items. On a phone-sized workspace with sufficient height and text space, selection commands stay in a sticky footer while the list scrolls; the same mounted controls retain their state when resizing. Short or enlarged-text workspaces retain the flowing footer, and desktop retains its independent scrolling list.
+submitting a search, changing sort or hidden files, or choosing Done clears the selection. Done restores focus to Select items. On a compact workspace, selection commands stay in a sticky footer while the list scrolls only when its measured height occupies at most one third of the actual Files scroll frame and leaves at least 18rem for browsing. Scroll clearance follows the measured footer height; the same mounted controls retain their state when resizing. Short or enlarged-text workspaces retain the flowing footer, and desktop retains its independent scrolling list.
 
 Aligned desktop name/size/modified columns become touch-friendly compact rows.
 Single file selection colors the row; folders open on one click. Long names

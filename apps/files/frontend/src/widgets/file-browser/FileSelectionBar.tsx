@@ -5,6 +5,8 @@ import type { FileEntry } from '@/entities/file-entry'
 import { CopySelection } from '@/features/copy-selection'
 import { DownloadSelection } from '@/features/download-selection'
 
+import { useStickySelection } from './use-sticky-selection'
+
 export function FileSelectionBar({
   portal,
   selected,
@@ -28,6 +30,8 @@ export function FileSelectionBar({
   onExit: () => void
   disabled: boolean
 }) {
+  const section = useRef<HTMLElement>(null)
+  useStickySelection(section)
   const [feedback, setFeedback] = useState<{ key: string; message: string }>()
   const writeId = useRef(0)
   const selectedPaths = selected.map(({ path }) => path)
@@ -58,6 +62,7 @@ export function FileSelectionBar({
 
   return (
     <section
+      ref={section}
       aria-label="File selection"
       className="files-selection-bar flex min-w-0 shrink-0 flex-wrap items-center gap-2 border-b border-outline-variant bg-surface-container px-3 py-2"
     >
