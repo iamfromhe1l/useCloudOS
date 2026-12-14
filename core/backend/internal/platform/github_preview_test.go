@@ -1,13 +1,16 @@
 package platform
 
 import (
+	"context"
 	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"usecloudos/backend/internal/appmanager"
 	"usecloudos/backend/internal/auth"
@@ -83,14 +86,18 @@ func TestGithubPreview(t *testing.T) {
 
 func githubRequest(rt http.RoundTripper, body, origin string, dev bool) *httptest.ResponseRecorder {
 	h := HTTP{Manager: &appmanager.Manager{}, Auth: auth.Auth{Development: dev}}
-	r := httptest.NewRequest("POST", "http://localhost/api/v1/catalog/github/preview", strings.NewReader(body))
+	return serveGithub(context.Background(), h.bind(http.NotFoundHandler(), rt), body, origin)
+}
+
+func serveGithub(ctx context.Context, handler http.Handler, body, origin string) *httptest.ResponseRecorder {
+	r := httptest.NewRequestWithContext(ctx, "POST", "http://localhost/api/v1/catalog/github/preview", strings.NewReader(body))
 	r.RemoteAddr = "127.0.0.1:1234"
 	r.Header.Set("Origin", origin)
 	r.Header.Set("Content-Type", "application/json")
 	r.Header.Set("Authorization", "test-only")
 	r.Header.Set("Cookie", "fixture=unused")
 	w := httptest.NewRecorder()
-	h.bind(http.NotFoundHandler(), rt).ServeHTTP(w, r)
+	handler.ServeHTTP(w, r)
 	return w
 }
 
@@ -119,5 +126,94 @@ func TestGithubBoundary(t *testing.T) {
 	}
 	if !githubPublicIP(netip.MustParseAddr("140.82.112.5")) || githubTransport().Proxy != nil {
 		t.Fatal("transport policy")
+	}
+}
+
+func TestGithubRejectsAmbiguousFields(t *testing.T) {
+	for _, field := range []string{
+		`"private":true`, `"pr\u0069vate":true`, `"PRIVATE":true`,
+		`"full_name":"other/repo"`, `"visibility":"internal"`, `"disabled":true`,
+		`"archived":false`, `"fork":null`, `"default_branch":"other"`,
+	} {
+		t.Run(field, func(t *testing.T) {
+			body := "{" + field + "," + githubOK[1:]
+			fixture := githubFixture(func(*http.Request) (*http.Response, error) {
+				return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(body))}, nil
+			})
+			w := githubRequest(fixture, `"demo/repo"`, "http://localhost", true)
+			if w.Code != 422 || !strings.Contains(w.Body.String(), "GITHUB_UNSUPPORTED") {
+				t.Fatalf("accepted ambiguous field: %d", w.Code)
+			}
+		})
+	}
+	nested := `{"parent":{"private":true,"full_name":"other/name"},` + githubOK[1:]
+	if _, ok := publicMetadata(strings.NewReader(nested), "demo/repo"); !ok {
+		t.Fatal("nested fields are independent")
+	}
+}
+
+func TestGithubConcurrentChecks(t *testing.T) {
+	for _, release := range []string{"cancel", "error"} {
+		t.Run(release, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), 4*time.Second)
+			defer cancel()
+			first, stop := context.WithCancel(ctx)
+			defer stop()
+			entered := make(chan struct{}, 2)
+			fail := make(chan struct{})
+			var calls atomic.Int32
+			rt := githubFixture(func(r *http.Request) (*http.Response, error) {
+				switch calls.Add(1) {
+				case 1:
+					entered <- struct{}{}
+					select {
+					case <-fail:
+						return nil, errors.New("fixture failure")
+					case <-r.Context().Done():
+						return nil, r.Context().Err()
+					}
+				case 2:
+					entered <- struct{}{}
+					<-r.Context().Done()
+					return nil, r.Context().Err()
+				}
+				return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(githubOK))}, nil
+			})
+			h := HTTP{Manager: &appmanager.Manager{}, Auth: auth.Auth{Development: true}}
+			handler := h.bind(http.NotFoundHandler(), rt)
+			request := func(c context.Context) *httptest.ResponseRecorder {
+				return serveGithub(c, handler, `"demo/repo"`, "http://localhost")
+			}
+			hold := func(c context.Context) <-chan int {
+				done := make(chan int, 1)
+				go func() { done <- request(c).Code }()
+				select {
+				case <-entered:
+				case <-ctx.Done():
+					t.Fatal("slot not acquired")
+				}
+				return done
+			}
+			one := hold(first)
+			two := hold(ctx)
+			if w := request(ctx); w.Code != 429 || calls.Load() != 2 || !strings.Contains(w.Body.String(), "GITHUB_BUSY") {
+				t.Fatalf("third request: HTTP %d, calls %d", w.Code, calls.Load())
+			}
+			if release == "cancel" {
+				stop()
+			} else {
+				close(fail)
+			}
+			if <-one != 503 {
+				t.Fatal("expected interrupted lookup")
+			}
+			if w := request(ctx); w.Code != 200 || calls.Load() != 3 || ctx.Err() != nil {
+				t.Fatalf("slot not reused while second request pending: %d", w.Code)
+			}
+			cancel()
+			if <-two != 503 {
+				t.Fatal("second lookup did not stop")
+			}
+		})
 	}
 }

@@ -18,8 +18,9 @@ export const failures = {
     'Public repository not found',
     'Check the spelling. A private repository can return the same response.',
   ],
+  GITHUB_BUSY: ['Two checks in progress', 'Try again when a check finishes on this server.'],
   GITHUB_LIMIT: [
-    'Request limit reached',
+    'GitHub rate limit reached',
     'Wait before checking again. No automatic retries are scheduled.',
   ],
   GITHUB_UNSUPPORTED: [
@@ -79,6 +80,7 @@ export async function checkRepository(input: string, signal: AbortSignal): Promi
     if (error instanceof ApiError) {
       switch (error.code) {
         case 'GITHUB_NOT_FOUND':
+        case 'GITHUB_BUSY':
         case 'GITHUB_LIMIT':
         case 'GITHUB_UNSUPPORTED':
         case 'PERMISSION_DENIED':

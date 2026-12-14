@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -71,21 +72,59 @@ type githubMetadata struct {
 
 // Only these four fields reach the UI. No remote text becomes a URL or command.
 func publicMetadata(body io.Reader, ref string) (githubMetadata, bool) {
-	var wire struct {
-		githubMetadata
-		Private    *bool  `json:"private"`
-		Disabled   *bool  `json:"disabled"`
-		Visibility string `json:"visibility"`
-	}
 	raw, err := io.ReadAll(io.LimitReader(body, maxGithubBytes+1))
-	if err != nil || len(raw) > maxGithubBytes || !utf8.Valid(raw) || json.Unmarshal(raw, &wire) != nil ||
-		wire.Private == nil || *wire.Private || wire.Disabled == nil || *wire.Disabled || wire.Visibility != "public" ||
+	if err != nil || len(raw) > maxGithubBytes || !utf8.Valid(raw) {
+		return githubMetadata{}, false
+	}
+	// Follow buildinfo's token-by-token object check. Unlike a package
+	// manifest, GitHub includes unrelated (and nested) fields we must skip.
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	if start, err := dec.Token(); err != nil || start != json.Delim('{') {
+		return githubMetadata{}, false
+	}
+	var wire githubMetadata
+	var private, disabled *bool
+	var visibility string
+	fields := map[string]any{
+		"private": &private, "disabled": &disabled, "visibility": &visibility,
+		"full_name": &wire.FullName, "default_branch": &wire.Branch,
+		"archived": &wire.Archived, "fork": &wire.Fork,
+	}
+	seen := make(map[string]bool)
+	for dec.More() {
+		tok, err := dec.Token()
+		key, ok := tok.(string)
+		if err != nil || !ok || seen[key] {
+			return githubMetadata{}, false
+		}
+		seen[key] = true
+		dest, known := fields[key]
+		if !known {
+			// Do not accept case aliases that encoding/json would map to a struct field.
+			for name := range fields {
+				if strings.EqualFold(name, key) {
+					return githubMetadata{}, false
+				}
+			}
+			dest = new(json.RawMessage)
+		}
+		if dec.Decode(dest) != nil {
+			return githubMetadata{}, false
+		}
+	}
+	if end, err := dec.Token(); err != nil || end != json.Delim('}') {
+		return githubMetadata{}, false
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		return githubMetadata{}, false
+	}
+	if private == nil || *private || disabled == nil || *disabled || visibility != "public" ||
 		wire.Archived == nil || wire.Fork == nil || !validGithubRef(wire.FullName) || !strings.EqualFold(wire.FullName, ref) ||
 		len(wire.Branch) == 0 || len(wire.Branch) > 255 || strings.ContainsAny(wire.Branch, " <>") ||
 		strings.ContainsFunc(wire.Branch, func(r rune) bool { return !unicode.IsPrint(r) || r == utf8.RuneError }) {
 		return githubMetadata{}, false
 	}
-	return wire.githubMetadata, true
+	return wire, true
 }
 
 func githubPreview(transport http.RoundTripper) http.Handler {
@@ -99,7 +138,7 @@ func githubPreview(transport http.RoundTripper) http.Handler {
 		}
 		unsupported := func() { gateway.Error(w, 422, "GITHUB_UNSUPPORTED", "Unsupported repository metadata") }
 		unavailable := func() { gateway.Error(w, 503, "GITHUB_UNAVAILABLE", "GitHub metadata unavailable") }
-		limited := func() { gateway.Error(w, 429, "GITHUB_LIMIT", "Repository check limited") }
+
 		var ref string
 		raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 160))
 		if r.Header.Get("Origin") == "" || r.Header.Get("Content-Type") != "application/json" || r.URL.RawQuery != "" ||
@@ -111,7 +150,7 @@ func githubPreview(transport http.RoundTripper) http.Handler {
 		case active <- struct{}{}:
 			defer func() { <-active }()
 		default:
-			limited()
+			gateway.Error(w, 429, "GITHUB_BUSY", "Two repository checks already in progress")
 			return
 		}
 		req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, githubOrigin+ref, nil)
@@ -131,7 +170,7 @@ func githubPreview(transport http.RoundTripper) http.Handler {
 		case status == 404:
 			gateway.Error(w, 404, "GITHUB_NOT_FOUND", "Public repository not found")
 		case status == 429 || status == 403 && (resp.Header.Get("X-RateLimit-Remaining") == "0" || resp.Header.Get("Retry-After") != ""):
-			limited()
+			gateway.Error(w, 429, "GITHUB_LIMIT", "GitHub rate limit reached")
 		case status >= 300 && status < 400 || status == 451:
 			unsupported()
 		case status != 200:

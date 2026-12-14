@@ -19,7 +19,8 @@ for (const theme of ['light', 'dark'] as const) {
     await preparePage(page, theme)
     const errors = [
       [404, 'GITHUB_NOT_FOUND', 'Public repository not found'],
-      [429, 'GITHUB_LIMIT', 'Request limit reached'],
+      [429, 'GITHUB_BUSY', 'Two checks in progress'],
+      [429, 'GITHUB_LIMIT', 'GitHub rate limit reached'],
       [503, 'GITHUB_UNAVAILABLE', 'GitHub metadata unavailable'],
       [422, 'GITHUB_UNSUPPORTED', 'Unsupported GitHub response'],
     ] as const
@@ -78,9 +79,9 @@ for (const theme of ['light', 'dark'] as const) {
       failure = error
       await field.press('Enter')
       await expect(region.getByText(error[2])).toBeVisible()
-      if (error[0] === 429) await evidence('limited')
+      if (error[1] === 'GITHUB_LIMIT') await evidence('limited')
     }
-    expect(calls).toHaveLength(5)
+    expect(calls).toHaveLength(1 + errors.length)
     await region.getByRole('button', { name: 'Clear' }).press('Enter')
     await expect(field).toHaveValue('')
     await expect(field).toBeFocused()

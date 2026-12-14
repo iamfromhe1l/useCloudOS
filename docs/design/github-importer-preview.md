@@ -17,8 +17,10 @@ immutable revision before package review. No files, releases, packages,
 workflows, signatures or Compose declarations are inspected. No catalog,
 installation, permission or publisher state is changed.
 
-A missing public result also covers private repositories. Rate limits,
-unavailability and unsupported responses have separate guidance. Renames
+A missing public result also covers private repositories. When two
+checks are in progress, the server asks you to wait for one to finish.
+GitHub rate limits, unavailability and unsupported responses each have
+separate guidance. Renames
 are never followed. Clear returns focus to the input and All applications
 restores the Store options trigger.
 

@@ -35,8 +35,14 @@ proxy settings, tokens, redirect targets or response URLs are reused.
 Deployments requiring an outbound proxy or IPv6-only access will see
 unavailable. No system network policy is changed.
 
-At most two upstream requests run concurrently per handler, with a seven
-second deadline, 16 KiB header limit, no compression and 64 KiB JSON limit.
+Each handler allows two simultaneous lookups. A third returns HTTP 429
+with GITHUB_BUSY before contacting GitHub. Completion, cancellation or
+failure releases a slot. Core imposes no time-window quota. GITHUB_LIMIT
+indicates an upstream rate limit. Each request has a seven-second deadline,
+a 16 KiB header limit, no compression and a 64 KiB JSON limit.
+Duplicate top-level keys, including equivalent JSON escapes, and case
+aliases of recognized fields invalidate the response. Fields inside
+unrelated nested objects cannot supply repository facts.
 Only an exact case-insensitive public repository match with complete flags
 and a bounded branch label produces a four-field response. Disabled, private,
 renamed, malformed and oversized results fail closed. Remote error text is
