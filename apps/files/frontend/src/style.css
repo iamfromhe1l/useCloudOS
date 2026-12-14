@@ -181,3 +181,24 @@
     gap: 0.25rem;
   }
 }
+
+/* Keep batch commands in reach on ordinary phone-sized workspaces without
+   remounting the selection or changing desktop's independent list scroll.
+   At enlarged text or short heights, retain the normal flowing footer. */
+.files-workspace {
+  container: files-workspace / inline-size;
+}
+@media (min-height: 40rem) {
+  @container files-workspace (18rem <= width < 52.5rem) {
+    .files-workspace > div:has(.files-selection-bar) {
+      scroll-padding-block-end: 13rem;
+    }
+    .files-workspace div:has(> .files-selection-bar) {
+      position: sticky;
+      inset-block-end: 0;
+      z-index: 2;
+      background: var(--uc-surface-container-lowest, var(--uc-surface));
+      border-radius: var(--shape-window-inner);
+    }
+  }
+}

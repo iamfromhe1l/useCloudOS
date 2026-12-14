@@ -4,7 +4,7 @@ Core window → path/toolbar → efficient list → capacity/count footer.
 Breadcrumbs show the current location and scroll for deep paths. Back, Forward,
 Up one folder and Go to folder are keyboard-accessible. Direct paths resolve only
 within shared storage and do not change the current folder on failure. History
-belongs to the current window; moving folders clears search and selection. Search matches names across all pages in the current folder, without scanning subfolders.
+belongs to the current window; moving folders clears search and selection. When Back, Forward or Up becomes disabled at a navigation boundary, focus follows the current breadcrumb. Search matches names across all pages in the current folder, without scanning subfolders.
 Submit with Enter or Search; Clear returns to the first unfiltered page. The View menu owns layout, sort and hidden files. Sort applies a fixed direction per key with folders always first: name ascending (lexicographic, not locale collation), size descending (largest first), modified descending (newest first) and type ascending. The active column arrow and the announced `aria-describedby` description state this fixed direction; there is no direction toggle.
 List is the default; Grid uses type icons and keeps the same actions, selection
 and pagination. Layout stays selected while browsing and resets when Files is reopened.
@@ -14,7 +14,7 @@ the rendered entries, not the entire directory. Copy paths copies selected
 paths relative to shared storage, without modifying files. Download ZIP prepares a bounded local archive of selected regular files without write access. Duplicate files previews
 destination names and creates same-folder copies without replacing files. Selection
 must contain only regular files; each transfer has a separate reported result. Navigating, paging,
-submitting a search, changing sort or hidden files, or choosing Done clears the selection.
+submitting a search, changing sort or hidden files, or choosing Done clears the selection. Done restores focus to Select items. On a phone-sized workspace with sufficient height and text space, selection commands stay in a sticky footer while the list scrolls; the same mounted controls retain their state when resizing. Short or enlarged-text workspaces retain the flowing footer, and desktop retains its independent scrolling list.
 
 Aligned desktop name/size/modified columns become touch-friendly compact rows.
 Single file selection colors the row; folders open on one click. Long names

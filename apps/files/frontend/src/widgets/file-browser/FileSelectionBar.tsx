@@ -59,7 +59,7 @@ export function FileSelectionBar({
   return (
     <section
       aria-label="File selection"
-      className="flex min-w-0 shrink-0 flex-wrap items-center gap-2 border-b border-outline-variant bg-surface-container px-3 py-2"
+      className="files-selection-bar flex min-w-0 shrink-0 flex-wrap items-center gap-2 border-b border-outline-variant bg-surface-container px-3 py-2"
     >
       <p
         role="status"

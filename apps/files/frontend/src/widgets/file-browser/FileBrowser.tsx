@@ -17,8 +17,16 @@ import { formatStorageCapacity, storageCapacity } from './storage-capacity'
 import { useFolderNavigation } from './use-folder-navigation'
 
 export function FileBrowser({ portal }: { portal: HTMLElement }) {
-  const { path, canGoBack, canGoForward, navigate, navigateFromEntry, stepHistory, locationRef } =
-    useFolderNavigation(resetFolderView)
+  const {
+    path,
+    canGoBack,
+    canGoForward,
+    navigate,
+    navigateFromEntry,
+    stepHistory,
+    up,
+    locationRef,
+  } = useFolderNavigation(resetFolderView)
   const [sort, setSort] = useState('name')
   const [layout, setLayout] = useState<'list' | 'grid'>('list')
   const [hidden, setHidden] = useState(false)
@@ -109,6 +117,7 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
               canGoForward,
               back: () => stepHistory('back'),
               forward: () => stepHistory('forward'),
+              up,
               locationRef,
             }}
             search={{
