@@ -16,7 +16,8 @@ import (
 
 const APIVersion = "usecloud.io/v1"
 const PlatformVersion = "0.1.0"
-const PermissionVersion = "2"
+const PermissionVersion = "3"
+const FamilyPermission = "files.family"
 
 var Permissions = map[string]string{
 	"system.read": "Read system information", "storage.app-data": "Store application data",
@@ -25,6 +26,7 @@ var Permissions = map[string]string{
 	"docker.read": "Read Docker containers", "docker.manage": "Manage Docker containers",
 	"notifications.send": "Send notifications", "background.run": "Run in background",
 	"storage.shared.read": "Read files in shared storage", "storage.shared.write": "Create, modify and permanently delete shared files",
+	FamilyPermission: "Read, edit and share family folders within assigned access",
 }
 
 func PermissionMetadata() map[string]map[string]string {
@@ -34,7 +36,7 @@ func PermissionMetadata() map[string]map[string]string {
 		if strings.HasPrefix(id, "storage.") || strings.HasPrefix(id, "docker.") {
 			risk = "medium"
 		}
-		if strings.HasSuffix(id, ".write") || id == "docker.manage" {
+		if strings.HasSuffix(id, ".write") || id == "docker.manage" || id == FamilyPermission {
 			risk = "high"
 		}
 		result[id] = map[string]string{"id": id, "title": title, "description": title, "risk": risk, "category": strings.Split(id, ".")[0]}
@@ -153,6 +155,9 @@ func (m Manifest) Validate() error {
 	}
 	seen := map[string]bool{}
 	for _, p := range m.Permissions {
+		if p == FamilyPermission && (m.Metadata.ID != "files" || m.Runtime.Type != "native" || m.Backend == nil) {
+			return errors.New("family capability is reserved for native Files")
+		}
 		if _, ok := Permissions[p]; !ok || seen[p] {
 			return fmt.Errorf("invalid or duplicate permission %q", p)
 		}
@@ -202,6 +207,12 @@ func (m Manifest) Validate() error {
 			return errors.New("invalid native backend contract")
 		}
 		for _, r := range b.Routes {
+			if r.Permission == FamilyPermission && !FamilyRoute(r.Method, r.Path) {
+				return errors.New("invalid family capability route")
+			}
+			if m.Metadata.ID == "files" && strings.HasPrefix(r.Path, "/family/") && r.Permission != FamilyPermission {
+				return errors.New("family routes require family capability")
+			}
 			if (r.Method != "GET" && r.Method != "POST" && r.Method != "PUT" && r.Method != "DELETE") || !strings.HasPrefix(r.Path, "/") || strings.Contains(r.Path, "..") || !seen[r.Permission] {
 				return errors.New("invalid backend permission route")
 			}
@@ -230,4 +241,16 @@ func (m Manifest) RequiredPermission(method, requestPath string) (string, bool) 
 		}
 	}
 	return "", false
+}
+
+// FamilyRoute is the exact bounded Files-only API surface. It is never a
+// wildcard or a permission for ordinary Shared storage.
+func FamilyRoute(method, path string) bool {
+	switch method + " " + path {
+	case "GET /family/folders", "POST /family/folders", "GET /family/members",
+		"GET /family/grants", "PUT /family/grants", "DELETE /family/grants",
+		"GET /family/entries", "POST /family/directories", "GET /family/content", "PUT /family/content":
+		return true
+	}
+	return false
 }

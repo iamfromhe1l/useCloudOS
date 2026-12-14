@@ -11,8 +11,15 @@ normal health-check/rollback pipeline.
 
 Authentication identifies a user. Authorization applies role policy. Application
 grants bound app API capabilities. All three are required: hiding a button is not
-security. Admins manage apps/trust/grants; standard users currently have read-only
-platform/app access. Per-user writable sharing/ACL editing is deferred.
+security. Admins manage apps/trust/grants. Standard users remain read-only
+for ordinary platform management and Shared storage. The UC-113 family
+contract adds a narrowly scoped exception for eligible household members:
+the existing Files app may request `files.family` through normal package
+consent; Core confirms explicit household membership and Files separately
+confirms the individual folder access. Membership alone shares nothing.
+Settings enrollment/exclusion belongs to Core administration, not the Files
+folder owner or a global role change. No general writable standard-user
+capability follows from the family contract.
 
 The manifest requests permissions; installation confirmation grants them. Requests
 are human-labelled with risk/category metadata in @usecloud/manifest. Risk is UX,
@@ -32,3 +39,24 @@ or unknown-key downgrades are rejected; reinstall is a deliberate separate actio
 Docker manage grants root-equivalent daemon access. Docker read alone does not
 grant Docker group membership. Network family limits are not LAN-only firewalling;
 media capabilities remain reserved until a matching resource broker exists.
+
+
+## Family Files (conditional UC-113)
+
+Family access is distinct from Shared storage and from app installation:
+a compatible Core, granted family capability, confirmed active membership,
+and separately qualified private family catalog/root are required. The
+folder owner may explicitly grant View or Edit to a picker-confirmed member,
+change or revoke that grant. View downloads attachments; Edit also adds new
+files/folders. Overwrite, permanent deletion and onward sharing are not
+offered. Exclusion ends family eligibility; no automatic transfer/deletion
+of documents. Re-enrolling the same existing account is intended to restore
+its own documents while earlier incoming/outgoing grants stay inactive.
+A new/deleted-account replacement does not inherit old personal documents.
+Previously begun operations may complete; subsequent requests use current
+confirmed access. No user-facing promise of instant cancellation.
+
+See [Files foundation](../../apps/files/FAMILY-FOUNDATION.md). The package
+and synthetic evidence do not qualify actual private-root, PostgreSQL,
+Debian/systemd or Backup operation; runtime remains blocked pending those
+gates. Existing app grant/update consent and publisher checks are unchanged.

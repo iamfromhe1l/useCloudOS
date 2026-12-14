@@ -11,7 +11,7 @@ for attempt in {1..30}; do
   sleep 1
 done
 for app in "${apps[@]}"; do
-  case "$app" in containers) version=0.3.0;; files) version=0.6.0;; none) continue;; *) echo "Unknown development preinstall: $app" >&2; exit 1;; esac
+  case "$app" in containers) version=0.3.0;; files) version=0.7.0;; none) continue;; *) echo "Unknown development preinstall: $app" >&2; exit 1;; esac
   "${SCRIPT_DIR}/app-${app}-pack"
   limactl shell --workdir "${GUEST_REPO_ROOT}" "${VM_NAME}" -- sudo bash -s -- "$app" "$version" <<'GUEST'
 set -Eeuo pipefail

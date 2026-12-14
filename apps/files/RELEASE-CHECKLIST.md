@@ -1,4 +1,4 @@
-# Files 0.4 acceptance
+# Files 0.4 acceptance (historical)
 
 This milestone is a local shared-storage browser. It includes listing and
 search, folder history, a direct folder path, upload and cancellation, file
@@ -20,10 +20,10 @@ are outside this milestone.
 - Record which tests used synthetic gateway replies and which exercised native
   Core, Store and Files. Record any unverified environment or hardware separately.
 
-## Store upgrade scenario
+## Historical Store upgrade scenario (0.3.0 → 0.4.0)
 
-Use an isolated Debian/systemd Core with no Files installation, the baseline
-package from accepted main and the candidate package. Do not run this scenario
+This historical procedure used the 0.3.0 baseline and 0.4.0 candidate
+in an isolated Debian/systemd Core with no Files installation. Do not run this scenario
 on a server holding real files. Configure Core and its development proxy as
 described in the [developer documentation](../../docs/development/frontend.md).
 Generate a fresh test ID with `openssl rand -hex 32`. Configure the disposable
@@ -49,3 +49,26 @@ USECLOUD_FILES_BASE_PACKAGE=/path/to/files-0.3.0.usecloud \
 USECLOUD_FILES_PACKAGE=/path/to/files-0.4.0.usecloud \
 npm run visual:test -w @usecloud/core-frontend -- --project=desktop files-upgrade.spec.ts
 ```
+
+
+## Family Files 0.7.0 candidate — BLOCKED
+
+Accepted DS3 main contains Files 0.6.0. The combined Family source reserves
+Files 0.7.0 and its matching versioned web component. The former Family
+qualification pair 0.4.0 → 0.5.0 is historical and was not run; the 0.4
+shared-storage acceptance above remains historical.
+
+- Current candidate signed Debian/systemd clean installation — NOT RUN.
+- Dedicated private-root qualification, native membership/rejoin and actual
+  user end-to-end acceptance — NOT RUN.
+- Future upgrade qualification, accepted DS3 0.6.0 → Family 0.7.0 —
+  deferred, NOT RUN. Explicit consent/decline, exact retained versions,
+  synthetic data and grants, and Shared storage retention require separate
+  acceptance. No upgrade preparation or execution is part of this milestone.
+
+The earlier local PostgreSQL 003→005 migration and actual process-restart
+tests and the combined DS3 synthetic browser journeys provide separate
+evidence. They do not establish native signed installation or private-root
+lifecycle acceptance on this pair. See [family foundation](FAMILY-FOUNDATION.md)
+for the domain contract and prerequisites. Physical devices and Backup remain
+unqualified. No release or production deployment is implied.

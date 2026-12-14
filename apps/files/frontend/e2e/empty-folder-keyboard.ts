@@ -68,7 +68,7 @@ export async function focusedScrollRegion(page: Page): Promise<boolean> {
 
 export async function resetScroll(page: Page) {
   await page.evaluate(() => {
-    const root = document.querySelector('usecloud-files-v0-6-0')!.shadowRoot!
+    const root = document.querySelector('usecloud-files-v0-7-0')!.shadowRoot!
     const area = root.querySelector('[role=region][aria-label="Files content"]')
     if (area) area.scrollTop = 0
   })
@@ -82,7 +82,7 @@ export async function resetScroll(page: Page) {
 export async function messageInRegionView(page: Page, locator: Locator): Promise<boolean> {
   const box = await locator.boundingBox()
   const region = await page.evaluate(() => {
-    const root = document.querySelector('usecloud-files-v0-6-0')!.shadowRoot!
+    const root = document.querySelector('usecloud-files-v0-7-0')!.shadowRoot!
     const r = root
       .querySelector('[role=region][aria-label="Files content"]')
       ?.getBoundingClientRect()

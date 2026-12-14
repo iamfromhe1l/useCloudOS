@@ -3,7 +3,7 @@ import { parse } from 'yaml'
 
 import schema from '../schema/app-v1.json' with { type: 'json' }
 export const MANIFEST_API_VERSION = 'usecloud.io/v1' as const
-export const PERMISSION_VERSION = 2 as const
+export const PERMISSION_VERSION = 3 as const
 export const permissionDescriptions = {
   'system.read': 'Read system information',
   'storage.app-data': 'Store application data',
@@ -11,6 +11,7 @@ export const permissionDescriptions = {
   'storage.media.write': 'Write media',
   'storage.shared.read': 'Read files in shared storage',
   'storage.shared.write': 'Create, modify and permanently delete shared files',
+  'files.family': 'Read, edit and share family folders within assigned access',
   'network.lan': 'Access local network',
   'network.internet': 'Access Internet',
   'docker.read': 'Read Docker containers',
@@ -27,7 +28,7 @@ export const permissionMetadata = Object.fromEntries(
       title,
       description: title,
       risk:
-        id === 'docker.manage'
+        id === 'docker.manage' || id === 'files.family'
           ? 'high'
           : id.endsWith('.write')
             ? 'high'
@@ -115,13 +116,39 @@ export function validateManifest(
     errors.push('Unsafe backend package path')
   if (['home', 'settings', 'store', 'core'].includes(manifest.metadata.id))
     errors.push('Reserved app id')
+  if (
+    manifest.permissions.includes('files.family') &&
+    (manifest.metadata.id !== 'files' || manifest.runtime.type !== 'native' || !manifest.backend)
+  )
+    errors.push('Family capability is reserved for native Files')
   if (manifest.backend) {
     if (manifest.runtime.type !== 'native') errors.push('Native backend requires native runtime')
     if (manifest.backend.socket !== manifest.metadata.id + '.sock')
       errors.push('Socket must match app id')
-    for (const route of manifest.backend.routes)
+    const familyRoutes = new Set([
+      'GET /family/folders',
+      'POST /family/folders',
+      'GET /family/members',
+      'GET /family/grants',
+      'PUT /family/grants',
+      'DELETE /family/grants',
+      'GET /family/entries',
+      'POST /family/directories',
+      'GET /family/content',
+      'PUT /family/content',
+    ])
+    for (const route of manifest.backend.routes) {
       if (!manifest.permissions.includes(route.permission))
         errors.push('Route permission must be requested')
+      if (route.permission === 'files.family' && !familyRoutes.has(route.method + ' ' + route.path))
+        errors.push('Invalid family capability route')
+      if (
+        manifest.metadata.id === 'files' &&
+        route.path.startsWith('/family/') &&
+        route.permission !== 'files.family'
+      )
+        errors.push('Family routes require family capability')
+    }
   }
   return errors.length ? { valid: false, errors } : { valid: true, manifest }
 }

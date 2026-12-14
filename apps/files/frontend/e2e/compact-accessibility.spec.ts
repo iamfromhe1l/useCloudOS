@@ -24,7 +24,7 @@ async function zoom200(page: Page) {
 async function overflow(page: Page) {
   return page.evaluate(() => {
     const doc = document.documentElement.scrollWidth - window.innerWidth
-    const root = document.querySelector('usecloud-files-v0-6-0')!.shadowRoot!
+    const root = document.querySelector('usecloud-files-v0-7-0')!.shadowRoot!
     const list = root.querySelector('ul[aria-label="Files and folders"]')
     const scroll = root.querySelector('[role=region][aria-label="Files content"]')
     return {
@@ -40,7 +40,7 @@ async function overflow(page: Page) {
 // a minimum the breadcrumb collapses and its scroll rail paints over search.
 async function searchNavOverlap(page: Page): Promise<number> {
   return page.evaluate(() => {
-    const root = document.querySelector('usecloud-files-v0-6-0')!.shadowRoot!
+    const root = document.querySelector('usecloud-files-v0-7-0')!.shadowRoot!
     const search = root.querySelector('form[aria-label="Search this folder"]')
     const nav = root.querySelector('nav[aria-label="Storage path"]')
     if (!search || !nav) return 0
@@ -73,7 +73,7 @@ async function tabUntil(page: Page, reached: (page: Page) => Promise<boolean>, m
 
 async function measureRows(page: Page) {
   return page.evaluate(() => {
-    const root = document.querySelector('usecloud-files-v0-6-0')!.shadowRoot!
+    const root = document.querySelector('usecloud-files-v0-7-0')!.shadowRoot!
     const list = root.querySelector('ul[aria-label="Files and folders"]')
     const items = list ? [...list.querySelectorAll(':scope > li')] : []
     return items.map((li) => {

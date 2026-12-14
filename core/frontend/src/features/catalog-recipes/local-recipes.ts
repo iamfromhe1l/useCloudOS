@@ -14,7 +14,7 @@ const sharedFiles: CatalogRecipe = {
     {
       id: 'files',
       name: 'Files',
-      version: '0.6.0',
+      version: '0.7.0',
       upstream: 'useCloudOS · apps/files',
       dependencies: [],
       requirements: ['Shared storage; write access is required for file changes.'],

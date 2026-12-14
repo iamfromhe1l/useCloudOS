@@ -16,9 +16,10 @@ import (
 )
 
 type Principal struct {
-	ID       string `json:"id"`
-	Username string `json:"username"`
-	Role     string `json:"role"`
+	ID            string `json:"id"`
+	Username      string `json:"username"`
+	Role          string `json:"role"`
+	FamilySubject string `json:"-"`
 }
 type principalKey struct{}
 
@@ -178,7 +179,7 @@ func (a Auth) Protect(next http.Handler) http.Handler {
 			requestHost = h
 		}
 		if a.Development && ip != nil && ip.IsLoopback() && (requestHost == "localhost" || requestHost == "127.0.0.1" || requestHost == "::1") {
-			p = Principal{ID: "development", Username: "development", Role: "admin"}
+			p = Principal{ID: "development", Username: "development", Role: "admin", FamilySubject: "development-fixture"}
 		} else {
 			cookie, err := r.Cookie("usecloud_session")
 			if err != nil || len(cookie.Value) != 64 {
@@ -186,7 +187,7 @@ func (a Auth) Protect(next http.Handler) http.Handler {
 				return
 			}
 			digest := sha256.Sum256([]byte(cookie.Value))
-			err = a.Pool.QueryRow(r.Context(), "SELECT u.id,u.username,u.role FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now() AND s.revoked_at IS NULL AND s.last_seen_at>now()-interval '12 hours' AND u.disabled_at IS NULL", hex.EncodeToString(digest[:])).Scan(&p.ID, &p.Username, &p.Role)
+			err = a.Pool.QueryRow(r.Context(), "SELECT u.id,u.username,u.role,u.family_subject::text FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now() AND s.revoked_at IS NULL AND s.last_seen_at>now()-interval '12 hours' AND u.disabled_at IS NULL", hex.EncodeToString(digest[:])).Scan(&p.ID, &p.Username, &p.Role, &p.FamilySubject)
 			if err != nil {
 				fail(w, 401, "Sign in required")
 				return
