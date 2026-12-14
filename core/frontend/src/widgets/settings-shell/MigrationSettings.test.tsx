@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
 
@@ -76,5 +76,33 @@ it('keeps cached inventory visibly unconfirmed while updating, paused or failed,
   expect(await screen.findByText('Backup', { exact: true })).toBeVisible()
   expect(screen.queryByText('Last known inventory')).not.toBeInTheDocument()
   expect(download).not.toHaveAttribute('aria-disabled')
+  expect(fetch).not.toHaveBeenCalled()
+})
+
+it('explicitly reports entries beyond the portable review limit and offers a partial inventory', async () => {
+  const { client, fetch } = renderInventory()
+  act(() =>
+    client.setQueryData(applicationKeys.all, {
+      applications: Array.from({ length: 257 }, (_, index) => ({
+        manifest: {
+          metadata: { id: 'example-' + index, name: 'Example ' + index, version: '1.0.0' },
+        },
+      })),
+      systemApplications: [],
+    }),
+  )
+  expect(
+    await screen.findByText(
+      /portable review limit was reached; 1 additional application entries were omitted/,
+    ),
+  ).toBeVisible()
+  expect(
+    within(screen.getByRole('list', { name: 'Installed applications for migration' })).getAllByRole(
+      'listitem',
+    ),
+  ).toHaveLength(256)
+  expect(
+    screen.getByRole('button', { name: 'Download application inventory' }),
+  ).not.toHaveAttribute('aria-disabled')
   expect(fetch).not.toHaveBeenCalled()
 })
