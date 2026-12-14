@@ -1,5 +1,6 @@
 import {
   inventoryRecord,
+  MAX_MIGRATION_INVENTORY_APPS,
   type MigrationApp,
   portableInventoryId,
   portableInventoryName,
@@ -7,7 +8,7 @@ import {
 } from '@/shared/lib'
 
 export const MAX_INVENTORY_BYTES = 256 * 1024
-export const MAX_INVENTORY_APPS = 256
+export const MAX_INVENTORY_APPS = MAX_MIGRATION_INVENTORY_APPS
 
 export type MigrationReview =
   | { status: 'empty' }
@@ -34,7 +35,7 @@ export function parseInventory(text: string): MigrationReview {
   )
     return invalid('Unsupported inventory format. Expected an applications list from useCloudOS.')
   if (object.applications.length > MAX_INVENTORY_APPS)
-    return invalid('This inventory exceeds the limit of 256 applications.')
+    return invalid('This inventory exceeds the limit of ' + MAX_INVENTORY_APPS + ' applications.')
   const seen = new Set<string>()
   const apps: MigrationApp[] = []
   for (const value of object.applications) {
