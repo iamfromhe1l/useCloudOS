@@ -87,11 +87,22 @@ Proposed v1 schema:
 
 ## Admission, lifecycle and ownership
 
-Initial implementation candidate: one pure group plan and status evaluator
-inside Core's existing manifest/appruntime packages, exercised with a
-test-owned Engine transport (as in existing OCI tests), but not connected to
-Systemd runtime selection or Store installation. No production installer call
-or new networking mode. Test requests never reach a real Unix socket.
+Initial implementation boundary: isolated `internal/manifest/groupcandidate`
+package with no production imports. Its parser returns a distinct candidate
+type, not an installable Manifest. The production manifest parser, public
+JSON Schema, package inspection, installer, update and runtime dispatch all
+remain unchanged and reject this discriminator. Signature integrity is
+exercised separately in an in-memory package test using the existing canonical
+digest, signature-message and verification functions. Ordinary package
+inspection must reject the candidate even when this signature is valid.
+No Store installation, registry mutation or new networking mode.
+
+The current Engine adapter is not compatible with group execution: its
+identity, ownership, status and mount contracts are for a single app.
+Do not project service IDs into fabricated registry applications, or create
+a second runtime merely to simulate group operations. A subsequent reviewed
+adapter change can reuse existing injected Engine transport. No test here
+demonstrates registry or real mounted-data retention.
 For signed test admission, use existing archive-signature primitives with an
 ephemeral in-memory test signer/trust fixture; before production admission,
 strict manifest/package parsing and both signature and existing publisher
@@ -159,16 +170,20 @@ this slice.
 | `core/backend/internal/appmanager`, runtime selection and API/Store | Later explicit production deny-by-default gate, registry/lifecycle/status wiring and capability negotiation; all audited together before any Install/Open is offered. |
 | `docs/architecture/oci-installation-boundary.md` | Amend accepted runtime decision only after review. |
 
-The schema/plan/status test slice is a useful first code change once the
-discriminator, data identity and readiness decisions below are accepted.
-A code-only temporary package that cannot pass signed inspection or has a
-second runtime abstraction is not the target.
+The schema/plan/status candidate is an isolated analysis slice, not a
+second runtime. Production signed package inspection deliberately rejects
+it until the admission and dispatch decisions are approved together. The
+signature test verifies the same content format without widening admission.
 
 ## Executable acceptance contract (required tests; not executed by this RFC)
 
-Tests must run through the production parser/package verifier and existing
-Engine HTTP adapter with injected fixture transport; no real engine, network
-or published package. Existing tests continue unmodified.
+Tests in the first checkpoint exercise candidate analysis and the current
+production parser/package rejection boundary; the proposed later group
+executor tests must use the existing Engine HTTP adapter with injected fixture
+transport. No real engine, network or published package. Existing tests
+continue unmodified. G04–G08 are future runtime gates, not guarantees derived
+from the pure planner. G03 signature integrity does not qualify real publisher
+admission.
 
 | ID | Fixture & assertion |
 |---|---|
@@ -217,3 +232,26 @@ manifest accepted; exact proposed YAML runtime rejected; legacy container
 mixed with group declaration rejected. This is static public-schema evidence,
 not Go parsing/signature testing or a group lifecycle result. No production
 implementation changed. Go toolchain/Engine/group execution: NOT RUN.
+
+## Candidate implementation checkpoint
+
+- New analysis-only Go package `internal/manifest/groupcandidate` implements
+  strict bounded YAML declaration, shared envelope checks, explicit candidate
+  permission subset (only existing storage.app-data), DAG order and reverse
+  order, and status aggregation without external state. An unresolved
+  readiness observation stays unknown.
+- Tests cover ordinary schema acceptance/rejection, deterministic lexical
+  tie-break, malformed group cases, aggregate status and in-memory exact
+  signature format including tampered candidate rejection. The fixture
+  uses a non-resolving domain and illustrative digests, never an image pull.
+- The existing production Go parser, JSON Schema, apppackage, appmanager and
+  runtime code are unchanged. No group execution path is admitted. G04–G08,
+  real trust/consent, registry persistence, per-service data retention and
+  all Engine/network/Immich tests remain NOT RUN. No second runtime is added.
+- Local Go execution unavailable: `go test ...` returned
+  `Go: Unknown option: test`; this environment lacks the repository's Go
+  1.27 toolchain. Do not report newly authored Go tests as executed. The next
+  checkpoint requires an existing authorized offline Go 1.27 toolchain and
+  cached dependencies, then run
+  `go test ./core/backend/internal/manifest/... ./core/backend/internal/apppackage ./core/backend/internal/appruntime ./core/backend/internal/appmanager`.
+  No dependency download or hosted CI was attempted.
