@@ -35,3 +35,23 @@ privately under `/data/platform/config` and copied to `/etc/usecloud` on bootstr
 Lima VM reset retains this disk. After reset, rerun bootstrap/install and restart
 installed apps to recreate systemd units and sockets. Production uses the FHS
 defaults and must back up registry and app data.
+
+
+## Conditional family document space (UC-113)
+
+Core stores explicit household membership and a stable subject per existing
+account incarnation; Files owns folder metadata, grants and document contents.
+A separately prepared private `family` root, outside the app-private purge
+lifecycle and independent of Shared storage, is required. There is no
+automatic root preparation, migration, fallback or movement of old documents.
+Normal app uninstall/purge does not own this private family contour.
+Exclusion or account deletion does not erase or transfer documents.
+Re-enrollment of the same existing account restores intended ownership
+independently of the new membership generation; prior folder grants remain
+inactive. An unrelated replacement account cannot inherit ownership.
+
+Core migrations 004/005 require a separately authorized fresh and pre-feature
+PostgreSQL upgrade qualification. Private root/systemd/package lifecycle,
+actual retention and Backup coverage are not verified by synthetic browser
+or native-process tests. See [family foundation](../../apps/files/FAMILY-FOUNDATION.md)
+for prerequisites and limits; UC-113 runtime remains BLOCKED.

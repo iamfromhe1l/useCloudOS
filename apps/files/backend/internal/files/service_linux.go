@@ -261,7 +261,11 @@ func (r contextReader) Read(p []byte) (int, error) {
 }
 
 func (s *Service) Upload(name string, reader io.Reader) error {
-	return s.upload(context.Background(), name, reader)
+	return s.UploadContext(context.Background(), name, reader)
+}
+
+func (s *Service) UploadContext(ctx context.Context, name string, reader io.Reader) error {
+	return s.upload(ctx, name, reader)
 }
 
 func (s *Service) upload(ctx context.Context, name string, reader io.Reader) error {

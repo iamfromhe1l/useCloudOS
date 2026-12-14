@@ -85,6 +85,70 @@ evaluation database, use the existing owner's credential rather than assuming
 the bootstrap file is current. For a failed sign-in, follow the troubleshooting
 guidance below; do not weaken authentication.
 
+## Choose your first apps
+
+On a fresh evaluation with a successfully loaded empty application registry,
+**Your apps** on Home says **No installed apps yet. Explore the Store**. This
+is expected: the desktop, Settings and Store are already supplied by Core.
+If apps are still loading or Home says it could not refresh your apps, wait
+or use **Retry apps** before treating the registry as empty.
+
+Start with what you actually want to do. These are optional modules, not
+a required family bundle:
+
+| Your goal                                   | Consider                                      | What to expect                                                                                                                               |
+| ------------------------------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Keep household documents in shared storage  | [Files](../../apps/files/README.md)           | Browse and preview files; saving documents requires existing write access. Standard users have read-only access.                             |
+| Protect selected household files or folders | [Backup](../../apps/backup/README.md)         | An administrator configures a backup plan and repository. An installed app alone does not mean a backup exists or a restore has been tested. |
+| Manage existing home-server containers      | [Containers](../../apps/containers/README.md) | Optional container-management interface; not required for Files, Backup or the desktop.                                                      |
+
+For a family that primarily wants shared documents, consider Files first and
+Backup when you are ready to configure and verify protection. For a home
+server whose main purpose is managing containers, consider Containers instead
+or alongside those modules if you need them. It is also fine to keep Core
+without any optional apps. This is a set of choices, not a dependency or
+availability guarantee.
+
+### Find a suitable package
+
+1. On Home, select **Explore the Store** or open **Store**. Search for the
+   application you chose by name. The catalog reflects the packages configured
+   for this environment, not every possible app.
+2. Open its details. Check what the application does, its version, publisher
+   information and requested access. Requested access describes the package,
+   not your current grants. A missing package or unavailable catalog is not
+   an instruction to install an unreviewed alternative.
+3. If the package is available and appropriate, an administrator can review
+   its supported installation path. If you are not the administrator, ask them
+   to do this. Do not treat an app suggestion as consent to install or grant
+   access. See [Installing and managing OCI apps](oci-apps.md) for the
+   supported catalog workflow; the app READMEs above describe their distinct
+   development packages and prerequisites.
+4. Once the administrator has installed an app, return to Home and look for
+   its launcher if it has a desktop interface. In Settings → Apps, check its
+   actual installed version and reported state. An installed entry does not
+   by itself establish that the service is working.
+
+### What a setup profile means today
+
+In **Store → Setup profiles**, optionally compare **Family** and
+**Home Server**. The preview explains suggested applications and what they
+are for; nothing is installed, applied or removed by choosing a profile.
+The preview does not look up package availability or installed status. You may leave
+without choosing either, and return to the same search and filter to review
+individual packages separately.
+
+The earlier isolated Storybook illustration in the
+[setup profile design](../design/profile-preview.md) still uses synthetic
+availability values and example selections. Those values do not appear in
+the Store preview or describe your actual registry. Neither mode grants
+access or configures apps.
+
+For a prepared private evaluation of the family workflow, see the
+[household pilot guide (Russian)](household-pilot.md). It is a separate
+evaluation guide, not a bundled installation or proof that protection is
+already configured.
+
 ## Verification checklist
 
 - [ ] The development frontend opens on the local host and requires sign-in.

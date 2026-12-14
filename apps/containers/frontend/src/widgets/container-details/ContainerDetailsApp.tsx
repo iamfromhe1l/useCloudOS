@@ -1,5 +1,5 @@
 import * as Tabs from '@radix-ui/react-tabs'
-import { type KeyboardEvent, useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 
 import { containerStatusTone, useContainer } from '@/entities/container'
@@ -19,41 +19,23 @@ import { ContainerLogsView } from './ContainerLogsView'
 import { ContainerOverview, ContainerPorts } from './ContainerOverview'
 import { ContainerStatsView } from './ContainerStatsView'
 const tabs = ['Overview', 'Stats', 'Ports', 'Logs'] as const
-export function ContainerDetailsApp({ id }: { id: string }) {
+export function ContainerDetailsApp({
+  id,
+  wide = false,
+  startSidebar,
+  navigationSidebar,
+}: {
+  id: string
+  wide?: boolean
+  startSidebar?: ReactNode
+  navigationSidebar?: ReactNode
+}) {
   const query = useContainer(id)
   const { search, state } = useLocation()
   const searchParams = new URLSearchParams(search)
   const requestedTab = searchParams.get('tab') === 'logs' ? 'logs' : 'overview'
   const [tab, setTab] = useState(requestedTab)
-  useEffect(() => setTab(requestedTab), [requestedTab])
-  // Radix's document-level roving focus can stop at the Custom Element host.
-  // Resolve the focused tab within this list in the application's Shadow DOM.
-  function navigateTabs(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
-    const buttons = Array.from(
-      event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
-    )
-    const current = buttons.indexOf(event.target as HTMLButtonElement)
-    if (current < 0) return
-    const rtl = getComputedStyle(event.currentTarget).direction === 'rtl'
-    const next =
-      event.key === 'Home'
-        ? 0
-        : event.key === 'End'
-          ? buttons.length - 1
-          : event.key === 'ArrowRight'
-            ? (current + (rtl ? -1 : 1) + buttons.length) % buttons.length
-            : event.key === 'ArrowLeft'
-              ? (current + (rtl ? 1 : -1) + buttons.length) % buttons.length
-              : -1
-    const title = tabs[next]
-    const button = buttons[next]
-    if (!title || !button) return
-    event.preventDefault()
-    event.stopPropagation()
-    button.focus()
-    setTab(title.toLowerCase())
-  }
+  useEffect(() => setTab(requestedTab), [id, requestedTab])
   // The list passes its discovery conditions and the activated container id so
   // the Back control can restore both the conditions and the focus. Conditions
   // also travel in the details URL, which the host preserves across browser
@@ -68,6 +50,7 @@ export function ContainerDetailsApp({ id }: { id: string }) {
       to={{ pathname: '/containers', search: discoveryToSearchParams(discovery).toString() }}
       state={navState?.focus ? { focus: navState.focus } : undefined}
       aria-label="Back to containers"
+      data-inventory-back
       className={styles.back}
     >
       <Icon name="arrowBack" className="size-5" />
@@ -76,7 +59,13 @@ export function ContainerDetailsApp({ id }: { id: string }) {
   const container = query.data
   if (!container)
     return (
-      <AppContent title="Container" leading={back}>
+      <AppContent
+        title="Container"
+        leading={back}
+        split={wide}
+        startSidebar={startSidebar}
+        navigationSidebar={navigationSidebar}
+      >
         {query.isPending ? (
           <LoadingState message="Loading container..." />
         ) : (
@@ -91,18 +80,39 @@ export function ContainerDetailsApp({ id }: { id: string }) {
   return (
     <AppContent
       title={name}
-      wrapTitle
+      split={wide}
+      startSidebar={startSidebar}
+      navigationSidebar={navigationSidebar}
       leading={back}
       actions={
         <StatusChip tone={containerStatusTone(container.state)}>{container.state}</StatusChip>
       }
     >
-      <Tabs.Root value={tab} onValueChange={setTab}>
+      <Tabs.Root key={id} value={tab} onValueChange={setTab}>
         <div className={styles.toolbar}>
           <Tabs.List
             className={styles.tabs}
             aria-label="Container details"
-            onKeyDownCapture={navigateTabs}
+            onKeyDownCapture={(event) => {
+              // Radix roving focus uses document.activeElement, which is the host inside a shadow root.
+              if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+              const step = getComputedStyle(event.currentTarget).direction === 'rtl' ? -1 : 1
+              const triggers = Array.from(
+                event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+              )
+              const index = triggers.indexOf(event.target as HTMLButtonElement)
+              if (index < 0) return
+              const next = {
+                Home: 0,
+                End: triggers.length - 1,
+                ArrowRight: (index + step + triggers.length) % triggers.length,
+                ArrowLeft: (index - step + triggers.length) % triggers.length,
+              }[event.key]
+              if (next === undefined) return
+              event.preventDefault()
+              event.stopPropagation()
+              triggers[next]?.focus()
+            }}
           >
             {tabs.map((title) => (
               <Tabs.Trigger className={styles.tab} value={title.toLowerCase()} key={title}>
@@ -119,7 +129,19 @@ export function ContainerDetailsApp({ id }: { id: string }) {
         </div>
         <div className={styles.content}>
           <Tabs.Content value="overview">
+            {wide && (
+              <div className={styles.resources}>
+                <h3>Resource usage</h3>
+                <ContainerStatsView id={id} />
+              </div>
+            )}
             <ContainerOverview container={container} />
+            {wide && (
+              <div className={styles.resources}>
+                <h3>Published ports</h3>
+                <ContainerPorts container={container} />
+              </div>
+            )}
           </Tabs.Content>
           <Tabs.Content value="stats">
             <ContainerStatsView id={id} />

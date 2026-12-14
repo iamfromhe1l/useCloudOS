@@ -17,3 +17,9 @@ logic. Radix supplies behavior; useCloudOS owns composition and styling.
 There are no marketing headings, website navigation bars, native color
 pickers or production mock data. Unsupported applications remain visibly
 labelled Coming later.
+
+Device info keeps hostname and operating system visible. Its Developer mode
+switch is a browser-local display preference for the existing architecture and
+kernel values only; it does not grant access or change the system. All
+availability feedback remains independent of the preference. See
+[UC-104 evidence](evidence/developer-visibility-settings/README.md).

@@ -32,7 +32,7 @@ export function Breadcrumbs({
         ref={path === '' ? locationRef : undefined}
         aria-current={path === '' ? 'location' : undefined}
         onClick={() => navigate('')}
-        className="flex min-h-11 shrink-0 items-center gap-2 rounded-shape-small px-3 hover:bg-secondary-container focus-visible:outline-offset-[-2px]"
+        className="flex min-h-11 shrink-0 items-center gap-2 rounded-shape-row px-3 hover:bg-secondary-container focus-visible:outline-offset-[-2px]"
       >
         <Icon name="folder" className="size-5" />
         Shared storage
@@ -46,8 +46,8 @@ export function Breadcrumbs({
             onClick={() => navigate(segments.slice(0, index + 1).join('/'))}
             className={
               index === segments.length - 1
-                ? 'min-h-11 max-w-64 min-w-0 rounded-shape-small px-3 py-2 text-left [overflow-wrap:anywhere] whitespace-normal text-primary hover:bg-secondary-container focus-visible:outline-offset-[-2px]'
-                : 'min-h-11 max-w-48 truncate rounded-shape-small px-3 hover:bg-secondary-container focus-visible:outline-offset-[-2px]'
+                ? 'min-h-11 max-w-64 min-w-0 rounded-shape-row px-3 py-2 text-left [overflow-wrap:anywhere] whitespace-normal text-primary hover:bg-secondary-container focus-visible:outline-offset-[-2px]'
+                : 'min-h-11 max-w-48 truncate rounded-shape-row px-3 hover:bg-secondary-container focus-visible:outline-offset-[-2px]'
             }
             title={segment}
           >

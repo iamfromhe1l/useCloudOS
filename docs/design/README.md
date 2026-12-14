@@ -1,6 +1,6 @@
 # useCloudOS Design Contract
 
-STATUS: FROZEN BASELINE — DESIGN SYSTEM 2.0
+STATUS: DESIGN SYSTEM 3.0 — ACCEPTED IN MAIN
 
 useCloudOS is a personal cloud operating environment, not a web dashboard.
 
@@ -10,8 +10,13 @@ Material You Expressive + desktop OS interaction + end-4 inspired shell composit
   official applications. Do not invent a new style per app.
 
 Before ANY frontend UI change: read docs/design/*, starting here.
-The architecture remains frozen; DS 2.0 changes visual composition and interaction,
+The architecture remains frozen; DS 3.0 changes visual composition and interaction,
 not platform boundaries.
+
+[DS3 shared contract and migration](ds3-foundation.md). DS3 was accepted in main through PR #109. DS2 screenshots and previous audit
+records are historical evidence. The source versions Files 0.6.0 and Backup
+0.16.0 do not confirm a package release or signed clean installation. Native
+upgrade qualification is deferred.
 
 ## Authoritative contract
 

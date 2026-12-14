@@ -1,2 +1,3 @@
 export * from './format'
-export { useMediaQuery } from './useMediaQuery'
+export * from './migrationInventory'
+export { useCompactShell, useMediaQuery } from './useMediaQuery'

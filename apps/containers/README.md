@@ -50,16 +50,18 @@ fields, bounds and test evidence.
 ## List and detail hierarchy
 
 The detail header shows the container name and its reported state once. The
-Overview starts with Activity (created, last started, restarts), followed by
-Technical details (full image reference and container ID). Long names and
+Overview groups Activity (created, last started, restarts) before collapsed
+Technical details (full image reference and container ID). Wide layouts also
+show resource usage and published ports. Long names and
 technical values wrap without requiring horizontal scrolling. The existing
 Overview, Stats, Ports and Logs tabs retain arrow/Home/End keyboard navigation
-within the app's Shadow DOM. Lifecycle, menu and Back actions are unchanged.
+within the app's Shadow DOM, including right-to-left arrow directions. Lifecycle, menu and Back actions are unchanged.
 
 An empty reported list is distinct from no matches for the current search and
 filter. Reset all clears the search, filter and sort and restores search focus.
 Cached empty or no-match results after a failed refresh are explicitly qualified
 as the last loaded list, not current state.
 
-[Synthetic browser evidence](../../docs/design/evidence/containers-friendly-hierarchy/README.md)
-covers compact and desktop in both themes. No live Docker operations are used.
+[Historical pre-DS3 browser evidence](../../docs/design/evidence/containers-friendly-hierarchy/README.md)
+is retained separately from the [DS3 evidence](../../docs/design/evidence/containers-75-ds3/README.md).
+No live Docker operations are used.

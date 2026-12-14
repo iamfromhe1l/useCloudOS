@@ -63,7 +63,7 @@ jobs:
         run: >-
           npm run visual:test -w @usecloud/core-frontend --
           tests/about-build-copy.spec.ts tests/about-stale-build.spec.ts
-          tests/core-build-about.spec.ts
+          tests/core-build-about.spec.ts tests/core-update-plan.spec.ts
           --project=compact --project=desktop --workers=2
       - name: Control Center honest status browser regression (synthetic HTTP fixtures)
         id: control-center-functional

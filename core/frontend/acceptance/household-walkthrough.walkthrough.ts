@@ -3,7 +3,11 @@ import { readdir, readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { parse } from 'yaml'
 
-const note = 'Household walkthrough synthetic note.'
+import { isCompact, openCompactLauncher } from '../tests/compact-shell-fixture'
+import { observeRestore } from './household-restore-observation'
+import { fixtureEntries, note, notePath, observeFiles } from './household-walkthrough-files'
+import { observeCompactStoreOrder } from './household-walkthrough-store'
+
 const time = '2026-10-14T12:00:00Z'
 const GiB = 1024 ** 3
 
@@ -59,7 +63,7 @@ for (const theme of ['light', 'dark']) {
       ),
     ])
     const job = { kind: 'backup', status: 'succeeded', time, snapshot: 'fixture-snapshot' }
-    const plan = { id: 'fixture-plan', name: 'Household fixture plan', source: 'pilot-note.txt' }
+    const plan = { id: 'fixture-plan', name: 'Household fixture plan', source: notePath }
     const fixture: Record<string, unknown> = {
       '/api/v1/session': { id: 'fixture', username: 'household-fixture', role: 'user' },
       '/api/v1/apps': {
@@ -130,20 +134,6 @@ for (const theme of ['light', 'dark']) {
         availableBytes: 30 * GiB,
         maxUploadBytes: 2 * GiB,
       },
-      '/api/apps/files/entries': {
-        entries: [
-          {
-            name: 'pilot-note.txt',
-            path: 'pilot-note.txt',
-            kind: 'file',
-            size: note.length,
-            modifiedAt: time,
-          },
-        ],
-        total: 1,
-        offset: 0,
-        limit: 100,
-      },
       '/api/apps/backup/state?plans=1': { plans: [plan], mediaConfigured: false },
       '/api/apps/backup/state?plan=fixture-plan': {
         ...plan,
@@ -154,6 +144,8 @@ for (const theme of ['light', 'dark']) {
         trials: [],
       },
     }
+    const downloads: string[] = []
+    page.on('download', (download) => downloads.push(download.suggestedFilename()))
     await page.clock.setFixedTime(new Date('2026-10-14T20:43:00Z'))
     await page.addInitScript((mode) => {
       localStorage.setItem('usecloudos-theme-mode', mode)
@@ -165,7 +157,11 @@ for (const theme of ['light', 'dark']) {
       if (url.origin === baseURL && request.method() === 'GET') {
         const key = url.pathname + (url.pathname === '/api/apps/backup/state' ? url.search : '')
         if (Object.hasOwn(fixture, key)) return route.fulfill({ json: fixture[key] })
-        if (url.pathname === '/api/apps/files/content' && url.search === '?path=pilot-note.txt')
+        if (url.pathname === '/api/apps/files/entries') {
+          const entries = fixtureEntries(url.searchParams.get('path') ?? '', time)
+          if (entries) return route.fulfill({ json: entries })
+        }
+        if (url.pathname === '/api/apps/files/content' && url.searchParams.get('path') === notePath)
           return route.fulfill({ body: note, contentType: 'text/plain; charset=utf-8' })
         const asset = appAssets.get(url.pathname)
         if (asset)
@@ -196,36 +192,39 @@ for (const theme of ['light', 'dark']) {
     await expect(desktop.getByRole('link', { name: 'Backup' })).toBeVisible()
     await expect(page.getByText('30 GB available', { exact: true })).toBeVisible()
     await capture('01-home')
-    await page
-      .getByRole('navigation', { name: 'Primary navigation' })
-      .getByRole('link', { name: 'Store' })
-      .click()
+    if (isCompact(page)) {
+      const launcher = await openCompactLauncher(page)
+      await launcher.getByRole('menuitem', { name: 'Store', exact: true }).click()
+    } else {
+      await page
+        .getByRole('navigation', { name: 'Primary navigation' })
+        .getByRole('link', { name: 'Store' })
+        .click()
+    }
+    await expect(page).toHaveURL(/\/store$/)
     await page.getByRole('textbox', { name: 'Search applications' }).fill('Files')
     await page.locator('[data-catalog-app="files"]').getByRole('button', { name: /Files/i }).click()
     await expect(page.getByText('Publisher and package trust', { exact: true })).toBeVisible()
     await expect(page.getByText('Requested access', { exact: true })).toBeVisible()
     await expect(page.getByText(/not your current grants/)).toBeVisible()
+    await observeCompactStoreOrder(page)
     await capture('02-store')
     await page.getByText(/not your current grants/).scrollIntoViewIfNeeded()
     await capture('02b-requested-access')
     await page.getByRole('link', { name: 'Open', exact: true }).click()
-    await expect(page.getByText(/Read-only storage/)).toBeVisible()
-    await capture('03a-files-list')
-    await page.getByRole('button', { name: 'Actions for pilot-note.txt' }).click()
-    await page.getByText('Preview text', { exact: true }).click()
-    const dialog = page.getByRole('dialog')
-    await expect(dialog.getByText(note, { exact: true })).toBeVisible()
-    await capture('03-files')
-    await page.keyboard.press('Escape')
-    await expect(dialog).toBeHidden()
-    await page.getByRole('button', { name: 'Close Files' }).click()
+    await observeFiles(page, capture)
     await desktop.getByRole('link', { name: 'Backup' }).click()
     await expect(page.getByRole('heading', { name: 'Restore point available' })).toBeVisible()
     const confirmed = page.getByText('Last confirmed backup', { exact: true })
     await expect(confirmed).toBeVisible()
     const confirmedTime = confirmed.locator('..').locator('time')
     await expect(confirmedTime).toHaveAttribute('datetime', new Date(time).toISOString())
-    await expect(confirmedTime).toHaveText('10/14/2026, 12:00:00 PM')
+    await expect(confirmedTime).toHaveText(/^Oct 14, 2026\s*12:00 PM$/)
+    const testedRestore = page.getByText('Tested restore', { exact: true })
+    await expect(testedRestore).toBeVisible()
+    await expect(
+      testedRestore.locator('..').getByText('Not verified yet', { exact: true }),
+    ).toBeVisible()
     await expect(page.getByText('Never checked', { exact: true })).toBeVisible()
     await capture('04-backup')
     await page
@@ -240,5 +239,8 @@ for (const theme of ['light', 'dark']) {
     await expect(entry.locator('time')).toHaveAttribute('datetime', time)
     await expect(page.getByText(/does not by itself confirm a tested restore/)).toBeVisible()
     await capture('05-activity')
+    await observeRestore(page, capture, time, notePath)
+    expect(unexpected).toEqual([])
+    expect(downloads).toEqual([])
   })
 }

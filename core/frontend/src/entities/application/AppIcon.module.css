@@ -1,10 +1,12 @@
 .icon {
   display: grid;
-  width: 2.75rem;
-  height: 2.75rem;
+  --plate-size: 2.75rem;
+  inline-size: var(--plate-size);
+  block-size: var(--plate-size);
+  aspect-ratio: 1;
   flex: none;
   place-items: center;
-  border-radius: var(--shape-medium);
+  border-radius: var(--shape-control);
 }
 .primary {
   color: var(--uc-on-primary-container);
@@ -17,4 +19,53 @@
 .tertiary {
   color: var(--uc-on-tertiary-container);
   background: var(--uc-tertiary-container);
+}
+
+.icon[data-size='compact'] {
+  --plate-size: 2.25rem;
+}
+.icon[data-size='launcher'] {
+  --plate-size: clamp(4rem, 5.5vw, 5rem);
+}
+.icon[data-size='window'] {
+  --plate-size: 3rem;
+  align-self: start;
+  border-radius: var(--app-icon-window-radius, var(--shape-window-inner));
+  transition: border-radius var(--motion-standard) ease-out;
+}
+.icon[data-size='dock'] {
+  --plate-size: var(--app-icon-dock-size, 3.6rem);
+  border-radius: var(--app-icon-dock-radius, var(--shape-control));
+}
+.icon:is([data-size='launcher'], [data-size='dock'], [data-size='window']) {
+  background-image: linear-gradient(
+    155deg,
+    color-mix(in srgb, currentColor 12%, transparent),
+    transparent 54%,
+    color-mix(in srgb, currentColor 9%, transparent)
+  );
+  box-shadow:
+    inset 0 2px color-mix(in srgb, currentColor 24%, transparent),
+    inset 0 -2px color-mix(in srgb, var(--uc-shadow) 22%, transparent),
+    var(--elevation-panel);
+}
+.icon[data-size='launcher'] {
+  border-radius: var(--shape-panel);
+}
+.icon[data-size='featured'] {
+  --plate-size: 4.5rem;
+  border-radius: var(--shape-panel);
+}
+.glyph {
+  width: 65%;
+  height: 65%;
+  object-fit: contain;
+}
+@media (max-width: 599px) {
+  .icon[data-size='dock'] {
+    --plate-size: var(--app-icon-dock-size, 2.3rem);
+  }
+  .icon[data-size='window'] {
+    --plate-size: 2.5rem;
+  }
 }

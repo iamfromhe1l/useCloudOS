@@ -11,42 +11,115 @@ import {
   SettingsSection,
   StatusChip,
 } from '@/shared/ui'
+import { Switch } from '@/shared/ui/selection'
 
 import { BuildInfoCopy } from './BuildInfoCopy'
+import { CoreUpdateSettings } from './CoreUpdateSettings'
+import { SettingRow } from './SettingRow'
 import styles from './Settings.module.css'
 export function ComingLater({ title }: { title: string }) {
   return <EmptyState title={title} message="Coming later. This capability is not enabled yet." />
 }
+const DEVELOPER_VISIBILITY_KEY = 'usecloudos-settings-developer-visibility'
+
+function readDeveloperVisibility() {
+  try {
+    return window.localStorage.getItem(DEVELOPER_VISIBILITY_KEY) === 'true'
+  } catch {
+    return false
+  }
+}
+
 export function SystemSettings() {
+  const [developerVisibility, setDeveloperVisibility] = useState(readDeveloperVisibility)
+  function changeDeveloperVisibility(enabled: boolean) {
+    setDeveloperVisibility(enabled)
+    try {
+      window.localStorage.setItem(DEVELOPER_VISIBILITY_KEY, String(enabled))
+    } catch {
+      // This view can still change when browser storage is unavailable.
+    }
+  }
   const query = useSystemInfo()
-  if (query.isPending) return <LoadingState />
-  if (query.isError) return <ErrorState message="Failed to load system information." />
   const system = query.data
+  const paused = query.fetchStatus === 'paused'
+  const busy = query.isFetching || query.isPending || paused
   return (
-    <div>
-      <h2 className={styles.heading}>Device information</h2>
-      <SettingsSection title="Your cloud device">
-        <dl>
-          <InfoRow label="Hostname" value={system.hostname} mono />
-          <InfoRow label="Operating system" value={system.os.name + ' ' + system.os.version} />
-        </dl>
-        <details className="mt-3">
-          <summary className="cursor-pointer rounded-shape-medium bg-surface-container-highest p-3 text-label-large">
-            Technical details
-          </summary>
-          <dl className="mt-2">
-            <InfoRow label="Architecture" value={system.kernel.architecture} mono />
-            <InfoRow label="Kernel" value={system.kernel.release} mono />
+    <div className="min-w-0 space-y-3">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <h2 className="text-title-large">Device information</h2>
+        <PillButton
+          aria-disabled={busy || undefined}
+          onClick={() => {
+            if (!busy) void query.refetch()
+          }}
+        >
+          {paused ? 'Waiting…' : busy ? 'Reading…' : query.isError ? 'Retry' : 'Refresh'}
+        </PillButton>
+      </header>
+      {query.isError && !paused && (
+        <div className="mt-4">
+          <ErrorState
+            title={
+              system ? 'Could not refresh device information' : 'Device information unavailable'
+            }
+            message={
+              system
+                ? 'Showing last known details. Current values could not be confirmed.'
+                : 'Device information could not be read. Select Retry to try again.'
+            }
+          />
+        </div>
+      )}
+      {busy && (
+        <div className="mt-4">
+          <LoadingState
+            message={
+              paused
+                ? system
+                  ? 'Waiting for connection. Showing last known details; current values are unconfirmed.'
+                  : 'Waiting for connection. Device information is unavailable until the read resumes.'
+                : system
+                  ? 'Checking current device information. Showing last known details.'
+                  : 'Reading device information…'
+            }
+          />
+        </div>
+      )}
+      {system && (
+        <SettingsSection title="Your cloud device">
+          <dl>
+            <InfoRow label="Hostname" value={system.hostname} mono />
+            <InfoRow label="Operating system" value={system.os.name + ' ' + system.os.version} />
           </dl>
-        </details>
-      </SettingsSection>
+          <SettingRow
+            title="Developer mode"
+            description="Show technical device details in Settings. This only changes the display, not access or system settings."
+          >
+            <Switch
+              label="Developer mode"
+              checked={developerVisibility}
+              onCheckedChange={changeDeveloperVisibility}
+            />
+          </SettingRow>
+          <p className="text-body-small text-on-surface-variant">
+            Saved in this browser when browser storage is available.
+          </p>
+          {developerVisibility && (
+            <dl className="mt-2">
+              <InfoRow label="Architecture" value={system.kernel.architecture} mono />
+              <InfoRow label="Kernel" value={system.kernel.release} mono />
+            </dl>
+          )}
+        </SettingsSection>
+      )}
     </div>
   )
 }
 export function AccessibilitySettings() {
   const { reduceTransparency } = useTheme()
   return (
-    <div>
+    <div className="min-w-0">
       <h2 className={styles.heading}>Accessibility</h2>
       <SettingsSection title="Interaction">
         <dl>
@@ -59,7 +132,10 @@ export function AccessibilitySettings() {
     </div>
   )
 }
-export function AboutSettings() {
+export function AboutSettings({
+  adminId,
+  sessionConfirmed = true,
+}: { adminId?: string; sessionConfirmed?: boolean } = {}) {
   const build = useCoreBuildVersion()
   const copyButtonRef = useRef<HTMLButtonElement>(null)
   const buildCardRef = useRef<HTMLDivElement>(null)
@@ -103,7 +179,7 @@ export function AboutSettings() {
     </dl>
   )
   return (
-    <div>
+    <div className="min-w-0">
       <h2 className={styles.heading}>About useCloudOS</h2>
       <SettingsSection title="Personal cloud operating environment">
         <dl>
@@ -152,6 +228,11 @@ export function AboutSettings() {
           <p role="status">Reading the running Core build…</p>
         )}
       </SettingsSection>
+      <CoreUpdateSettings
+        adminId={adminId}
+        sessionConfirmed={sessionConfirmed}
+        developerVisibility={readDeveloperVisibility()}
+      />
     </div>
   )
 }

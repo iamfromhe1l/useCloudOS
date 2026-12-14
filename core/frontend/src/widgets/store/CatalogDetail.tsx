@@ -24,9 +24,11 @@ const runtimeLabels = {
 export function CatalogDetail({
   candidate,
   back,
+  backLabel = 'All applications',
 }: {
   candidate: PackageMetadata
   back: () => void
+  backLabel?: string
 }) {
   const m = candidate.manifest
   const catalog = useCatalog()
@@ -52,6 +54,9 @@ export function CatalogDetail({
         ? 'This is the access requested by the package, not your current grants. Manage current permissions in Settings.'
         : 'Review and grant requested access before installing.'
   const backRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (backLabel !== 'All applications') backRef.current?.focus()
+  }, [backLabel])
   const catalogRetryIntent = useRef<{ origin: Element | null } | null>(null)
   const registryRetryIntent = useRef<{ origin: Element | null } | null>(null)
   // A pending Retry stays focusable (aria-disabled + guard instead of native
@@ -88,14 +93,14 @@ export function CatalogDetail({
     backRef.current?.focus()
   }, [registry.isError])
   return (
-    <div className="mx-auto flex max-w-4xl flex-col space-y-6 p-4 sm:p-8">
+    <div className="@container/catalog mx-auto flex max-w-5xl flex-col gap-4">
       <PillButton
         ref={backRef}
         tone="quiet"
         onClick={back}
         icon={<Icon name="arrowBack" className="size-5" />}
       >
-        All applications
+        {backLabel}
       </PillButton>
       {catalogStale && (
         <ErrorState
@@ -147,9 +152,9 @@ export function CatalogDetail({
                 : 'No permissions requested by this package.'}
             </p>
           ) : (
-            <ul className="space-y-4">
+            <ul className="divide-y divide-outline-variant">
               {m.permissions.map((id) => (
-                <li key={id}>
+                <li key={id} className="py-3 first:pt-0 last:pb-0">
                   <p className="text-label-large">{permissionMetadata[id].title}</p>
                   {permissionMetadata[id].description !== permissionMetadata[id].title && (
                     <p className="mt-1 text-body-small text-on-surface-variant">
@@ -172,7 +177,7 @@ export function CatalogDetail({
           detailUnconfirmed={!confirmed}
         />
       </div>
-      <div className="space-y-6 sm:order-2">
+      <div className="space-y-3 sm:order-2">
         <p className="text-body-small text-on-surface-variant">
           Application data is retained independently of the installed package.
         </p>
@@ -195,11 +200,11 @@ export function CatalogDetail({
           </p>
         </SettingsSection>
       </div>
-      <div className="space-y-6 sm:order-4">
+      <div className="space-y-3 sm:order-4">
         <UpdateHistory id={m.metadata.id} installed={Boolean(installed)} />
         <SettingsSection title="Technical details">
           <details>
-            <summary className="cursor-pointer rounded-shape-small text-label-large">
+            <summary className="cursor-pointer rounded-shape-row text-label-large">
               Version, runtime and package size
             </summary>
             <dl className="mt-3">

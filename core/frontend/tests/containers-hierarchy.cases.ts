@@ -53,12 +53,9 @@ export function registerContainersHierarchyTests() {
       await expect(
         page.getByRole('heading', { name: 'example-container', exact: true }),
       ).toHaveCount(1)
-      await expect(page.getByText('example/image:1.0', { exact: true })).toHaveCount(1)
-      await expect(page.getByText('running', { exact: true })).toHaveCount(1)
-      await expect(overview.getByText('Container ID', { exact: true })).toBeVisible()
-      await expect(overview.getByText('container-123', { exact: true })).toBeVisible()
+      await expect(overview.getByText('running', { exact: true })).toHaveCount(0)
       const activity = overview.getByRole('heading', { name: 'Activity' })
-      const technical = overview.getByRole('heading', { name: 'Technical details' })
+      const technical = overview.getByText('Technical details', { exact: true })
       await expect(activity).toBeVisible()
       await expect(technical).toBeVisible()
       expect(
@@ -73,6 +70,10 @@ export function registerContainersHierarchyTests() {
         page.getByRole('button', { name: 'More actions for example-container' }),
       ).toBeVisible()
       await capture(page, prefix + '-details')
+      await technical.click()
+      await expect(overview.getByText('example/image:1.0', { exact: true })).toHaveCount(1)
+      await expect(overview.getByText('Container ID', { exact: true })).toBeVisible()
+      await expect(overview.getByText('container-123', { exact: true })).toBeVisible()
       await technical.evaluate((element) => element.scrollIntoView({ block: 'start' }))
       await capture(page, prefix + '-technical')
 
@@ -94,6 +95,14 @@ export function registerContainersHierarchyTests() {
       await expect(page.getByRole('tab', { name: 'Logs' })).toBeFocused()
       await page.keyboard.press('ArrowLeft')
       await expect(page.getByRole('tab', { name: 'Ports' })).toBeFocused()
+      const tabList = page.getByRole('tablist', { name: 'Container details' })
+      await tabList.evaluate((el) => el.setAttribute('dir', 'rtl'))
+      await overviewTab.focus()
+      await page.keyboard.press('ArrowRight')
+      await expect(page.getByRole('tab', { name: 'Logs' })).toBeFocused()
+      await page.keyboard.press('ArrowLeft')
+      await expect(overviewTab).toBeFocused()
+      await tabList.evaluate((el) => el.removeAttribute('dir'))
       const back = page.getByRole('link', { name: 'Back to containers' })
       await back.focus()
       await page.keyboard.press('Enter')
@@ -105,17 +114,18 @@ export function registerContainersHierarchyTests() {
       const reset = page.getByRole('button', { name: 'Reset all', exact: true })
       await reset.focus()
       const resetBox = await reset.boundingBox()
-      const dockBox = await page.locator('[data-dock]').boundingBox()
+      const dock = page.locator('[data-dock]')
+      const dockBox = (await dock.count()) ? await dock.boundingBox() : null
       expect(resetBox).not.toBeNull()
-      expect(dockBox).not.toBeNull()
-      expect(resetBox!.y + resetBox!.height).toBeLessThanOrEqual(dockBox!.y)
+      await expect(reset).toBeInViewport()
+      if (dockBox) expect(resetBox!.y + resetBox!.height).toBeLessThanOrEqual(dockBox.y)
       await capture(page, prefix + '-no-matches')
       await page.keyboard.press('Enter')
       await expect(search).toBeFocused()
       await expect(row).toBeVisible()
       empty = true
       await page.getByRole('button', { name: 'Refresh containers' }).click()
-      await expect(page.getByRole('heading', { name: 'No containers yet' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'No containers found' })).toBeVisible()
       await capture(page, prefix + '-empty')
       expect(unexpected).toEqual([])
     })
@@ -155,10 +165,15 @@ export function registerContainersHierarchyTests() {
       await stop.focus()
       await expect(stop).toBeFocused()
       await capture(page, info.project.name + '-' + theme + '-long-header')
-      const technical = page.getByRole('heading', { name: 'Technical details' })
+      const technical = page
+        .getByRole('region', { name: 'Container overview' })
+        .getByText('Technical details', { exact: true })
+      await technical.click()
       await technical.evaluate((el) => el.scrollIntoView({ block: 'start' }))
       for (const value of [long.image, long.id]) {
-        const field = page.getByText(value, { exact: true })
+        const field = page
+          .getByRole('region', { name: 'Container overview' })
+          .getByText(value, { exact: true })
         await expect(field).toBeVisible()
         expect(await field.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
       }

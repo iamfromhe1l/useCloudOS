@@ -7,10 +7,10 @@ export function ControlCenterTrigger(props: ComponentProps<'button'>) {
       type="button"
       aria-label="Open control center"
       aria-haspopup="dialog"
-      className="grid size-9 place-items-center rounded-full bg-secondary-container text-on-secondary-container"
+      className="grid size-[clamp(44px,var(--control-min-size),56px)] shrink-0 place-items-center rounded-shape-pill bg-secondary-container text-on-secondary-container"
       {...props}
     >
-      <Icon name="tune" className="size-5" />
+      <Icon name="tune" className="size-[min(1.25rem,24px)]" />
     </button>
   )
 }

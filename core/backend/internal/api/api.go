@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	"usecloudos/backend/internal/auth"
 	"usecloudos/backend/internal/buildinfo"
 	"usecloudos/backend/internal/system"
 )
@@ -34,6 +35,7 @@ func (a *API) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/v1/health", a.getOnly(a.health))
 	mux.HandleFunc("/api/v1/version", a.getOnly(a.getVersion))
+	mux.HandleFunc("/api/v1/system/core-update-plan", a.getOnly(a.coreUpdatePlan))
 	mux.HandleFunc("/api/v1/system/info", a.getOnly(a.systemInfo))
 	mux.HandleFunc("/api/v1/system/resources", a.getOnly(a.systemResources))
 	mux.HandleFunc("/api/v1/storage/filesystems", a.getOnly(a.filesystems))
@@ -49,6 +51,17 @@ func (a *API) health(writer http.ResponseWriter, _ *http.Request) {
 
 func (a *API) getVersion(writer http.ResponseWriter, _ *http.Request) {
 	writeJSON(writer, http.StatusOK, a.version)
+}
+
+// The platform's Auth.Protect middleware resolves the authenticated principal.
+// Diagnostics about an operator-only update plan retain the administrator boundary.
+func (a *API) coreUpdatePlan(writer http.ResponseWriter, request *http.Request) {
+	writer.Header().Set("Cache-Control", "no-store")
+	if auth.User(request.Context()).Role != "admin" {
+		writeError(writer, http.StatusForbidden, "PERMISSION_DENIED", "Administrator permission required")
+		return
+	}
+	writeJSON(writer, http.StatusOK, system.PlanCoreUpdate(a.version))
 }
 
 func (a *API) systemInfo(writer http.ResponseWriter, request *http.Request) {

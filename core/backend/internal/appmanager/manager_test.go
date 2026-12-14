@@ -64,7 +64,16 @@ func TestInstallUninstallDataAndTrust(t *testing.T) {
 	ctx := context.Background()
 	repository := registrytest.New()
 	runtime := &fakeRuntime{}
-	m := &Manager{Repository: repository, Runtime: runtime, Bus: events.New(), Root: filepath.Join(t.TempDir(), "apps"), DataRoot: t.TempDir()}
+	fixtureRoot := t.TempDir()
+	m := &Manager{Repository: repository, Runtime: runtime, Bus: events.New(), Root: filepath.Join(fixtureRoot, "apps"), DataRoot: filepath.Join(fixtureRoot, "app-data")}
+	familyRoot := filepath.Join(fixtureRoot, "family")
+	if err := os.Mkdir(familyRoot, 0700); err != nil {
+		t.Fatal(err)
+	}
+	familyDocument := filepath.Join(familyRoot, "synthetic-document.txt")
+	if err := os.WriteFile(familyDocument, []byte("retained independent fixture"), 0600); err != nil {
+		t.Fatal(err)
+	}
 	p := testPackage(t)
 	if _, err := m.Install(ctx, p, false); err == nil {
 		t.Fatal("no consent")
@@ -101,6 +110,9 @@ func TestInstallUninstallDataAndTrust(t *testing.T) {
 	}
 	if _, err = os.Stat(app.DataPath); !os.IsNotExist(err) {
 		t.Fatal("purge did not remove data")
+	}
+	if contents, err := os.ReadFile(familyDocument); err != nil || string(contents) != "retained independent fixture" {
+		t.Fatal("independent family contour changed during app-data purge")
 	}
 }
 func TestCrashIsIsolated(t *testing.T) {

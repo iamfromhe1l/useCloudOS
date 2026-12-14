@@ -26,3 +26,4 @@ export const useCoreBuildVersion = () =>
       parseCoreBuildVersion(await request<unknown>('/api/v1/version', { signal })),
     retry: false,
   })
+export { useCoreUpdatePlan } from './core-update-plan'

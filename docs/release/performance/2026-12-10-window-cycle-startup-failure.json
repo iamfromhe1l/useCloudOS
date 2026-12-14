@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 2,
+  "complete": false,
+  "successful": false,
+  "failures": [
+    {
+      "run": "baseline",
+      "stage": "launch-browser-server"
+    }
+  ],
+  "startedAt": "2026-12-10T13:41:35.894Z",
+  "recordedAt": "2026-12-10T13:41:36.170Z",
+  "browser": "Chromium",
+  "environment": {
+    "npmVersion": "11.19.1",
+    "requestedRevisionLabel": "ea29fe7557a355872ba4d156b25ec8d655441d8a",
+    "harnessCheckoutRevision": "8c6d98a3bff6271d7fc1c497a371034c67d1a943",
+    "measuredAssets": {
+      "core": {
+        "files": 38,
+        "sha256": "45a718887dd13c032657fe13d0fb747402c1eceb34bd050b1f33877923cfcd9b"
+      },
+      "files": {
+        "files": 5,
+        "sha256": "5af1e3323d009252d56143290a3114f4cbad9155ffdab0712b0097bcbf2a68f8"
+      },
+      "backup": {
+        "files": 4,
+        "sha256": "ccdf739292da8b4037e657bbca0f139d96c0b182b668ee088c6d50a82ce8c83e"
+      }
+    },
+    "harnessSha256": "f78004050cadffca2d8cae822cd8e2133d8acae0b3ef37819a9c3f362a04d7c3",
+    "fixtureRouterSha256": "8d9f64cc6190351aa447a0b6161c325d5e4ac0a47e5c2fe235c42e22519b33b6",
+    "runtimeSha256": "5f087145f26ea7ffcafdb5f899b9b4bae05d76d78e2293875d1ace80ac9fef13",
+    "timingSha256": "33feea331878cafca7be5f6c5f02da5060b94cd43f3b36cd402ae02e1f6da3ef",
+    "processMemorySha256": "f6e54d9cdac1b5564129f12962ac3c9afa19da1a73b07eceaf9ed953a5cf6877",
+    "staticServerSha256": "1a74262dc9da02eccd7de265461441c93e87b84a87aa358476dc3d775f4af290",
+    "configSha256": "90bbe2af3d402f37f0779453bc45e4c9c188251fdbdfb57d911992d853461af4",
+    "fixtureManifestSha256": {
+      "files": "bdfee7aad22bad83aabb5b3f088940c788c2a3b84429205624837e477b3eacb8",
+      "backup": "7ff127f6776715c908c9cf74921008bfd15d4c1b0ee3fcf58c2d25e331a5f62c"
+    },
+    "buildManifestSha256": "e96282bd0ed14a0447457b109e327bf72d66b445fc1f6d9910327609ca91ca13",
+    "nodeVersion": "v24.22.3",
+    "architecture": "x64",
+    "kernel": "6.18.64",
+    "availableParallelism": 4,
+    "totalMemoryBytes": 18882637824,
+    "freeMemoryBytes": 17719922688,
+    "platform": "linux",
+    "osType": "Linux",
+    "os": "Debian GNU/Linux 13 (trixie)",
+    "cpuMax": "400000 100000",
+    "memoryMax": "17179869184",
+    "meminfo": [
+      "MemTotal:       18440076 kB",
+      "MemAvailable:   17304612 kB",
+      "SwapTotal:             0 kB"
+    ]
+  },
+  "cycles": 20,
+  "timeoutMs": 10000,
+  "idleSeconds": 60,
+  "sampleIntervalSeconds": 5,
+  "samples": 12,
+  "rows": [],
+  "idle": [],
+  "finalSample": {},
+  "maximumObservedSampledTreeRssMiB": {
+    "baseline": null,
+    "window-cycle": null
+  },
+  "requestCounts": {
+    "static": 0,
+    "fixture": 0,
+    "appAsset": 0
+  },
+  "unexpectedRequestCount": 0,
+  "unexpectedRequests": []
+}

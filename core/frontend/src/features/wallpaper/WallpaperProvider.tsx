@@ -8,6 +8,7 @@ import {
 } from 'react'
 
 import defaultUrl from '@/shared/assets/wallpaper.svg'
+import lightUrl from '@/shared/assets/wallpaper-light.svg'
 import { DEFAULT_SEED, useTheme } from '@/shared/config/theme'
 
 import { extractWallpaperSeed, prepareWallpaper } from './image'
@@ -32,10 +33,11 @@ interface ContextValue {
 const Context = createContext<ContextValue | null>(null)
 export function WallpaperProvider({ children }: PropsWithChildren) {
   const [record, setRecord] = useState<WallpaperRecord>(defaultRecord)
-  const [url, setUrl] = useState<string | undefined>(defaultUrl)
+  const [objectUrl, setUrl] = useState<string>()
   const [busy, setBusy] = useState(true)
   const [error, setError] = useState<string>()
-  const { wallpaperThemeEnabled, setWallpaperThemeEnabled, setWallpaperSeed } = useTheme()
+  const { resolvedMode, wallpaperThemeEnabled, setWallpaperThemeEnabled, setWallpaperSeed } =
+    useTheme()
   const locked = useRef(true)
   useEffect(() => {
     let active = true
@@ -58,11 +60,13 @@ export function WallpaperProvider({ children }: PropsWithChildren) {
   }, [])
   useEffect(() => {
     const objectUrl = record.blob ? URL.createObjectURL(record.blob) : undefined
-    setUrl(record.kind === 'default' ? defaultUrl : objectUrl)
+    setUrl(objectUrl)
     return () => {
       if (objectUrl) URL.revokeObjectURL(objectUrl)
     }
   }, [record.blob, record.kind])
+  const url =
+    record.kind === 'default' ? (resolvedMode === 'dark' ? defaultUrl : lightUrl) : objectUrl
   async function perform(task: () => Promise<void>) {
     if (locked.current) return
     locked.current = true

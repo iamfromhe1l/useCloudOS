@@ -2,6 +2,7 @@ package manifest_test
 
 import (
 	"go.yaml.in/yaml/v3"
+	"os"
 	"testing"
 	"usecloudos/backend/internal/manifest"
 	"usecloudos/backend/internal/registrytest"
@@ -70,5 +71,22 @@ func TestOCICommandValidation(t *testing.T) {
 	m.Runtime = manifest.Runtime{Type: "native", Command: []string{"sh"}}
 	if m.Validate() == nil {
 		t.Fatal("accepted container command for native runtime")
+	}
+}
+
+func TestFamilyFilesManifestContract(t *testing.T) {
+	raw, err := os.ReadFile("../../../../apps/files/manifest/manifest.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := manifest.Parse(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p, ok := m.RequiredPermission("PUT", "/family/content"); !ok || p != manifest.FamilyPermission {
+		t.Fatal("family content route not declared")
+	}
+	if p, ok := m.RequiredPermission("PUT", "/content"); !ok || p != "storage.shared.write" {
+		t.Fatal("existing shared content contract changed")
 	}
 }

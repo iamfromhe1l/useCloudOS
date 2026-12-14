@@ -24,12 +24,29 @@ export function BackupRestore({
   return (
     <section className={surface + ' grid gap-4'}>
       <h2 className="text-xl font-medium">Restore points</h2>
-      {!snapshots.length && <p>Run a backup to create your first restore point.</p>}
+      {!snapshots.length && (
+        <div className="grid gap-1">
+          {repositoryBlockedReason ? (
+            <>
+              <p>No restore points are listed in the last known history.</p>
+              <p role="status">{repositoryBlockedReason}</p>
+            </>
+          ) : (
+            <>
+              <p>Run a backup to create your first restore point.</p>
+              <p className="text-sm text-on-surface-variant">
+                A restore point is a saved version of your files that you can restore later. Create
+                one from the Overview tab.
+              </p>
+            </>
+          )}
+        </div>
+      )}
       {snapshots.length > 0 && (
         <label className="grid gap-2">
           Backup date
           <select
-            className="min-w-0 rounded-xl border border-[var(--uc-outline)] bg-[var(--uc-surface)] p-3"
+            className="min-w-0 rounded-shape-control border border-[var(--uc-outline)] bg-[var(--uc-surface)] p-3"
             value={selected}
             onChange={(event) => setSelected(event.target.value)}
           >
@@ -67,7 +84,7 @@ export function BackupRestore({
           />
           {!repositoryBlockedReason && (
             <a
-              className="w-fit rounded-xl bg-[var(--uc-primary)] px-4 py-2 text-[var(--uc-on-primary)]"
+              className="w-fit rounded-shape-control bg-[var(--uc-primary)] px-4 py-2 text-[var(--uc-on-primary)]"
               href={'/api/apps/backup/' + planRoute('restore', planId, { snapshot: selected })}
             >
               {state.sourceKind === 'directory'
@@ -77,7 +94,12 @@ export function BackupRestore({
           )}
         </div>
       )}
-      <BackupRecoveryKit planId={planId} snapshot={selected} hasSnapshots={snapshots.length > 0} />
+      <BackupRecoveryKit
+        planId={planId}
+        snapshot={selected}
+        hasSnapshots={snapshots.length > 0}
+        repositoryBlocked={Boolean(repositoryBlockedReason)}
+      />
     </section>
   )
 }

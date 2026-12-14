@@ -1,5 +1,7 @@
 import { isMap, isScalar, isSeq, parseDocument, type YAMLMap } from 'yaml'
 
+import { buildStaticPlan, type StaticPlan } from './staticPlan'
+
 export const MAX_COMPOSE_BYTES = 64 * 1024
 const MAX_SERVICES = 40
 const MAX_ENTRIES = 32
@@ -20,7 +22,13 @@ export interface ComposeService {
 export type ComposePreview =
   | { kind: 'empty' }
   | { kind: 'error'; message: string }
-  | { kind: 'ready'; services: ComposeService[]; volumes: PreviewValues; warnings: string[] }
+  | {
+      kind: 'ready'
+      services: ComposeService[]
+      volumes: PreviewValues
+      warnings: string[]
+      plan: StaticPlan
+    }
 
 const error = (message: string): ComposePreview => ({ kind: 'error', message })
 const values = (items: string[] = [], incomplete = false): PreviewValues => ({
@@ -157,7 +165,13 @@ export function parseCompose(source: string): ComposePreview {
           }
         }
     }
-    return { kind: 'ready', services: result, volumes, warnings }
+    return {
+      kind: 'ready',
+      services: result,
+      volumes,
+      warnings,
+      plan: buildStaticPlan(root, services),
+    }
   } catch {
     return error('The YAML could not be read. Check the syntax and document size.')
   }

@@ -7,6 +7,7 @@ import { expect, type Page, test } from '@playwright/test'
 import { parse } from 'yaml'
 
 import { assertShellGeometry, preparePage } from './helpers'
+import { registerStoreStaleEmptyTests } from './store-stale-empty-cases'
 
 const mode = process.env.USECLOUD_STORE_THEME === 'light' ? 'light' : 'dark'
 const evidenceEnabled = process.env.USECLOUD_STORE_SEARCH_UX_EVIDENCE === '1'
@@ -14,7 +15,7 @@ const evidenceDir = fileURLToPath(
   new URL('../../../docs/design/evidence/store-search-ux/', import.meta.url),
 )
 
-async function mockCatalog(page: Page, state: { unavailable?: boolean } = {}) {
+async function mockCatalog(page: Page, state: { unavailable?: boolean; empty?: boolean } = {}) {
   const candidates = await Promise.all(
     ['containers', 'files'].map(async (id) => ({
       manifest: parse(
@@ -33,7 +34,7 @@ async function mockCatalog(page: Page, state: { unavailable?: boolean } = {}) {
           status: 503,
           json: { error: { code: 'UNAVAILABLE', message: 'Catalog unavailable' } },
         })
-      : route.fulfill({ json: { applications: candidates, source: 'local' } }),
+      : route.fulfill({ json: { applications: state.empty ? [] : candidates, source: 'local' } }),
   )
 }
 
@@ -162,3 +163,5 @@ test('Store retry restores the catalog and returns focus to the search field', a
   await assertShellGeometry(page)
   await runAxe(page)
 })
+
+registerStoreStaleEmptyTests(mode, mockCatalog, runAxe)

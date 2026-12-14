@@ -1,4 +1,4 @@
-import { EmptyState, PillButton, RetryAction } from '@usecloud/ui'
+import { EmptyState, PillButton, RetryAction, Skeleton } from '@usecloud/ui'
 
 export type StorageState = 'writable' | 'read-only' | 'unknown'
 
@@ -49,7 +49,7 @@ export function FolderEmptyState({
     return (
       <EmptyState
         title="No files here"
-        message="Upload a file or create a folder to get started."
+        message="Choose Upload files to save a document from your device in this folder, or create a folder first."
       />
     )
   return (
@@ -57,5 +57,22 @@ export function FolderEmptyState({
       title="No files here"
       message="Shared storage is read-only, so files cannot be added here."
     />
+  )
+}
+
+export function FolderLoadingState({ searching }: { searching: boolean }) {
+  return (
+    <div
+      role="status"
+      aria-label={searching ? 'Searching folder' : 'Reading folder'}
+      className="space-y-3 py-5"
+    >
+      <p className="text-body-medium text-on-surface-variant">
+        {searching ? 'Searching this folder…' : 'Reading this folder…'}
+      </p>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <Skeleton key={n} className="h-14 w-full" />
+      ))}
+    </div>
   )
 }

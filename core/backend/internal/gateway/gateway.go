@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"net"
@@ -20,11 +21,13 @@ import (
 )
 
 type Gateway struct {
-	Repository     registry.Repository
-	SocketRoot     string
-	KeyAllowed     func(context.Context, string) bool
-	Audit          func(*http.Request, string, string, string)
-	AllowUntrusted bool
+	Repository      registry.Repository
+	SocketRoot      string
+	KeyAllowed      func(context.Context, string) bool
+	Audit           func(*http.Request, string, string, string)
+	AllowUntrusted  bool
+	FamilyDirectory auth.FamilyDirectory
+	FamilyEnabled   bool
 }
 
 func Error(w http.ResponseWriter, status int, code, message string) {
@@ -54,7 +57,23 @@ func (g Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	permission, ok := app.Manifest.RequiredPermission(r.Method, requestPath)
-	if !ok || !app.Has(permission) || !auth.Allowed(auth.User(r.Context()), permission) {
+	familyRoute := parts[0] == "files" && strings.HasPrefix(requestPath, "/family/")
+	allowed := ok && app.Has(permission) && auth.Allowed(auth.User(r.Context()), permission)
+	var familyContext string
+	if familyRoute || permission == manifest.FamilyPermission {
+		allowed = false
+		if familyRoute && ok && permission == manifest.FamilyPermission && app.Has(permission) && manifest.FamilyRoute(r.Method, requestPath) && app.Manifest.Runtime.Type == "native" && g.FamilyEnabled {
+			identity, err := auth.ResolveFamilyIdentity(r.Context(), g.FamilyDirectory)
+			if err == nil {
+				encoded, err := json.Marshal(identity)
+				if err == nil && len(encoded) <= 32<<10 {
+					familyContext = base64.RawURLEncoding.EncodeToString(encoded)
+					allowed = true
+				}
+			}
+		}
+	}
+	if !allowed {
 		if g.Audit != nil {
 			g.Audit(r, "app.request.denied", parts[0], "denied")
 		}
@@ -114,6 +133,10 @@ func (g Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		pr.Out.Header.Del("X-Usecloud-User")
 		pr.Out.Header.Del("X-Usecloud-Role")
 		pr.Out.Header.Del("X-Usecloud-Permissions")
+		pr.Out.Header.Del("X-Usecloud-Family-Identity")
+		if familyContext != "" {
+			pr.Out.Header.Set("X-Usecloud-Family-Identity", familyContext)
+		}
 		pr.Out.Header.Set("X-Usecloud-User", auth.User(pr.In.Context()).ID)
 		pr.Out.Header.Set("X-Usecloud-Permissions", strings.Join(app.Grants, ","))
 	}, ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {

@@ -61,11 +61,17 @@ Registry refresh error with fixture API in Chromium:
 When a catalog refresh fails while last known results are on screen, Store
 keeps those results visible and labels the banner "Could not refresh the
 catalog" with "Showing last known results.", so stale data is never presented
-as current; the result count stays hidden. Retry is disabled and reads
-"Retrying…" while the request is in flight. A successful retry preserves the
-active query and filter and returns keyboard focus to the search field. When
-the catalog fails with no data at all, the full "Catalog unavailable" state is
-shown instead.
+as current; the result count stays hidden. When a cached catalog or the
+installed-only result has zero matches after its relevant refresh fails, the
+empty state explicitly describes last known results and says that current
+results are unknown. It does not claim that the catalog is empty or an app
+is absent. Retry the failed list (both when both relevant sources fail) to
+confirm current contents. Retry is disabled and reads "Retrying…" while the
+request is in flight. An explicit successful catalog or installed-app retry
+preserves the active query and filter and restores keyboard focus to search
+only if the user has not moved focus. Background recovery does not move focus.
+When the catalog fails with no data at all, the full "Catalog unavailable"
+state is shown instead.
 
 Chromium visual evidence of the stale refresh and retry recovery:
 
@@ -144,3 +150,37 @@ update, or open labels until the reads succeed; the existing package-review
 and permission logic is unchanged. A successful Retry returns keyboard focus to
 the Back control when focus has not moved elsewhere. Identical permission titles
 and descriptions are displayed once, without removing any requested permission.
+
+## Optional setup plan (UC-111)
+
+Store → Setup profiles offers Family and Home Server recommendations, then
+an optional selection and review step. The plan reads the existing catalog
+and registry without initiating any installation or permission change.
+Confirmed installed status is distinct from catalog availability; failed,
+pending or paused reads are unknown. Each offered package uses the normal
+Store detail with a return to the plan. Search and filter remain intact.
+The plan lasts while Store is mounted. See the [design contract](profile-preview.md)
+and [browser evidence](evidence/store-setup-plan/README.md).
+
+
+## Review an application inventory (UC-114)
+
+Store options → Review application inventory accepts the existing Settings
+export as local JSON, not a package: only the applications list and each
+entry's id, optional name and optional version. It shares the exporter's
+portable field rules. Unsupported fields, count above 256, files above
+256 KiB or malformed JSON are rejected without rendering raw input. An
+empty or partial export never proves absence on the old server.
+
+Compare against the confirmed installed-app registry, independently from
+the confirmed catalog. A missing, failed, fetching or paused registry
+cannot prove absence. An installed package is not necessarily configured
+or running, and a different version does not imply upgrade/downgrade.
+Only currently offered packages can enter the existing Store detail.
+Its Back returns to the same overview and focus (heading if the action
+disappears). An unavailable catalog keeps any last-known review control
+disabled; recovery never starts installation. The review stays only in
+the mounted Store and can be cleared; no uploaded JSON is sent or stored.
+
+See [user guide](../users/moving-server.md) and
+[synthetic browser evidence](evidence/household-migration-review/README.md).

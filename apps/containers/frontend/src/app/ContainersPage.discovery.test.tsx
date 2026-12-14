@@ -96,7 +96,7 @@ describe('ContainersPage discovery', () => {
   it('distinguishes an empty list from no matches and resets conditions', async () => {
     stubList([])
     renderPage(<ContainersPage />, '/containers')
-    expect(await screen.findByRole('heading', { name: 'No containers yet' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'No containers found' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'No matches' })).not.toBeInTheDocument()
   })
 
@@ -163,7 +163,7 @@ describe('ContainersPage discovery', () => {
       renderPage(<ContainersPage />, '/containers')
       const user = userEvent.setup()
       if (search) await user.type(searchBox(), search)
-      await screen.findByRole('heading', { name: search ? 'No matches' : 'No containers yet' })
+      await screen.findByRole('heading', { name: search ? 'No matches' : 'No containers found' })
       fail = true
       await user.click(screen.getByRole('button', { name: 'Refresh containers' }))
       expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument()

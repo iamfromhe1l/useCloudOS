@@ -6,6 +6,13 @@ of part of the [thesis measurement protocol](../evidence.md#low-resource-measure
 not qualification of the proposed 2-vCPU/4-GiB profile or a native Debian
 installation.
 
+> **Follow-up (UC-082):** a separate Windows-native window open/close cycle
+> benchmark (three repetitions, Home/Store baseline vs Store/Files/Backup
+> window cycles) is documented in
+> [window-cycle-benchmark.md](window-cycle-benchmark.md). It is a different
+> host and measurement, not a comparison or replacement of the Linux baseline
+> below, and makes no leak or real-NAS claim.
+
 ## Original run v1 (2026-12-09 UTC)
 
 Raw data: [2026-12-09-cloud-frontend.json](2026-12-09-cloud-frontend.json).

@@ -14,7 +14,7 @@ const output = resolve(root, 'artifacts/home-visual-diagnostics', viewport)
 const names =
   /^(home-(?:friendly|details|clean|unavailable|cached)-(?:light|dark)|home-long-values)-(actual|expected|diff)\.png$/
 const files = []
-const maxFiles = 33
+const maxFiles = 34 // Existing 11 comparisons plus one supplemental Kernel PNG.
 const maxBytes = 5 * 1024 * 1024
 await mkdir(resolve(root, 'artifacts/home-visual-diagnostics'), { recursive: true })
 await mkdir(output)
@@ -27,7 +27,10 @@ for (const folder of await readdir(results, { withFileTypes: true }).catch((erro
   if (!folder.isDirectory() || !folder.name.endsWith('-' + viewport)) continue
   if (!folder.name.startsWith('home-friendly-ux-') && !folder.name.startsWith('overflow-')) continue
   for (const entry of await readdir(resolve(results, folder.name), { withFileTypes: true })) {
-    if (!entry.isFile() || !names.test(entry.name)) continue
+    const kernel =
+      folder.name === 'overflow-very-long-system-strings-' + viewport &&
+      entry.name === 'home-long-kernel.png'
+    if (!entry.isFile() || (!names.test(entry.name) && !kernel)) continue
     const source = resolve(results, folder.name, entry.name)
     if ((await stat(source)).size > maxBytes || files.length >= maxFiles) {
       throw new Error('Home screenshot diagnostics exceed the bounded collection size')
