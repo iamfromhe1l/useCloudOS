@@ -234,7 +234,7 @@ export function InstallApp({ candidate }: { candidate?: PackageMetadata }) {
             <Dialog.Title className="text-title-large font-semibold">
               {updating ? 'Update' : 'Install'} {selected?.manifest.metadata.name}
             </Dialog.Title>
-            {selected && <PackageReview selected={selected} previous={previous} />}
+            {selected && <PackageReview selected={selected} previous={previous} local={!!file} />}
             <PackageActions
               busy={busy}
               pending={mutation.isPending}

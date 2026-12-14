@@ -14,6 +14,15 @@ Catalog exposes latest SemVer per app; install is bound to the reviewed package
 digest so multiple local package versions cannot silently select a different
 artifact. This is a narrow correctness fix, not a platform redesign.
 Signed, verified, unsigned and revoked semantics remain server authoritative.
+For a first installation, direct Install and local sideload converge on the
+same consent dialog. It identifies the Store/catalog or selected file,
+declared author separately from signing trust, version/runtime, reported
+package size (or unknown), container image or external interface when present,
+and explicitly states that installed disk, memory and CPU requirements are
+not reported. Package size is not an installed-resource estimate. Requested
+permissions and their risks remain in the dialog, including an explicit
+empty list when none are requested. Cancel closes review without installing
+or granting access. Update review and its transaction semantics are unchanged.
 
 OCI installations retain their registered runtime status in the catalog. If the
 runtime failed, the card shows the service diagnostic and links to Settings → Apps
