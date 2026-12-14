@@ -1,0 +1,47 @@
+{
+  "plan": {
+    "candidate": "sha256:5aa2d10768ad91b63c5eca41a6bf227b22884383d1181d9bd5ad03d518f6498c",
+    "compose": "sha256:1455e3f474687cb96ecb2eab23a0a7268ac5515b094022c66f3902ceb7f0a564",
+    "name": "Immich",
+    "platform": "linux/amd64",
+    "release": "v3.4.2",
+    "services": [
+      {
+        "name": "database",
+        "target": "/var/lib/postgresql/data"
+      },
+      {
+        "name": "immich-machine-learning",
+        "target": "/cache"
+      },
+      {
+        "name": "redis",
+        "target": ""
+      },
+      {
+        "name": "immich-server",
+        "target": "/data"
+      }
+    ]
+  },
+  "hardware": "Verify x86-64-v2 for ML, at least two cores and 6 GB RAM.",
+  "database": "Verify ownership, no overlap with media and 128 MB of database shared memory.",
+  "issues": [
+    {
+      "field": "Publisher and readiness",
+      "reason": "This profile cannot verify current publisher trust or service health. Both are required before opening the app."
+    },
+    {
+      "field": "Private network",
+      "reason": "The server needs private access to database, redis and immich-machine-learning. No service network is configured by this plan."
+    },
+    {
+      "field": "Local address",
+      "reason": "This preview does not enable home access. It requires a separate trusted HTTPS origin at / and Immich sign-in. Never publish the Compose port."
+    },
+    {
+      "field": "Database credential",
+      "reason": "Provide an app-scoped secret only to the server and database. Never paste credentials here."
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 2,
+  "mediaType": "application/vnd.oci.image.index.v1+json",
+  "manifests": [
+    {
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:0cd97dedf573d2fd4a94fb0ff35b3c42edd04b32da3532e0fa3033e176e3bc55",
+      "size": 2387,
+      "platform": {
+        "architecture": "arm64",
+        "os": "linux"
+      }
+    },
+    {
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:26801ecd11a4ed547503403661d851f92261a7547b99f32595ea467e4b3d48e8",
+      "size": 838,
+      "annotations": {
+        "vnd.docker.reference.digest": "sha256:0cd97dedf573d2fd4a94fb0ff35b3c42edd04b32da3532e0fa3033e176e3bc55",
+        "vnd.docker.reference.type": "attestation-manifest"
+      },
+      "platform": {
+        "architecture": "unknown",
+        "os": "unknown"
+      }
+    },
+    {
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:72db2089878746176c1a5083272cd2d73e4270f839596b42bdf6b12887bbbb89",
+      "size": 2387,
+      "platform": {
+        "architecture": "amd64",
+        "os": "linux"
+      }
+    },
+    {
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:0a9583be136d89a3ebe1f8c21b71ac1982b53d6729da09b99aa4ef6d185b4094",
+      "size": 838,
+      "annotations": {
+        "vnd.docker.reference.digest": "sha256:72db2089878746176c1a5083272cd2d73e4270f839596b42bdf6b12887bbbb89",
+        "vnd.docker.reference.type": "attestation-manifest"
+      },
+      "platform": {
+        "architecture": "unknown",
+        "os": "unknown"
+      }
+    }
+  ],
+  "annotations": {
+    "org.opencontainers.image.created": "2026-11-18T20:17:55.045Z",
+    "org.opencontainers.image.description": "High performance self-hosted photo and video management solution.",
+    "org.opencontainers.image.licenses": "AGPL-3.0",
+    "org.opencontainers.image.revision": "b6b4b80df113656bfa4872cab31c7319e89438a9",
+    "org.opencontainers.image.source": "https://github.com/immich-app/immich",
+    "org.opencontainers.image.title": "immich",
+    "org.opencontainers.image.url": "https://github.com/immich-app/immich",
+    "org.opencontainers.image.version": "v3.4.2"
+  }
+}

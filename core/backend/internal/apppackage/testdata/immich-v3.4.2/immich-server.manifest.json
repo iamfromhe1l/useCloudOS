@@ -1,0 +1,141 @@
+{
+  "schemaVersion": 2,
+  "mediaType": "application/vnd.oci.image.manifest.v1+json",
+  "config": {
+    "mediaType": "application/vnd.oci.image.config.v1+json",
+    "digest": "sha256:a309b68d1581da4799e2bbf6ebb89988acda37f5f8cd3b84bd0cd321922536d7",
+    "size": 20333
+  },
+  "layers": [
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:f2be67225471500c788ce88c597eb5ea8336e912ad1ca4815650e0281afe2034",
+      "size": 29843579
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:244264efccec16bd5b6d8b325ace069525527dc16b706b4d72df8af533971ebf",
+      "size": 3307
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:1fea3edc99a2db1c70c69f4b0367a5a89e75888007ca0f9d2f49395645645b1a",
+      "size": 51121978
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:622d521406a07428db0f079a21c4223903af43b954b03e7eda685c780b90f15b",
+      "size": 1717597
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:bc8b3f2c49238d1b7ab1afb031e5b900ecd9ec4cd92b7375d8bf83976da8d8c9",
+      "size": 450
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:c2be4b94390ad5f96634e9fd0d9a60b8e3950d26c8719e19d4df0eba9fa81fb8",
+      "size": 95
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:f1a9ec33b713dc7918db62852224d4e3a30b91bf181ab3447a48b1c4fe3a0142",
+      "size": 1120
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:02f54b072672cdbabf62511fa503cedbf8636d29f0b63bccca1cdb7ff6aa867c",
+      "size": 165
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:ec186571d8067f5a64cf1fa534efb4ef67965516d061897794070e05ba52fa5a",
+      "size": 3793
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:406031b614fee4722607e415d3d13c788e8eda7a1ef7d48b1a7e0b4cfc8cb461",
+      "size": 331905068
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:17a52ffd05f4d49f26320f9b59a51c5d9f7f2ad78c390a7e017bbe79c2cf8fb4",
+      "size": 41528138
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:861ab348798c79d33ea1aec4514942bf7dc20072351b65945d687127833badcb",
+      "size": 19526257
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:b8388cd61ef2099050060d23ce94b4d0bd2d46e9bff4a24157c7696bc11c4c64",
+      "size": 543
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:ee54044a76614d4318ff7f5b2f83b745f8046c223dd40804538ba98c33d31103",
+      "size": 130
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:6c641998c5c3dcc40ae842e841871cb852da09cba96e6df939c6d1e564554739",
+      "size": 6733
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:4f4fb700ef54461cfa02571ae0db9a0dc1e0cdb5577484a6d75e68dc38e8acc1",
+      "size": 32
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:8159f304def5cb4798508e7ee1331bbf6d925352d89900df89cb5663372cbd3d",
+      "size": 116368608
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:282520709ed9d0fdb0a9ae4d0e9e3c00f5978206a401501378001f0aa4f974f0",
+      "size": 20012026
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:b5f7f42fabbe95a783d3788fa9d9eb0585330d17442acc3afc16275fad13d263",
+      "size": 572687
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:22674f74685bcd465a4fc789d8709070f3a900c7021da2852e66af9e4ca55698",
+      "size": 1012335
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:0de78e16f77dbecea920b87954c809cabb3e1d0a4cba212f16074adc2f709bb1",
+      "size": 3068
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:d288e103a44976c3b8c09e67c5487dfac9a9c0441aac8455bab1b3bd81a5ab2b",
+      "size": 217
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:6432420d43ef5fbfc84319eaa9a6a4168681c2f18082c9c77f72e18894fd71f1",
+      "size": 11148
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:1a640b43b922ea820d6c1e48013413ebddfeaad8aa27799e633d9b2bb6adc8e3",
+      "size": 11103
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:0b6e17d4f30260ae30379e11f203d6bce2a949b36ae4e2d21f5dda37b4a7a434",
+      "size": 6411103
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:8e601fad7cb6db0db69f062d6456f36836bdcf50173f602289f4888d13bc7b3a",
+      "size": 11173585
+    }
+  ]
+}
