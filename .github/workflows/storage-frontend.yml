@@ -72,7 +72,7 @@ jobs:
         id: home-functional
         run: >-
           npm run visual:test -w @usecloud/core-frontend --
-          tests/home-friendly-ux.spec.ts tests/geometry.spec.ts tests/household-accessibility.spec.ts tests/household-first-app-ds3.spec.ts
+          tests/home-friendly-ux.spec.ts tests/home-attention.spec.ts tests/geometry.spec.ts tests/household-accessibility.spec.ts tests/household-first-app-ds3.spec.ts
           --grep 'functional.*Home |Home widgets|workspace never scrolls|Household accessibility'
           --workers=2
       - name: Home strict visual regression (synthetic HTTP fixtures)
