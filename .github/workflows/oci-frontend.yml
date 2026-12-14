@@ -71,7 +71,7 @@ jobs:
         id: control-center-functional
         run: >-
           npm run visual:test -w @usecloud/core-frontend --
-          tests/control-center-honest-status.spec.ts tests/household-command-search.spec.ts --project=compact --project=desktop --workers=2
+          tests/control-center-honest-status.spec.ts tests/household-command-search.spec.ts tests/household-diagnostic-freshness.spec.ts --project=compact --project=desktop --workers=2
       - name: Control Center strict visual regression (synthetic HTTP fixtures)
         id: control-center-visual
         if: success() || steps.control-center-functional.outcome == 'failure'

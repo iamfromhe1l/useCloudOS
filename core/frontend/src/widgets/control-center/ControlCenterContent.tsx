@@ -11,6 +11,7 @@ import { formatBytes, formatPercentage } from '@/shared/lib'
 import { Icon, InfoRow, QuickSettingTile, StatusChip } from '@/shared/ui'
 
 import styles from './ControlCenter.module.css'
+import { activeRead } from './read-status'
 import { StatusRetry } from './StatusRetry'
 export function ControlCenterContent({ close = () => {} }: { close?: () => void }) {
   const navigate = useNavigate()
@@ -35,15 +36,14 @@ export function ControlCenterContent({ close = () => {} }: { close?: () => void 
       ? dataDisk.available_bytes
       : undefined
   const count = registry.data?.applications.length
-  const applicationDescription = registry.isPending
-    ? 'Checking applications…'
-    : registry.isError
-      ? count === undefined
+  const installedCount = count === undefined ? undefined : count + ' installed'
+  const applicationDescription =
+    activeRead(registry, 'Checking applications…', installedCount) ??
+    (registry.isError
+      ? installedCount === undefined
         ? 'Application registry unavailable'
-        : 'Last known: ' + count + ' installed'
-      : count === undefined
-        ? 'Application count unknown'
-        : count + ' installed'
+        : 'Last known: ' + installedCount
+      : (installedCount ?? 'Application count unknown'))
   const validDisk =
     disk &&
     Number.isFinite(disk.total_bytes) &&
@@ -60,14 +60,29 @@ export function ControlCenterContent({ close = () => {} }: { close?: () => void 
       formatPercentage(disk.usage_percent) +
       ' used'
     : undefined
-  const storageDescription = storage.isPending
-    ? 'Checking system storage…'
-    : storage.isError
+  const storageDescription =
+    activeRead(storage, 'Checking system storage…', capacity) ??
+    (storage.isError
       ? capacity
         ? 'Last known: ' + capacity
         : 'System storage unavailable'
-      : (capacity ?? 'System storage not reported')
-  const status = system.isPending ? 'Checking' : system.isError ? 'Unknown' : 'Responding'
+      : (capacity ?? 'System storage not reported'))
+  const systemReading = activeRead(system, 'Checking')
+  const systemUnconfirmed = !!systemReading || system.isError
+  const status =
+    system.fetchStatus === 'paused'
+      ? 'Waiting'
+      : (systemReading ?? (system.isError ? 'Unknown' : 'Responding'))
+  const previousEvents = notifications.data?.notifications.length
+  const notificationReading = activeRead(
+    notifications,
+    'Loading notifications…',
+    previousEvents === undefined
+      ? undefined
+      : previousEvents > 0
+        ? 'events below.'
+        : 'no recent system events.',
+  )
   return (
     <>
       <div className={styles.identity}>
@@ -76,28 +91,31 @@ export function ControlCenterContent({ close = () => {} }: { close?: () => void 
         </span>
         <div className={styles.device}>
           <p title={system.data?.hostname}>
-            {system.data && system.isError
+            {system.data && systemUnconfirmed
               ? 'Last known: ' + system.data.hostname
               : (system.data?.hostname ?? 'useCloudOS')}
           </p>
           <small>
             {system.data
-              ? (system.isError ? 'Last known: ' : '') +
+              ? (systemUnconfirmed ? 'Last known: ' : '') +
                 system.data.os.name +
                 ' ' +
                 system.data.os.version
               : 'Personal cloud system'}
           </small>
-          {system.isError && <small role="status">System information unavailable</small>}
+          {!systemReading && system.isError && (
+            <small role="status">System information unavailable</small>
+          )}
           <StatusRetry
             label="Retry system information"
             failed={system.isError}
             fetching={system.isFetching}
+            paused={system.fetchStatus === 'paused'}
             retry={() => void system.refetch()}
           />
         </div>
         <span role="status" className="shrink-0">
-          <StatusChip tone={system.isError ? 'warning' : system.isPending ? 'neutral' : 'success'}>
+          <StatusChip tone={systemReading ? 'neutral' : system.isError ? 'warning' : 'success'}>
             {status}
           </StatusChip>
         </span>
@@ -135,6 +153,7 @@ export function ControlCenterContent({ close = () => {} }: { close?: () => void 
                   label="Retry applications"
                   failed={registry.isError}
                   fetching={registry.isFetching}
+                  paused={registry.fetchStatus === 'paused'}
                   retry={() => void registry.refetch()}
                 />
               </>
@@ -149,6 +168,7 @@ export function ControlCenterContent({ close = () => {} }: { close?: () => void 
                   label="Retry system storage"
                   failed={storage.isError || (!storage.isPending && !validDisk)}
                   fetching={storage.isFetching}
+                  paused={storage.fetchStatus === 'paused'}
                   retry={() => void storage.refetch()}
                 />
               </>
@@ -178,8 +198,8 @@ export function ControlCenterContent({ close = () => {} }: { close?: () => void 
       <section className={styles.notifications}>
         <div>
           <h2>Notifications</h2>
-          {notifications.isPending && <p role="status">Loading notifications…</p>}
-          {notifications.isError && (
+          {notificationReading && <p role="status">{notificationReading}</p>}
+          {!notificationReading && notifications.isError && (
             <p role="status">
               {notifications.data && notifications.data.notifications.length > 0
                 ? 'Notifications unavailable. Last known events below.'
@@ -188,9 +208,9 @@ export function ControlCenterContent({ close = () => {} }: { close?: () => void 
                   : 'Notifications unavailable.'}
             </p>
           )}
-          {notifications.isSuccess && notifications.data.notifications.length === 0 && (
-            <p>No recent system events</p>
-          )}
+          {!notificationReading &&
+            notifications.isSuccess &&
+            notifications.data.notifications.length === 0 && <p>No recent system events</p>}
           <ul className="space-y-2 [overflow-wrap:anywhere]">
             {notifications.data?.notifications.map((notification) => (
               <li key={notification.id}>{notification.message}</li>
@@ -200,6 +220,7 @@ export function ControlCenterContent({ close = () => {} }: { close?: () => void 
             label="Retry notifications"
             failed={notifications.isError}
             fetching={notifications.isFetching}
+            paused={notifications.fetchStatus === 'paused'}
             retry={() => void notifications.refetch()}
           />
         </div>

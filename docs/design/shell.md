@@ -23,6 +23,13 @@ Control Center is a bounded upper-right Dialog / compact bottom sheet.
 Device status, working Theme/Settings actions, real application/storage status
 and notifications have distinct tonal hierarchy. Unsupported network/backup
 pseudo-controls are removed, not disguised as disabled working features.
+During a running or paused read, Control Center labels retained device,
+application, system-storage and notification values as last known; it does
+not present a prior success as current. A completed failed read remains
+unavailable with Retry; a completed successful retry restores the confirmed
+summary. The application count is not a health check. The household command
+search and Home attention continue to use confirmed observations and existing
+role gates. Developer mode only changes presentation in Device information.
 
 Wallpaper remains static and locally persisted as an IndexedDB Blob, normalized
 once. Wallpaper-derived seed generation and all existing validation/caching/
