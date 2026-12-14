@@ -16,6 +16,15 @@ production readiness or physical-device test.
   data. Use its existing trusted HTTPS loopback ingress; do not change TLS,
   Core configuration, permissions or network exposure to satisfy the test.
   The script rejects non-loopback origins and does not disable TLS checks.
+  The existing, independently provisioned QA ingress must already expose the
+  ordinary Files acceptance instance marker contract
+  (GET /api/files-acceptance-instance, exact plain-text instance ID,
+  see apps/files/RELEASE-CHECKLIST.md), bound to the verified live QA Core.
+  The operator must obtain the instance ID from that trusted provisioning,
+  not merely copy an unverified endpoint response. If this binding does not
+  already exist on permanent QA, stop before entering credentials. Do not
+  add a mock marker, modify HTTPS or change proxy/host configuration for this
+  smoke.
 - Running real `cloud-core.service` and `usecloud-app-files.service`;
   exact Core source above, Files 0.7.0 verified under the disposable QA
   publisher, initialized dedicated Family root. Confirm signed package
@@ -27,19 +36,29 @@ production readiness or physical-device test.
   ordinary users, `qa-family-<runId>-a` and `qa-family-<runId>-b`, neither
   already enrolled. Never rename existing accounts for this test. Their
   credentials must be unique to the QA guest. Their folders and incoming
-  grants must initially be empty.
+  grants must initially be empty; no other active sessions may exist.
+  Record the exact stable account IDs from the ordinary authenticated
+  administrator account directory when creating the users, without logging
+  passwords or session tokens. The script checks the expected IDs and
+  un-enrolled state before participant login and before any enrollment.
 - An authorized guest administrator must explicitly create a root-owned
   regular file `/etc/usecloud-qa/family-native-smoke.json` (mode 0644,
-  not group/world writable). It is a local operator assertion that this is
-  the authorized synthetic-only QA environment, not a production trust
-  credential. Example, replacing the run ID and origin with the already
-  existing QA values:
+  not group/world writable, under a root-owned non-writable parent). It
+  records the operator-authorized existing QA binding, not a new production
+  trust credential. Replace all illustrative values below (including
+  instance ID and account IDs) with independently confirmed guest values:
 
   ```json
   {
     "origin": "https://127.0.0.1:8443",
     "runId": "qafam001",
-    "source": "09996221e8077597a4932fab14f1d5760a3ae0c8"
+    "source": "09996221e8077597a4932fab14f1d5760a3ae0c8",
+    "instanceId": "<64 lowercase hexadecimal characters from trusted QA provisioning>",
+    "accountIds": {
+      "owner": "owner",
+      "a": "<fresh A account ID>",
+      "b": "<fresh B account ID>"
+    }
   }
   ```
 
@@ -66,19 +85,33 @@ unset USECLOUD_FAMILY_QA_RUN USECLOUD_FAMILY_QA_OWNER USECLOUD_FAMILY_QA_A USECL
 printf 'Exit %s\n' "$result"
 ```
 
-The script guards local guest, marker, exact Core version, real authenticated
-principal IDs/roles, verified Files 0.7.0 and initially un-enrolled accounts.
+Before any credential is sent, every independent context checks the exact
+HTTPS origin, existing QA marker, exact Core build identity and unauthenticated
+session; redirects are rejected. Sign-in uses the supported Core login API
+with no redirect-following, then the ordinary authenticated browser routes
+and cookies. The browser refuses non-origin requests and service workers.
+The script checks real authenticated principal IDs/roles against the local
+operator record, verified Files 0.7.0 and initially un-enrolled accounts.
 It enrolls only the two explicitly named accounts through Settings, then
 checks their empty Family views. It uses independent browser contexts at
 compact and desktop sizes and runs ordinary operations: own folders and
-byte-confirmed downloads, single-folder View, ordinary Edit upload, explicit
+byte-confirmed downloads, an independent second session of A with the same
+principal ID and a distinct server session ID, single-folder View, ordinary
+Edit upload, explicit
 revoke, re-share, exclusion and explicit rejoin of the same recipient.
 Rejoin must restore only that account's private bytes; previous grants are
 not restored. Sender's private and shared documents remain byte-identical.
 
-Only a successful completion and confirmed session cleanup print PASS.
+A's first context is explicitly logged out after the second session reads
+its document. The first must return 401 to the ordinary session endpoint;
+the surviving A context must observe only its own active session in the
+normal /api/v1/sessions response. No cookie replay or token disclosure is
+used. Only a successful completion and confirmed session cleanup print PASS.
 Failures print a fixed phase (no credentials or API response dumps) and
-exit nonzero. Cleanup logs out isolated sessions and closes the browser.
+exit nonzero. Cleanup logs out isolated sessions on the same verified QA instance,
+requires 204 for a live logout and confirms 401 afterward before closing
+the browser. A changed or unavailable instance blocks further credential use
+and cleanup is reported unconfirmed (not retried).
 The synthetic data/memberships remain intentionally in QA for review;
 there is no automated account or file deletion. A failed/partial run is
 not automatically retried: review the synthetic state manually and create
@@ -88,7 +121,8 @@ reinitialize an existing Family root just to make this smoke pass.
 ## Evidence boundary
 
 Cloud authoring only: JavaScript syntax check, targeted ESLint/Prettier,
-and negative local guard execution with no marker / no guest. The latter
+four in-memory Node guard contract tests, and negative local guard
+execution with no marker / no guest. The latter
 must exit 1 before launching Chromium or contacting a server. Native
 Family smoke, actual authenticated guest sessions, storage bytes and
 physical devices: **NOT RUN** until an authorized guest run is recorded.
