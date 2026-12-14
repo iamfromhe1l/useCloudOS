@@ -1,3 +1,5 @@
+export const MAX_MIGRATION_INVENTORY_APPS = 256
+
 export interface MigrationApp {
   id: string
   name?: string
@@ -47,6 +49,7 @@ export function migrationInventory(applications: unknown[]) {
   const apps: MigrationApp[] = []
   let omitted = 0
   let incomplete = 0
+  let limitOmitted = 0
   const seen = new Set<string>()
   for (const application of applications) {
     const metadata = inventoryRecord(
@@ -60,6 +63,11 @@ export function migrationInventory(applications: unknown[]) {
       continue
     }
     seen.add(id)
+    if (apps.length >= MAX_MIGRATION_INVENTORY_APPS) {
+      omitted++
+      limitOmitted++
+      continue
+    }
     const safeName = portableInventoryName(name) ? name : undefined
     const safeVersion = portableInventoryVersion(version) ? version : undefined
     if (!safeName || !safeVersion) incomplete++
@@ -69,7 +77,7 @@ export function migrationInventory(applications: unknown[]) {
       ...(safeVersion ? { version: safeVersion } : {}),
     })
   }
-  return { apps, omitted, incomplete }
+  return { apps, omitted, incomplete, ...(limitOmitted ? { limitOmitted } : {}) }
 }
 
 export function inventoryText(apps: MigrationApp[]) {

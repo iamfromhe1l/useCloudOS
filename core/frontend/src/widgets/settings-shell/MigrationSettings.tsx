@@ -154,6 +154,11 @@ export function MigrationSettings({
             <p role="status" className="text-body-small text-on-surface-variant">
               Some application entries or metadata could not be included safely. This inventory may
               be incomplete.
+              {inventory.limitOmitted
+                ? ' The portable review limit was reached; ' +
+                  inventory.limitOmitted +
+                  ' additional application entries were omitted.'
+                : ''}
             </p>
           )}
           <p id="migration-download-note" className="text-body-small text-on-surface-variant">
