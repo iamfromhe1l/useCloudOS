@@ -7,6 +7,7 @@ import { formatBytes } from '@/shared/lib'
 import { ActionGroup, buttonClassName, ExpressiveSurface, Icon } from '@/shared/ui'
 import { QueryRetry } from '@/widgets/desktop'
 
+import { HomeAttention } from './HomeAttention'
 import styles from './HomeOverview.module.css'
 
 export function HomeOverview() {
@@ -135,6 +136,13 @@ export function HomeOverview() {
           </ExpressiveSurface>
         )}
       </div>
+      <HomeAttention
+        availableFraction={
+          valid && !storage.isError && !storage.isPending
+            ? disk.available_bytes / disk.total_bytes
+            : undefined
+        }
+      />
       {shortcuts.length > 0 && (
         <nav aria-label="App shortcuts" className={styles.shortcuts}>
           <ActionGroup aria-label="Quick actions" className={styles.actionGroup}>
