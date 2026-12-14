@@ -3,6 +3,7 @@ kind: App
 metadata:
   id: group-fixture
   name: Group fixture
+  description: Synthetic managed OCI declaration
   version: 0.1.0
   author: Synthetic fixture
 platform:

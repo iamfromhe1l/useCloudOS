@@ -255,3 +255,10 @@ implementation changed. Go toolchain/Engine/group execution: NOT RUN.
   cached dependencies, then run
   `go test ./core/backend/internal/manifest/... ./core/backend/internal/apppackage ./core/backend/internal/appruntime ./core/backend/internal/appmanager`.
   No dependency download or hosted CI was attempted.
+
+Static check repeated only against the newly added fixture: exact candidate
+fails the unchanged JSON Schema solely at runtime, the identical envelope
+with legacy container runtime passes, and mixed group/legacy fails solely at
+runtime. Confirmed by clean diff that production parser, inspector, signer,
+manager, runtime and public schema files were not changed; all external
+imports of candidate package are in Go test files.
