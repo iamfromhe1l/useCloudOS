@@ -65,6 +65,27 @@ func TestSignedGroupCandidateRemainsUninstallable(t *testing.T) {
 	if sig, err := verifySignature(groupZip(t, unsigned)); err != nil || sig != nil {
 		t.Fatal("unexpected unsigned signature")
 	}
+	signed, encoded := SignedGroupFixture(t, raw)
+	if _, err := Inspect(signed); err == nil {
+		t.Fatal("signed candidate admitted by production package inspection")
+	}
+	changed := bytes.Replace(raw, []byte("internalPort: 8080"), []byte("internalPort: 8081"), 1)
+	if bytes.Equal(changed, raw) {
+		t.Fatal("fixture field missing")
+	}
+	if _, err := groupcandidate.ParseGroupCandidate(changed); err != nil {
+		t.Fatal("changed declaration not valid:", err)
+	}
+	if _, err := verifySignature(groupZip(t, groupArchive(t, changed, encoded))); err == nil {
+		t.Fatal("modified candidate signature accepted")
+	}
+}
+
+// SignedGroupFixture exposes only a test archive, never an installable Package.
+// The external API test uses the same signing and verification as the integrity test.
+func SignedGroupFixture(t *testing.T, raw []byte) ([]byte, []byte) {
+	t.Helper()
+	unsigned := groupArchive(t, raw, nil)
 	pub, key, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatal(err)
@@ -85,17 +106,5 @@ func TestSignedGroupCandidateRemainsUninstallable(t *testing.T) {
 	if actual, err := verifySignature(groupZip(t, signed)); err != nil || actual == nil || actual.KeyID != s.KeyID {
 		t.Fatalf("signature integrity: %v", err)
 	}
-	if _, err := Inspect(signed); err == nil {
-		t.Fatal("signed candidate admitted by production package inspection")
-	}
-	changed := bytes.Replace(raw, []byte("internalPort: 8080"), []byte("internalPort: 8081"), 1)
-	if bytes.Equal(changed, raw) {
-		t.Fatal("fixture field missing")
-	}
-	if _, err := groupcandidate.ParseGroupCandidate(changed); err != nil {
-		t.Fatal("changed declaration not valid:", err)
-	}
-	if _, err := verifySignature(groupZip(t, groupArchive(t, changed, encoded))); err == nil {
-		t.Fatal("modified candidate signature accepted")
-	}
+	return signed, encoded
 }
