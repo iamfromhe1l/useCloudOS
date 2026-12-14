@@ -82,7 +82,7 @@ func checkPlatformImage(img upstreamImage, ref string, index, leaf []byte, src i
 	return nil
 }
 
-func ReviewedImmichFixture(t *testing.T) (g.GroupCandidate, string) {
+func ReviewedImmichFixture(t *testing.T) (g.GroupCandidate, string, Signature) {
 	t.Helper()
 	raw := previewRead(t, previewDir, "candidate.yaml")
 	source := previewRead(t, previewDir, "source.json")
@@ -95,11 +95,15 @@ func ReviewedImmichFixture(t *testing.T) (g.GroupCandidate, string) {
 	if _, err := Inspect(archive); err == nil {
 		t.Fatal("production inspection admitted preview")
 	}
-	return c, fmt.Sprintf("%x", sha256.Sum256(archive))
+	sig, err := verifySignature(groupZip(t, archive))
+	if err != nil || sig == nil {
+		t.Fatal("missing fixture signature")
+	}
+	return c, fmt.Sprintf("%x", sha256.Sum256(archive)), *sig
 }
 
 func TestImmichReleasePreview(t *testing.T) {
-	c, _ := ReviewedImmichFixture(t)
+	c, _, _ := ReviewedImmichFixture(t)
 	raw := previewRead(t, previewDir, "candidate.yaml")
 	source := previewRead(t, previewDir, "source.json")
 	var src immichSource

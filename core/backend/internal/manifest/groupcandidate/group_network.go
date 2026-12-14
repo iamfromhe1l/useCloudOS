@@ -105,8 +105,9 @@ type DirectTLS struct {
 }
 
 // ReviewHTTPS compares one direct TLS connection with a fresh snapshot.
+// The platform supplies groupreview.Publisher for the verified archive.
 // Never cache a positive result. Any missing evidence withdraws the route.
-func (p NetworkPlan) ReviewHTTPS(site LocalHTTPS, conn DirectTLS, observed map[Member]ServiceObservation, roots DataRoots, rows []registry.Application, retained DataIdentity) (LocalRoute, error) {
+func (p NetworkPlan) ReviewHTTPS(site LocalHTTPS, conn DirectTLS, observed map[Member]ServiceObservation, roots DataRoots, rows []registry.Application, retained DataIdentity, checkPublisher func(registry.Application) error) (LocalRoute, error) {
 	deny := func(reason string) (LocalRoute, error) { return LocalRoute{}, errors.New(reason) }
 	if p.frontendPort == 0 || site.Instance != p.instance || !site.Enabled || !site.DedicatedListener || !site.CertificateVerified || !site.IsolationVerified || !site.PlacementVerified || !site.AdminEnrolled {
 		return deny("local HTTPS disabled or unverified")
@@ -148,9 +149,16 @@ func (p NetworkPlan) ReviewHTTPS(site LocalHTTPS, conn DirectTLS, observed map[M
 		return deny("placement unavailable or changed")
 	}
 	for _, row := range rows {
-		if row.Manifest.Metadata.ID == p.instance.App && (row.Digest != p.instance.Digest || row.Status != "running") {
+		if row.Manifest.Metadata.ID != p.instance.App {
+			continue
+		}
+		if row.Digest != p.instance.Digest || row.Status != "running" {
 			return deny("inactive or changed registration")
 		}
+		if checkPublisher == nil || checkPublisher(row) != nil {
+			return deny("publisher trust not confirmed")
+		}
+		return LocalRoute{Member{p.instance, p.data.owners.Media}, p.frontendPort}, nil
 	}
-	return LocalRoute{Member{p.instance, p.data.owners.Media}, p.frontendPort}, nil
+	return deny("missing registration")
 }

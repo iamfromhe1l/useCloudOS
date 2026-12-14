@@ -1,6 +1,8 @@
 package apppackage_test
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -8,6 +10,7 @@ import (
 	"testing"
 
 	"usecloudos/backend/internal/appmanager"
+	"usecloudos/backend/internal/appmanager/groupreview"
 	"usecloudos/backend/internal/apppackage"
 	"usecloudos/backend/internal/auth"
 	"usecloudos/backend/internal/database"
@@ -21,7 +24,7 @@ import (
 // Core HTTP actions are real in-process calls. The platform evidence below
 // is synthetic. No test listener, DNS, certificate, socket or mount exists.
 func TestImmichPrivateNetworkLifecycle(t *testing.T) {
-	c, digest := apppackage.ReviewedImmichFixture(t)
+	c, digest, signature := apppackage.ReviewedImmichFixture(t)
 	i := g.Instance{App: c.Metadata.ID, Version: c.Metadata.Version, Digest: digest, Generation: [16]byte{1}}
 	owners := g.DataOwners{Media: "immich-server", Postgres: "database", ModelCache: "immich-machine-learning"}
 	services := g.PrivateServices{Queue: "redis", QueuePort: 6379, DatabasePort: 5432, ModelPort: 3003}
@@ -64,6 +67,10 @@ func TestImmichPrivateNetworkLifecycle(t *testing.T) {
 	row.Manifest.Metadata = c.Metadata
 	row.Manifest.Runtime.Type = c.Runtime.Type
 	row.Manifest.Permissions = c.Permissions
+	row.Trust = "verified"
+	row.PublisherKey = signature.KeyID
+	row.PublisherName = signature.PublisherName
+	row.ContentDigest = signature.Digest
 	if err := repo.Save(ctx, row); err != nil {
 		t.Fatal(err)
 	}
@@ -80,6 +87,23 @@ func TestImmichPrivateNetworkLifecycle(t *testing.T) {
 		runtime.observed[id] = g.ServiceObservation{Execution: g.ExecutionStopped}
 	}
 	manager := &appmanager.Manager{Repository: repo, Runtime: runtime, Bus: events.New(), DataRoot: roots.AppData}
+	// Inject only the two Manager dependencies that Core wires to Database.
+	// KeyAllowed can return true for an unknown key. It cannot confer trust.
+	allowed := true
+	manager.KeyAllowed = func(_ context.Context, key string) bool { return key == signature.KeyID && allowed }
+	state := "verified"
+	resolve := func(_ context.Context, p *apppackage.Package) error {
+		if p.Trust != "" || p.Digest != digest || p.Signature == nil || *p.Signature != signature {
+			t.Fatal("stale trust or wrong verified identity")
+		}
+		if state == "revoked" || state == "unavailable" {
+			return errors.New(state)
+		}
+		p.Trust = state
+		return nil
+	}
+	manager.ResolveTrust = resolve
+	publisher := groupreview.Publisher(ctx, manager, digest, signature)
 	api := platform.HTTP{Manager: manager, Database: &database.Database{}, Auth: auth.Auth{Development: true}}
 	handler := api.Bind(http.NotFoundHandler())
 	action := func(name string, want int) {
@@ -107,7 +131,7 @@ func TestImmichPrivateNetworkLifecycle(t *testing.T) {
 		for id, obs := range runtime.observed {
 			live[g.Member{Instance: observedInstance, Service: id}] = obs
 		}
-		route, err := network.ReviewHTTPS(site, conn, live, roots, rows, retained)
+		route, err := network.ReviewHTTPS(site, conn, live, roots, rows, retained, publisher)
 		if want {
 			if err != nil || route.Frontend.Instance != i || route.Frontend.Service != "immich-server" || route.Port != 2283 {
 				t.Fatalf("unexpected route %+v %v", route, err)
@@ -120,6 +144,39 @@ func TestImmichPrivateNetworkLifecycle(t *testing.T) {
 	check(t, false)
 	site.Enabled = true
 	check(t, true)
+	t.Run("fresh publisher trust required on each review", func(t *testing.T) {
+		// Keep registry, digest, grants, LAN and readiness unchanged throughout.
+		check(t, true)
+		state = "revoked"
+		check(t, false)
+		for _, state = range []string{"", "signed", "unknown", "unavailable"} {
+			check(t, false)
+		}
+		state = "verified"
+		allowed = false
+		check(t, false)
+		allowed = true
+		manager.ResolveTrust = nil
+		check(t, false)
+		manager.ResolveTrust = resolve
+		keyAllowed := manager.KeyAllowed
+		manager.KeyAllowed = nil
+		check(t, false)
+		manager.KeyAllowed = keyAllowed
+		saved := publisher
+		canceled, cancel := context.WithCancel(ctx)
+		cancel()
+		publisher = groupreview.Publisher(canceled, manager, digest, signature)
+		check(t, false)
+		publisher = groupreview.Publisher(ctx, manager, "other", signature)
+		check(t, false)
+		publisher = groupreview.Publisher(ctx, manager, digest, apppackage.Signature{})
+		check(t, false)
+		publisher = nil
+		check(t, false)
+		publisher = saved
+		check(t, true)
+	})
 	observedInstance = other
 	check(t, false)
 	observedInstance = i
@@ -174,6 +231,12 @@ func TestImmichPrivateNetworkLifecycle(t *testing.T) {
 	}
 	for _, mutate := range []func(*registry.Application){
 		func(r *registry.Application) { r.Grants = nil },
+		func(r *registry.Application) { r.PublisherKey = "" },
+		func(r *registry.Application) { r.PublisherKey = "other" },
+		func(r *registry.Application) { r.ContentDigest = "other" },
+		func(r *registry.Application) { r.PublisherName = "other" },
+		func(r *registry.Application) { r.PublisherRevoked = true },
+		func(r *registry.Application) { r.Trust = "signed" },
 		func(r *registry.Application) { r.Digest = "changed" },
 		func(r *registry.Application) { r.Status = "stopped" },
 	} {

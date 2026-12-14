@@ -40,6 +40,29 @@ rule, runtime adapter or Open action exists.
   Platform observations in the tests are synthetic and cannot prove live
   isolation, certificate trust, enrollment or physical placement.
 
+## Current publisher trust
+
+ReviewHTTPS requires the platform's groupreview.Publisher check on every
+otherwise eligible route. The platform must obtain the archive digest and
+verified signature together from the reviewed installation. Neither the
+package nor the caller controls the checker. The registry alone lacks the
+full signed publisher identity. If the verified artifact is unavailable,
+keep the route closed. Never reconstruct the signature from display fields.
+
+The check binds the registry row to the archive, content digest, publisher
+key and name, then calls Manager.ResolveTrust on a fresh package with empty
+trust and checks Manager.KeyAllowed. Core wires both to Database. Only a
+current verified result with an allowed key passes. KeyAllowed alone permits
+unknown keys. Cached installation trust, a missing resolver, cancellation,
+an error or a revoked key cannot authorize access. No second key store exists.
+
+The offline lifecycle test injects both Manager dependencies. It holds the
+running row, grants, digest and health constant while revoking trust.
+A real runtime must recheck before every request and upgrade, withdraw on
+revocation and terminate existing streams. The planner cannot close sockets.
+Verify this with the actual publisher database and a disposable publisher
+before activating any runtime integration.
+
 ## Future acceptance on an authorized disposable host
 
 1. Verify default-off after install and reboot. From two instances with
