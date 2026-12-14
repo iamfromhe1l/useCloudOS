@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { Link } from 'react-router-dom'
 
 import { AppIcon, useApplications } from '@/entities/application'
@@ -11,6 +12,7 @@ import { HomeAttention } from './HomeAttention'
 import styles from './HomeOverview.module.css'
 
 export function HomeOverview() {
+  const heading = useRef<HTMLHeadingElement>(null)
   const shortcuts = useApplications().filter(
     (app) =>
       app.installed?.status === 'running' &&
@@ -36,7 +38,7 @@ export function HomeOverview() {
   const percent = valid ? Math.round((100 * disk.available_bytes) / disk.total_bytes) : undefined
   return (
     <section aria-labelledby="home-overview" className={styles.overview}>
-      <h2 id="home-overview">
+      <h2 id="home-overview" ref={heading} tabIndex={-1}>
         Your cloud <span>at home</span>
       </h2>
       <ExpressiveSurface shape="callout" tone="neutral" className={styles.serverCard}>
@@ -137,6 +139,7 @@ export function HomeOverview() {
         )}
       </div>
       <HomeAttention
+        fallback={heading}
         availableFraction={
           valid && storage.isSuccess && storage.fetchStatus === 'idle'
             ? disk.available_bytes / disk.total_bytes

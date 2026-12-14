@@ -16,7 +16,9 @@ a current reading requires attention. It is not a monitoring or repair system.
   completed reading; while that metric is actively refreshing or paused, its
   previous warning is withheld. A passive cache TTL alone does not hide a
   successfully completed warning. The attention section never reports “all
-  clear”; its absence is not a health guarantee.
+  clear”; its absence is not a health guarantee. If a refresh removes the
+  currently focused warning link, keyboard focus returns to the Home overview
+  heading; other focus is left unchanged.
 - Backup is independently installed and has no verified Home-wide summary
   contract. Home does not infer successful backup or recovery from an app
   being installed/running. Use Backup itself to inspect confirmed copies and
