@@ -132,7 +132,7 @@ export function MigrationSettings({
           )}
           <p id="migration-download-note" className="text-body-small text-on-surface-variant">
             The JSON contains only the app names, IDs and versions shown here. Back up files and
-            settings separately. Review these identifiers before sharing.
+            settings separately. App names and IDs may be sensitive. Review the file before sharing.
           </p>
           <p className="text-body-small text-on-surface-variant">
             On the new server, open Store options → Review application inventory and choose this
