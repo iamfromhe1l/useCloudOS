@@ -50,7 +50,6 @@ USECLOUD_FILES_PACKAGE=/path/to/files-0.4.0.usecloud \
 npm run visual:test -w @usecloud/core-frontend -- --project=desktop files-upgrade.spec.ts
 ```
 
-
 ## Explicit paired QA replay (0.6.0 → 0.7.0)
 
 Use the same historical browser entry point for the exact signed QA pair.
@@ -122,25 +121,22 @@ Passing it or the no-package skip is not proof of a native update. Actual
 paired signed Store replay requires the prepared disposable stand and must be
 recorded separately.
 
+## Family Files 0.7.0 qualification
 
-## Family Files 0.7.0 candidate — BLOCKED
+Family [#100](https://github.com/iamfromhe1l/useCloudOS/pull/100) merged with
+Files 0.7.0 and its matching versioned web component. The accepted DS3 baseline
+was 0.6.0. The 0.4.0 → 0.5.0 pair was never run and is historical.
 
-Accepted DS3 main contains Files 0.6.0. The combined Family source reserves
-Files 0.7.0 and its matching versioned web component. The former Family
-qualification pair 0.4.0 → 0.5.0 is historical and was not run; the 0.4
-shared-storage acceptance above remains historical.
+- Manual signed Store upgrade, 0.6.0 → 0.7.0 on Debian — confirmed.
+- Automated paired replay, including the exact consent and decline checks
+  documented above — NOT RUN.
+- Signed Debian/systemd clean installation — NOT RUN.
+- Dedicated private-root qualification and native Family membership, grants,
+  exclusion and re-enrollment end to end — NOT RUN.
 
-- Current candidate signed Debian/systemd clean installation — NOT RUN.
-- Dedicated private-root qualification, native membership/rejoin and actual
-  user end-to-end acceptance — NOT RUN.
-- Future upgrade qualification, accepted DS3 0.6.0 → Family 0.7.0 —
-  deferred, NOT RUN. Explicit consent/decline, exact retained versions,
-  synthetic data and grants, and Shared storage retention require separate
-  acceptance. No upgrade preparation or execution is part of this milestone.
-
-The earlier local PostgreSQL 003→005 migration and actual process-restart
-tests and the combined DS3 synthetic browser journeys provide separate
-evidence. They do not establish native signed installation or private-root
-lifecycle acceptance on this pair. See [family foundation](FAMILY-FOUNDATION.md)
-for the domain contract and prerequisites. Physical devices and Backup remain
-unqualified. No release or production deployment is implied.
+The earlier local PostgreSQL 003→005 migration and process-restart tests and
+the synthetic browser journeys provide separate evidence. The
+[Family checklist](../../docs/testing/family-household-pilot.md) is the entry
+point for the actual user scenarios, and the
+[QA handoff](../../docs/testing/household-pilot-qa-handoff.md) records the
+criteria for admitting each scenario to the private pilot.

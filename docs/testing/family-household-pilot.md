@@ -18,6 +18,9 @@ Run from the repository root after building shared and Files:
 
 ## Real pilot checklist (not executed)
 
+See the [QA handoff](household-pilot-qa-handoff.md) for the current evidence
+and pilot admission criteria.
+
 - On an authorized disposable household installation, enroll existing test
   accounts through Settings. Use a temporary synthetic text document.
 - On a compact device, sign in as an ordinary member, create two personal
@@ -27,7 +30,11 @@ Run from the repository root after building shared and Files:
 - Explicitly grant View on exactly one folder to another enrolled account.
   Sign in as that recipient, verify only that folder appears in Shared with
   me, download the exact bytes, and confirm upload and onward sharing are
-  unavailable.
+  unavailable. As the folder owner, change that grant to Edit. As the
+  recipient, upload a distinct synthetic file in the granted folder and
+  confirm onward sharing is still unavailable. Revoke the grant and verify
+  the folder disappears for the recipient. Re-grant View before the
+  exclusion step so it can verify that an active share is removed.
 - An administrator excludes the first member. Reopen Files in both member
   sessions and check that Family is no longer offered. Reopen the recipient
   session and check the share is gone.
