@@ -92,9 +92,7 @@ it('explicitly reports entries beyond the portable review limit and offers a par
     }),
   )
   expect(
-    await screen.findByText(
-      /portable review limit was reached; 1 additional application entries were omitted/,
-    ),
+    await screen.findByText(/Export limit: 256 applications. Omitted at the limit: 1./),
   ).toBeVisible()
   expect(
     within(screen.getByRole('list', { name: 'Installed applications for migration' })).getAllByRole(

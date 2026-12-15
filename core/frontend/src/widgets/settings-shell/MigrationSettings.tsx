@@ -2,6 +2,7 @@ import { type Ref, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { useApplicationRegistry } from '@/entities/application'
+import { MAX_MIGRATION_INVENTORY_APPS } from '@/shared/lib'
 import { EmptyState, LoadingState, PillButton, SettingsSection, StatusChip } from '@/shared/ui'
 
 import { inventoryText, migrationInventory } from './migrationInventory'
@@ -118,6 +119,38 @@ export function MigrationSettings({
               )}
             </div>
           )}
+          {inventory && (inventory.omitted > 0 || inventory.incomplete > 0) && (
+            <p role="status" className="text-body-small text-on-surface-variant">
+              This export is partial. Some application entries or metadata could not be included.
+              {inventory.limitOmitted &&
+                ' Export limit: ' +
+                  MAX_MIGRATION_INVENTORY_APPS +
+                  ' applications. Omitted at the limit: ' +
+                  inventory.limitOmitted +
+                  '.'}
+            </p>
+          )}
+          <p id="migration-download-note" className="text-body-small text-on-surface-variant">
+            The JSON contains only the app names, IDs and versions shown here. Back up files and
+            settings separately. Review these identifiers before sharing.
+          </p>
+          <p className="text-body-small text-on-surface-variant">
+            On the new server, open Store options → Review application inventory and choose this
+            file. Check compatibility before selecting a package.
+          </p>
+          <PillButton
+            ref={downloadRef}
+            tone="primary"
+            aria-disabled={!downloadAvailable || undefined}
+            aria-describedby="migration-download-note"
+            className="scroll-my-3 aria-disabled:cursor-not-allowed aria-disabled:border-outline-variant aria-disabled:bg-surface-container-highest aria-disabled:text-on-surface-variant aria-disabled:focus:outline-2 aria-disabled:focus:outline-offset-3 aria-disabled:focus:outline-primary aria-disabled:focus:outline-solid"
+            onClick={download}
+          >
+            Download application inventory
+          </PillButton>
+          <p role="status" className="text-body-small text-on-surface-variant">
+            {downloadMessage}
+          </p>
           {inventory &&
             (inventory.apps.length ? (
               <ul
@@ -150,34 +183,6 @@ export function MigrationSettings({
                 message="A list of applications is not a record of your files or backups."
               />
             ))}
-          {inventory && (inventory.omitted > 0 || inventory.incomplete > 0) && (
-            <p role="status" className="text-body-small text-on-surface-variant">
-              Some application entries or metadata could not be included safely. This inventory may
-              be incomplete.
-              {inventory.limitOmitted
-                ? ' The portable review limit was reached; ' +
-                  inventory.limitOmitted +
-                  ' additional application entries were omitted.'
-                : ''}
-            </p>
-          )}
-          <p id="migration-download-note" className="text-body-small text-on-surface-variant">
-            JSON: shown app names, IDs and versions only, not settings, access records or backups.
-            App names and IDs may be sensitive; review before sharing.
-          </p>
-          <PillButton
-            ref={downloadRef}
-            tone="primary"
-            aria-disabled={!downloadAvailable || undefined}
-            aria-describedby="migration-download-note"
-            className="scroll-my-3 aria-disabled:cursor-not-allowed aria-disabled:border-outline-variant aria-disabled:bg-surface-container-highest aria-disabled:text-on-surface-variant aria-disabled:focus:outline-2 aria-disabled:focus:outline-offset-3 aria-disabled:focus:outline-primary aria-disabled:focus:outline-solid"
-            onClick={download}
-          >
-            Download application inventory
-          </PillButton>
-          <p role="status" className="text-body-small text-on-surface-variant">
-            {downloadMessage}
-          </p>
         </div>
       </SettingsSection>
       <SettingsSection

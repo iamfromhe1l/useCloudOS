@@ -5,7 +5,12 @@ import { EmptyState, ErrorState, Icon, LoadingState, PillButton, TonalSurface } 
 
 import { CatalogDetail } from './CatalogDetail'
 import { MigrationAppRow } from './MigrationAppRow'
-import { localStatus, type MigrationReview, readInventory } from './migrationReview'
+import {
+  localStatus,
+  MAX_INVENTORY_APPS,
+  type MigrationReview,
+  readInventory,
+} from './migrationReview'
 import { rememberPlanPackage } from './plan-package-focus'
 
 export function StoreMigrationView({
@@ -125,13 +130,13 @@ function InventoryReview({
           </h2>
           <p className="mt-1 text-body-small text-on-surface-variant">
             Choose a JSON inventory exported from your old useCloudOS server. The file stays in this
-            browser; nothing is installed, removed or restored. Only listed applications are
-            compared. The inventory may be incomplete.
+            browser; nothing is installed, removed or restored. Store compares only entries in the
+            file. The file may omit applications or metadata.
           </p>
         </header>
         <TonalSurface className="space-y-3">
           <p className="text-body-small">
-            Application inventory JSON · up to 256 KiB and 256 applications.
+            Application inventory JSON · up to 256 KiB and {MAX_INVENTORY_APPS} applications.
           </p>
           <input
             ref={input}
@@ -185,6 +190,12 @@ function InventoryReview({
                   ? `${apps.length - missing} installed · ${missing} not installed`
                   : 'Installed status is not confirmed. No apps are counted as missing.'}
               </p>
+              {apps.length === MAX_INVENTORY_APPS && (
+                <p className="text-body-small text-on-surface-variant">
+                  This file reaches the {MAX_INVENTORY_APPS}-application limit. It could list every
+                  application or omit some. Check the old server for any other apps you need.
+                </p>
+              )}
               <p className="text-body-small text-on-surface-variant">
                 Review missing apps individually in Store. A different version is not an instruction
                 to update or downgrade. Package presence does not confirm compatibility, service
