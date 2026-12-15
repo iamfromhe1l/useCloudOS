@@ -30,15 +30,14 @@ Default shared user files live under /data/shared, never mixed with app-private
 metadata or /data/platform secrets. Uninstall, including app-data purge, does not
 delete shared files. Files has no database. See [filesystem security](../../docs/security/filesystem.md).
 
-
-## Family Files 0.7.0 candidate (UC-113, runtime blocked)
+## Family in Files 0.7.0 (UC-113)
 
 Family is an optional, separate integration; standard Shared storage
 behavior and contents are unchanged. Core's Family settings explicitly
 enroll/exclude existing accounts, not individual folder grants. The Files
 package requires a Core build supporting the family contract and explicit
 normal consent to the new `files.family` request. The accepted DS3 source
-baseline is Files 0.6.0; the combined Family source reserves 0.7.0. The
+baseline is Files 0.6.0; the merged Family source uses 0.7.0. The
 former 0.4.0 → 0.5.0 qualification pair is historical and was not run.
 Do not republish an immutable version with changed code. The
 existing platform minimum version is the host-contract floor, not proof
@@ -57,12 +56,11 @@ but not previous shared grants. No new account inherits old documents.
 The dedicated family root must be independently qualified outside app-data
 purge and Shared storage. No Backup coverage of this root is confirmed.
 The earlier Family PostgreSQL migration and process-restart tests and the
-combined DS3 synthetic browser journeys are separate evidence. On the current
-0.7.0 candidate, signed Debian/systemd clean installation, dedicated private-root
-qualification, native membership/rejoin and end-to-end acceptance are NOT RUN.
-The future signed Store upgrade qualification from accepted DS3 0.6.0 to
-0.7.0, including consent/decline and data/grant retention, is a separate,
-deferred check and is NOT RUN. No package release or deployment is implied.
+combined DS3 synthetic browser journeys are separate evidence. Manual signed
+Store upgrade from 0.6.0 to 0.7.0 was confirmed on Debian. Automated replay,
+signed Debian/systemd clean installation, dedicated private-root qualification
+and native membership/rejoin end-to-end acceptance are NOT RUN.
+See the [release checklist](RELEASE-CHECKLIST.md) for these separate gates.
 [Foundation](FAMILY-FOUNDATION.md).
 
 ```bash
