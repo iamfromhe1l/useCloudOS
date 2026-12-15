@@ -27,7 +27,9 @@ export function BackupPlanOverview({
         stateUnavailable={stateUnavailable}
         blockedReason={blockedReason}
         scheduleError={state.scheduleError}
-        onOpenSection={onOpenSection}
+        onOpenSection={(section) =>
+          section === 'Restore' ? overview.onReviewRestore() : onOpenSection(section)
+        }
       />
     </>
   )
