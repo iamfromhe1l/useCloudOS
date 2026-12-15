@@ -21,6 +21,7 @@ const planName = 'Family photos'
 // A 26-character plan id in the backend's [A-Z2-7] alphabet.
 const createdId = 'ABCDEFGHIJKLMNOPQRSTUVWX23'
 const snapshot = 'snap-first'
+const olderSnapshot = 'snap-older'
 const confirmedTime = '2026-12-01T09:00:00Z'
 const trialTime = '2026-12-01T10:00:00Z'
 
@@ -47,7 +48,10 @@ function planState() {
     jobs: [],
   }
   if (!backupDone) return base
-  const jobs = [{ kind: 'backup', status: 'succeeded', time: confirmedTime, snapshot }]
+  const jobs = [
+    { kind: 'backup', status: 'succeeded', time: confirmedTime, snapshot },
+    { kind: 'backup', status: 'succeeded', time: '2026-11-30T09:00:00Z', snapshot: olderSnapshot },
+  ]
   const trials = trialDone
     ? [
         {
@@ -62,7 +66,15 @@ function planState() {
     ...base,
     jobs,
     latestOperation: { kind: 'backup', status: 'succeeded', startedAt: confirmedTime },
-    ...(trials && { trials }),
+    trials: [
+      ...(trials ?? []),
+      {
+        snapshot: olderSnapshot,
+        status: 'succeeded',
+        time: '2026-11-30T10:00:00Z',
+        result: { bytes: 512 },
+      },
+    ],
     ...(scheduleDone && { schedule: { cadence: 'daily', paused, next: '2026-12-02T09:00:00Z' } }),
   }
 }
@@ -191,6 +203,7 @@ try {
           url.searchParams.has('trial') &&
           request.method() === 'POST'
         ) {
+          assert.equal(url.searchParams.get('snapshot'), snapshot)
           trialDone = true
           return route.fulfill({ status: 204 })
         }
@@ -460,9 +473,21 @@ try {
 
       // The optional trial restore runs through the existing control and reports
       // a passed check scoped to this server.
+      // An older date may already be selected and tested. Follow the checklist
+      // from Overview and verify it opens the same version that Overview describes.
+      await sections.getByRole('button', { name: 'Restore', exact: true }).click()
+      const date = page.getByLabel('Backup date')
+      await date.selectOption(olderSnapshot)
+      await expect(page.getByText(/^Latest trial for this version: Passed/)).toBeVisible()
+      await sections.getByRole('button', { name: 'Overview', exact: true }).click()
       await openShortcut('Restore')
       await waitForMotionSettled(page)
-      await page.getByLabel('Backup date').selectOption(snapshot)
+      await expect(date).toHaveValue(snapshot)
+      if (screenshots && layout === 'desktop' && theme === 'dark')
+        await page.screenshot({
+          path: `${screenshots}/latest-restore-selected-desktop-dark.png`,
+          animations: 'disabled',
+        })
       await expect(page.getByText('This version has not been tested.')).toBeVisible()
       await expect(page.getByRole('region', { name: 'Snapshot contents' })).toBeVisible()
       await expect(page.getByRole('link', { name: 'Download beach.txt' })).toBeVisible()
