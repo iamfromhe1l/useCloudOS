@@ -30,15 +30,36 @@ class RegistryCheckpointTest(unittest.TestCase):
     def test_all_upgrade_and_downgrade_checkpoints_match(self):
         self.assertEqual(self.run_check(*[EXPECTED] * 5).returncode, 0)
 
+    def test_seed_passes_sql_on_stdin(self):
+        script = """
+source "$1/apt-registry-checkpoints.sh"
+psqlq() {
+    [[ $# == 5 && $1 == -X && $2 == -v && $3 == ON_ERROR_STOP=1 &&
+       $4 == -v && $5 == "registry_fixture=$(cat "$fixture_dir/apt-registry-fixture.json")" ]] ||
+        return 99
+    cmp - "$fixture_dir/apt-registry-seed.sql"
+}
+fixture_dir=$1
+seed_apt_registry
+"""
+        run = subprocess.run(
+            ["bash", "-c", script, "fixture", str(FIXTURE_DIR)],
+            capture_output=True, text=True, check=False, timeout=5,
+        )
+        self.assertEqual(run.returncode, 0, run.stderr)
+
     def test_shared_guest_hook_propagates_capture_and_comparison_failures(self):
         script = """
 source "$1/apt-registry-checkpoints.sh"
-# Stub stdout only; native PostgreSQL remains a separate integration gate.
+# Check exact arguments and stdin before supplying a synthetic PostgreSQL response.
 psqlq() {
-    [[ "$*" == *apt-registry-snapshot.sql ]] || return 99
+    [[ $# == 4 && $1 == -X && $2 == -v && $3 == ON_ERROR_STOP=1 && $4 == -At ]] ||
+        return 99
+    cmp - "$fixture_dir/apt-registry-snapshot.sql" || return 98
     [[ "$mode" != failed ]] || return 7
     cat "$input"
 }
+fixture_dir=$1
 input=$2
 mode=$3
 check_apt_registry "$4"
