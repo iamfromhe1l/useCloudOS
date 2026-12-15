@@ -119,7 +119,7 @@ export function MigrationSettings({
               )}
             </div>
           )}
-          {inventory && (inventory.omitted > 0 || inventory.incomplete > 0) && (
+          {confirmed && (inventory.omitted > 0 || inventory.incomplete > 0) && (
             <p role="status" className="text-body-small text-on-surface-variant">
               This export is partial. Some application entries or metadata could not be included.
               {inventory.limitOmitted &&
