@@ -79,7 +79,7 @@ it('keeps cached inventory visibly unconfirmed while updating, paused or failed,
   expect(fetch).not.toHaveBeenCalled()
 })
 
-it('explicitly reports entries beyond the portable review limit and offers a partial inventory', async () => {
+it('reports partial export only while the registry read is confirmed', async () => {
   const { client, fetch } = renderInventory()
   act(() =>
     client.setQueryData(applicationKeys.all, {
@@ -92,9 +92,7 @@ it('explicitly reports entries beyond the portable review limit and offers a par
     }),
   )
   expect(
-    await screen.findByText(
-      /portable review limit was reached; 1 additional application entries were omitted/,
-    ),
+    await screen.findByText(/Export limit: 256 applications. Omitted at the limit: 1./),
   ).toBeVisible()
   expect(
     within(screen.getByRole('list', { name: 'Installed applications for migration' })).getAllByRole(
@@ -104,5 +102,19 @@ it('explicitly reports entries beyond the portable review limit and offers a par
   expect(
     screen.getByRole('button', { name: 'Download application inventory' }),
   ).not.toHaveAttribute('aria-disabled')
+  const download = screen.getByRole('button', { name: 'Download application inventory' })
+  const query = client.getQueryCache().find({ queryKey: applicationKeys.all })!
+  act(() => query.setState({ fetchStatus: 'fetching' }))
+  expect(await screen.findByText('Last known inventory')).toBeVisible()
+  expect(screen.queryByText(/This export is partial/)).not.toBeInTheDocument()
+  expect(download).toHaveAttribute('aria-disabled', 'true')
+
+  act(() =>
+    query.setState({ fetchStatus: 'idle', status: 'error', error: new Error('Synthetic failure') }),
+  )
+  expect(await screen.findByText(/Download is unavailable until it is confirmed/)).toBeVisible()
+  expect(screen.queryByText(/Omitted at the limit/)).not.toBeInTheDocument()
+  expect(download).toHaveAttribute('aria-disabled', 'true')
+  expect(screen.getByText('Example 0', { exact: true })).toBeVisible()
   expect(fetch).not.toHaveBeenCalled()
 })
