@@ -76,6 +76,41 @@ The [Debian A→B→A fixture run](https://github.com/iamfromhe1l/useCloudOS/act
 
 This confirms an explicit package downgrade in a same-schema fixture, not rollback of migrations, recovery from interrupted packaging, or a supported downgrade procedure for existing installations.
 
+### Populated registry checkpoint for the signed APT fixtures
+
+The A→B and A→B→A runs above compared registry counts in an empty database.
+The shared checkpoint helper in [apt-registry-checkpoints.sh](../../tests/system-debian/apt-registry-checkpoints.sh)
+is ready for a future disposable run. It reuses the inert Recovery Example app
+shape from the [schema recovery fixture](https://github.com/iamfromhe1l/useCloudOS/blob/c7078c50e9985fc969cb1b9e84e5309cb5d8a049/tests/system-debian/recovery-registry-record.json),
+with a synthetic version digest and one recorded grant. The seed requires an
+empty disposable `usecloudfixture` registry. The checkpoint compares each full
+app record, version identity and grant against the expected populated fixture.
+
+Use this helper at the existing snapshot points in the historical
+[signed APT driver](https://github.com/iamfromhe1l/useCloudOS/blob/a3c2ad1116b1d269a7ad99a0cd3abe1d7fae4088/tests/system-debian/signed-apt-fixture.sh#L87).
+Stage the helper, both SQL files, comparator and JSON fixture together in the
+guest. Source the helper after defining the driver's `psqlq`. Call
+`seed_apt_registry` once after A starts and before capturing `state-a`.
+Alongside the existing PostgreSQL snapshot comparisons, call
+`check_apt_registry` with a distinct JSON filename at each of these points:
+
+| Checkpoint | Expected running Core |
+| --- | --- |
+| Baseline after the seed | A |
+| B installed before restart | A |
+| After the restart into B | B |
+| A reinstalled after explicit downgrade, before restart | B |
+| After the restart back into A | A |
+
+The first three checks apply to A→B. Keep the existing package, PID, build,
+migration and PostgreSQL fixture assertions in both runs.
+
+Run `python3 scripts/core-apt-registry-check-test.py` for offline checks of
+the guest hook and comparator. These checks detect missing rows and same-count
+substitutions of app identity, version, digest and grant. The historical
+native conclusions above remain scoped to their recorded runs. **Native
+populated-registry A→B and A→B→A are NOT RUN.**
+
 ### ARM64 archive inspection
 
 A [native ARM64 runner](https://github.com/iamfromhe1l/useCloudOS/actions/runs/47539591649) built Core from `90982190a1989fd77ad2b6b4c9d3ef68b5f271ae` on Ubuntu. The staging tool produced a disposable Debian package whose arm64 filename and control metadata matched the AArch64 ELF. The extracted binary was byte-identical to the build, the build manifest matched the source, and declaring amd64 for that binary was rejected without creating an output directory. The default amd64 packaging path is unchanged.
