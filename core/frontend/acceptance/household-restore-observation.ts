@@ -27,7 +27,7 @@ export async function observeRestore(
   await expect(page.getByRole('link', { name: 'Download restored file' })).toBeVisible()
   await capture('07-restore-selected')
   const kit = page.getByRole('region', { name: 'Recovery kit' })
-  await expect(kit.getByText(/it does not export the repository/)).toBeVisible()
+  await expect(kit.getByText('It does not export the repository.')).toBeVisible()
   await expect(kit.getByRole('link', { name: 'Download recovery instructions' })).toBeVisible()
   await kit.scrollIntoViewIfNeeded()
   await capture('08-restore-recovery-kit')
