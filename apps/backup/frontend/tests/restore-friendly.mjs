@@ -382,6 +382,15 @@ try {
       await expect(page.getByText(/^Trial restore passed/)).toHaveCount(0)
       await expect(handoff).toHaveCount(0)
 
+      trials = [{ ...newerTrial, status: 'succeeded', result: { folder: true } }]
+      await expect(
+        page.getByText(/Latest trial for this version: Result not confirmed/),
+      ).toBeVisible()
+      await expect(page.locator('time[datetime="2026-11-03T09:00:00Z"]')).toBeVisible()
+      await expect(page.getByText(/Latest trial for this version: Passed/)).toHaveCount(0)
+      await expect(page.getByText(/^Trial restore passed/)).toHaveCount(0)
+      await expect(handoff).toHaveCount(0)
+
       trials = [
         { ...newerTrial, status: 'succeeded', result: { ...passedTrial.result, bytes: 4608 } },
       ]

@@ -73,7 +73,7 @@ function planState() {
         snapshot: olderSnapshot,
         status: 'succeeded',
         time: '2026-11-30T10:00:00Z',
-        result: { bytes: 512 },
+        result: { bytes: 512, folder: true, files: 1, directories: 0 },
       },
     ],
     ...(scheduleDone && { schedule: { cadence: 'daily', paused, next: '2026-12-02T09:00:00Z' } }),

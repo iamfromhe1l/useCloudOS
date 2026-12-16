@@ -125,11 +125,9 @@ export function BackupTrialRestore({
     !server || advances || (server.observed && attempt?.time === server.attemptTime)
       ? attempt
       : undefined
-  const verified =
-    response?.result ??
-    ((!current || server) && visibleAttempt?.status === 'succeeded'
-      ? visibleAttempt.result
-      : undefined)
+  const savedResult = visibleAttempt?.status === 'succeeded' ? visibleAttempt.result : undefined
+  const confirmedSavedResult = isTrialResult(savedResult) ? savedResult : undefined
+  const verified = response?.result ?? (!current || server ? confirmedSavedResult : undefined)
   return (
     <div className="grid gap-2">
       <Button
@@ -152,7 +150,10 @@ export function BackupTrialRestore({
           {visibleAttempt ? (
             <>
               {showSaved ? 'Saved trial' : 'Latest trial'} for this version:{' '}
-              {trialOutcome[visibleAttempt.status]} · Started{' '}
+              {visibleAttempt.status === 'succeeded' && !confirmedSavedResult
+                ? 'Result not confirmed'
+                : trialOutcome[visibleAttempt.status]}{' '}
+              · Started{' '}
               <time dateTime={visibleAttempt.time}>
                 {new Date(visibleAttempt.time).toLocaleString()}
               </time>
