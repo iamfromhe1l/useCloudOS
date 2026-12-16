@@ -1,3 +1,5 @@
+import { useRef } from 'react'
+
 import { type BackupState, type Job, planRoute } from '@/shared/api'
 
 import { BackupRecoveryKit } from './BackupRecoveryKit'
@@ -21,6 +23,8 @@ export function BackupRestore({
   setSelected: (value: string) => void
   surface: string
 }) {
+  const recoveryKit = useRef<HTMLElement>(null)
+
   return (
     <section className={surface + ' grid gap-4'}>
       <h2 className="text-xl font-medium">Restore points</h2>
@@ -81,6 +85,9 @@ export function BackupRestore({
             folder={state.sourceKind === 'directory'}
             attempt={state.trials?.find((trial) => trial.snapshot === selected)}
             disabled={Boolean(repositoryBlockedReason)}
+            onOpenRecoveryKit={
+              repositoryBlockedReason ? undefined : () => recoveryKit.current?.focus()
+            }
           />
           {!repositoryBlockedReason && (
             <a
@@ -95,6 +102,7 @@ export function BackupRestore({
         </div>
       )}
       <BackupRecoveryKit
+        ref={recoveryKit}
         planId={planId}
         snapshot={selected}
         hasSnapshots={snapshots.length > 0}
