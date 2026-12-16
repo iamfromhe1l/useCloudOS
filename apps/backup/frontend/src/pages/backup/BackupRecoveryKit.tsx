@@ -31,8 +31,8 @@ export function BackupRecoveryKit({
             <div>
               <dt className="font-medium">Repository copy</dt>
               <dd>
-                A complete copy of the backup repository that stays available after the NAS fails.
-                The instructions do not include a copy and do not verify one on another computer.
+                Keep a complete copy of the backup repository outside this NAS. The instructions do
+                not include a copy and do not verify one on another computer.
               </dd>
             </div>
             <div>
