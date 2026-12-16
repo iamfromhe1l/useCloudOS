@@ -23,10 +23,26 @@ export function BackupRecoveryKit({
       ) : (
         <>
           <p>
-            To recover without useCloudOS, prepare a complete repository copy separately. Settings →
-            Backup repository explains where the repository is stored and provides the recovery
-            password; it does not export the repository. Store them separately from this guide.
+            The download exports recovery instructions for the selected date, not your files. To
+            restore on another computer you need both of the following, stored separately from this
+            guide:
           </p>
+          <dl className="grid gap-2">
+            <div>
+              <dt className="font-medium">Repository copy</dt>
+              <dd>
+                Keep a complete copy of the backup repository outside this NAS. The instructions do
+                not include a copy and do not verify one on another computer.
+              </dd>
+            </div>
+            <div>
+              <dt className="font-medium">Recovery password</dt>
+              <dd>
+                Settings → Backup repository explains where the repository is stored and provides
+                the recovery password. It does not export the repository.
+              </dd>
+            </div>
+          </dl>
           {snapshot ? (
             <a
               className="w-fit text-primary underline"
