@@ -1,8 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
-import { type BackupState, type Job, type TrialAttempt } from '@/shared/api'
-
+import { type BackupState, type Job, type TrialAttempt } from '../../shared/api'
 import { BackupRestore } from './BackupRestore'
 import { succeeded } from './testHelpers'
 
@@ -39,6 +38,10 @@ describe('Backup restore tab', () => {
     expect(markup).toContain('Create one from the Overview tab.')
     expect(markup).toContain('Create a backup before exporting recovery instructions.')
     expect(markup).not.toContain('Choose a restore point')
+    expect(markup).not.toContain('Download recovery instructions')
+    expect(markup).not.toContain('recovery-kit?')
+    expect(markup).not.toContain('Repository copy')
+    expect(markup).not.toContain('Recovery password')
   })
 
   it.each([
@@ -56,6 +59,10 @@ describe('Backup restore tab', () => {
     expect(markup).not.toContain('Create one from the Overview tab.')
     expect(markup).not.toContain('Create a backup before exporting recovery instructions.')
     expect(markup).not.toContain('Choose a restore point')
+    expect(markup).not.toContain('Download recovery instructions')
+    expect(markup).not.toContain('recovery-kit?')
+    expect(markup).not.toContain('Repository copy')
+    expect(markup).not.toContain('Recovery password')
   })
 
   it('explains that a trial restore is optional and does not gate downloads', () => {
@@ -103,13 +110,37 @@ describe('Backup restore tab', () => {
     expect(markup).toContain('Download recovery instructions')
   })
 
-  it('points the recovery kit at the repository settings location', () => {
+  it('states that the download is instructions, not files', () => {
     const markup = render({ snapshots: [point], selected: 'snap-1' })
-    expect(markup).toContain('prepare a complete repository copy separately.')
-    expect(markup).toContain('Backup repository explains where the repository is stored')
-    expect(markup).toContain('it does not export the repository.')
+    expect(markup).toContain('The download exports recovery instructions for the selected date')
+    expect(markup).toContain('not your files')
     expect(markup).toContain('Download recovery instructions')
-    expect(markup).toContain('Store them separately from this guide.')
+  })
+
+  it('lists the repository copy and recovery password as separate requirements', () => {
+    const markup = render({ snapshots: [point], selected: 'snap-1' })
+    expect(markup).toContain('restore on another computer')
+    expect(markup).toContain('stored separately from this guide')
+    expect(markup).toContain('Repository copy')
+    expect(markup).toContain('A complete copy of the backup repository')
+    expect(markup).toContain('stays available after the NAS fails')
+    expect(markup).toContain('do not include a copy and do not verify one on another computer')
+    expect(markup).toContain('Recovery password')
+    expect(markup).toContain('Backup repository explains where the repository is stored')
+    expect(markup).toContain('provides the recovery password')
+    expect(markup).toContain('It does not export the repository.')
+  })
+
+  it('keeps the recovery-kit download href on the selected snapshot', () => {
+    const markup = render({ snapshots: [point], selected: 'snap-1' })
+    expect(markup).toContain('href="/api/apps/backup/recovery-kit?snapshot=snap-1&amp;plan=plan-1"')
+  })
+
+  it('asks for a backup date without offering the instructions download', () => {
+    const markup = render({ snapshots: [point] })
+    expect(markup).toContain('Choose a backup date to export its instructions.')
+    expect(markup).not.toContain('Download recovery instructions')
+    expect(markup).not.toContain('recovery-kit?')
   })
 
   it('explains the folder trial and keeps the snapshot browser', () => {
