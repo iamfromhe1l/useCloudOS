@@ -1,6 +1,12 @@
 import type { EntryViewData, FolderViewData, GrantViewData } from '@/shared/api/family'
 
-import type { FamilyEntry, FamilyFolderSummary, FamilyMember, FamilyShare } from './types'
+import type {
+  FamilyEntry,
+  FamilyFolderSummary,
+  FamilyMember,
+  FamilyShare,
+  SharedAccess,
+} from './types'
 export type { EntryViewData, FolderViewData, GrantViewData } from '@/shared/api/family'
 
 // Pure presentation mapping, not an HTTP client or a substitute for the server's access decision.
@@ -33,4 +39,20 @@ export function sharingSummary(members: readonly FamilyMember[], grants: readonl
       access: grant.access,
     }))
   return { members, shares, inactiveCount: grants.filter((grant) => !grant.active).length }
+}
+
+export function confirmSharingChange(
+  members: readonly FamilyMember[],
+  grants: readonly GrantViewData[],
+  memberId: string,
+  access?: SharedAccess,
+) {
+  const member = members.find((item) => item.id === memberId)
+  if (!member) return undefined
+  const active = grants.filter((grant) => grant.member === memberId && grant.active)
+  if (access === undefined)
+    return active.length === 0 ? 'Access removed for ' + member.name + '.' : undefined
+  if (active.length === 1 && active[0]?.access === access)
+    return (access === 'view' ? 'View' : 'Edit') + ' access confirmed for ' + member.name + '.'
+  return undefined
 }

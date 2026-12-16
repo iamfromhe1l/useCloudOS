@@ -38,6 +38,7 @@ export interface FamilySpaceProps {
   onDownload: (entry: FamilyEntry) => void
   changePending: boolean
   changeError?: string
+  changeSuccess?: string
   onSectionChange: (section: FamilySection) => void
   onOpen: (folderId: string) => void
   onBack: () => void
@@ -210,6 +211,7 @@ export function FamilySpace(props: FamilySpaceProps) {
                 state={selected.sharing}
                 busy={props.changePending}
                 error={props.changeError}
+                success={props.changeSuccess}
                 onRetry={() => {
                   sharingStart.current?.focus()
                   props.onRetrySharing()

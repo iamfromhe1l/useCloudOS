@@ -15,9 +15,11 @@ el.host = {
   version: 1,
   applicationId: 'files',
   route: '/',
-  permissions: params.has('readonly')
-    ? ['storage.shared.read']
-    : ['storage.shared.read', 'storage.shared.write'],
+  permissions: [
+    'storage.shared.read',
+    ...(params.has('readonly') ? [] : ['storage.shared.write']),
+    ...(params.has('family') ? ['files.family'] : []),
+  ],
   theme: { mode },
   styles: [styles],
   navigation: { open() {}, setRoute() {} },

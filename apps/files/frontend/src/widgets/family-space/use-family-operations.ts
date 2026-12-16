@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import type { ContentChange } from './types'
+import type { ContentChange, SharedAccess } from './types'
 
 type Refresh = () => Promise<{ isSuccess: boolean }>
+type ConfirmedShare = { member: string; access?: SharedAccess }
 const idle: ContentChange = { status: 'idle' }
 
 // State belongs to the current visible location; asynchronous responses from
@@ -11,6 +12,7 @@ export function useFamilyOperations(onPendingChange?: (pending: boolean) => void
   const [contentChange, setContentChange] = useState<ContentChange>(idle)
   const [sharePending, setSharePending] = useState(false)
   const [shareError, setShareError] = useState<string>()
+  const [shareSuccess, setShareSuccess] = useState<ConfirmedShare>()
   const mounted = useRef(false)
   const epoch = useRef(0)
   const contentBusy = useRef(false)
@@ -25,6 +27,7 @@ export function useFamilyOperations(onPendingChange?: (pending: boolean) => void
     epoch.current++
     setContentChange(notice ? { status: 'error', message: notice } : idle)
     setShareError(undefined)
+    setShareSuccess(undefined)
   }, [])
   const runContent = async (
     operation: () => Promise<unknown>,
@@ -67,7 +70,7 @@ export function useFamilyOperations(onPendingChange?: (pending: boolean) => void
   }
   const runSharing = async (
     operation: () => Promise<unknown>,
-    refresh: () => Promise<{ isSuccess: boolean }[]>,
+    confirm: () => Promise<ConfirmedShare | undefined>,
   ) => {
     if (sharingBusy.current || contentBusy.current) return
     sharingBusy.current = true
@@ -76,20 +79,17 @@ export function useFamilyOperations(onPendingChange?: (pending: boolean) => void
     const current = () => mounted.current && epoch.current === started
     setSharePending(true)
     setShareError(undefined)
+    setShareSuccess(undefined)
     try {
       await operation()
       if (!current()) return
-      const result = await refresh()
-      if (current() && result.some((value) => !value.isSuccess))
-        setShareError(
-          'The refreshed sharing information is unavailable. The current access is not confirmed.',
-        )
+      const result = await confirm()
+      if (!current()) return
+      if (result) setShareSuccess(result)
+      else setShareError('The current sharing list does not confirm the requested change.')
     } catch {
-      if (current()) {
-        await refresh()
-        if (current())
-          setShareError('The sharing change could not be confirmed. Refresh before trying again.')
-      }
+      if (current())
+        setShareError('The sharing change could not be confirmed. Refresh before trying again.')
     } finally {
       sharingBusy.current = false
       onPendingChange?.(false)
@@ -100,9 +100,14 @@ export function useFamilyOperations(onPendingChange?: (pending: boolean) => void
     contentChange,
     sharePending,
     shareError,
+    shareSuccess,
     reset,
     runContent,
     runSharing,
-    clearShareError: () => setShareError(undefined),
+    clearShareSuccess: useCallback(() => setShareSuccess(undefined), []),
+    clearShareNotice: () => {
+      setShareError(undefined)
+      setShareSuccess(undefined)
+    },
   }
 }
