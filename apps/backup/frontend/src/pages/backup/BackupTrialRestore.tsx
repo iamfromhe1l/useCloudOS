@@ -20,12 +20,14 @@ export function BackupTrialRestore({
   folder,
   attempt,
   disabled,
+  onOpenRecoveryKit,
 }: {
   planId: string
   snapshot: string
   folder: boolean
   attempt?: TrialAttempt
   disabled: boolean
+  onOpenRecoveryKit?: () => void
 }) {
   const controller = useRef<AbortController>(null)
   const [running, setRunning] = useState(false)
@@ -49,7 +51,7 @@ export function BackupTrialRestore({
     }
   }
 
-  const verified = attempt?.result
+  const verified = attempt?.status === 'succeeded' ? attempt.result : undefined
   return (
     <div className="grid gap-2">
       <Button
@@ -86,6 +88,11 @@ export function BackupTrialRestore({
             : ' and matched the stored file size.'}{' '}
           Results apply to this server.
         </p>
+      )}
+      {!running && !error && verified && onOpenRecoveryKit && (
+        <Button className="w-fit rounded-shape-control" tone="neutral" onClick={onOpenRecoveryKit}>
+          Go to recovery kit for this snapshot
+        </Button>
       )}
       {error && (
         <p className="text-error" role="alert">
