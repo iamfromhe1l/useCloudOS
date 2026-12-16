@@ -73,11 +73,25 @@ type CoreUpdateChannelSnapshot struct {
 // explicit clock value and the running build identity. It performs no I/O and
 // mutates nothing.
 func EvaluateCoreUpdateChannelSnapshot(provider CoreUpdateChannelSnapshotTrustProvider, raw []byte, now time.Time, running buildinfo.Info) CoreUpdateChannelSnapshot {
-	if provider == nil || len(raw) == 0 {
+	if len(raw) == 0 {
 		return CoreUpdateChannelSnapshot{
 			State:    CoreUpdateChannelSnapshotMissing,
 			Identity: buildinfo.RelationshipUnknown,
 			Reason:   "no release-channel snapshot input was supplied",
+		}
+	}
+	if provider == nil {
+		return CoreUpdateChannelSnapshot{
+			State:    CoreUpdateChannelSnapshotUntrusted,
+			Identity: buildinfo.RelationshipUnknown,
+			Reason:   "no release-channel snapshot verifier was supplied",
+		}
+	}
+	if now.IsZero() {
+		return CoreUpdateChannelSnapshot{
+			State:    CoreUpdateChannelSnapshotMalformed,
+			Identity: buildinfo.RelationshipUnknown,
+			Reason:   "no release-channel snapshot evaluation time was supplied",
 		}
 	}
 	v := provider.VerifyCoreChannelSnapshot(raw)

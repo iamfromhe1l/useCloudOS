@@ -36,9 +36,32 @@ func TestEvaluateChannelSnapshotMissing(t *testing.T) {
 			t.Fatalf("missing input must be a distinct missing state without a target: %+v", got)
 		}
 	}
-	got := EvaluateCoreUpdateChannelSnapshot(nil, []byte("x"), snapshotNow, running)
-	if got.State != CoreUpdateChannelSnapshotMissing {
-		t.Fatalf("nil provider must not evaluate anything: %+v", got)
+}
+
+func TestEvaluateChannelSnapshotWithoutVerifier(t *testing.T) {
+	running := buildinfo.Info{Version: "0.4.0", Commit: fullCommit(t)}
+	got := EvaluateCoreUpdateChannelSnapshot(nil, []byte("fixture"), snapshotNow, running)
+	if got.State != CoreUpdateChannelSnapshotUntrusted || got.Target != nil || got.Identity != buildinfo.RelationshipUnknown ||
+		got.Reason != "no release-channel snapshot verifier was supplied" {
+		t.Fatalf("snapshot without a verifier must stay untrusted: %+v", got)
+	}
+}
+
+func TestEvaluateChannelSnapshotWithoutEvaluationTime(t *testing.T) {
+	commit := fullCommit(t)
+	running := buildinfo.Info{Version: "0.4.0", Commit: commit}
+	provider := &stubTrustProvider{result: CoreUpdateChannelSnapshotVerification{
+		Verified: true, PublisherTrusted: true,
+		Target:    &buildinfo.PackageIdentity{Version: "0.5.0", Commit: commit},
+		ExpiresAt: snapshotNow.Add(time.Hour),
+	}}
+	got := EvaluateCoreUpdateChannelSnapshot(provider, []byte("fixture"), time.Time{}, running)
+	if got.State != CoreUpdateChannelSnapshotMalformed || got.Target != nil || got.Identity != buildinfo.RelationshipUnknown ||
+		got.Reason != "no release-channel snapshot evaluation time was supplied" {
+		t.Fatalf("snapshot without an evaluation time must be rejected: %+v", got)
+	}
+	if provider.calls != 0 {
+		t.Fatal("invalid evaluation time must be rejected before calling the verifier")
 	}
 }
 
