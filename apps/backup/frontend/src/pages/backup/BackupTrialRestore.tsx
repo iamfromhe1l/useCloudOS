@@ -14,9 +14,12 @@ function entryCount(count: number, noun: string) {
   return `${count.toLocaleString()} ${noun}${count === 1 ? '' : 's'}`
 }
 
+export type TrialReadOrder = { applied: number; started: () => number }
+
 type TrialRequest =
   | { status: 'running' }
-  | { status: 'confirmed'; result: TrialResult; previousAttemptTime?: string; receivedAt: string }
+  | { status: 'confirmed'; result: TrialResult; readAtResponse?: number; receivedAt: string }
+  | { status: 'superseded' }
   | { status: 'unconfirmed'; detail: string }
 
 export function BackupTrialRestore({
@@ -24,6 +27,7 @@ export function BackupTrialRestore({
   snapshot,
   folder,
   attempt,
+  readOrder,
   disabled,
   onOpenRecoveryKit,
 }: {
@@ -31,6 +35,7 @@ export function BackupTrialRestore({
   snapshot: string
   folder: boolean
   attempt?: TrialAttempt
+  readOrder?: TrialReadOrder
   disabled: boolean
   onOpenRecoveryKit?: () => void
 }) {
@@ -53,7 +58,7 @@ export function BackupTrialRestore({
         setCurrent({
           status: 'confirmed',
           result,
-          previousAttemptTime: attempt?.time,
+          readAtResponse: readOrder?.started(),
           receivedAt: new Date().toISOString(),
         })
       }
@@ -67,19 +72,22 @@ export function BackupTrialRestore({
     }
   }
 
-  // POST returns the result without an attempt timestamp. Compare the server's
-  // UTC timestamps against the last history entry seen when the request began.
-  // Drop the UTC suffix so optional fractional seconds retain chronological order.
-  const historyAdvanced =
+  const storedSuccess = attempt?.status === 'succeeded' ? attempt.result : undefined
+  // Only reads started after the POST response can supersede its confirmation.
+  const observedAfterResponse =
     current?.status === 'confirmed' &&
-    attempt &&
-    (!current.previousAttemptTime ||
-      attempt.time.slice(0, -1) > current.previousAttemptTime.slice(0, -1))
-  const response = current?.status === 'confirmed' && !historyAdvanced ? current : undefined
-  const showSaved = Boolean(current && !historyAdvanced)
+    current.readAtResponse !== undefined &&
+    readOrder !== undefined &&
+    readOrder.applied > current.readAtResponse
+  const superseded = current?.status === 'superseded' || (observedAfterResponse && !storedSuccess)
+  if (superseded && current?.status === 'confirmed') setCurrent({ status: 'superseded' })
+
+  const response = current?.status === 'confirmed' && !observedAfterResponse ? current : undefined
+  const showSaved = Boolean(current && !superseded && !observedAfterResponse)
+  const visibleAttempt = superseded && attempt?.status === 'succeeded' ? undefined : attempt
   const verified =
     response?.result ??
-    ((!current || historyAdvanced) && attempt?.status === 'succeeded' ? attempt.result : undefined)
+    (!current || (observedAfterResponse && !superseded) ? storedSuccess : undefined)
   return (
     <div className="grid gap-2">
       <Button
@@ -97,14 +105,18 @@ export function BackupTrialRestore({
         optional check. Downloading a copy does not require one.
       </p>
       {running && <p role="status">Checking the stored {folder ? 'folder archive' : 'file'}…</p>}
-      {(attempt || !current) && (
+      {(visibleAttempt || !current || superseded) && (
         <p role="status">
-          {attempt ? (
+          {visibleAttempt ? (
             <>
               {showSaved ? 'Saved trial' : 'Latest trial'} for this version:{' '}
-              {trialOutcome[attempt.status]} · Started{' '}
-              <time dateTime={attempt.time}>{new Date(attempt.time).toLocaleString()}</time>
+              {trialOutcome[visibleAttempt.status]} · Started{' '}
+              <time dateTime={visibleAttempt.time}>
+                {new Date(visibleAttempt.time).toLocaleString()}
+              </time>
             </>
+          ) : superseded ? (
+            'Current trial success is not confirmed. Run a new trial to check this version.'
           ) : (
             'This version has not been tested.'
           )}

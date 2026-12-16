@@ -22,7 +22,8 @@ type BackupPlanProps = {
 }
 
 export function BackupPlan({ planId, reloadPlans, header, pageError }: BackupPlanProps) {
-  const [state, setState] = useState<BackupState>()
+  const [plan, setPlan] = useState<{ state: BackupState; read: number }>()
+  const state = plan?.state
   const [loadError, setLoadError] = useState('')
   const [error, setError] = useState('')
   const [pending, setPending] = useState('')
@@ -41,7 +42,7 @@ export function BackupPlan({ planId, reloadPlans, header, pageError }: BackupPla
         const next = await request<BackupState>(planRoute('state', planId), undefined, signal)
         if (canApply()) {
           appliedRead.current = read
-          setState(next)
+          setPlan({ state: next, read })
           setLoadError('')
         }
         return true
@@ -193,6 +194,7 @@ export function BackupPlan({ planId, reloadPlans, header, pageError }: BackupPla
             <BackupRestore
               planId={planId}
               state={state}
+              readOrder={{ applied: plan?.read ?? 0, started: () => nextRead.current }}
               snapshots={snapshots}
               repositoryBlockedReason={repositoryBlockedReason}
               selected={snapshots.some((point) => point.snapshot === selected) ? selected : ''}

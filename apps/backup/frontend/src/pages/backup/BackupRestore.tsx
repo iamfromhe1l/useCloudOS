@@ -3,13 +3,14 @@ import { useRef } from 'react'
 import { type BackupState, type Job, planRoute } from '@/shared/api'
 
 import { BackupRecoveryKit } from './BackupRecoveryKit'
-import { BackupTrialRestore } from './BackupTrialRestore'
+import { BackupTrialRestore, type TrialReadOrder } from './BackupTrialRestore'
 import { SnapshotBrowser } from './SnapshotBrowser'
 
 export function BackupRestore({
   planId,
   state,
   snapshots,
+  readOrder,
   repositoryBlockedReason,
   selected,
   setSelected,
@@ -18,6 +19,7 @@ export function BackupRestore({
   planId: string
   state: BackupState
   snapshots: Job[]
+  readOrder?: TrialReadOrder
   repositoryBlockedReason: string
   selected: string
   setSelected: (value: string) => void
@@ -83,6 +85,7 @@ export function BackupRestore({
             planId={planId}
             snapshot={selected}
             folder={state.sourceKind === 'directory'}
+            readOrder={readOrder}
             attempt={state.trials?.find((trial) => trial.snapshot === selected)}
             disabled={Boolean(repositoryBlockedReason)}
             onOpenRecoveryKit={

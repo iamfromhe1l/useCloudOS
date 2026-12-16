@@ -80,6 +80,7 @@ try {
       const downloads = []
       let trialResponse
       let trialRequests = 0
+      let holdState
       page.on('download', (download) => downloads.push(download.url()))
       await page.route('**/*', async (route) => {
         const request = route.request()
@@ -130,19 +131,24 @@ try {
             status: 503,
             json: { error: { message: 'Fixture state unavailable' } },
           })
-        if (url.pathname === '/api/apps/backup/state')
-          return route.fulfill({
-            json: {
-              name: 'Family photos',
-              source,
-              sourceKind: 'directory',
-              destination: 'media',
-              mediaConfigured: true,
-              jobs,
-              ...(latestOperation && { latestOperation }),
-              ...(trials && { trials }),
-            },
-          })
+        if (url.pathname === '/api/apps/backup/state') {
+          const json = {
+            name: 'Family photos',
+            source,
+            sourceKind: 'directory',
+            destination: 'media',
+            mediaConfigured: true,
+            jobs,
+            ...(latestOperation && { latestOperation }),
+            ...(trials && { trials }),
+          }
+          if (holdState) {
+            const wait = holdState
+            holdState = undefined
+            await wait()
+          }
+          return route.fulfill({ json })
+        }
         unexpected.push(request.method() + ' ' + url.pathname)
         return route.abort()
       })
@@ -336,10 +342,23 @@ try {
         'This trial result could not be confirmed',
       )
       await expect(handoff).toHaveCount(0)
+      const delayedAttempt = { snapshot: 'snap-old', time: '2026-11-02T10:00:00Z' }
+      trials = [{ ...delayedAttempt, status: 'interrupted' }]
+      const { promise: stateStarted, resolve: markStateStarted } = Promise.withResolvers()
+      const { promise: releaseState, resolve: finishState } = Promise.withResolvers()
+      holdState = () => {
+        markStateStarted()
+        return releaseState
+      }
+      await stateStarted
       trialResponse = { json: { ...passedTrial.result, bytes: 4096 } }
       await runTrial.press('Enter')
       await expect(page.getByText(/^Trial restore passed. Read 4,096 bytes/)).toBeVisible()
       await expect(page.getByText(/Response received/)).toBeVisible()
+      await expect(handoff).toBeVisible()
+      finishState()
+      await expect(page.getByText(/Saved trial for this version: Interrupted/)).toBeVisible()
+      await expect(page.getByText(/^Trial restore passed. Read 4,096 bytes/)).toBeVisible()
       await expect(handoff).toBeVisible()
       const newerTrial = { snapshot: 'snap-old', time: '2026-11-03T09:00:00Z' }
       trials = [{ ...newerTrial, status: 'running' }]
@@ -348,6 +367,23 @@ try {
       await expect(handoff).toHaveCount(0)
       trials = [{ ...newerTrial, status: 'failed' }]
       await expect(page.getByText(/Latest trial for this version: Failed/)).toBeVisible()
+      await expect(page.getByText(/^Trial restore passed/)).toHaveCount(0)
+      await expect(handoff).toHaveCount(0)
+
+      const stateResponse = (response) =>
+        new URL(response.url()).pathname === '/api/apps/backup/state' &&
+        !new URL(response.url()).searchParams.has('plans')
+      const emptyRead = page.waitForResponse(stateResponse)
+      trials = []
+      await emptyRead
+      await expect(
+        page.getByText('Current trial success is not confirmed.', { exact: false }),
+      ).toBeVisible()
+      const oldRead = page.waitForResponse(stateResponse)
+      trials = [passedTrial]
+      await oldRead
+      // Wait through the next poll so the prior response has been applied.
+      await page.waitForResponse(stateResponse)
       await expect(page.getByText(/^Trial restore passed/)).toHaveCount(0)
       await expect(handoff).toHaveCount(0)
 
