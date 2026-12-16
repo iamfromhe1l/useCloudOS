@@ -43,6 +43,18 @@ for (const mode of ['functional', 'visual']) {
             has: page.getByText('usecloud-dev', { exact: true }),
           })
           await serverCard.scrollIntoViewIfNeeded()
+          if (test.info().project.name === 'compact') {
+            // The nearest scroll can leave a fractional edge clipped at compact size.
+            // Center the card in the scrollable workspace before the strict check.
+            await serverCard.evaluate((server) => {
+              const workspace = server.closest<HTMLElement>('[data-workspace]')!
+              const card = server.getBoundingClientRect()
+              const clip = workspace.getBoundingClientRect()
+              workspace.scrollBy({
+                top: (card.top + card.bottom) / 2 - (clip.top + workspace.clientHeight / 2),
+              })
+            })
+          }
           if (test.info().project.name === 'medium') {
             // At this viewport the two cards occupy successive grid rows.
             // Center the actual union inside the scrollable workspace, leaving
