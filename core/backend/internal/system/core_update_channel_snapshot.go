@@ -46,10 +46,8 @@ type CoreUpdateChannelSnapshotVerification struct {
 	// Target is the claimed target identity. It is preserved exactly as the
 	// verifier reported it; nothing is inferred or normalized.
 	Target *buildinfo.PackageIdentity
-	// ExpiresAt is the end of the snapshot validity window.
+	// ExpiresAt is the non-zero end of the snapshot validity window.
 	ExpiresAt time.Time
-	// Reason is an opaque verifier explanation carried through unchanged.
-	Reason string
 }
 
 // CoreUpdateChannelSnapshotTrustProvider is a caller-supplied trust boundary.
@@ -61,17 +59,13 @@ type CoreUpdateChannelSnapshotTrustProvider interface {
 }
 
 // CoreUpdateChannelSnapshot is the read-only result of evaluating an offline
-// release-channel snapshot. It is informational only: Actionable is true only
-// for a valid, trusted, unexpired snapshot whose target is a confirmed
-// different build. Missing, expired, malformed and untrusted states never
-// become actionable, and an unconfirmed identity comparison never becomes
-// actionable either. This result is not an installation instruction.
+// release-channel snapshot. Identity compares builds without ordering them or
+// assessing update eligibility.
 type CoreUpdateChannelSnapshot struct {
-	State      CoreUpdateChannelSnapshotState `json:"state"`
-	Target     *buildinfo.PackageIdentity     `json:"target"`
-	Identity   buildinfo.Relationship         `json:"identity"`
-	Actionable bool                           `json:"actionable"`
-	Reason     string                         `json:"reason"`
+	State    CoreUpdateChannelSnapshotState `json:"state"`
+	Target   *buildinfo.PackageIdentity     `json:"target"`
+	Identity buildinfo.Relationship         `json:"identity"`
+	Reason   string                         `json:"reason"`
 }
 
 // EvaluateCoreUpdateChannelSnapshot is a pure, read-only evaluation. It uses
@@ -106,6 +100,12 @@ func EvaluateCoreUpdateChannelSnapshot(provider CoreUpdateChannelSnapshotTrustPr
 			Identity: buildinfo.RelationshipUnknown,
 			Reason:   "confirmed release-channel snapshot carries no target identity",
 		}
+	case v.ExpiresAt.IsZero():
+		return CoreUpdateChannelSnapshot{
+			State:    CoreUpdateChannelSnapshotMalformed,
+			Identity: buildinfo.RelationshipUnknown,
+			Reason:   "confirmed release-channel snapshot carries no expiry",
+		}
 	case !now.Before(v.ExpiresAt):
 		return CoreUpdateChannelSnapshot{
 			State:    CoreUpdateChannelSnapshotExpired,
@@ -116,10 +116,9 @@ func EvaluateCoreUpdateChannelSnapshot(provider CoreUpdateChannelSnapshotTrustPr
 	}
 	identity := buildinfo.ComparePackageBuild(running, v.Target)
 	return CoreUpdateChannelSnapshot{
-		State:      CoreUpdateChannelSnapshotValid,
-		Target:     v.Target,
-		Identity:   identity,
-		Actionable: identity == buildinfo.RelationshipDifferentBuild,
-		Reason:     "release-channel snapshot is confirmed and current",
+		State:    CoreUpdateChannelSnapshotValid,
+		Target:   v.Target,
+		Identity: identity,
+		Reason:   "release-channel snapshot is confirmed and current",
 	}
 }
