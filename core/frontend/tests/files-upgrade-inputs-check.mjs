@@ -108,6 +108,30 @@ test('require an exact recorded Core build for paired QA', () => {
     assert.throws(() => pairedCoreBuild({ ...env, ...changed }), /recorded Core/)
 })
 
+test('require an exact UTC calendar date for paired QA', () => {
+  const env = {
+    USECLOUD_FILES_CORE_VERSION: 'qa-build',
+    USECLOUD_FILES_CORE_COMMIT: 'a'.repeat(12),
+  }
+  const parseBuildTime = (buildTime) =>
+    pairedCoreBuild({ ...env, USECLOUD_FILES_CORE_BUILD_TIME: buildTime }).build_time
+
+  const leapDay = '2024-02-29T10:00:00Z'
+  assert.equal(parseBuildTime(leapDay), leapDay)
+  for (const invalid of [
+    '2026-02-31T10:00:00Z',
+    '2026-02-29T10:00:00Z',
+    '2026-04-31T10:00:00Z',
+    '2026-02-28T24:00:00Z',
+    '2026-02-28T10:00:00.000Z',
+    '2026-02-28T10:00:00+00:00',
+    '2026-02-28T10:00Z',
+    '2026-02-28T10:00:00Z ',
+  ]) {
+    assert.throws(() => parseBuildTime(invalid), /UTC build time/, invalid)
+  }
+})
+
 test('only files.family is newly granted; no membership assumption', () => {
   const baseDigest = 'a'.repeat(64)
   const targetDigest = 'b'.repeat(64)

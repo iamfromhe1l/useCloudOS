@@ -29,13 +29,15 @@ export function pairedCoreBuild(env: NodeJS.ProcessEnv) {
   const version = env.USECLOUD_FILES_CORE_VERSION
   const commit = env.USECLOUD_FILES_CORE_COMMIT
   const buildTime = env.USECLOUD_FILES_CORE_BUILD_TIME
+  const timestamp = buildTime ? Date.parse(buildTime) : NaN
   if (
     !version ||
     !commit ||
     !/^(?:[0-9a-f]{12}|[0-9a-f]{40})$/.test(commit) ||
     !buildTime ||
     !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(buildTime) ||
-    !Number.isFinite(Date.parse(buildTime))
+    !Number.isFinite(timestamp) ||
+    new Date(timestamp).toISOString() !== buildTime.replace(/Z$/, '.000Z')
   ) {
     throw new Error('Paired QA requires the recorded Core version, commit and UTC build time')
   }
