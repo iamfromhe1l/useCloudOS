@@ -24,6 +24,7 @@ const snapshot = 'snap-first'
 const olderSnapshot = 'snap-older'
 const confirmedTime = '2026-12-01T09:00:00Z'
 const trialTime = '2026-12-01T10:00:00Z'
+const trialResult = { bytes: 2048, folder: true, files: 2, directories: 1 }
 
 // The synthetic fixture state. Each scenario mutates these flags; the route
 // handler derives the served responses from them.
@@ -58,7 +59,7 @@ function planState() {
           snapshot,
           status: 'succeeded',
           time: trialTime,
-          result: { bytes: 2048, folder: true, files: 2, directories: 1 },
+          result: trialResult,
         },
       ]
     : undefined
@@ -205,7 +206,7 @@ try {
         ) {
           assert.equal(url.searchParams.get('snapshot'), snapshot)
           trialDone = true
-          return route.fulfill({ status: 204 })
+          return route.fulfill({ json: trialResult })
         }
         if (
           url.pathname === '/api/apps/backup/restore' &&
