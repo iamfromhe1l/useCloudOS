@@ -1,3 +1,5 @@
+import type { Ref } from 'react'
+
 import { planRoute } from '@/shared/api'
 
 export function BackupRecoveryKit({
@@ -5,14 +7,21 @@ export function BackupRecoveryKit({
   snapshot,
   hasSnapshots,
   repositoryBlocked,
+  ref,
 }: {
   planId: string
   snapshot: string
   hasSnapshots: boolean
   repositoryBlocked: boolean
+  ref?: Ref<HTMLElement>
 }) {
   return (
-    <section className="grid gap-2 border-t border-outline-variant pt-4" aria-label="Recovery kit">
+    <section
+      ref={ref}
+      tabIndex={-1}
+      className="grid gap-2 border-t border-outline-variant pt-4"
+      aria-label="Recovery kit"
+    >
       <h3 className="font-medium">Recovery kit</h3>
       {!hasSnapshots ? (
         <p>
