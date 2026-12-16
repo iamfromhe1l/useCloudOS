@@ -225,12 +225,24 @@ try {
       await expect(page.getByRole('region', { name: 'Snapshot contents' })).toBeVisible()
       await expect(page.getByRole('link', { name: 'Download notes.txt' })).toBeVisible()
       await expect(page.getByRole('link', { name: 'Download folder archive' })).toBeVisible()
-      await expect(page.getByText('prepare a complete repository copy separately.')).toBeVisible()
+      const recoveryKit = page.getByRole('region', { name: 'Recovery kit' })
       await expect(
-        page.getByText('it does not export the repository.', { exact: false }),
+        recoveryKit.getByText(
+          'exports recovery instructions for the selected date, not your files',
+        ),
       ).toBeVisible()
-      const instructions = page.getByRole('link', { name: 'Download recovery instructions' })
+      await expect(recoveryKit.getByText('stored separately from this guide')).toBeVisible()
+      await expect(
+        recoveryKit.getByText('Keep a complete copy of the backup repository outside this NAS.'),
+      ).toBeVisible()
+      await expect(recoveryKit.getByText('Recovery password', { exact: true })).toBeVisible()
+      await expect(recoveryKit.getByText('It does not export the repository.')).toBeVisible()
+      const instructions = recoveryKit.getByRole('link', { name: 'Download recovery instructions' })
       await expect(instructions).toBeVisible()
+      await expect(instructions).toHaveAttribute(
+        'href',
+        '/api/apps/backup/recovery-kit?snapshot=snap-old&plan=fixture-plan',
+      )
       await runAxe(page)
       if (screenshots)
         await page.screenshot({
