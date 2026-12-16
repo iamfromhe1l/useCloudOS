@@ -37,7 +37,10 @@ for (const theme of ['light', 'dark']) {
     await expect(page.getByText('Files status could not be confirmed.')).toBeVisible()
     await expect(page.getByRole('link', { name: 'Find Files in Store' })).toHaveCount(0)
     state = 'running'
-    await page.getByRole('button', { name: 'Retry Files status' }).click()
+    const retry = page.getByRole('button', { name: 'Retry Files status' })
+    await retry.focus()
+    await retry.press('Enter')
+    await expect(page.getByRole('link', { name: 'Browse files' })).toBeFocused()
     await expect(page.getByRole('link', { name: 'Browse files' })).toHaveAttribute(
       'href',
       '/apps/files',
