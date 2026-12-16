@@ -60,6 +60,32 @@ Standard uninstall preserves plan data. Even explicit app-data purge leaves
 external repositories alone and removes their local passwords and plans. Export
 each password first and keep it somewhere secure.
 
+## Portable Restic smoke runner
+
+The Restic smoke runner exercises two independent backup and restore cycles
+with synthetic text and nested binary files. It checks the snapshot ID, exact
+restored file list, bytes and SHA-256, source preservation, rejection of a
+wrong password, and detection of a missing or modified file. Each cycle uses
+its own temporary repository, source, restore directory, cache, config and
+one-time password. The runner removes its temporary files on completion.
+
+Use an absolute path to Restic 0.20.0. Verify the release archive against the
+publisher checksum before extracting it, then compute the SHA-256 of the
+**extracted binary**. The runner checks that binary hash before executing a
+private copy.
+
+```sh
+node scripts/backup-restore-smoke.mjs \
+  --restic /absolute/path/to/restic \
+  --restic-sha256 "$verified_binary_sha256"
+
+node --test scripts/backup-restore-smoke-test.mjs
+```
+
+Record the two snapshot IDs for a live run. Report live execution as NOT RUN
+when a verified binary is unavailable. Application-level recovery coverage
+remains in the Go backend's `TestBackupRecovery`.
+
 ## Recover without useCloudOS
 
 Choose a saved version in **Restore** and download its **Recovery kit**.
