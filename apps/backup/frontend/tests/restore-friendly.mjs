@@ -77,6 +77,8 @@ try {
       })
       const page = await context.newPage()
       const unexpected = []
+      const downloads = []
+      page.on('download', (download) => downloads.push(download.url()))
       await page.route('**/*', async (route) => {
         const request = route.request()
         const url = new URL(request.url())
@@ -213,8 +215,10 @@ try {
       await freezeMotion(page)
       await sections.getByRole('button', { name: 'Restore', exact: true }).click()
       const select = page.getByLabel('Backup date')
+      const handoff = page.getByRole('button', { name: 'Go to recovery kit for this snapshot' })
       await select.selectOption('snap-old')
       await expect(page.getByText('This version has not been tested.')).toBeVisible()
+      await expect(handoff).toHaveCount(0)
       await expect(
         page.getByText(
           'A trial restore is an optional check. Downloading a copy does not require one.',
@@ -257,6 +261,7 @@ try {
       // the attempt start and the result is scoped to this server.
       jobs = [confirmed]
       latestOperation = { kind: 'backup', status: 'succeeded', startedAt: confirmed.time }
+      jobs.push({ ...confirmed, time: '2026-10-31T09:00:00Z', snapshot: 'snap-other' })
       trials = [passedTrial]
       await page.reload()
       await freezeMotion(page)
@@ -270,6 +275,23 @@ try {
         ),
       ).toBeVisible()
       await expect(page.getByText('Results apply to this server.')).toBeVisible()
+      await expect(handoff).toBeVisible()
+      await handoff.focus()
+      await page.keyboard.press('Enter')
+      await expect(recoveryKit).toBeFocused()
+      assert.equal(
+        await recoveryKit.evaluate((kit) => {
+          const root = kit.getRootNode()
+          return root instanceof globalThis.ShadowRoot && root.activeElement === kit
+        }),
+        true,
+      )
+      await expect(select).toHaveValue('snap-old')
+      await expect(instructions).toHaveAttribute(
+        'href',
+        '/api/apps/backup/recovery-kit?snapshot=snap-old&plan=fixture-plan',
+      )
+
       await expect(
         page.getByText(
           'A trial restore is an optional check. Downloading a copy does not require one.',
@@ -284,6 +306,10 @@ try {
 
       await instructions.scrollIntoViewIfNeeded()
       await expect(instructions).toBeInViewport({ ratio: 1 })
+      await select.selectOption('snap-other')
+      await expect(handoff).toHaveCount(0)
+      await expect(instructions).toHaveAttribute('href', /snapshot=snap-other/)
+      assert.deepEqual(downloads, [], 'handoff must not start a download')
       assert.deepEqual(unexpected, [], 'unexpected requests were made')
       console.log(layout, theme, 'PASS')
       await context.close()

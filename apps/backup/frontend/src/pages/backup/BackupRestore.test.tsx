@@ -1,7 +1,13 @@
+/**
+ * @vitest-environment jsdom
+ */
+import { cleanup, render as renderToDom, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
-import { type BackupState, type Job, type TrialAttempt } from '../../shared/api'
+import { type BackupState, type Job, type TrialAttempt } from '@/shared/api'
+
 import { BackupRestore } from './BackupRestore'
 import { succeeded } from './testHelpers'
 
@@ -27,6 +33,34 @@ function render(overrides: {
 }
 
 const point = succeeded('2026-12-01T10:00:00Z', 'snap-1')
+
+const passedTrial: TrialAttempt = {
+  snapshot: 'snap-1',
+  status: 'succeeded',
+  time: '2026-12-02T10:00:00Z',
+  result: { bytes: 13, folder: false, files: 0, directories: 0 },
+}
+
+function renderDom(overrides: {
+  state?: BackupState
+  snapshots?: Job[]
+  blocked?: string
+  selected?: string
+}) {
+  return renderToDom(
+    <BackupRestore
+      planId="plan-1"
+      state={overrides.state ?? { source: 'documents', sourceKind: 'file', jobs: [] }}
+      snapshots={overrides.snapshots ?? []}
+      repositoryBlockedReason={overrides.blocked ?? ''}
+      selected={overrides.selected ?? ''}
+      setSelected={() => {}}
+      surface={surface}
+    />,
+  )
+}
+
+afterEach(cleanup)
 
 describe('Backup restore tab', () => {
   it('explains the empty restore state and where to create the first restore point', () => {
@@ -154,5 +188,85 @@ describe('Backup restore tab', () => {
     )
     expect(markup).toContain('Snapshot contents')
     expect(markup).toContain('Download folder archive')
+  })
+
+  it('offers the recovery-kit handoff only after a passed trial and keeps the kit focusable', () => {
+    const markup = render({
+      state: { source: 'documents', sourceKind: 'file', jobs: [], trials: [passedTrial] },
+      snapshots: [point],
+      selected: 'snap-1',
+    })
+    expect(markup).toContain('Go to recovery kit for this snapshot')
+    expect(markup).toMatch(/<button[^>]*>Go to recovery kit for this snapshot<\/button>/)
+    expect(markup).toMatch(/<section[^>]*tabindex="-1"[^>]*aria-label="Recovery kit"/)
+  })
+
+  it.each(['failed', 'interrupted', 'running'] as const)(
+    'does not offer the recovery-kit handoff for a %s trial',
+    (status) => {
+      const markup = render({
+        state: {
+          source: 'documents',
+          sourceKind: 'file',
+          jobs: [],
+          trials: [{ snapshot: 'snap-1', status, time: '2026-12-02T10:00:00Z' }],
+        },
+        snapshots: [point],
+        selected: 'snap-1',
+      })
+      expect(markup).not.toContain('Go to recovery kit for this snapshot')
+    },
+  )
+
+  it('does not offer the recovery-kit handoff while the kit is blocked', () => {
+    const markup = render({
+      state: { source: 'documents', sourceKind: 'file', jobs: [], trials: [passedTrial] },
+      snapshots: [point],
+      blocked: 'Wait for the current operation to finish.',
+      selected: 'snap-1',
+    })
+    expect(markup).not.toContain('Go to recovery kit for this snapshot')
+  })
+
+  it('does not offer the recovery-kit handoff without a selected snapshot', () => {
+    const markup = render({
+      state: { source: 'documents', sourceKind: 'file', jobs: [], trials: [passedTrial] },
+      snapshots: [point],
+    })
+    expect(markup).not.toContain('Go to recovery kit for this snapshot')
+  })
+
+  it('moves keyboard focus to the recovery kit for the selected snapshot on activation', async () => {
+    renderDom({
+      state: { source: 'documents', sourceKind: 'file', jobs: [], trials: [passedTrial] },
+      snapshots: [point],
+      selected: 'snap-1',
+    })
+    const action = screen.getByRole('button', { name: 'Go to recovery kit for this snapshot' })
+    action.focus()
+    await userEvent.keyboard('{Enter}')
+    const kit = screen.getByRole('region', { name: 'Recovery kit' })
+    expect(kit).not.toBeNull()
+    expect(document.activeElement).toBe(kit)
+    expect(kit?.getAttribute('aria-label')).toBe('Recovery kit')
+    expect(screen.getByRole('link', { name: 'Download restored file' }).getAttribute('href')).toBe(
+      '/api/apps/backup/restore?snapshot=snap-1&plan=plan-1',
+    )
+  })
+
+  it('keeps the kit guidance and download untouched by the handoff action', async () => {
+    renderDom({
+      state: { source: 'documents', sourceKind: 'file', jobs: [], trials: [passedTrial] },
+      snapshots: [point],
+      selected: 'snap-1',
+    })
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Go to recovery kit for this snapshot' }),
+    )
+    expect(screen.getByText('Repository copy')).toBeTruthy()
+    expect(screen.getByText('Recovery password')).toBeTruthy()
+    expect(
+      screen.getByRole('link', { name: 'Download recovery instructions' }).getAttribute('href'),
+    ).toBe('/api/apps/backup/recovery-kit?snapshot=snap-1&plan=plan-1')
   })
 })
