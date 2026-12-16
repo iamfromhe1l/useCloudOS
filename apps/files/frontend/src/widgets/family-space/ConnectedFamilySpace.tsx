@@ -1,10 +1,15 @@
-import { useQuery } from '@tanstack/react-query'
+import { onlineManager, useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 
 import { familyApi, familyAttachmentURL } from '@/shared/api/family'
 
 import { confirmed, viewState } from './family-query-state'
-import { entrySummary, folderSummary, sharingSummary } from './family-view-adapter'
+import {
+  confirmSharingChange,
+  entrySummary,
+  folderSummary,
+  sharingSummary,
+} from './family-view-adapter'
 import { FamilySpace } from './FamilySpace'
 import type { FamilyEntry, FamilyFolderView, FamilySection, SharedAccess } from './types'
 import { useFamilyOperations } from './use-family-operations'
@@ -26,10 +31,11 @@ export function ConnectedFamilySpace({
     contentChange,
     sharePending,
     shareError,
+    shareSuccess,
     reset,
     runContent,
     runSharing,
-    clearShareError,
+    clearShareNotice,
   } = useFamilyOperations(onPendingChange)
   const folders = useQuery({
     queryKey: ['family', 'folders'],
@@ -137,7 +143,21 @@ export function ConnectedFamilySpace({
         access
           ? familyApi.setGrant(selected.id, member, access)
           : familyApi.revokeGrant(selected.id, member),
-      () => Promise.all([members.refetch(), grants.refetch()]),
+      async () => {
+        if (!onlineManager.isOnline()) return undefined
+        const [currentMembers, currentGrants] = await Promise.all([
+          members.refetch(),
+          grants.refetch(),
+        ])
+        if (!confirmed(currentMembers) || !confirmed(currentGrants)) return undefined
+        const message = confirmSharingChange(
+          currentMembers.data!.members,
+          currentGrants.data!.grants,
+          member,
+          access,
+        )
+        return message ? { member, access } : undefined
+      },
     )
   }
   const attachment = (entry: FamilyEntry) => {
@@ -155,7 +175,7 @@ export function ConnectedFamilySpace({
     link.click()
   }
   const retrySharing = () => {
-    clearShareError()
+    clearShareNotice()
     void members.refetch()
     void grants.refetch()
   }
@@ -170,6 +190,16 @@ export function ConnectedFamilySpace({
       contentChange={contentChange}
       changePending={sharePending}
       changeError={shareError}
+      changeSuccess={
+        shareSuccess && sharing?.status === 'ready' && grants.data
+          ? confirmSharingChange(
+              sharing.value.members,
+              grants.data.grants,
+              shareSuccess.member,
+              shareSuccess.access,
+            )
+          : undefined
+      }
       onSectionChange={() => {
         /* owned by the Files area navigation */
       }}
