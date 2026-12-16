@@ -19,6 +19,19 @@ describe('formatDuration', () => {
     expect(formatDuration(93_780)).toBe('1d 2h 3m')
     expect(formatDuration(42)).toBe('42s')
   })
+
+  it.each([
+    { input: 0, expected: '0s' },
+    { input: 59, expected: '59s' },
+    { input: 60, expected: '1m' },
+    { input: 3_600, expected: '1h' },
+    { input: 86_400, expected: '1d' },
+    { input: -1, expected: 'Not available' },
+    { input: Number.NaN, expected: 'Not available' },
+    { input: Number.POSITIVE_INFINITY, expected: 'Not available' },
+  ])('formats $input as $expected', ({ input, expected }) => {
+    expect(formatDuration(input)).toBe(expected)
+  })
 })
 
 describe('formatTimestamp', () => {
