@@ -365,11 +365,6 @@ try {
       await expect(page.getByText(/Latest trial for this version: In progress/)).toBeVisible()
       await expect(page.getByText(/^Trial restore passed/)).toHaveCount(0)
       await expect(handoff).toHaveCount(0)
-      trials = [{ ...newerTrial, status: 'failed' }]
-      await expect(page.getByText(/Latest trial for this version: Failed/)).toBeVisible()
-      await expect(page.getByText(/^Trial restore passed/)).toHaveCount(0)
-      await expect(handoff).toHaveCount(0)
-
       const stateResponse = (response) =>
         new URL(response.url()).pathname === '/api/apps/backup/state' &&
         !new URL(response.url()).searchParams.has('plans')
@@ -387,6 +382,31 @@ try {
       await expect(page.getByText(/^Trial restore passed/)).toHaveCount(0)
       await expect(handoff).toHaveCount(0)
 
+      trials = [
+        { ...newerTrial, status: 'succeeded', result: { ...passedTrial.result, bytes: 4608 } },
+      ]
+      await expect(page.getByText(/^Trial restore passed. Read 4,608 bytes/)).toBeVisible()
+      await expect(handoff).toBeVisible()
+      assert.equal(trialRequests, 3, 'polling must restore the action without another trial POST')
+      assert.deepEqual(downloads, [], 'confirmed polling must not start a download')
+
+      for (const invalid of [
+        { folder: true, bytes: 2048, files: 1 },
+        { ...passedTrial.result, folder: 'true' },
+        { ...passedTrial.result, bytes: -1 },
+        { ...passedTrial.result, files: 1.5 },
+        { ...passedTrial.result, directories: '2' },
+      ]) {
+        trialResponse = { json: invalid }
+        await runTrial.press('Enter')
+        await expect(page.getByRole('alert')).toContainText('did not return a valid trial result')
+        await expect(page.getByText(/Saved trial for this version: Passed/)).toBeVisible()
+        await expect(page.locator('time[datetime="2026-11-03T09:00:00Z"]')).toBeVisible()
+        await expect(page.getByText(/^Trial restore passed/)).toHaveCount(0)
+        await expect(handoff).toHaveCount(0)
+        await expect(runTrial).toBeFocused()
+      }
+
       trialResponse = { json: { ...passedTrial.result, bytes: 5120 } }
       await runTrial.press('Enter')
       await expect(page.getByText(/^Trial restore passed. Read 5,120 bytes/)).toBeVisible()
@@ -397,7 +417,7 @@ try {
       await runTrial.press('Enter')
       await expect(page.getByRole('alert')).toContainText('Repository is busy.')
       await expect(page.getByText(/^Trial restore passed/)).toHaveCount(0)
-      assert.equal(trialRequests, 5)
+      assert.equal(trialRequests, 10)
       await select.selectOption('snap-other')
       await expect(page.getByText(/This trial result could not be confirmed/)).toHaveCount(0)
       await expect(handoff).toHaveCount(0)

@@ -18,9 +18,32 @@ export type TrialReadOrder = { applied: number; started: () => number }
 
 type TrialRequest =
   | { status: 'running' }
-  | { status: 'confirmed'; result: TrialResult; readAtResponse?: number; receivedAt: string }
-  | { status: 'superseded' }
+  | {
+      status: 'confirmed'
+      result: TrialResult
+      readAtResponse?: number
+      receivedAt: string
+      previousAttemptTime?: string
+    }
+  | { status: 'server'; attemptTime?: string; observed: boolean }
   | { status: 'unconfirmed'; detail: string }
+
+function isTrialResult(value: unknown): value is TrialResult {
+  if (!value || typeof value !== 'object') return false
+  const { folder, bytes, files, directories } = value as Partial<TrialResult>
+  return (
+    typeof folder === 'boolean' &&
+    [bytes, files, directories].every(
+      (count) => typeof count === 'number' && Number.isInteger(count) && count >= 0,
+    )
+  )
+}
+
+// Trial start times are server-generated UTC RFC3339Nano. Removing the Z
+// preserves the ordering when one timestamp has optional fractional seconds.
+function isLaterAttempt(time: string, previous: string) {
+  return time.slice(0, -1) > previous.slice(0, -1)
+}
 
 export function BackupTrialRestore({
   planId,
@@ -52,14 +75,15 @@ export function BackupTrialRestore({
     setCurrent({ status: 'running' })
     try {
       const route = planRoute('restore', planId, { snapshot, trial: '1' })
-      const result = await request<TrialResult>(route, {}, task.signal)
-      if (!result) throw new Error('Backup did not return a trial result.')
+      const result = await request<unknown>(route, {}, task.signal)
+      if (!isTrialResult(result)) throw new Error('Backup did not return a valid trial result.')
       if (!task.signal.aborted) {
         setCurrent({
           status: 'confirmed',
           result,
           readAtResponse: readOrder?.started(),
           receivedAt: new Date().toISOString(),
+          previousAttemptTime: attempt?.time,
         })
       }
     } catch (failure) {
@@ -72,22 +96,40 @@ export function BackupTrialRestore({
     }
   }
 
-  const storedSuccess = attempt?.status === 'succeeded' ? attempt.result : undefined
-  // Only reads started after the POST response can supersede its confirmation.
+  // Only reads started after the POST response can take over from it.
   const observedAfterResponse =
     current?.status === 'confirmed' &&
     current.readAtResponse !== undefined &&
     readOrder !== undefined &&
     readOrder.applied > current.readAtResponse
-  const superseded = current?.status === 'superseded' || (observedAfterResponse && !storedSuccess)
-  if (superseded && current?.status === 'confirmed') setCurrent({ status: 'superseded' })
+  const server =
+    current?.status === 'server'
+      ? current
+      : observedAfterResponse
+        ? {
+            status: 'server' as const,
+            attemptTime: current.previousAttemptTime,
+            observed: false,
+          }
+        : undefined
+  const advances = Boolean(
+    server && attempt && (!server.attemptTime || isLaterAttempt(attempt.time, server.attemptTime)),
+  )
+  if (server && (current !== server || advances)) {
+    setCurrent(advances ? { status: 'server', attemptTime: attempt?.time, observed: true } : server)
+  }
 
-  const response = current?.status === 'confirmed' && !observedAfterResponse ? current : undefined
-  const showSaved = Boolean(current && !superseded && !observedAfterResponse)
-  const visibleAttempt = superseded && attempt?.status === 'succeeded' ? undefined : attempt
+  const response = current?.status === 'confirmed' && !server ? current : undefined
+  const showSaved = Boolean(current && !server)
+  const visibleAttempt =
+    !server || advances || (server.observed && attempt?.time === server.attemptTime)
+      ? attempt
+      : undefined
   const verified =
     response?.result ??
-    (!current || (observedAfterResponse && !superseded) ? storedSuccess : undefined)
+    ((!current || server) && visibleAttempt?.status === 'succeeded'
+      ? visibleAttempt.result
+      : undefined)
   return (
     <div className="grid gap-2">
       <Button
@@ -105,7 +147,7 @@ export function BackupTrialRestore({
         optional check. Downloading a copy does not require one.
       </p>
       {running && <p role="status">Checking the stored {folder ? 'folder archive' : 'file'}…</p>}
-      {(visibleAttempt || !current || superseded) && (
+      {(visibleAttempt || !current || server) && (
         <p role="status">
           {visibleAttempt ? (
             <>
@@ -115,7 +157,7 @@ export function BackupTrialRestore({
                 {new Date(visibleAttempt.time).toLocaleString()}
               </time>
             </>
-          ) : superseded ? (
+          ) : server ? (
             'Current trial success is not confirmed. Run a new trial to check this version.'
           ) : (
             'This version has not been tested.'
