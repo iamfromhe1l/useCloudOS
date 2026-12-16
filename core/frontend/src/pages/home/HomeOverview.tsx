@@ -1,10 +1,10 @@
-import { useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 
-import { AppIcon, useApplications } from '@/entities/application'
+import { AppIcon, useApplicationRegistry, useApplications } from '@/entities/application'
 import { useFilesystems } from '@/entities/storage'
 import { useSystemInfo } from '@/entities/system'
-import { formatBytes } from '@/shared/lib'
+import { formatBytes, useConfirmedRead } from '@/shared/lib'
 import { ActionGroup, buttonClassName, ExpressiveSurface, Icon } from '@/shared/ui'
 import { QueryRetry } from '@/widgets/desktop'
 
@@ -13,11 +13,23 @@ import styles from './HomeOverview.module.css'
 
 export function HomeOverview() {
   const heading = useRef<HTMLHeadingElement>(null)
+  const registry = useApplicationRegistry()
+  const confirmed = useConfirmedRead(registry)
+  const files = registry.data?.applications.find((app) => app.manifest.metadata.id === 'files')
+  const filesReady = confirmed && files?.status === 'running'
+  const retryFocus = useRef<HTMLButtonElement | null>(null)
+  const filesLink = useRef<HTMLAnchorElement>(null)
+  useLayoutEffect(() => {
+    const previous = retryFocus.current
+    if (!filesReady || !previous || previous.isConnected) return
+    retryFocus.current = null
+    if (document.activeElement === document.body) filesLink.current?.focus()
+  }, [filesReady])
   const shortcuts = useApplications().filter(
     (app) =>
       app.installed?.status === 'running' &&
       app.route &&
-      (app.id === 'files' || app.id === 'backup'),
+      ((app.id === 'files' && filesReady) || app.id === 'backup'),
   )
   const server = useSystemInfo()
   const storage = useFilesystems()
@@ -146,6 +158,41 @@ export function HomeOverview() {
             : undefined
         }
       />
+      {!filesReady && (
+        <ExpressiveSurface
+          shape="callout"
+          tone="neutral"
+          className="col-span-full space-y-2"
+          onFocusCapture={(event) => {
+            retryFocus.current = event.target instanceof HTMLButtonElement ? event.target : null
+          }}
+          onBlurCapture={() => {
+            retryFocus.current = null
+          }}
+        >
+          <h3>Files</h3>
+          <p role="status">
+            {!confirmed
+              ? registry.isError || registry.isPaused
+                ? 'Files status could not be confirmed.'
+                : 'Checking Files status…'
+              : files
+                ? 'Files is installed but unavailable.'
+                : 'Files is not installed.'}
+          </p>
+          {confirmed && !files && (
+            <Link to="/store" className={buttonClassName({ tone: 'quiet' })}>
+              Find Files in Store
+            </Link>
+          )}
+          <QueryRetry
+            label="Retry Files status"
+            failed={registry.isError || (confirmed && files !== undefined)}
+            fetching={registry.fetchStatus !== 'idle'}
+            retry={() => void registry.refetch()}
+          />
+        </ExpressiveSurface>
+      )}
       {shortcuts.length > 0 && (
         <nav aria-label="App shortcuts" className={styles.shortcuts}>
           <ActionGroup aria-label="Quick actions" className={styles.actionGroup}>
@@ -153,6 +200,7 @@ export function HomeOverview() {
               <Link
                 key={app.id}
                 to={app.route!}
+                ref={app.id === 'files' ? filesLink : undefined}
                 aria-label={app.id === 'files' ? 'Browse files' : 'Open Backup'}
                 aria-describedby={'home-shortcut-' + app.id}
                 className={buttonClassName({

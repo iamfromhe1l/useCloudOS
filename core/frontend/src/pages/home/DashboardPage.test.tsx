@@ -89,6 +89,11 @@ describe('DashboardPage', () => {
     expect(await screen.findByText('Server responding')).toBeVisible()
     expect(await screen.findByText('Data space unknown')).toBeVisible()
     expect(screen.getByRole('link', { name: 'Explore the Store' })).toBeVisible()
+    expect(screen.getByText('Files is not installed.')).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Find Files in Store' })).toHaveAttribute(
+      'href',
+      '/store',
+    )
     await userEvent.click(screen.getByText('Technical details'))
     expect((await screen.findAllByText('usecloud-dev')).length).toBeGreaterThan(0)
     expect(screen.getByText('Debian GNU/Linux 13')).toBeInTheDocument()
