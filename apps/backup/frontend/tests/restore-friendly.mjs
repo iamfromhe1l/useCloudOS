@@ -78,10 +78,23 @@ try {
       const page = await context.newPage()
       const unexpected = []
       const downloads = []
+      let trialResponse
+      let trialRequests = 0
+      let holdState
       page.on('download', (download) => downloads.push(download.url()))
       await page.route('**/*', async (route) => {
         const request = route.request()
         const url = new URL(request.url())
+        if (
+          url.origin === fixture &&
+          request.method() === 'POST' &&
+          url.pathname === '/api/apps/backup/restore' &&
+          url.search === '?snapshot=snap-old&trial=1&plan=fixture-plan' &&
+          trialResponse
+        ) {
+          trialRequests += 1
+          return trialResponse === 'offline' ? route.abort('failed') : route.fulfill(trialResponse)
+        }
         if (url.origin !== fixture || request.method() !== 'GET') {
           unexpected.push(request.method() + ' ' + url.pathname)
           return route.abort()
@@ -118,19 +131,24 @@ try {
             status: 503,
             json: { error: { message: 'Fixture state unavailable' } },
           })
-        if (url.pathname === '/api/apps/backup/state')
-          return route.fulfill({
-            json: {
-              name: 'Family photos',
-              source,
-              sourceKind: 'directory',
-              destination: 'media',
-              mediaConfigured: true,
-              jobs,
-              ...(latestOperation && { latestOperation }),
-              ...(trials && { trials }),
-            },
-          })
+        if (url.pathname === '/api/apps/backup/state') {
+          const json = {
+            name: 'Family photos',
+            source,
+            sourceKind: 'directory',
+            destination: 'media',
+            mediaConfigured: true,
+            jobs,
+            ...(latestOperation && { latestOperation }),
+            ...(trials && { trials }),
+          }
+          if (holdState) {
+            const wait = holdState
+            holdState = undefined
+            await wait()
+          }
+          return route.fulfill({ json })
+        }
         unexpected.push(request.method() + ' ' + url.pathname)
         return route.abort()
       })
@@ -306,7 +324,111 @@ try {
 
       await instructions.scrollIntoViewIfNeeded()
       await expect(instructions).toBeInViewport({ ratio: 1 })
+      const runTrial = page.getByRole('button', { name: 'Run trial restore' })
+      trialResponse = { status: 409, contentType: 'text/plain', body: 'Repository is busy.' }
+      await runTrial.press('Enter')
+      await expect(page.getByRole('alert')).toContainText('Repository is busy.')
+      await expect(page.getByText(/Latest trial for this version: Passed/)).toHaveCount(0)
+      await expect(page.getByText(/^Trial restore passed/)).toHaveCount(0)
+      await expect(page.getByText(/Saved trial for this version: Passed/)).toBeVisible()
+      await expect(page.getByText(/This trial result could not be confirmed/)).toBeVisible()
+      await expect(page.locator('time[datetime="2026-11-02T09:00:00Z"]')).toBeVisible()
+      await expect(handoff).toHaveCount(0)
+      await expect(runTrial).toBeFocused()
+
+      trialResponse = 'offline'
+      await runTrial.press('Enter')
+      await expect(page.getByRole('alert')).toContainText(
+        'This trial result could not be confirmed',
+      )
+      await expect(handoff).toHaveCount(0)
+      const delayedAttempt = { snapshot: 'snap-old', time: '2026-11-02T10:00:00Z' }
+      trials = [{ ...delayedAttempt, status: 'interrupted' }]
+      const { promise: stateStarted, resolve: markStateStarted } = Promise.withResolvers()
+      const { promise: releaseState, resolve: finishState } = Promise.withResolvers()
+      holdState = () => {
+        markStateStarted()
+        return releaseState
+      }
+      await stateStarted
+      trialResponse = { json: { ...passedTrial.result, bytes: 4096 } }
+      await runTrial.press('Enter')
+      await expect(page.getByText(/^Trial restore passed. Read 4,096 bytes/)).toBeVisible()
+      await expect(page.getByText(/Response received/)).toBeVisible()
+      await expect(handoff).toBeVisible()
+      finishState()
+      await expect(page.getByText(/Saved trial for this version: Interrupted/)).toBeVisible()
+      await expect(page.getByText(/^Trial restore passed. Read 4,096 bytes/)).toBeVisible()
+      await expect(handoff).toBeVisible()
+      const newerTrial = { snapshot: 'snap-old', time: '2026-11-03T09:00:00Z' }
+      trials = [{ ...newerTrial, status: 'running' }]
+      await expect(page.getByText(/Latest trial for this version: In progress/)).toBeVisible()
+      await expect(page.getByText(/^Trial restore passed/)).toHaveCount(0)
+      await expect(handoff).toHaveCount(0)
+      const stateResponse = (response) =>
+        new URL(response.url()).pathname === '/api/apps/backup/state' &&
+        !new URL(response.url()).searchParams.has('plans')
+      const emptyRead = page.waitForResponse(stateResponse)
+      trials = []
+      await emptyRead
+      await expect(
+        page.getByText('Current trial success is not confirmed.', { exact: false }),
+      ).toBeVisible()
+      const oldRead = page.waitForResponse(stateResponse)
+      trials = [passedTrial]
+      await oldRead
+      // Wait through the next poll so the prior response has been applied.
+      await page.waitForResponse(stateResponse)
+      await expect(page.getByText(/^Trial restore passed/)).toHaveCount(0)
+      await expect(handoff).toHaveCount(0)
+
+      trials = [{ ...newerTrial, status: 'succeeded', result: { folder: true } }]
+      await expect(
+        page.getByText(/Latest trial for this version: Result not confirmed/),
+      ).toBeVisible()
+      await expect(page.locator('time[datetime="2026-11-03T09:00:00Z"]')).toBeVisible()
+      await expect(page.getByText(/Latest trial for this version: Passed/)).toHaveCount(0)
+      await expect(page.getByText(/^Trial restore passed/)).toHaveCount(0)
+      await expect(handoff).toHaveCount(0)
+
+      trials = [
+        { ...newerTrial, status: 'succeeded', result: { ...passedTrial.result, bytes: 4608 } },
+      ]
+      await expect(page.getByText(/^Trial restore passed. Read 4,608 bytes/)).toBeVisible()
+      await expect(handoff).toBeVisible()
+      assert.equal(trialRequests, 3, 'polling must restore the action without another trial POST')
+      assert.deepEqual(downloads, [], 'confirmed polling must not start a download')
+
+      for (const invalid of [
+        { folder: true, bytes: 2048, files: 1 },
+        { ...passedTrial.result, folder: 'true' },
+        { ...passedTrial.result, bytes: -1 },
+        { ...passedTrial.result, files: 1.5 },
+        { ...passedTrial.result, directories: '2' },
+      ]) {
+        trialResponse = { json: invalid }
+        await runTrial.press('Enter')
+        await expect(page.getByRole('alert')).toContainText('did not return a valid trial result')
+        await expect(page.getByText(/Saved trial for this version: Passed/)).toBeVisible()
+        await expect(page.locator('time[datetime="2026-11-03T09:00:00Z"]')).toBeVisible()
+        await expect(page.getByText(/^Trial restore passed/)).toHaveCount(0)
+        await expect(handoff).toHaveCount(0)
+        await expect(runTrial).toBeFocused()
+      }
+
+      trialResponse = { json: { ...passedTrial.result, bytes: 5120 } }
+      await runTrial.press('Enter')
+      await expect(page.getByText(/^Trial restore passed. Read 5,120 bytes/)).toBeVisible()
+
+      await expect(handoff).toBeVisible()
+      await expect(runTrial).toBeFocused()
+      trialResponse = { status: 409, contentType: 'text/plain', body: 'Repository is busy.' }
+      await runTrial.press('Enter')
+      await expect(page.getByRole('alert')).toContainText('Repository is busy.')
+      await expect(page.getByText(/^Trial restore passed/)).toHaveCount(0)
+      assert.equal(trialRequests, 10)
       await select.selectOption('snap-other')
+      await expect(page.getByText(/This trial result could not be confirmed/)).toHaveCount(0)
       await expect(handoff).toHaveCount(0)
       await expect(instructions).toHaveAttribute('href', /snapshot=snap-other/)
       assert.deepEqual(downloads, [], 'handoff must not start a download')

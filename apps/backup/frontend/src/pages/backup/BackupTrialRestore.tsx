@@ -1,7 +1,7 @@
 import { Button } from '@usecloud/ui'
 import { useEffect, useRef, useState } from 'react'
 
-import { planRoute, request, type TrialAttempt } from '@/shared/api'
+import { planRoute, request, type TrialAttempt, type TrialResult } from '@/shared/api'
 
 export const trialOutcome: Record<TrialAttempt['status'], string> = {
   running: 'In progress',
@@ -14,11 +14,43 @@ function entryCount(count: number, noun: string) {
   return `${count.toLocaleString()} ${noun}${count === 1 ? '' : 's'}`
 }
 
+export type TrialReadOrder = { applied: number; started: () => number }
+
+type TrialRequest =
+  | { status: 'running' }
+  | {
+      status: 'confirmed'
+      result: TrialResult
+      readAtResponse?: number
+      receivedAt: string
+      previousAttemptTime?: string
+    }
+  | { status: 'server'; attemptTime?: string; observed: boolean }
+  | { status: 'unconfirmed'; detail: string }
+
+function isTrialResult(value: unknown): value is TrialResult {
+  if (!value || typeof value !== 'object') return false
+  const { folder, bytes, files, directories } = value as Partial<TrialResult>
+  return (
+    typeof folder === 'boolean' &&
+    [bytes, files, directories].every(
+      (count) => typeof count === 'number' && Number.isInteger(count) && count >= 0,
+    )
+  )
+}
+
+// Trial start times are server-generated UTC RFC3339Nano. Removing the Z
+// preserves the ordering when one timestamp has optional fractional seconds.
+function isLaterAttempt(time: string, previous: string) {
+  return time.slice(0, -1) > previous.slice(0, -1)
+}
+
 export function BackupTrialRestore({
   planId,
   snapshot,
   folder,
   attempt,
+  readOrder,
   disabled,
   onOpenRecoveryKit,
 }: {
@@ -26,12 +58,13 @@ export function BackupTrialRestore({
   snapshot: string
   folder: boolean
   attempt?: TrialAttempt
+  readOrder?: TrialReadOrder
   disabled: boolean
   onOpenRecoveryKit?: () => void
 }) {
   const controller = useRef<AbortController>(null)
-  const [running, setRunning] = useState(false)
-  const [error, setError] = useState('')
+  const [current, setCurrent] = useState<TrialRequest>()
+  const running = current?.status === 'running'
 
   useEffect(() => () => controller.current?.abort(), [])
 
@@ -39,25 +72,69 @@ export function BackupTrialRestore({
     if (disabled || running) return
     const task = new AbortController()
     controller.current = task
-    setRunning(true)
-    setError('')
+    setCurrent({ status: 'running' })
     try {
       const route = planRoute('restore', planId, { snapshot, trial: '1' })
-      await request(route, {}, task.signal)
+      const result = await request<unknown>(route, {}, task.signal)
+      if (!isTrialResult(result)) throw new Error('Backup did not return a valid trial result.')
+      if (!task.signal.aborted) {
+        setCurrent({
+          status: 'confirmed',
+          result,
+          readAtResponse: readOrder?.started(),
+          receivedAt: new Date().toISOString(),
+          previousAttemptTime: attempt?.time,
+        })
+      }
     } catch (failure) {
-      if (!task.signal.aborted) setError((failure as Error).message)
-    } finally {
-      if (!task.signal.aborted) setRunning(false)
+      if (!task.signal.aborted) {
+        setCurrent({
+          status: 'unconfirmed',
+          detail: failure instanceof Error ? failure.message : '',
+        })
+      }
     }
   }
 
-  const verified = attempt?.status === 'succeeded' ? attempt.result : undefined
+  // Only reads started after the POST response can take over from it.
+  const observedAfterResponse =
+    current?.status === 'confirmed' &&
+    current.readAtResponse !== undefined &&
+    readOrder !== undefined &&
+    readOrder.applied > current.readAtResponse
+  const server =
+    current?.status === 'server'
+      ? current
+      : observedAfterResponse
+        ? {
+            status: 'server' as const,
+            attemptTime: current.previousAttemptTime,
+            observed: false,
+          }
+        : undefined
+  const advances = Boolean(
+    server && attempt && (!server.attemptTime || isLaterAttempt(attempt.time, server.attemptTime)),
+  )
+  if (server && (current !== server || advances)) {
+    setCurrent(advances ? { status: 'server', attemptTime: attempt?.time, observed: true } : server)
+  }
+
+  const response = current?.status === 'confirmed' && !server ? current : undefined
+  const showSaved = Boolean(current && !server)
+  const visibleAttempt =
+    !server || advances || (server.observed && attempt?.time === server.attemptTime)
+      ? attempt
+      : undefined
+  const savedResult = visibleAttempt?.status === 'succeeded' ? visibleAttempt.result : undefined
+  const confirmedSavedResult = isTrialResult(savedResult) ? savedResult : undefined
+  const verified = response?.result ?? (!current || server ? confirmedSavedResult : undefined)
   return (
     <div className="grid gap-2">
       <Button
         className="w-fit rounded-shape-control"
         tone="neutral"
-        disabled={disabled || running}
+        disabled={disabled}
+        aria-disabled={running || undefined}
         onClick={() => void run()}
       >
         Run trial restore
@@ -68,35 +145,53 @@ export function BackupTrialRestore({
         optional check. Downloading a copy does not require one.
       </p>
       {running && <p role="status">Checking the stored {folder ? 'folder archive' : 'file'}…</p>}
-      {!running && (
+      {(visibleAttempt || !current || server) && (
         <p role="status">
-          {attempt ? (
+          {visibleAttempt ? (
             <>
-              Latest trial for this version: {trialOutcome[attempt.status]} · Started{' '}
-              <time dateTime={attempt.time}>{new Date(attempt.time).toLocaleString()}</time>
+              {showSaved ? 'Saved trial' : 'Latest trial'} for this version:{' '}
+              {visibleAttempt.status === 'succeeded' && !confirmedSavedResult
+                ? 'Result not confirmed'
+                : trialOutcome[visibleAttempt.status]}{' '}
+              · Started{' '}
+              <time dateTime={visibleAttempt.time}>
+                {new Date(visibleAttempt.time).toLocaleString()}
+              </time>
             </>
+          ) : server ? (
+            'Current trial success is not confirmed. Run a new trial to check this version.'
           ) : (
             'This version has not been tested.'
           )}
         </p>
       )}
-      {!running && verified && (
+      {verified && (
         <p role="status">
           Trial restore passed. Read {verified.bytes.toLocaleString()} bytes
           {verified.folder
             ? ` and checked the archive structure: ${entryCount(verified.files, 'file')}, ${entryCount(verified.directories, 'folder')}.`
             : ' and matched the stored file size.'}{' '}
           Results apply to this server.
+          {response && (
+            <>
+              {' '}
+              Response received{' '}
+              <time dateTime={response.receivedAt}>
+                {new Date(response.receivedAt).toLocaleString()}
+              </time>
+              .
+            </>
+          )}
         </p>
       )}
-      {!running && !error && verified && onOpenRecoveryKit && (
+      {verified && onOpenRecoveryKit && (
         <Button className="w-fit rounded-shape-control" tone="neutral" onClick={onOpenRecoveryKit}>
           Go to recovery kit for this snapshot
         </Button>
       )}
-      {error && (
+      {current?.status === 'unconfirmed' && (
         <p className="text-error" role="alert">
-          {error}
+          This trial result could not be confirmed.{current.detail && ' ' + current.detail}
         </p>
       )}
     </div>
