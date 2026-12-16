@@ -28,8 +28,8 @@ go run ./core/backend/cmd/usecloud app pack "$staging" artifacts/backup-0.16.0.u
 ```
 
 Install through Store → Install from file under the platform trust policy.
-Use explicit development trust settings for an unsigned test package or sign it
-using a trusted publisher key for production.
+Use explicit development trust settings for an unsigned test package or sign
+it using a trusted publisher key for production.
 
 ## Use and recover
 
@@ -190,8 +190,8 @@ a plan, mount a dedicated writable filesystem at a fixed, absolute path, for exa
 `/mnt/usecloud-backup`. Use a mount outside shared storage and app data. The
 directory at that mount must be writable by the dedicated
 `usecloud-app-backup` service account. Prepare permissions on the dedicated
-filesystem only. Backup rejects a path on the same filesystem as the app data,
-shared storage, or the mount's parent.
+filesystem only. Backup rejects a path on the same filesystem as the app
+data, shared storage, or the mount's parent.
 
 Create an administrator-managed systemd drop-in at
 `/etc/systemd/system/usecloud-app-backup.service.d/drive.conf`:
@@ -202,13 +202,13 @@ Environment=USECLOUD_BACKUP_MEDIA=/mnt/usecloud-backup
 ReadWritePaths=-/mnt/usecloud-backup
 ```
 
-Run `systemctl daemon-reload` and restart the Backup service after mounting the
-drive or changing the drop-in. The app exposes only this configured choice.
-It pins an open descriptor to the dedicated repository for each Restic operation
-and refuses a missing drive or a replacement without the plan's repository. No
-fallback repository is created. After remounting, restart the service before
-retrying so systemd reapplies the writable path. An already configured
-app-storage plan continues to use its existing repository.
+Run `systemctl daemon-reload` and restart the Backup service after mounting
+the drive or changing the drop-in. The app exposes only this configured
+choice. It pins an open descriptor to the dedicated repository for each
+Restic operation and refuses a missing drive or a replacement without the
+plan's repository. No fallback repository is created. After remounting,
+restart the service before retrying so systemd reapplies the writable path.
+An already configured app-storage plan continues to use its existing repository.
 
 ## Implementation boundaries
 
@@ -242,8 +242,8 @@ may download concurrently with a backup. The app supports up to 32 fixed
 plans. Interrupted background jobs are reconciled
 on restart.
 
-During a copy, Backup shows how many bytes the Restic input pump has read from
-the staged file. Preparation and snapshot confirmation show activity
+During a copy, Backup shows how many bytes the Restic input pump has read
+from the staged file. Preparation and snapshot confirmation show activity
 without an estimated percentage.
 
 Plan deletion, changing an existing plan’s source or destination, multi-file selection, automatic cleanup,
@@ -273,15 +273,15 @@ docker run --rm --network none --tmpfs /media:rw,mode=0700,size=64m \
 
 Folder browsing and selective downloads stage the existing TAR under the same
 restore size, concurrency, cancellation and preparation-time limits. The
-browser lists at most 100 entries per page. Each page or file request reads the
-requested historical snapshot again and releases staging when it completes.
+browser lists at most 100 entries per page. Each page or file request reads
+the requested historical snapshot again and releases staging when it completes.
 Selective download exposes regular files as attachments. It never writes
 into the shared source or expands archive members on the server.
 
 ## Store lifecycle integration test
 
-Use a disposable Debian 13 VM with systemd as PID 1, PostgreSQL, Core, and the
-pinned Restic binary. Use the repository's `infra/systemd/cloud-core.service`
+Use a disposable Debian 13 VM with systemd as PID 1, PostgreSQL, Core, and
+the pinned Restic binary. Use the repository's `infra/systemd/cloud-core.service`
 so systemd provisions the default state parent. Give Core fresh registry and
 app-data directories.
 For an unsigned test package, enable `CLOUD_CORE_DEV_AUTH=1` and
@@ -299,8 +299,8 @@ printf '%s' 'Backup lifecycle fixture' > /data/shared/backup-lifecycle-fixture.t
 chmod 0644 /data/shared/backup-lifecycle-fixture.txt
 ```
 
-Build the package as above, then point the development frontend at the VM's
-Core. For example, with Core forwarded to local port 18080:
+Build the package as above, then point the development frontend at the VM's Core.
+For example, with Core forwarded to local port 18080:
 
 ```sh
 VITE_API_PROXY_TARGET=http://127.0.0.1:18080 \
@@ -308,20 +308,20 @@ VITE_API_PROXY_TARGET=http://127.0.0.1:18080 \
   npm run visual:test -w @usecloud/core-frontend -- --project=desktop backup-lifecycle.spec.ts
 ```
 
-Use the installed Playwright browser, or set `USECLOUD_CHROMIUM` to an absolute
-path to a compatible Chromium. The scenario sideloads in Store, creates a
-snapshot in Backup, and uninstalls through Settings with the data deletion
-checkbox clear. It verifies the registry, gateway and Core health, then
-reinstalls and compares the downloaded historical file's bytes.
-It removes the app again and leaves the test repository in the disposable VM.
-Start with a fresh app-data directory and registry on every run.
+Use the installed Playwright browser, or set `USECLOUD_CHROMIUM` to the
+absolute path of a compatible Chromium. The scenario sideloads in Store,
+creates a snapshot in Backup, and uninstalls through Settings with the
+data deletion checkbox clear. It verifies the registry, gateway and Core
+health, then reinstalls and compares the downloaded historical file's bytes.
+It removes the app again and leaves the test repository in the disposable
+VM. Start with a fresh app-data directory on every run.
 
 ## Multiple-plan upgrade integration test
 
-On the same disposable systemd/Core setup, start with an empty Backup registry
-and no existing app data. Use the verified Restic binary and the original
-Backup 0.2.0 package alongside the newly built 0.3.0 package. Create the
-fixtures in the VM's shared storage root before the browser run:
+On the same disposable systemd/Core setup, start with an empty Backup
+registry and no existing app data. Use the verified Restic binary and the
+original Backup 0.2.0 package alongside the newly built 0.3.0 package.
+Create the fixtures in the VM's shared storage root before the browser run:
 
 ```sh
 printf '%s' 'Legacy plan fixture' > /data/shared/legacy.txt
@@ -330,7 +330,7 @@ printf '%s' 'Third plan fixture' > /data/shared/third.txt
 chmod 0644 /data/shared/legacy.txt /data/shared/second.txt /data/shared/third.txt
 ```
 
-Set `USECLOUD_BACKUP_PASSWORD` for the disposable owner as above, then run:
+Set `USECLOUD_BACKUP_PASSWORD` for the disposable owner as above and run:
 
 ```sh
 VITE_API_PROXY_TARGET=http://127.0.0.1:18080 \
@@ -339,14 +339,14 @@ VITE_API_PROXY_TARGET=http://127.0.0.1:18080 \
   npm run visual:test -w @usecloud/core-frontend -- --project=desktop backup-plans.spec.ts
 ```
 
-This scenario installs and backs up with 0.2.0, upgrades in Store, restores its
-original bytes, and creates and restores two distinct additional plans. It
-leaves the disposable installation and its three plans available for inspection.
+This scenario installs and backs up with 0.2.0, upgrades in Store, restores
+its original bytes, and creates and restores two distinct additional plans.
+It leaves the disposable installation and its three plans available for inspection.
 
 ## Snapshot browsing integration test
 
-Use a fresh disposable Debian/systemd and Core setup as above. Create two folder
-plans inside the guest:
+Use a fresh disposable Debian/systemd and Core setup as above. Create the
+fixtures in the VM's shared storage root:
 
 ```sh
 mkdir -p /data/shared/alpha/nested /data/shared/beta/empty
@@ -354,8 +354,7 @@ printf '%s' 'Alpha snapshot fixture' > /data/shared/alpha/nested/sample.txt
 printf '%s' 'Beta snapshot fixture' > /data/shared/beta/sample.txt
 ```
 
-Set `USECLOUD_BACKUP_PASSWORD` for the disposable owner as above, and point the
-frontend at Core:
+Set `USECLOUD_BACKUP_PASSWORD` for the disposable owner and run:
 
 ```sh
 VITE_API_PROXY_TARGET=http://127.0.0.1:18080 \
@@ -363,14 +362,14 @@ VITE_API_PROXY_TARGET=http://127.0.0.1:18080 \
   npm run visual:test -w @usecloud/core-frontend -- --project=desktop backup-snapshot-browse.spec.ts
 ```
 
-The browser installs Backup from the Store, creates two folder plans, opens a
+The browser installs Backup from Store, creates two folder plans, opens a
 nested folder and an empty folder, downloads same-named files with different
-bytes from their respective snapshots, and confirms the full TAR download.
+bytes from their respective snapshots, and confirms full TAR download.
 
 ## Constrained-filesystem integration tests
 
-With a verified Restic binary, Linux, and Docker, verify separate staging and
-destination filesystems, plus an actual ENOSPC during restore staging:
+With a verified Restic binary, Linux and Docker, exercise separate staging and
+destination filesystems plus an actual ENOSPC during restore staging:
 
 ```sh
 test_dir="$(mktemp -d)"
@@ -383,9 +382,9 @@ docker run --rm --network none \
   debian:13-slim /backup-test -test.v -test.run TestBackupAndRestoreOnSmallFilesystems
 ```
 
-For the browser smoke test, use only the new disposable Debian/systemd VM.
-Before starting Core, mount an 8 MiB tmpfs on the VM's app data root. With the
-default app data path, prepare these fixtures inside the guest:
+For the browser smoke test, use only a fresh disposable Debian/systemd VM.
+Mount an 8 MiB tmpfs at the VM's app-data root before starting Core. With
+the default app-data path, prepare these fixtures inside the guest:
 
 ```sh
 mkdir -p /var/lib/usecloud/data /data/shared/folder
@@ -394,8 +393,8 @@ truncate -s 12M /data/shared/oversize.bin
 dd if=/dev/urandom of=/data/shared/folder/sample.bin bs=1024 count=512 status=none
 ```
 
-With the guest running and the disposable owner's password in
-`USECLOUD_BACKUP_PASSWORD`, run the following:
+With the guest running and its disposable owner password in
+`USECLOUD_BACKUP_PASSWORD`, run:
 
 ```sh
 VITE_API_PROXY_TARGET=http://127.0.0.1:18080 \
@@ -404,17 +403,17 @@ VITE_API_PROXY_TARGET=http://127.0.0.1:18080 \
   npm run visual:test -w @usecloud/core-frontend -- --project=desktop backup-capacity.spec.ts
 ```
 
-This scenario installs Backup from the Store, rejects oversized sources, and
-creates a smaller folder backup. For the `restore` phase, fill the disposable
-tmpfs until 128 KiB of free space remains, then run the same spec with
-`USECLOUD_BACKUP_SPACE_CASE=restore`. For recovery verification, remove only
-the test filler, and run the spec with `USECLOUD_BACKUP_SPACE_CASE=recovered`
-and `USECLOUD_BACKUP_FIXTURE_SHA256` set to the source fixture's SHA-256.
+The scenario installs Backup from Store, rejects the large source and creates
+a smaller folder backup. For the `restore` phase, fill the disposable tmpfs
+to leave 128 KiB available, then run the same spec with
+`USECLOUD_BACKUP_SPACE_CASE=restore`. To check recovery, remove only the
+test filler and run the spec with `USECLOUD_BACKUP_SPACE_CASE=recovered` and
+`USECLOUD_BACKUP_FIXTURE_SHA256` set to the source fixture's SHA-256.
 
 ## Schedule integration test
 
-Use a new disposable Debian/systemd VM with Core and Restic as described above.
-Create both fixtures in its shared storage:
+Use a fresh disposable Debian/systemd VM with Core and Restic as described
+above. In its shared storage, create both fixtures:
 
 ```sh
 printf '%s' 'Scheduled backup fixture' > /data/shared/scheduled.txt
@@ -422,7 +421,7 @@ printf '%s' 'Manual backup fixture' > /data/shared/manual.txt
 chmod 0644 /data/shared/scheduled.txt /data/shared/manual.txt
 ```
 
-Set the disposable owner's password as above, then run the setup phase:
+Set the disposable owner password as above, then run the setup phase:
 
 ```sh
 export VITE_API_PROXY_TARGET=http://127.0.0.1:18080
@@ -431,99 +430,122 @@ USECLOUD_BACKUP_SCHEDULE_CASE=setup \
   npm run visual:test -w @usecloud/core-frontend -- --project=desktop backup-schedule.spec.ts
 ```
 
-The setup phase installs Backup via Store, saves a 6-hour schedule, and manually
-runs a second plan. Right after setup, advance only the clock of the isolated
-guest by 6 hours, then run the verification phase:
+The setup phase installs Backup through Store, saves a six-hour schedule and
+runs a second plan manually. Advance **only the isolated guest's clock** by
+six hours shortly after setup, then run the verification phase:
 
 ```sh
 USECLOUD_BACKUP_SCHEDULE_CASE=due \
   npm run visual:test -w @usecloud/core-frontend -- --project=desktop backup-schedule.spec.ts
 ```
 
-Verify that there is exactly one scheduled success, compare the restored bytes,
-and confirm that the second plan still has only a manual backup. Restart
-`usecloud-app-backup` inside the VM, and rerun the verification phase to confirm
-that completed intervals are not repeated.
+It checks for exactly one scheduled success, compares the restored bytes, and
+checks that the second plan still has only its manual backup. Restart
+`usecloud-app-backup` in the VM and repeat the verification phase to check
+that the completed interval is not repeated.
+
+## Retention preview integration test
+
+Use a fresh disposable Debian/systemd VM with Core and Restic as described
+above. Create a fixture in the guest's shared storage:
+
+```sh
+printf '%s' 'Retention preview fixture' > /data/shared/retention.txt
+chmod 0644 /data/shared/retention.txt
+```
+
+Set the disposable owner password as above and point the frontend at Core:
+
+```sh
+VITE_API_PROXY_TARGET=http://127.0.0.1:18080 \
+  USECLOUD_BACKUP_PACKAGE="$PWD/artifacts/backup-0.7.0.usecloud" \
+  npm run visual:test -w @usecloud/core-frontend -- --project=desktop backup-retention.spec.ts
+```
+
+The scenario installs through Store, creates two restore points, saves **Keep
+latest** with a limit of one, reloads the app and downloads the older point.
+Set `USECLOUD_BACKUP_SCREENSHOTS` to capture the desktop dark and compact light
+views. Start with a fresh app-data directory and registry on every run.
 
 ## Scheduled failure reporting
 
-Backup records scheduled failures in the selected plan's **Activity**. The saved
-schedule advances at job start. Service restarts preserve failure records and do
-not repeat that interval.
+Backup records scheduled failures in the selected plan's **Activity**. The
+saved schedule advances when the job starts. Restarting the service preserves
+the failure record and does not repeat that interval.
 
-Delivering to Control Center requires platform integration for native background
-services. HostContext v1 exposes `notifications.push` to open application web
-components via [AppHost](../../core/frontend/src/widgets/app-host/AppHost.tsx).
+Control Center delivery requires a platform integration for native background
+services. HostContext v1 exposes `notifications.push` to an open application
+web component through [AppHost](../../core/frontend/src/widgets/app-host/AppHost.tsx).
 The [Core notification handler](../../core/backend/internal/platform/http.go)
 requires an authenticated user with notification permission and the app's
 `notifications.send` grant. Backup requests shared storage read and background
-execution. The [native runtime contract](../../docs/apps/backend.md) provides app
-sockets for inbound Core requests and app data, and has no authenticated
+execution. The [native runtime contract](../../docs/apps/backend.md) provides
+an app socket for inbound Core requests and app data, with no authenticated
 service-to-Core notification endpoint.
 
-The current notification endpoint inserts one row per accepted POST. Its
+The current notification endpoint inserts a row for each accepted POST. Its
 message-only request has no field for an idempotency key. Future background
-delivery requires a supported app identity, explicit capability approval, and
-persistent deduplication by job. Notification text should contain a generic
-failure summary and guidance to open Backup Activity.
+delivery needs a supported app identity, explicit capability approval and
+durable deduplication by job. Notification text should contain a generic
+failure summary with directions to open Backup Activity.
 
-To exercise the current boundary, use the schedule integration setup above with
-a package built from the current checkout. After setup, move the disposable
-guest's `scheduled.txt` fixture outside shared storage, advance only the guest's
-clock by 6 hours, and run:
+To exercise the current boundary, use the schedule integration setup above
+with a package built from the current checkout. After setup, move the
+disposable guest's `scheduled.txt` fixture outside shared storage, advance
+only the guest clock by six hours, and run:
 
 ```sh
-USECLOUD_BACKUP_SCHEDULE_CASE=failed \
+USECLOUD_BACKUP_SCHEDULE_CASE=failed \\
   npm run visual:test -w @usecloud/core-frontend -- --project=desktop backup-schedule.spec.ts
 ```
 
-The browser confirms one scheduled failure in Activity and an empty Control
-Center notification list on the new VM. A test POST using the disposable owner's
-authenticated session confirms that Core rejects the request for Backup's current
-grant. Restart `usecloud-app-backup` in the VM and rerun the failure phase to
-confirm that one failure record remains.
+The browser checks for one scheduled failure in Activity and an empty
+Control Center notification list on the fresh VM. A test POST using the
+disposable owner's authenticated session checks that Core rejects the request
+for Backup's current grant. Restart `usecloud-app-backup` and repeat the failed
+phase to check that one failure record remains.
 
 ## Retention validation integration test
 
-On a new disposable systemd/Core guest with Restic. Create the fixture
-`/data/shared/validation.txt` with any small readable text, then run the scenario
-against the guest with the current package:
+Use a fresh disposable systemd/Core guest with Restic. Create the fixture
+`/data/shared/validation.txt` with any small readable text, then run the
+scenario against the guest with the current package:
 
 ```sh
-export VITE_API_PROXY_TARGET=http://127.0.0.1:18080 \
-  USECLOUD_BACKUP_PACKAGE="$PWD/artifacts/backup-0.9.0.usecloud" \
+VITE_API_PROXY_TARGET=http://127.0.0.1:18080 \\
+  USECLOUD_BACKUP_PACKAGE="$PWD/artifacts/backup-0.9.0.usecloud" \\
   npm run visual:test -w @usecloud/core-frontend -- --project=desktop --reporter=list backup-retention-validation.spec.ts
 ```
 
-Install Backup via Store, verify the offline and validated previews, change the
-policy, take a second backup, and verify again. Use `USECLOUD_BACKUP_SCREENSHOTS`
-to capture the desktop and compact previews.
+It installs Backup through Store, checks the offline and validated preview,
+changes the policy, makes a second backup and validates again. Use
+`USECLOUD_BACKUP_SCREENSHOTS` to capture the desktop and compact previews.
 
 ## Integrity result integration test
 
-On a new disposable Debian/systemd guest with Core and Restic, create
+In a fresh disposable Debian/systemd guest with Core and Restic, create
 `/data/shared/integrity.txt` with small readable fixture content. Build the
 current package and run the two phases through the browser:
 
 ```sh
 export VITE_API_PROXY_TARGET=http://127.0.0.1:18080
 export USECLOUD_BACKUP_PACKAGE="$PWD/artifacts/backup-0.10.0.usecloud"
-USECLOUD_BACKUP_INTEGRITY_CASE=setup \
+USECLOUD_BACKUP_INTEGRITY_CASE=setup \\
   npm run visual:test -w @usecloud/core-frontend -- --project=desktop --reporter=list backup-integrity.spec.ts
 # Inside the guest: systemctl restart usecloud-app-backup
-USECLOUD_BACKUP_INTEGRITY_CASE=restart \
+USECLOUD_BACKUP_INTEGRITY_CASE=restart \\
   npm run visual:test -w @usecloud/core-frontend -- --project=desktop --reporter=list backup-integrity.spec.ts
 ```
 
-The first phase installs through the Store, checks the repository, and creates a
-second plan. The second confirms that the original result is still visible and
-that the second plan remains unchecked. Set `USECLOUD_BACKUP_SCREENSHOTS` to save
+The first phase installs through Store, checks a repository and creates a
+second plan. The second confirms the original result is still visible and
+the second plan remains unchecked. Set `USECLOUD_BACKUP_SCREENSHOTS` to save
 both views.
 
 ## Trial restore integration test
 
-On a new disposable Debian/systemd VM with Core and Restic, create the following
-fixture in shared storage:
+In a fresh disposable Debian/systemd VM with Core and Restic, create the
+following fixture in shared storage:
 
 ```sh
 printf '%s' 'Trial fixture' > /data/shared/trial.txt
@@ -540,8 +562,8 @@ VITE_API_PROXY_TARGET=http://127.0.0.1:18080 \
 
 Set `USECLOUD_BACKUP_SCREENSHOTS` to capture the results in both layouts.
 
-For the folder browser scenario, create these fixtures inside the guest and use
-the current package on a new VM:
+For the folder browser scenario, create these fixtures inside the guest and
+use the current package on a fresh VM:
 
 ```sh
 mkdir -p /data/shared/trial-folder/nested /data/shared/trial-folder/empty
@@ -556,9 +578,9 @@ VITE_API_PROXY_TARGET=http://127.0.0.1:18080 \
 
 ## Restore readiness integration test
 
-On a new disposable Debian/systemd VM with Core and Restic, create
-`/data/shared/readiness.txt` with a small readable fixture. Build the current
-package and run these phases:
+In a fresh disposable Debian/systemd VM with Core and Restic, create
+`/data/shared/readiness.txt` with a small readable fixture. Build the
+current package and run these phases:
 
 ```sh
 export VITE_API_PROXY_TARGET=http://127.0.0.1:18080
@@ -572,23 +594,23 @@ USECLOUD_BACKUP_READINESS_CASE=restart \
 
 ## Plan management integration test
 
-On a new disposable Debian/systemd VM with Core and Restic, create
-`/data/shared/management.txt` with the content exactly `Plan management fixture`
-and no trailing newline. Build the current package and run:
+In a fresh disposable Debian/systemd VM with Core and Restic, create
+`/data/shared/management.txt` containing exactly `Plan management fixture`
+with no trailing newline. Build the current package and run:
 
 ```sh
 export VITE_API_PROXY_TARGET=http://127.0.0.1:18080
 export USECLOUD_BACKUP_PACKAGE="$PWD/artifacts/backup-0.14.0.usecloud"
 USECLOUD_BACKUP_MANAGEMENT_CASE=setup \
   npm run visual:test -w @usecloud/core-frontend -- --project=desktop --reporter=list backup-plan-management.spec.ts
-# Advance only the disposable guest's clock by eight hours, then restart usecloud-app-backup there.
+# Advance only the disposable guest clock by eight hours, then restart usecloud-app-backup there.
 USECLOUD_BACKUP_MANAGEMENT_CASE=restart \
   npm run visual:test -w @usecloud/core-frontend -- --project=desktop --reporter=list backup-plan-management.spec.ts
 ```
 
 ## Recovery kit integration test
 
-On a disposable Debian/systemd VM with Core and Restic, create
+In a disposable Debian/systemd VM with Core and Restic, create
 `/data/shared/recovery.txt` with a small readable fixture. Build the current
 package and install it through the browser scenario:
 
@@ -598,5 +620,6 @@ VITE_API_PROXY_TARGET=http://127.0.0.1:18080 \
   npm run visual:test -w @usecloud/core-frontend -- --project=desktop --reporter=list backup-recovery-kit.spec.ts
 ```
 
-The Go tests execute the exact exported instructions for a file and a folder in a
-new working directory with a repository copy and separate password, without Core.
+The Go tests execute the exact exported instructions for a file and a
+folder in a new working directory with a repository copy and separate
+password, without Core.
