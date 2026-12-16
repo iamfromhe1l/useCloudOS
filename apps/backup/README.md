@@ -62,37 +62,29 @@ each password first and keep it somewhere secure.
 
 ## Portable Restic smoke runner
 
-`scripts/backup-restore-smoke.mjs` is a tool-level smoke check, not the
-backup-restore-qa acceptance and not a useCloudOS end-to-end test. It runs one
-real Restic backup and restore cycle against a user-provided, explicitly
-verified Restic 0.20.0 binary inside a unique temporary root that it creates
-and removes itself. It never installs Restic, never uses the network, and
-spawns the binary without a shell. The application-level Linux coverage remains
-`TestBackupRecovery` in the Go backend.
+The Restic smoke runner exercises two independent backup and restore cycles
+with synthetic text and nested binary files. It checks the snapshot ID, exact
+restored file list, bytes and SHA-256, source preservation, rejection of a
+wrong password, and detection of a missing or modified file. Each cycle uses
+its own temporary repository, source, restore directory, cache, config and
+one-time password. The runner removes its temporary files on completion.
 
-The runner accepts only an absolute binary path and pins version 0.20.0. It
-creates isolated source, repository, restore, cache and config directories and
-a one-time repository secret that is never logged. It verifies the restored
-file list, bytes and SHA-256 against synthetic text and nested binary fixtures,
-that the source is unchanged, that a wrong password is rejected, that missing or
-modified files are rejected, and that a second backup runs without conflict.
+Use an absolute path to Restic 0.20.0. Verify the release archive against the
+publisher checksum before extracting it, then compute the SHA-256 of the
+**extracted binary**. The runner checks that binary hash before executing a
+private copy.
 
 ```sh
-# Already verified binary:
-node scripts/backup-restore-smoke.mjs --restic /absolute/path/to/restic
-
-# Official binary with published checksum, verified before use:
 node scripts/backup-restore-smoke.mjs \
   --restic /absolute/path/to/restic \
-  --restic-sha256 <sha256-from-restic-SHA256SUMS>
+  --restic-sha256 "$verified_binary_sha256"
 
-# Unit tests with a stubbed restic (no binary required):
 node --test scripts/backup-restore-smoke-test.mjs
 ```
 
-Without an available verified binary, report the live run as NOT RUN; the
-stubbed unit tests still apply. Repeat the live run twice when a binary is
-available; each run uses its own unique temp root.
+Record the two snapshot IDs for a live run. Report live execution as NOT RUN
+when a verified binary is unavailable. Application-level recovery coverage
+remains in the Go backend's `TestBackupRecovery`.
 
 ## Recover without useCloudOS
 
