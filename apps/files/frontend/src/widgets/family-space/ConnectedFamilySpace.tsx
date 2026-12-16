@@ -1,5 +1,5 @@
 import { onlineManager, useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 
 import { familyApi, familyAttachmentURL } from '@/shared/api/family'
 
@@ -36,6 +36,7 @@ export function ConnectedFamilySpace({
     runContent,
     runSharing,
     clearShareNotice,
+    clearShareSuccess,
   } = useFamilyOperations(onPendingChange)
   const folders = useQuery({
     queryKey: ['family', 'folders'],
@@ -91,6 +92,20 @@ export function ConnectedFamilySpace({
           grants.fetchStatus === 'idle'
         ? { status: 'ready', value: sharingSummary(members.data.members, grants.data.grants) }
         : { status: 'loading' }
+  const sharingConfirmation =
+    shareSuccess && sharing?.status === 'ready' && grants.data
+      ? confirmSharingChange(
+          sharing.value.members,
+          grants.data.grants,
+          shareSuccess.member,
+          shareSuccess.access,
+        )
+      : undefined
+  useLayoutEffect(() => {
+    if (shareSuccess && sharing?.status === 'ready' && !sharingConfirmation) {
+      clearShareSuccess()
+    }
+  }, [shareSuccess, sharing?.status, sharingConfirmation, clearShareSuccess])
   const page = entries.isSuccess && entries.fetchStatus === 'idle' ? entries.data : undefined
   const folderView: FamilyFolderView | undefined = selected
     ? {
@@ -190,16 +205,7 @@ export function ConnectedFamilySpace({
       contentChange={contentChange}
       changePending={sharePending}
       changeError={shareError}
-      changeSuccess={
-        shareSuccess && sharing?.status === 'ready' && grants.data
-          ? confirmSharingChange(
-              sharing.value.members,
-              grants.data.grants,
-              shareSuccess.member,
-              shareSuccess.access,
-            )
-          : undefined
-      }
+      changeSuccess={sharingConfirmation}
       onSectionChange={() => {
         /* owned by the Files area navigation */
       }}

@@ -104,6 +104,7 @@ export function useFamilyOperations(onPendingChange?: (pending: boolean) => void
     reset,
     runContent,
     runSharing,
+    clearShareSuccess: useCallback(() => setShareSuccess(undefined), []),
     clearShareNotice: () => {
       setShareError(undefined)
       setShareSuccess(undefined)

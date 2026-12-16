@@ -64,6 +64,19 @@ test('Family sharing confirms only the read back access', async ({ page, colorSc
   await save.click()
   await expect(sharing.getByText('Edit access confirmed for Example member.')).toBeVisible()
 
+  // The query client's normal visibility refresh reads changed grants without writing.
+  const refreshOnReturn = () =>
+    page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
+  access = 'view'
+  await refreshOnReturn()
+  await expect(sharing.getByText('Can view')).toBeVisible()
+  await expect(sharing.getByText('Edit access confirmed for Example member.')).toHaveCount(0)
+  access = 'edit'
+  await refreshOnReturn()
+  await expect(sharing.getByText('Can edit')).toBeVisible()
+  await expect(sharing.getByText('Edit access confirmed for Example member.')).toHaveCount(0)
+  expect(writes).toBe(2)
+
   reflectWrite = false
   const remove = async () => {
     await sharing.getByRole('button', { name: 'Remove access for Example member' }).click()
