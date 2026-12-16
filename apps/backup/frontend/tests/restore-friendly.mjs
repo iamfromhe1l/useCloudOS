@@ -78,10 +78,22 @@ try {
       const page = await context.newPage()
       const unexpected = []
       const downloads = []
+      let trialResponse
+      let trialRequests = 0
       page.on('download', (download) => downloads.push(download.url()))
       await page.route('**/*', async (route) => {
         const request = route.request()
         const url = new URL(request.url())
+        if (
+          url.origin === fixture &&
+          request.method() === 'POST' &&
+          url.pathname === '/api/apps/backup/restore' &&
+          url.search === '?snapshot=snap-old&trial=1&plan=fixture-plan' &&
+          trialResponse
+        ) {
+          trialRequests += 1
+          return trialResponse === 'offline' ? route.abort('failed') : route.fulfill(trialResponse)
+        }
         if (url.origin !== fixture || request.method() !== 'GET') {
           unexpected.push(request.method() + ' ' + url.pathname)
           return route.abort()
@@ -306,7 +318,36 @@ try {
 
       await instructions.scrollIntoViewIfNeeded()
       await expect(instructions).toBeInViewport({ ratio: 1 })
+      const runTrial = page.getByRole('button', { name: 'Run trial restore' })
+      trialResponse = { status: 409, contentType: 'text/plain', body: 'Repository is busy.' }
+      await runTrial.press('Enter')
+      await expect(page.getByRole('alert')).toContainText('Repository is busy.')
+      await expect(page.getByText(/Latest trial for this version: Passed/)).toHaveCount(0)
+      await expect(page.getByText(/^Trial restore passed/)).toHaveCount(0)
+      await expect(page.getByText(/Saved trial for this version: Passed/)).toBeVisible()
+      await expect(page.getByText(/This trial result could not be confirmed/)).toBeVisible()
+      await expect(page.locator('time[datetime="2026-11-02T09:00:00Z"]')).toBeVisible()
+      await expect(handoff).toHaveCount(0)
+      await expect(runTrial).toBeFocused()
+
+      trialResponse = 'offline'
+      await runTrial.press('Enter')
+      await expect(page.getByRole('alert')).toContainText(
+        'This trial result could not be confirmed',
+      )
+      await expect(handoff).toHaveCount(0)
+      trialResponse = { json: { ...passedTrial.result, bytes: 4096 } }
+      await runTrial.press('Enter')
+      await expect(page.getByText(/^Trial restore passed. Read 4,096 bytes/)).toBeVisible()
+      await expect(handoff).toBeVisible()
+      await expect(runTrial).toBeFocused()
+      trialResponse = { status: 409, contentType: 'text/plain', body: 'Repository is busy.' }
+      await runTrial.press('Enter')
+      await expect(page.getByRole('alert')).toContainText('Repository is busy.')
+      await expect(page.getByText(/^Trial restore passed/)).toHaveCount(0)
+      assert.equal(trialRequests, 4)
       await select.selectOption('snap-other')
+      await expect(page.getByText(/This trial result could not be confirmed/)).toHaveCount(0)
       await expect(handoff).toHaveCount(0)
       await expect(instructions).toHaveAttribute('href', /snapshot=snap-other/)
       assert.deepEqual(downloads, [], 'handoff must not start a download')

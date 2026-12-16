@@ -1,7 +1,7 @@
 import { Button } from '@usecloud/ui'
 import { useEffect, useRef, useState } from 'react'
 
-import { planRoute, request, type TrialAttempt } from '@/shared/api'
+import { planRoute, request, type TrialAttempt, type TrialResult } from '@/shared/api'
 
 export const trialOutcome: Record<TrialAttempt['status'], string> = {
   running: 'In progress',
@@ -13,6 +13,11 @@ export const trialOutcome: Record<TrialAttempt['status'], string> = {
 function entryCount(count: number, noun: string) {
   return `${count.toLocaleString()} ${noun}${count === 1 ? '' : 's'}`
 }
+
+type TrialRequest =
+  | { status: 'running' }
+  | { status: 'confirmed'; result: TrialResult }
+  | { status: 'unconfirmed'; detail: string }
 
 export function BackupTrialRestore({
   planId,
@@ -30,8 +35,8 @@ export function BackupTrialRestore({
   onOpenRecoveryKit?: () => void
 }) {
   const controller = useRef<AbortController>(null)
-  const [running, setRunning] = useState(false)
-  const [error, setError] = useState('')
+  const [current, setCurrent] = useState<TrialRequest>()
+  const running = current?.status === 'running'
 
   useEffect(() => () => controller.current?.abort(), [])
 
@@ -39,25 +44,35 @@ export function BackupTrialRestore({
     if (disabled || running) return
     const task = new AbortController()
     controller.current = task
-    setRunning(true)
-    setError('')
+    setCurrent({ status: 'running' })
     try {
       const route = planRoute('restore', planId, { snapshot, trial: '1' })
-      await request(route, {}, task.signal)
+      const result = await request<TrialResult>(route, {}, task.signal)
+      if (!result) throw new Error('Backup did not return a trial result.')
+      if (!task.signal.aborted) setCurrent({ status: 'confirmed', result })
     } catch (failure) {
-      if (!task.signal.aborted) setError((failure as Error).message)
-    } finally {
-      if (!task.signal.aborted) setRunning(false)
+      if (!task.signal.aborted) {
+        setCurrent({
+          status: 'unconfirmed',
+          detail: failure instanceof Error ? failure.message : '',
+        })
+      }
     }
   }
 
-  const verified = attempt?.status === 'succeeded' ? attempt.result : undefined
+  const verified =
+    current?.status === 'confirmed'
+      ? current.result
+      : !current && attempt?.status === 'succeeded'
+        ? attempt.result
+        : undefined
   return (
     <div className="grid gap-2">
       <Button
         className="w-fit rounded-shape-control"
         tone="neutral"
-        disabled={disabled || running}
+        disabled={disabled}
+        aria-disabled={running || undefined}
         onClick={() => void run()}
       >
         Run trial restore
@@ -68,11 +83,12 @@ export function BackupTrialRestore({
         optional check. Downloading a copy does not require one.
       </p>
       {running && <p role="status">Checking the stored {folder ? 'folder archive' : 'file'}…</p>}
-      {!running && (
+      {(attempt || !current) && (
         <p role="status">
           {attempt ? (
             <>
-              Latest trial for this version: {trialOutcome[attempt.status]} · Started{' '}
+              {current ? 'Saved trial' : 'Latest trial'} for this version:{' '}
+              {trialOutcome[attempt.status]} · Started{' '}
               <time dateTime={attempt.time}>{new Date(attempt.time).toLocaleString()}</time>
             </>
           ) : (
@@ -80,7 +96,7 @@ export function BackupTrialRestore({
           )}
         </p>
       )}
-      {!running && verified && (
+      {verified && (
         <p role="status">
           Trial restore passed. Read {verified.bytes.toLocaleString()} bytes
           {verified.folder
@@ -89,14 +105,14 @@ export function BackupTrialRestore({
           Results apply to this server.
         </p>
       )}
-      {!running && !error && verified && onOpenRecoveryKit && (
+      {verified && onOpenRecoveryKit && (
         <Button className="w-fit rounded-shape-control" tone="neutral" onClick={onOpenRecoveryKit}>
           Go to recovery kit for this snapshot
         </Button>
       )}
-      {error && (
+      {current?.status === 'unconfirmed' && (
         <p className="text-error" role="alert">
-          {error}
+          This trial result could not be confirmed.{current.detail && ' ' + current.detail}
         </p>
       )}
     </div>
