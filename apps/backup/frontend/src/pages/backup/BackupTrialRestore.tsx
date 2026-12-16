@@ -16,7 +16,7 @@ function entryCount(count: number, noun: string) {
 
 type TrialRequest =
   | { status: 'running' }
-  | { status: 'confirmed'; result: TrialResult }
+  | { status: 'confirmed'; result: TrialResult; previousAttemptTime?: string; receivedAt: string }
   | { status: 'unconfirmed'; detail: string }
 
 export function BackupTrialRestore({
@@ -49,7 +49,14 @@ export function BackupTrialRestore({
       const route = planRoute('restore', planId, { snapshot, trial: '1' })
       const result = await request<TrialResult>(route, {}, task.signal)
       if (!result) throw new Error('Backup did not return a trial result.')
-      if (!task.signal.aborted) setCurrent({ status: 'confirmed', result })
+      if (!task.signal.aborted) {
+        setCurrent({
+          status: 'confirmed',
+          result,
+          previousAttemptTime: attempt?.time,
+          receivedAt: new Date().toISOString(),
+        })
+      }
     } catch (failure) {
       if (!task.signal.aborted) {
         setCurrent({
@@ -60,12 +67,19 @@ export function BackupTrialRestore({
     }
   }
 
+  // POST returns the result without an attempt timestamp. Compare the server's
+  // UTC timestamps against the last history entry seen when the request began.
+  // Drop the UTC suffix so optional fractional seconds retain chronological order.
+  const historyAdvanced =
+    current?.status === 'confirmed' &&
+    attempt &&
+    (!current.previousAttemptTime ||
+      attempt.time.slice(0, -1) > current.previousAttemptTime.slice(0, -1))
+  const response = current?.status === 'confirmed' && !historyAdvanced ? current : undefined
+  const showSaved = Boolean(current && !historyAdvanced)
   const verified =
-    current?.status === 'confirmed'
-      ? current.result
-      : !current && attempt?.status === 'succeeded'
-        ? attempt.result
-        : undefined
+    response?.result ??
+    ((!current || historyAdvanced) && attempt?.status === 'succeeded' ? attempt.result : undefined)
   return (
     <div className="grid gap-2">
       <Button
@@ -87,7 +101,7 @@ export function BackupTrialRestore({
         <p role="status">
           {attempt ? (
             <>
-              {current ? 'Saved trial' : 'Latest trial'} for this version:{' '}
+              {showSaved ? 'Saved trial' : 'Latest trial'} for this version:{' '}
               {trialOutcome[attempt.status]} · Started{' '}
               <time dateTime={attempt.time}>{new Date(attempt.time).toLocaleString()}</time>
             </>
@@ -103,6 +117,16 @@ export function BackupTrialRestore({
             ? ` and checked the archive structure: ${entryCount(verified.files, 'file')}, ${entryCount(verified.directories, 'folder')}.`
             : ' and matched the stored file size.'}{' '}
           Results apply to this server.
+          {response && (
+            <>
+              {' '}
+              Response received{' '}
+              <time dateTime={response.receivedAt}>
+                {new Date(response.receivedAt).toLocaleString()}
+              </time>
+              .
+            </>
+          )}
         </p>
       )}
       {verified && onOpenRecoveryKit && (

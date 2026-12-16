@@ -339,13 +339,29 @@ try {
       trialResponse = { json: { ...passedTrial.result, bytes: 4096 } }
       await runTrial.press('Enter')
       await expect(page.getByText(/^Trial restore passed. Read 4,096 bytes/)).toBeVisible()
+      await expect(page.getByText(/Response received/)).toBeVisible()
+      await expect(handoff).toBeVisible()
+      const newerTrial = { snapshot: 'snap-old', time: '2026-11-03T09:00:00Z' }
+      trials = [{ ...newerTrial, status: 'running' }]
+      await expect(page.getByText(/Latest trial for this version: In progress/)).toBeVisible()
+      await expect(page.getByText(/^Trial restore passed/)).toHaveCount(0)
+      await expect(handoff).toHaveCount(0)
+      trials = [{ ...newerTrial, status: 'failed' }]
+      await expect(page.getByText(/Latest trial for this version: Failed/)).toBeVisible()
+      await expect(page.getByText(/^Trial restore passed/)).toHaveCount(0)
+      await expect(handoff).toHaveCount(0)
+
+      trialResponse = { json: { ...passedTrial.result, bytes: 5120 } }
+      await runTrial.press('Enter')
+      await expect(page.getByText(/^Trial restore passed. Read 5,120 bytes/)).toBeVisible()
+
       await expect(handoff).toBeVisible()
       await expect(runTrial).toBeFocused()
       trialResponse = { status: 409, contentType: 'text/plain', body: 'Repository is busy.' }
       await runTrial.press('Enter')
       await expect(page.getByRole('alert')).toContainText('Repository is busy.')
       await expect(page.getByText(/^Trial restore passed/)).toHaveCount(0)
-      assert.equal(trialRequests, 4)
+      assert.equal(trialRequests, 5)
       await select.selectOption('snap-other')
       await expect(page.getByText(/This trial result could not be confirmed/)).toHaveCount(0)
       await expect(handoff).toHaveCount(0)
