@@ -4,7 +4,11 @@ import base from './playwright.config'
 
 export default defineConfig({
   ...base,
-  testMatch: ['family-space/family-space.spec.ts', 'family-space/family-content.spec.ts'],
+  testMatch: [
+    'family-space/family-space.spec.ts',
+    'family-space/family-content.spec.ts',
+    'family-space/family-sharing-confirmation.spec.ts',
+  ],
   use: {
     ...base.use,
     serviceWorkers: 'block',

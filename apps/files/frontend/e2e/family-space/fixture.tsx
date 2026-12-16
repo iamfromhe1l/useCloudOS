@@ -222,7 +222,10 @@ function Fixture() {
         }}
         onRetryFolders={() => setScenario('ready')}
         onRetryEntries={() => setScenario('ready')}
-        onRetrySharing={() => setScenario('ready')}
+        onRetrySharing={() => {
+          setError(undefined)
+          setScenario('ready')
+        }}
         onSaveSharing={save}
         onRemoveSharing={revoke}
         onCreatePersonal={createPersonal}

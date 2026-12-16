@@ -120,7 +120,8 @@ test('family files synthetic folder sharing and recipient view', async ({
   await expect(sharing.getByRole('alert')).toContainText('Sharing change not confirmed')
   await expect(sharing.getByText('No members selected')).toBeVisible()
   await capture('change-error')
-  await page.getByRole('radio', { name: 'Ready' }).click()
+  await expect(sharing.getByRole('button', { name: 'Save choice' })).toBeDisabled()
+  await sharing.getByRole('button', { name: 'Refresh sharing information' }).click()
   await sharing.getByRole('button', { name: 'Save choice' }).click()
   await expect(
     sharing.getByRole('list', { name: 'People with access' }).getByText('Sam Example'),
