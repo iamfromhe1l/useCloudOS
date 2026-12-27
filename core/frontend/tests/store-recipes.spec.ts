@@ -199,3 +199,34 @@ for (const theme of ['light', 'dark']) {
     },
   )
 }
+
+test('Recipe version comparisons remain readable by keyboard at 200% text size', async ({
+  page,
+  baseURL,
+}, info) => {
+  test.skip(!['compact', 'desktop'].includes(info.project.name))
+  const unexpected = await localOnly(page, baseURL)
+  await preparePage(page, 'dark')
+  await recipeFixture(page)
+  await page.goto('/store')
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%'
+  })
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('Recipes').press('Enter')
+  await button('Shared files and recovery').press('Enter')
+  await page.keyboard.press('Tab')
+  await expect(button('Review on this server')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(button('Back to declarations')).toBeFocused()
+  const review = page.getByRole('region', { name: 'Recipe review' })
+  await expect(review).toContainText('Installed version 0.6.0 · differs')
+  for (const name of ['Refresh catalog', 'Refresh installed apps', 'Review Files in Store']) {
+    await page.keyboard.press('Tab')
+    await expect(button(name)).toBeFocused()
+    await expect(button(name)).toBeInViewport()
+  }
+  expect(await review.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+  await capture(page, 'zoom', 'dark', info.project.name)
+  expect(unexpected).toEqual([])
+})
