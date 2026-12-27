@@ -12,7 +12,7 @@ interface PublicMetadata {
 export const failures = {
   invalid: [
     'Unsupported repository reference',
-    'Enter owner/repository only. Omit URLs, .git suffixes, branches and credentials.',
+    'Use owner/repository or its https://github.com root link without .git, branches or credentials.',
   ],
   GITHUB_NOT_FOUND: [
     'Public repository not found',
@@ -53,7 +53,9 @@ function publicName(value: string) {
 }
 
 export async function checkRepository(input: string, signal: AbortSignal): Promise<Review> {
-  const ref = publicName(input)
+  const link = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/?$/i.exec(input.trim())
+  const ref = publicName(link?.[1] ?? input)
+  if (link && link[1] !== link[1]?.trim()) return { kind: 'error', reason: 'invalid' }
   if (!ref) return { kind: 'error', reason: 'invalid' }
   try {
     const metadata = await request<PublicMetadata>('/api/v1/catalog/github/preview', {

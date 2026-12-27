@@ -45,3 +45,32 @@ them as last known. Successful empty responses are not labelled missing data
 space, and a later successful `/data` record removes the missing-data notice.
 The query contract and refetch policy are unchanged; fixture-only online/offline
 tests exercise resume and focus.
+
+## Available space and transfer estimates
+
+In Settings → Storage, enter one proposed transfer size. The local estimate
+compares it separately with each reported location. It sends no size, lists no
+files, and assumes neither write access nor a particular application target.
+Clear size returns keyboard focus to the input. The size is not persisted.
+
+- As in the existing display, a GB means 1,024³ bytes. Enter a positive size
+  with at most three decimal places. A fractional byte rounds up. Results use
+  raw bytes before rounding for display.
+- The shortfall or remaining margin uses available bytes, never capacity
+  minus used. An exact fit leaves no overhead. At most 10% available triggers
+  a local planning caution, including after a proposed transfer. This is a
+  display threshold, not a quota or a health classification.
+- A zero total, unsafe counts or inconsistent byte totals suppress the
+  estimate for that row. Missing or duplicate path identities make the
+  reading unusable. Refreshing, paused or failed reads retain past values
+  but withhold current cautions and forecasts.
+- Device info → Developer mode additionally shows exact byte counts and
+  the difference between free and available (total − used − available).
+  Its cause is unknown. No device IDs, disk topology, SMART readings, actual
+  application placement or write probes are available through this API.
+
+The storage-overview browser suite uses synthetic readings, including a
+change from low space to unavailable and then zero available bytes. Set
+USECLOUD_STORAGE_EVIDENCE to capture the desktop and compact views.
+
+[Selected browser captures](evidence/storage-capacity/) show the synthetic 10 GB transfer, failed read and Developer mode details.

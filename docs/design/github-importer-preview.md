@@ -2,8 +2,8 @@
 
 ## Store · explicit public lookup
 
-Open Store → Store options → Review GitHub repository. Enter a public
-`owner/repository` and choose **Check GitHub** or press Enter. Opening the
+Open Store → Store options → Review GitHub repository or Compose. Enter a public
+`owner/repository` or `https://github.com/owner/repository` and choose **Check GitHub** or press Enter. Opening the
 view and typing make no external request. Server administrators can request
 one public metadata check. The server sends the name to GitHub, which can
 see its egress IP. Never enter confidential identifiers. Editing, clearing

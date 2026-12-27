@@ -29,7 +29,7 @@ export function StoreOptions({
           Review application inventory
         </DropdownMenu.Item>
         <DropdownMenu.Item className={menuItemClass} onSelect={openGithub}>
-          Review GitHub repository
+          Review GitHub repository or Compose
         </DropdownMenu.Item>
       </MenuContent>
     </DropdownMenu.Root>

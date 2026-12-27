@@ -224,3 +224,26 @@ describe('Storage overview', () => {
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
   })
 })
+
+it('rejects ambiguous locations instead of assigning a transfer to the wrong reading', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => jsonResponse({ filesystems: [root, { ...data, mount_point: '/' }] })),
+  )
+  renderPage(<StorageSettings />)
+  expect(await screen.findByRole('alert')).toHaveTextContent('Storage unavailable')
+  expect(screen.queryByRole('textbox')).toBeNull()
+})
+
+it('withholds a forecast only for the inconsistent location', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => jsonResponse({ filesystems: [root, { ...data, available_bytes: 100 * GB }] })),
+  )
+  renderPage(<StorageSettings />)
+  const size = await screen.findByRole('textbox', { name: 'Transfer size (GB)' })
+  await userEvent.type(size, '2')
+  expect(screen.getByText(/Cannot estimate from this reading/)).toBeVisible()
+  expect(screen.getByText(/40 GB would remain/)).toBeVisible()
+  expect(screen.queryByText('100 GB')).toBeNull()
+})
