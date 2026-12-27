@@ -41,10 +41,10 @@ func (s *service) saveTrial(attempt trialAttempt) error {
 
 func completedTrial(ctx context.Context, attempt trialAttempt, result *trialRestoreResult, err error) trialAttempt {
 	switch {
-	case err == nil:
-		attempt.Status, attempt.Result = "succeeded", result
 	case ctx.Err() != nil:
 		attempt.Status = "interrupted"
+	case err == nil && result != nil:
+		attempt.Status, attempt.Result = "succeeded", result
 	default:
 		attempt.Status = "failed"
 	}
