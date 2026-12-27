@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertDialog } from '@usecloud/ui/overlays'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { request } from '@/shared/api'
 import { useConfirmedRead } from '@/shared/lib'
@@ -32,7 +32,18 @@ export function SessionSecurity() {
       readSessions(await request<unknown>('/api/v1/sessions', { signal, cache: 'no-store' })),
   })
   const confirmed = useConfirmedRead(sessions)
-  const [review, setReview] = useState<{ version: number; checked: number }>()
+  const [review, setReview] = useState<{
+    version: number
+    checked: number
+    account: NonNullable<typeof account>
+  }>()
+  // Release the focus trap before the connection gate asks the user to reconnect.
+  useEffect(() => {
+    if (!review) return
+    const cancel = () => setReview(undefined)
+    window.addEventListener('offline', cancel)
+    return () => window.removeEventListener('offline', cancel)
+  }, [review])
   const version = client.getQueryState(key)?.dataUpdateCount
   const mutation = useMutation({
     mutationFn: (path: typeof others | '/api/v1/logout') =>
@@ -49,11 +60,16 @@ export function SessionSecurity() {
     list.others.length > 0 &&
     withinLimits(list.current, list.checked)
   const canConfirm =
-    canReview && !!review && review.version === version && review.checked === list.checked
+    canReview &&
+    !!review &&
+    review.account === account &&
+    review.version === version &&
+    review.checked === list.checked
   function confirmOthers() {
     const snapshot = client.getQueryState(key)
     const identity = client.getQueryState(['session'])
     if (
+      navigator.onLine &&
       canConfirm &&
       snapshot?.status === 'success' &&
       snapshot.fetchStatus === 'idle' &&
@@ -100,8 +116,8 @@ export function SessionSecurity() {
           open={!!review}
           onOpenChange={(open) =>
             setReview(
-              open && canReview && version !== undefined
-                ? { version, checked: list.checked }
+              open && canReview && account && version !== undefined
+                ? { version, checked: list.checked, account }
                 : undefined,
             )
           }

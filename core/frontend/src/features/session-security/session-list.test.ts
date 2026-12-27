@@ -56,3 +56,34 @@ it('does not infer history, complete coverage or a current session from bad reco
   expect(() => readSessions({ sessions: Array(2).fill({ ...sample, current: true }) })).toThrow()
   expect(() => readSessions(null)).toThrow()
 })
+
+it.each([
+  '2026-02-31T01:00:00Z',
+  '2025-02-29T01:00:00+04:00',
+  '2026-04-31T01:00:00-02:00',
+  '2026-01-01T24:00:00Z',
+  '2026-01-01T03:00:00+24:00',
+  '2026-01-01T03:00:00-03:60',
+])('rejects normalized timestamp %s', (createdAt) => {
+  const list = readSessions({ sessions: [sample, { ...sample, createdAt }] }, now)
+  expect(list.partial).toBe(true)
+  expect(list.others).toHaveLength(1)
+})
+it('preserves a valid leap day and zone offsets that cross midnight', () => {
+  const list = readSessions(
+    {
+      sessions: [
+        {
+          current: true,
+          createdAt: '2024-02-29T00:01:00.123456789+05:30',
+          lastSeenAt: '2024-02-29T04:00:00Z',
+          expiresAt: '2024-02-29T18:00:00-06:00',
+        },
+      ],
+    },
+    now,
+  )
+  expect(list.partial).toBe(false)
+  expect(list.current?.created).toBe(Date.parse('2024-02-28T18:31:00.123Z'))
+  expect(list.current?.expires).toBe(Date.parse('2024-03-01T00:00:00Z'))
+})

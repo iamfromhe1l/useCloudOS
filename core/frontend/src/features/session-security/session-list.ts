@@ -1,10 +1,14 @@
 type Row = { current: boolean; created: number; seen: number; expires: number }
 
+// Check the written calendar date before applying the zone offset.
+// Date.parse alone rolls February 31 and 24:00 into the next day.
+const instant =
+  /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/
 function timestamp(value: unknown) {
-  if (
-    typeof value !== 'string' ||
-    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value)
-  )
+  if (typeof value !== 'string' || !instant.test(value)) return NaN
+  const date = value.slice(0, 10)
+  const calendar = new Date(date + 'T00:00:00Z')
+  if (!Number.isFinite(calendar.getTime()) || calendar.toISOString().slice(0, 10) !== date)
     return NaN
   return Date.parse(value)
 }

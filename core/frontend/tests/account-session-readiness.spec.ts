@@ -34,6 +34,17 @@ for (const theme of ['dark', 'light']) {
     await page.route('**/api/v1/sessions', (r) => {
       if (mode === 'failed')
         return r.fulfill({ status: 503, json: { error: { message: 'hidden-fixture' } } })
+      if (mode === 'calendar')
+        return r.fulfill({
+          json: {
+            sessions: [
+              current,
+              other,
+              { ...other, createdAt: '2026-02-31T00:00:00Z' },
+              { ...other, expiresAt: '2026-10-14T24:00:00Z' },
+            ],
+          },
+        })
       const sessions =
         mode === 'revoked'
           ? [current]
@@ -98,6 +109,14 @@ for (const theme of ['dark', 'light']) {
     await refresh.press('Space')
     await expect(area.getByText(/list is incomplete/)).toBeVisible()
     await expect(revoke).toBeDisabled()
+    mode = 'calendar'
+    await refresh.press('Enter')
+    await expect(area.getByText(/list is incomplete/)).toBeVisible()
+    await expect(rows).toHaveCount(2)
+    await expect(revoke).toBeDisabled()
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Enter')
+    await expect(dialog).toHaveCount(0)
     mode = 'empty'
     await refresh.press('Enter')
     await expect(area.getByText(/browser is not identified/)).toBeVisible()
@@ -116,4 +135,36 @@ for (const theme of ['dark', 'light']) {
     await expect(revoke).toBeDisabled()
     expect(writes).toEqual(['DELETE /api/v1/sessions?others=1'])
   })
+}
+
+for (const actor of [
+  { id: 'another', role: 'admin' },
+  { id: 'development', role: 'user' },
+]) {
+  test(
+    'Changed identity cancels open sign-out confirmation ' + actor.id,
+    async ({ page, context }) => {
+      await preparePage(page, 'dark')
+      const deletes: string[] = []
+      page.on('request', (r) => {
+        if (r.method() === 'DELETE') deletes.push(r.url())
+      })
+      await page.route('**/api/v1/sessions', (r) =>
+        r.fulfill({ json: { sessions: [current, other] } }),
+      )
+      await page.route('**/api/v1/publishers', (r) => r.fulfill({ json: { publishers: [] } }))
+      await page.goto('/settings?section=users')
+      const revoke = page.getByRole('button', { name: 'Sign out other sessions' })
+      await expect(revoke).toBeEnabled()
+      await revoke.press('Enter')
+      await expect(page.getByRole('alertdialog')).toBeVisible()
+      await context.setOffline(true)
+      await expect(page.getByRole('dialog', { name: 'You’re offline' })).toBeVisible()
+      await page.route('**/api/v1/session', (r) => r.fulfill({ json: actor }))
+      await context.setOffline(false)
+      await expect(page).toHaveURL(/\/$/)
+      await expect(page.getByRole('alertdialog')).toHaveCount(0)
+      expect(deletes).toEqual([])
+    },
+  )
 }
