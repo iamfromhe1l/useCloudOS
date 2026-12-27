@@ -37,7 +37,7 @@ export function SettingsApp() {
             }
           />
         ),
-        storage: <StorageSettings />,
+        storage: <StorageSettings adminId={session.fetchStatus === 'idle' ? adminId : undefined} />,
         apps: <AppsSettings />,
         users: <AccountSettings />,
         accessibility: <AccessibilitySettings />,

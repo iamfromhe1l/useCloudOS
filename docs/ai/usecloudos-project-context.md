@@ -21,6 +21,27 @@ The project intentionally uses a single Git monorepo.
 
 ## Product direction
 
+**Approved direction: NAS-first and upstream-first.** Start with dependable
+local storage and recovery. Integrate maintained upstream products through
+independent apps and explicit Store lifecycle controls. Keep their original
+interfaces and sign-in boundaries. Avoid rebuilding existing products in Core
+or copying another platform's implementation or assets.
+
+Delivery waves, in priority order (direction, not a shipping claim):
+
+1. NAS foundation: storage placement, capacity, identity and diagnostics.
+2. SMB and Family: explicit membership, scoped shares and revocation.
+3. Backup and recovery: separate copy outcomes from tested restoration.
+4. OCI foundation: pinned artifacts, bounded configuration, isolated storage
+   and observable lifecycle under existing grants.
+5. Upstream ecosystem: evaluate official products such as Immich and Jellyfin
+   individually for packaging, licensing, data migration and safe operation.
+6. Later: remote access, clients, AI and VM capabilities.
+
+Ship an installable Debian layer first. An ISO needs a separate decision.
+The roadmap approves no proposed security exception, new permission, public
+ingress, publisher trust, automatic sign-in or release. Review those separately.
+
 A fresh useCloudOS installation should contain a small platform Core and OS
 shell, not every product feature.
 
@@ -46,7 +67,7 @@ Product capabilities that can be independently installed belong in apps:
 - Containers;
 - Files;
 - Backup;
-- Photos;
+- optional upstream photo archive (Immich, integration deferred);
 - future first-party applications;
 - third-party/container applications.
 
