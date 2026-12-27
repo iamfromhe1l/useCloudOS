@@ -1,6 +1,10 @@
 package system
 
-import "usecloudos/backend/internal/buildinfo"
+import (
+	"time"
+
+	"usecloudos/backend/internal/buildinfo"
+)
 
 // CoreUpdatePlan is an informational plan. Target is null until a supported
 // trusted Core release provider and its applicability policy exist. It is
@@ -36,7 +40,21 @@ type CoreUpdateStep struct {
 // identities, the app catalog, and host package information cannot supply it.
 // The checklist describes future prerequisites and operator actions only.
 func PlanCoreUpdate(running buildinfo.Info) CoreUpdatePlan {
-	return CoreUpdatePlan{
+	plan, _ := PlanCoreUpdateWithEvidence(running, nil, nil, time.Time{}, nil)
+	return plan
+}
+
+// PlanCoreUpdateWithEvidence projects a proposal or its fresh confirmation
+// onto the existing read-only checklist. The caller supplies trusted internal
+// inputs only. No HTTP request can select a provider or submit a proposal.
+func PlanCoreUpdateWithEvidence(running buildinfo.Info, source CorePreparationSource, raw []byte, now time.Time, reviewed *CorePreparation) (CoreUpdatePlan, CorePreparation) {
+	var p CorePreparation
+	if reviewed == nil {
+		p = PrepareCoreUpdate(source, raw, now, running)
+	} else {
+		p = ConfirmCorePreparation(*reviewed, source, raw, now, running)
+	}
+	plan := CoreUpdatePlan{
 		Running:       running,
 		Status:        "unavailable",
 		Applicability: "unknown",
@@ -55,4 +73,28 @@ func PlanCoreUpdate(running buildinfo.Info) CoreUpdatePlan {
 			{ID: "verify-running-build", Description: "Confirm health, the exact running target build and persistence of data after restart.", Status: "blocked"},
 		},
 	}
+	if p.Channel == CoreUpdateChannelSnapshotMissing {
+		return plan, p
+	}
+	if p.Blocker != "" {
+		plan.Blocker = CoreUpdateBlocker{Code: p.Blocker, Message: "Core update preparation could not be confirmed."}
+		return plan, p
+	}
+	target := p.Candidate
+	plan.Target = &target
+	plan.Status = "review-required"
+	plan.Blocker = CoreUpdateBlocker{Code: "REVIEW_REQUIRED", Message: "Review the exact Core proposal and check fresh evidence."}
+	if p.Confirmed {
+		plan.Status = "prepared"
+		plan.Applicability = "applicable"
+		plan.Compatibility = "compatible"
+		plan.Blocker = CoreUpdateBlocker{Code: "INSTALLATION_UNAVAILABLE", Message: "Preparation is confirmed. Installation is not supported."}
+		for i, step := range plan.Steps {
+			switch step.ID {
+			case "verify-target", "check-compatibility", "prepare-recovery":
+				plan.Steps[i].Status = "confirmed"
+			}
+		}
+	}
+	return plan, p
 }
