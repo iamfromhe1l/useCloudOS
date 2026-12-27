@@ -9,6 +9,7 @@ import { MoveSelection } from '@/features/move-selection'
 import { useStickySelection } from './use-sticky-selection'
 
 export function FileSelectionBar({
+  inbox,
   portal,
   selected,
   visible,
@@ -20,6 +21,7 @@ export function FileSelectionBar({
   onExit,
   disabled,
 }: {
+  inbox?: string
   portal: HTMLElement
   selected: readonly FileEntry[]
   visible: readonly FileEntry[]
@@ -108,6 +110,7 @@ export function FileSelectionBar({
           showSelectionHint={!writable}
         />
         <MoveSelection
+          inbox={inbox}
           portal={portal}
           selected={selected}
           writable={writable}
