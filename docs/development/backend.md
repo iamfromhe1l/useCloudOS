@@ -43,3 +43,31 @@ curl http://127.0.0.1:8080/api/apps/containers/docker/info
 
 For Containers installation/build/smoke and permission model, read
 [application development](../apps/development.md) and [backend contract](../apps/backend.md).
+
+## Storage mount diagnostics
+
+GET `/api/v1/storage/filesystems` retains its existing access policy, ordered
+capacity rows and byte counters. Clients may also receive two optional fields:
+
+- `mount_mode` is `read-only`, `read-write` or `unknown`. The mount and
+  superblock options must each have a single ro/rw indication. Either ro
+  restricts the mount. The effective mode must agree with valid Linux statfs
+  flags. A read-write mount does not establish user permissions, quota,
+  sufficient space or the outcome of a write.
+- `root_mount_relation` on the /data row compares the resolved location to
+  the reported / row within one Core mount namespace reading. `same` means
+  both paths match one mount entry. `different` includes bind mounts of the
+  same device. `unknown` covers missing root evidence and ambiguous stacked
+  matches. The root row itself omits this comparison.
+
+Treat absent diagnostics as unknown. Preserve existing missing-row, stale
+and unavailable states. Never sum these capacities, infer hardware separation,
+SMART health or independent backup placement, or authorize an operation from
+these readings. Mounts and links can change between observations.
+
+The provider resolves only the existing two candidates. It reads at most
+4 MiB of mountinfo plus one overflow byte, with a 64 KiB scanner buffer limit
+per line and at most 16,384 entries. A malformed or truncated table cannot
+supply partial results. A failed capacity read retains FILESYSTEMS_UNAVAILABLE.
+No device names, identifiers, options, mount sources or resolved alias paths
+are added to responses. No disk probes or write tests are performed.

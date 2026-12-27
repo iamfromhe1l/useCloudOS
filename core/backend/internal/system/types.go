@@ -34,13 +34,33 @@ type Resources struct {
 	Memory Memory `json:"memory"`
 }
 
+// MountMode describes the mount, never the caller's effective permissions.
+type MountMode string
+
+const (
+	MountModeUnknown MountMode = "unknown"
+	MountReadOnly    MountMode = "read-only"
+	MountReadWrite   MountMode = "read-write"
+)
+
+// RootMountRelation compares mount entries, not devices or storage pools.
+type RootMountRelation string
+
+const (
+	RootMountUnknown   RootMountRelation = "unknown"
+	SameRootMount      RootMountRelation = "same"
+	DifferentRootMount RootMountRelation = "different"
+)
+
 type Filesystem struct {
-	MountPoint     string  `json:"mount_point"`
-	Filesystem     string  `json:"filesystem"`
-	TotalBytes     uint64  `json:"total_bytes"`
-	UsedBytes      uint64  `json:"used_bytes"`
-	AvailableBytes uint64  `json:"available_bytes"`
-	UsagePercent   float64 `json:"usage_percent"`
+	MountMode         MountMode         `json:"mount_mode,omitempty"`
+	RootMountRelation RootMountRelation `json:"root_mount_relation,omitempty"`
+	MountPoint        string            `json:"mount_point"`
+	Filesystem        string            `json:"filesystem"`
+	TotalBytes        uint64            `json:"total_bytes"`
+	UsedBytes         uint64            `json:"used_bytes"`
+	AvailableBytes    uint64            `json:"available_bytes"`
+	UsagePercent      float64           `json:"usage_percent"`
 }
 
 type CPUStats struct {

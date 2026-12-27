@@ -2,8 +2,11 @@ package system
 
 import (
 	"bufio"
+	"bytes"
+	"context"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"path/filepath"
 	"strconv"
@@ -188,59 +191,144 @@ func parseUptime(input string) (uint64, error) {
 type mountInfo struct {
 	MountPoint string
 	Filesystem string
+	id         uint64
+	mode       MountMode
 }
 
-func parseMountInfo(input string) ([]mountInfo, error) {
-	var mounts []mountInfo
-	scanner := bufio.NewScanner(strings.NewReader(input))
-	for scanner.Scan() {
-		fields := strings.Fields(scanner.Text())
-		separator := -1
-		for index, field := range fields {
-			if field == "-" {
-				separator = index
-				break
-			}
+const (
+	maxMountBytes   = 4 << 20
+	maxMountEntries = 16384
+)
+
+func parseMountInfo(ctx context.Context, input io.Reader) ([]mountInfo, error) {
+	limited := &io.LimitedReader{R: input, N: maxMountBytes + 1}
+	scanner := bufio.NewScanner(limited)
+	// Unlike ScanLines, mountinfo must not accept a valid-looking prefix at EOF.
+	scanner.Split(func(data []byte, atEOF bool) (int, []byte, error) {
+		if atEOF && len(data) > 0 && bytes.IndexByte(data, '\n') < 0 {
+			return 0, nil, errors.New("unterminated mountinfo record")
 		}
-		if len(fields) < 6 || separator < 0 || separator+1 >= len(fields) {
+		return bufio.ScanLines(data, atEOF)
+	})
+	var mounts []mountInfo
+	ids := make(map[uint64]bool)
+	for scanner.Scan() {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if len(mounts) >= maxMountEntries {
+			return nil, errors.New("too many mount entries")
+		}
+		// Linux uses ASCII spaces as separators. Unicode whitespace can be part of a name.
+		left, right, ok := strings.Cut(scanner.Text(), " - ")
+		fields := strings.SplitN(left, " ", 7)
+		tail := strings.SplitN(right, " ", 3)
+		if !ok || len(fields) < 6 || len(tail) != 3 || tail[0] == "" || tail[1] == "" || strings.Contains(tail[2], " ") || !filepath.IsAbs(fields[4]) || !filepath.IsAbs(fields[3]) {
 			return nil, errors.New("invalid mountinfo line")
 		}
+		_, parentErr := strconv.ParseUint(fields[1], 10, 64)
+		major, minor, _ := strings.Cut(fields[2], ":")
+		_, majorErr := strconv.ParseUint(major, 10, 32)
+		_, minorErr := strconv.ParseUint(minor, 10, 32)
+		if parentErr != nil || majorErr != nil || minorErr != nil {
+			return nil, errors.New("invalid mountinfo metadata")
+		}
+		point := unescapeMountInfo(fields[4])
+		if filepath.Clean(point) != point || strings.ContainsRune(point, 0) {
+			return nil, errors.New("invalid mount path")
+		}
+		id, err := strconv.ParseUint(fields[0], 10, 64)
+		if err != nil || id == 0 || ids[id] {
+			return nil, errors.New("invalid mount identity")
+		}
+		ids[id] = true
 		mounts = append(mounts, mountInfo{
-			MountPoint: unescapeMountInfo(fields[4]),
-			Filesystem: fields[separator+1],
+			MountPoint: point,
+			Filesystem: tail[0],
+			id:         id,
+			mode:       effectiveMountMode(fields[5], tail[2]),
 		})
 	}
 	if err := scanner.Err(); err != nil {
 		return nil, fmt.Errorf("scan mountinfo: %w", err)
 	}
+	if limited.N == 0 {
+		return nil, errors.New("mountinfo exceeds size limit")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	return mounts, nil
 }
 
-func unescapeMountInfo(value string) string {
-	replacer := strings.NewReplacer(
-		`\040`, " ",
-		`\011`, "\t",
-		`\012`, "\n",
-		`\134`, `\`,
-	)
-	return replacer.Replace(value)
-}
-
-func findFilesystemType(path string, mounts []mountInfo) (string, bool) {
-	path = filepath.Clean(path)
-	bestLength := -1
-	filesystem := ""
-	for _, mount := range mounts {
-		mountPoint := filepath.Clean(mount.MountPoint)
-		if path != mountPoint && mountPoint != "/" && !strings.HasPrefix(path, mountPoint+"/") {
+func optionMode(options string) MountMode {
+	mode := MountModeUnknown
+	for _, option := range strings.Split(options, ",") {
+		if option == "" {
+			return MountModeUnknown
+		}
+		if option != "ro" && option != "rw" {
 			continue
 		}
-		if len(mountPoint) > bestLength {
-			bestLength = len(mountPoint)
-			filesystem = mount.Filesystem
+		if mode != MountModeUnknown {
+			return MountModeUnknown
+		}
+		if option == "ro" {
+			mode = MountReadOnly
+		} else {
+			mode = MountReadWrite
 		}
 	}
-	return filesystem, bestLength >= 0
+	return mode
+}
+
+func effectiveMountMode(mountOptions, superOptions string) MountMode {
+	mount, super := optionMode(mountOptions), optionMode(superOptions)
+	if mount == MountModeUnknown || super == MountModeUnknown {
+		return MountModeUnknown
+	}
+	if mount == MountReadOnly || super == MountReadOnly {
+		return MountReadOnly
+	}
+	return MountReadWrite
+}
+
+var mountEscapes = strings.NewReplacer(
+	`\040`, " ",
+	`\011`, "\t",
+	`\012`, "\n",
+	`\134`, `\`,
+)
+
+func unescapeMountInfo(value string) string {
+	return mountEscapes.Replace(value)
+}
+
+func findMount(path string, mounts []mountInfo) (mountInfo, bool) {
+	path = filepath.Clean(path)
+	var best mountInfo
+	seen := map[string]bool{}
+	ambiguous := false
+	for _, mount := range mounts {
+		point := mount.MountPoint
+		if path != point && point != "/" && !strings.HasPrefix(path, point+"/") {
+			continue
+		}
+		if seen[point] {
+			ambiguous = true
+		}
+		seen[point] = true
+		if len(point) > len(best.MountPoint) {
+			best = mount
+		}
+	}
+	// A stacked ancestor can obscure children. Preserve the original type
+	// selection for capacity reporting, but do not infer which mount is visible.
+	if ambiguous {
+		best.id = 0
+		best.mode = MountModeUnknown
+	}
+	return best, best.MountPoint != ""
 }
 
 func isUserFilesystem(filesystem string) bool {
