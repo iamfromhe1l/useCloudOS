@@ -1,25 +1,49 @@
-import { Link } from 'react-router-dom'
+import { type RefObject, useLayoutEffect, useRef } from 'react'
+import { useLinkClickHandler } from 'react-router-dom'
 
 import { buttonClassName } from '@/shared/ui'
 
 export function HouseholdArchive({
   route,
+  confirmed,
+  fallback,
   permissions,
 }: {
-  route: string
+  route?: string
+  confirmed: boolean
+  fallback: RefObject<HTMLHeadingElement | null>
   permissions?: string[]
 }) {
   const read = permissions?.includes('storage.shared.read')
   const write = permissions?.includes('storage.shared.write')
+  const summary = useRef<HTMLElement>(null)
+  const focused = useRef(false)
+  const navigate = useLinkClickHandler(route ?? '.')
+  useLayoutEffect(() => {
+    if (focused.current && document.activeElement === document.body) {
+      focused.current = false
+      const target = summary.current ?? fallback.current
+      target?.focus()
+    }
+  }, [route, read, fallback])
+  if (!route) return null
   return (
-    <details className="col-span-full rounded-shape-panel bg-surface-container-high px-4 text-on-surface">
-      <summary className="text-title-small cursor-pointer py-3 font-semibold">
+    <details
+      onFocusCapture={() => {
+        focused.current = true
+      }}
+      onBlurCapture={() => {
+        focused.current = false
+      }}
+      className="col-span-full rounded-shape-panel bg-surface-container-high px-4 text-on-surface"
+    >
+      <summary ref={summary} className="text-title-small cursor-pointer py-3 font-semibold">
         Household archive
       </summary>
       <div className="max-w-prose space-y-3 pb-4 text-body-small">
         {!read ? (
           <p>
-            {permissions
+            {confirmed && permissions
               ? 'This account cannot browse Shared storage.'
               : 'Shared storage access is unconfirmed.'}
           </p>
@@ -52,9 +76,21 @@ export function HouseholdArchive({
               Saving to the server does not confirm a backup. Keep originals until you verify a
               separate copy.
             </p>
-            <Link className={buttonClassName({ tone: 'quiet' })} to={route}>
-              {write ? 'Open Files to choose a folder' : 'Open Files to browse'}
-            </Link>
+            {/* Keep the focused node during a refresh, but remove every navigation path. */}
+            <a
+              className={buttonClassName({ tone: 'quiet' })}
+              href={confirmed ? route : undefined}
+              role={confirmed ? undefined : 'link'}
+              tabIndex={0}
+              aria-disabled={!confirmed}
+              onClick={confirmed ? navigate : undefined}
+            >
+              {!confirmed
+                ? 'Shared storage access unconfirmed'
+                : write
+                  ? 'Open Files to choose a folder'
+                  : 'Open Files to browse'}
+            </a>
           </>
         )}
       </div>

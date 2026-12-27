@@ -26,13 +26,16 @@ export function HomeOverview() {
     retryFocus.current = null
     if (document.activeElement === document.body) filesLink.current?.focus()
   }, [filesReady])
-  const shortcuts = useApplications().filter(
+  const applications = useApplications()
+  const filesShortcut = applications.find(
+    (app) => app.id === 'files' && app.installed?.status === 'running',
+  )
+  const shortcuts = applications.filter(
     (app) =>
       app.installed?.status === 'running' &&
       app.route &&
       ((app.id === 'files' && filesReady) || app.id === 'backup'),
   )
-  const filesShortcut = shortcuts.find((app) => app.id === 'files')
   const server = useSystemInfo()
   const storage = useFilesystems()
   const disk = storage.data?.filesystems.find((item) => item.mount_point === '/data')
@@ -228,12 +231,12 @@ export function HomeOverview() {
           </ActionGroup>
         </nav>
       )}
-      {filesShortcut?.route && (
-        <HouseholdArchive
-          route={filesShortcut.route}
-          permissions={files?.effectivePermissions ?? files?.grants}
-        />
-      )}
+      <HouseholdArchive
+        fallback={heading}
+        confirmed={confirmed}
+        route={filesShortcut?.route}
+        permissions={files?.effectivePermissions ?? files?.grants}
+      />
     </section>
   )
 }

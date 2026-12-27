@@ -50,3 +50,76 @@ for (const theme of ['light', 'dark']) {
     )
   })
 }
+
+test('archive retains its disclosure and focus across held registry checks', async ({
+  page,
+}, info) => {
+  await page.clock.install()
+  await preparePage(page, 'dark')
+  let status = 'running'
+  let permissions = ['storage.shared.read', 'storage.shared.write']
+  let release: () => void = () => {}
+  let hold: Promise<void> | undefined
+  await page.route('**/api/v1/apps', async (route) => {
+    await hold
+    await route.fulfill({
+      json: {
+        systemApplications: [],
+        applications: [{ manifest, status, effectivePermissions: permissions }],
+      },
+    })
+  })
+  const check = async () => {
+    hold = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await page.clock.fastForward(31000)
+    await expect(page.getByText('Checking Files status…')).toBeVisible()
+  }
+  await page.goto('/')
+  const summary = page.getByText('Household archive', { exact: true })
+  await summary.press('Enter')
+  await page.keyboard.press('Tab')
+  const action = page.getByRole('link', { name: 'Open Files to choose a folder' })
+  await expect(action).toBeFocused()
+  await check()
+  const pending = page.getByRole('link', { name: 'Shared storage access unconfirmed' })
+  await expect(pending).toBeFocused()
+  await expect(pending).toBeDisabled()
+  if (process.env.HAR_CAPTURE) {
+    await pending.scrollIntoViewIfNeeded()
+    await page.screenshot({
+      path: process.env.HAR_CAPTURE + '/' + info.project.name + '-dark-checking.png',
+      animations: 'disabled',
+    })
+  }
+  await expect(pending).not.toHaveAttribute('href', /.+/)
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/$/)
+  release()
+  await expect(action).toBeFocused()
+  await check()
+  permissions = []
+  release()
+  await expect(page.getByText(/cannot browse Shared storage/)).toBeVisible()
+  await expect(summary).toBeFocused()
+  await expect(action).toHaveCount(0)
+  await check()
+  const outside = page.getByText('Technical details', { exact: true })
+  await outside.focus()
+  await expect(outside).toBeFocused()
+  status = 'stopped'
+  release()
+  await expect(page.getByText('Files is installed but unavailable.')).toBeVisible()
+  await expect(summary).toHaveCount(0)
+  await expect(outside).toBeFocused()
+  status = 'running'
+  permissions = ['storage.shared.read', 'storage.shared.write']
+  await page.getByRole('button', { name: 'Retry Files status' }).press('Enter')
+  await summary.press('Enter')
+  await action.focus()
+  await check()
+  status = 'stopped'
+  release()
+  await expect(page.getByRole('heading', { name: 'Your cloud at home' })).toBeFocused()
+})
