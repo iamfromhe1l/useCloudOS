@@ -2,7 +2,7 @@ import { type PackageMetadata, permissionMetadata } from '@usecloud/manifest'
 import { useId, useState } from 'react'
 
 import type { InstalledApplication } from '@/entities/application'
-import { PillButton } from '@/shared/ui'
+import { PillButton, StatusChip } from '@/shared/ui'
 
 type Permission = InstalledApplication['manifest']['permissions'][number]
 
@@ -58,15 +58,14 @@ export function UpdateComparison({
                 {candidate.manifest.metadata.version}
               </h3>
               <p className="text-body-small text-on-surface-variant">
-                App grants are separate from what your account can use. This review changes nothing.
-                Check the publisher before deciding.
+                Read only · App grants differ from account access. Verify the publisher.
               </p>
               {!comparable ? (
                 <p>Permission lists are incomplete. Access changes are unknown.</p>
               ) : permissions.length === 0 ? (
                 <p>Neither version requests access.</p>
               ) : (
-                <ul className="divide-y divide-outline-variant">
+                <ul className="grid gap-1">
                   {permissions.map((id) => {
                     const before = previous.includes(id)
                     const after = requested.includes(id)
@@ -81,14 +80,42 @@ export function UpdateComparison({
                         ? 'Granted'
                         : 'Not granted'
                     return (
-                      <li key={id} className="py-2">
-                        <p className="text-label-large">{permissionMetadata[id].title}</p>
-                        <p>
-                          {change} · {grant}
-                        </p>
-                        <p className="text-body-small text-on-surface-variant">
-                          {id} · {permissionMetadata[id].risk} risk
-                        </p>
+                      <li
+                        key={id}
+                        className="flex flex-wrap items-center gap-3 rounded-2xl bg-surface-container-high p-3"
+                      >
+                        <div className="min-w-0 flex-1 basis-44">
+                          <p className="text-label-large">{permissionMetadata[id].title}</p>
+                          <code className="text-body-small text-on-surface-variant">{id}</code>
+                        </div>
+                        <dl className="flex flex-wrap gap-3">
+                          <div>
+                            <dt className="text-label-small text-on-surface-variant">Target</dt>
+                            <dd>
+                              <StatusChip tone={!before ? 'warning' : 'neutral'}>
+                                {change}
+                              </StatusChip>
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-label-small text-on-surface-variant">
+                              Current grant
+                            </dt>
+                            <dd>
+                              <StatusChip tone={grants ? 'neutral' : 'warning'}>{grant}</StatusChip>
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-label-small text-on-surface-variant">Risk</dt>
+                            <dd>
+                              <StatusChip
+                                tone={permissionMetadata[id].risk === 'high' ? 'error' : 'neutral'}
+                              >
+                                {permissionMetadata[id].risk} risk
+                              </StatusChip>
+                            </dd>
+                          </div>
+                        </dl>
                       </li>
                     )
                   })}

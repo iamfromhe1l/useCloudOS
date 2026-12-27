@@ -81,15 +81,29 @@ export function registerUpdateReview() {
         ['docker.manage', 'Still requested · Not granted'],
         ['notifications.send', 'New request · Not granted'],
         ['background.run', 'No longer requested · Granted'],
-      ] as const)
-        await expect(rows.filter({ hasText: id })).toContainText(label)
+      ] as const) {
+        const row = rows.filter({ hasText: id })
+        for (const part of label.split(' · '))
+          await expect(row.getByText(part, { exact: true })).toBeVisible()
+      }
+      await expect(rows.filter({ hasText: 'docker.manage' }).getByText('high risk')).toBeVisible()
       await expect(page.getByText('Previous version restored')).toBeVisible()
       await expect(page.getByText(/Latest recorded outcome/)).toHaveCount(1)
       await expect(page.getByRole('dialog')).toHaveCount(0)
       await page.evaluate(() => document.fonts.ready)
-      await toggle.evaluate((el) => el.scrollIntoView({ block: 'start' }))
+      await toggle.evaluate((el) => {
+        const body = el.closest('[aria-label="Store content"]')
+        if (body)
+          body.scrollTop += el.getBoundingClientRect().top - body.getBoundingClientRect().top - 8
+      })
+      await expect(toggle).toBeInViewport()
+      if (info.project.name === 'desktop')
+        await expect(page.locator('[data-window-titlebar]')).toBeInViewport({ ratio: 1 })
       await assertShellGeometry(page)
       await page.screenshot({ path: info.outputPath('comparison.png'), animations: 'disabled' })
+      const enlarged = await page.addStyleTag({ content: 'html {font-size:200%}' })
+      expect(await region.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true)
+      await enlarged.evaluate((node) => (node as HTMLElement).remove())
       const axe = await new AxeBuilder({ page })
         .include('[data-app-window]')
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
