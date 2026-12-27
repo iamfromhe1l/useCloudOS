@@ -9,7 +9,7 @@ import {
   useState,
 } from 'react'
 
-import { ApiError,request } from '@/shared/api'
+import { ApiError, request } from '@/shared/api'
 import { Icon, LoadingState, PillButton } from '@/shared/ui'
 
 type Session = { id: string; role: string }
