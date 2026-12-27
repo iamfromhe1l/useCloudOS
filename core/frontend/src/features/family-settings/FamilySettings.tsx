@@ -16,6 +16,7 @@ export interface FamilySettingsProps {
   state: FamilyAccountsState
   pending: boolean
   error?: string
+  result?: FamilyAccount
   onRetry: () => void
   onEnroll: (accountId: string) => void
   onExclude: (accountId: string) => void
@@ -27,18 +28,24 @@ export function FamilySettings({
   state,
   pending,
   error,
+  result,
   onRetry,
   onEnroll,
   onExclude,
 }: FamilySettingsProps) {
-  const [intent, setIntent] = useState<{ id: string; member: boolean }>()
+  const [intent, setIntent] = useState<FamilyAccount>()
+  const accounts = state.status === 'ready' ? state.accounts : []
+  const enrolled = accounts.filter((item) => item.member)
+  const available = accounts.filter((item) => !item.member)
   const heading = useRef<HTMLHeadingElement>(null)
   const cancel = useRef<HTMLButtonElement>(null)
   const actions = useRef(new Map<string, HTMLButtonElement>())
-  const account =
-    state.status === 'ready'
-      ? state.accounts.find((item) => item.id === intent?.id && item.member === intent.member)
-      : undefined
+  const account = intent && accounts.includes(intent) ? intent : undefined
+  const refresh = () => {
+    setIntent(undefined)
+    heading.current?.focus()
+    onRetry()
+  }
   useEffect(() => {
     if (account) cancel.current?.focus()
   }, [account])
@@ -64,6 +71,19 @@ export function FamilySettings({
           anyone's folders. Folder owners decide separately who can view or edit them.
         </p>
       </header>
+      {result && !pending && state.status === 'ready' && (
+        <TonalSurface role="status" className="space-y-1 text-body-medium wrap-anywhere">
+          <p className="font-semibold">
+            <bdi>{result.name}</bdi>
+            {result.member ? ' is now a family member.' : ' is no longer a family member.'}
+          </p>
+          <p>
+            {result.member
+              ? 'Folder owners must share folders separately in Files. Previous grants do not return.'
+              : 'Personal documents are kept. Old folder grants in either direction will not return on re-enrollment.'}
+          </p>
+        </TonalSurface>
+      )}
       <TonalSurface className="space-y-2 text-body-small">
         <p>
           Excluding someone ends their family access; it does not delete their account or documents.
@@ -75,12 +95,12 @@ export function FamilySettings({
         </p>
       </TonalSurface>
       {pending && <LoadingState message="Waiting for membership confirmation…" />}
-      {error && (
+      {error && state.status === 'ready' && (
         <ErrorState
           title="Membership change not confirmed"
           message={error}
           action={
-            <PillButton disabled={pending} onClick={onRetry}>
+            <PillButton disabled={pending} onClick={refresh}>
               Refresh list
             </PillButton>
           }
@@ -90,52 +110,69 @@ export function FamilySettings({
         <LoadingState message="Reading eligible accounts…" />
       ) : state.status === 'error' ? (
         <ErrorState
-          title="Family information unavailable"
+          title={error ? 'Membership change not confirmed' : 'Family information unavailable'}
           message={state.message}
-          action={
-            <PillButton
-              onClick={() => {
-                heading.current?.focus()
-                onRetry()
-              }}
-            >
-              Retry
-            </PillButton>
-          }
+          action={<PillButton onClick={refresh}>Retry</PillButton>}
         />
       ) : state.accounts.length === 0 ? (
-        <EmptyState
-          title="No eligible accounts listed"
-          message="No accounts are shown in the confirmed response."
-        />
+        <>
+          <EmptyState
+            title="No eligible accounts listed"
+            message="No accounts are shown in the confirmed response."
+          />
+          {!error && (
+            <PillButton tone="quiet" disabled={pending} onClick={refresh}>
+              Refresh list
+            </PillButton>
+          )}
+        </>
       ) : (
         <>
-          <h3 className="text-title-medium font-semibold">Existing accounts</h3>
-          <ul aria-label="Existing accounts" className="space-y-2">
-            {state.accounts.map((item) => (
-              <li key={item.id}>
-                <TonalSurface className="flex flex-wrap items-center gap-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-label-large wrap-anywhere">{item.name}</p>
-                    <p className="text-body-small text-on-surface-variant">
-                      {item.member ? 'Family member' : 'Not enrolled'}
-                    </p>
-                  </div>
-                  <PillButton
-                    ref={(element) => {
-                      if (element) actions.current.set(item.id, element)
-                      else actions.current.delete(item.id)
-                    }}
-                    disabled={pending}
-                    aria-label={(item.member ? 'Exclude ' : 'Enroll ') + item.name}
-                    onClick={() => setIntent({ id: item.id, member: item.member })}
-                  >
-                    {item.member ? 'Exclude' : 'Enroll'}
-                  </PillButton>
-                </TonalSurface>
-              </li>
-            ))}
-          </ul>
+          <p className="text-body-medium">
+            {enrolled.length} of {accounts.length} listed accounts in the family
+          </p>
+          {[
+            { label: 'Current members', rows: enrolled },
+            { label: 'Accounts outside the family', rows: available },
+          ].map(({ label, rows }) => (
+            <section key={label} aria-label={label} className="space-y-2">
+              <h3 className="text-title-medium font-semibold">
+                {label} ({rows.length})
+              </h3>
+              {rows.length > 0 && (
+                <ul aria-label={label} className="space-y-2">
+                  {rows.map((item) => (
+                    <li key={item.id}>
+                      <TonalSurface className="flex flex-wrap items-center gap-3">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-label-large wrap-anywhere">{item.name}</p>
+                          <p className="text-body-small text-on-surface-variant">
+                            {item.member ? 'Family member' : 'Not enrolled'}
+                          </p>
+                        </div>
+                        <PillButton
+                          ref={(element) => {
+                            if (element) actions.current.set(item.id, element)
+                            else actions.current.delete(item.id)
+                          }}
+                          disabled={pending}
+                          aria-label={(item.member ? 'Exclude ' : 'Enroll ') + item.name}
+                          onClick={() => setIntent(item)}
+                        >
+                          {item.member ? 'Exclude' : 'Enroll'}
+                        </PillButton>
+                      </TonalSurface>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          ))}
+          {!error && !account && (
+            <PillButton tone="quiet" disabled={pending} onClick={refresh}>
+              Refresh list
+            </PillButton>
+          )}
         </>
       )}
       {account && (
@@ -150,7 +187,7 @@ export function FamilySettings({
           </h3>
           <p className="text-body-small">
             {account.member
-              ? 'Their family access will end if the change is confirmed. Their account and documents are not deleted.'
+              ? 'Their family access will end if the change is confirmed. Their account and documents are not deleted. Re-enrollment will not restore folders shared by or with this account.'
               : 'This adds the account to the household. It does not grant access to other people’s folders or restore previous grants.'}
           </p>
           <div className="flex flex-wrap gap-2">

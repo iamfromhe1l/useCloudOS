@@ -39,3 +39,14 @@ it('never describes an unavailable list as empty and keeps pending actions disab
   rerender(<FamilySettings {...input} pending />)
   expect(screen.getByRole('button', { name: 'Exclude Example member' })).toBeDisabled()
 })
+
+it('requires a fresh decision after a new reading even for the same membership', async () => {
+  const input = props()
+  const user = userEvent.setup()
+  const { rerender } = render(<FamilySettings {...input} />)
+  await user.click(screen.getByRole('button', { name: 'Exclude Example member' }))
+  rerender(<FamilySettings {...input} state={{ status: 'loading' }} />)
+  rerender(<FamilySettings {...input} state={props().state} />)
+  expect(screen.queryByRole('button', { name: 'Confirm exclusion' })).not.toBeInTheDocument()
+  expect(input.onExclude).not.toHaveBeenCalled()
+})
