@@ -1,7 +1,9 @@
 package system
 
 import (
+	"context"
 	"math"
+	"strings"
 	"testing"
 )
 
@@ -117,7 +119,7 @@ func TestParseAndFilterMountInfo(t *testing.T) {
 46 29 0:49 / /path\040with\040spaces rw,relatime - virtiofs mount1 rw
 `
 
-	mounts, err := parseMountInfo(input)
+	mounts, err := parseMountInfo(context.Background(), strings.NewReader(input))
 	if err != nil {
 		t.Fatalf("parseMountInfo() error = %v", err)
 	}
@@ -132,9 +134,10 @@ func TestParseAndFilterMountInfo(t *testing.T) {
 		{path: "/path with spaces/file", filesystem: "virtiofs", relevant: true},
 	}
 	for _, test := range tests {
-		filesystem, found := findFilesystemType(test.path, mounts)
+		mount, found := findMount(test.path, mounts)
+		filesystem := mount.Filesystem
 		if !found || filesystem != test.filesystem {
-			t.Errorf("findFilesystemType(%q) = %q, %v", test.path, filesystem, found)
+			t.Errorf("findMount(%q) = %q, %v", test.path, filesystem, found)
 			continue
 		}
 		if relevant := isUserFilesystem(filesystem); relevant != test.relevant {
