@@ -1,7 +1,15 @@
 import { type RefObject, useLayoutEffect, useRef } from 'react'
 import { useLinkClickHandler } from 'react-router-dom'
 
-import { buttonClassName } from '@/shared/ui'
+import { buttonClassName, Icon } from '@/shared/ui'
+
+import styles from './HomeOverview.module.css'
+
+const steps = [
+  ['folder', 'Choose a folder', 'Open or create one in Shared storage.'],
+  ['upload', 'Upload files', 'Select documents, photos, scans or receipts.'],
+  ['checkCircle', 'Check the folder', 'Wait for upload confirmation.'],
+] as const
 
 export function HouseholdArchive({
   route,
@@ -29,6 +37,7 @@ export function HouseholdArchive({
   if (!route) return null
   return (
     <details
+      data-household-archive=""
       onFocusCapture={() => {
         focused.current = true
       }}
@@ -40,7 +49,7 @@ export function HouseholdArchive({
       <summary ref={summary} className="text-title-small cursor-pointer py-3 font-semibold">
         Household archive
       </summary>
-      <div className="max-w-prose space-y-3 pb-4 text-body-small">
+      <div className="space-y-3 pb-4 text-body-small">
         {!read ? (
           <p>
             {confirmed && permissions
@@ -49,36 +58,36 @@ export function HouseholdArchive({
           </p>
         ) : (
           <>
-            <p>Shared storage is visible to others with access. Keep private files out.</p>
             {write ? (
-              <>
-                <ol className="list-decimal space-y-2 ps-5">
-                  <li>
-                    In Files, open a folder in Shared storage or use <strong>New folder</strong>.
-                    Try Documents, Photos and scans, or Receipts by year.
+              <ol className={styles.archiveSteps}>
+                {steps.map(([icon, title, hint], index) => (
+                  <li key={icon}>
+                    <Icon name={icon} className="size-6 shrink-0 text-primary" />
+                    <div>
+                      <strong className="text-title-small">
+                        {index + 1}. {title}
+                      </strong>
+                      <p className="text-on-surface-variant">{hint}</p>
+                    </div>
                   </li>
-                  <li>
-                    Check the folder, then use <strong>Upload files</strong> to select what to
-                    share.
-                  </li>
-                  <li>Wait for confirmation and check the folder.</li>
-                </ol>
-                <p>
-                  Sorting later? In a folder, try{' '}
-                  <strong>View → Use this folder as session inbox</strong> if available. It moves
-                  nothing automatically.
-                </p>
-              </>
+                ))}
+              </ol>
             ) : (
               <p>You can browse Shared storage. Uploads require write access.</p>
             )}
-            <p>
-              Saving to the server does not confirm a backup. Keep originals until you verify a
-              separate copy.
-            </p>
+            <div className="space-y-1">
+              <p className="flex items-start gap-2">
+                <Icon name="info" className="size-5 shrink-0" />
+                Shared files are visible to others with access. Keep private items out.
+              </p>
+              <p className="flex items-start gap-2">
+                <Icon name="backup" className="size-5 shrink-0" />
+                Uploading does not confirm a backup. Keep your originals.
+              </p>
+            </div>
             {/* Keep the focused node during a refresh, but remove every navigation path. */}
             <a
-              className={buttonClassName({ tone: 'quiet' })}
+              className={buttonClassName({ tone: confirmed ? 'primary' : 'neutral' })}
               href={confirmed ? route : undefined}
               role={confirmed ? undefined : 'link'}
               tabIndex={0}
@@ -91,6 +100,15 @@ export function HouseholdArchive({
                   ? 'Open Files to choose a folder'
                   : 'Open Files to browse'}
             </a>
+            {write && (
+              <details>
+                <summary className="cursor-pointer py-3 font-semibold">Sort later</summary>
+                <p>
+                  In a folder, try <strong>View → Use this folder as session inbox</strong>.
+                  This temporary shortcut moves nothing automatically.
+                </p>
+              </details>
+            )}
           </>
         )}
       </div>

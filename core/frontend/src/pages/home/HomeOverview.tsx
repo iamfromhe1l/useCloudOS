@@ -198,12 +198,19 @@ export function HomeOverview() {
           />
         </ExpressiveSurface>
       )}
+      <HouseholdArchive
+        fallback={heading}
+        confirmed={confirmed}
+        route={filesShortcut?.route}
+        permissions={files?.effectivePermissions ?? files?.grants}
+      />
       {shortcuts.length > 0 && (
         <nav aria-label="App shortcuts" className={styles.shortcuts}>
           <ActionGroup aria-label="Quick actions" className={styles.actionGroup}>
             {shortcuts.map((app) => (
               <Link
                 key={app.id}
+                data-shortcut={app.id}
                 to={app.route!}
                 ref={app.id === 'files' ? filesLink : undefined}
                 aria-label={app.id === 'files' ? 'Browse files' : 'Open Backup'}
@@ -231,12 +238,6 @@ export function HomeOverview() {
           </ActionGroup>
         </nav>
       )}
-      <HouseholdArchive
-        fallback={heading}
-        confirmed={confirmed}
-        route={filesShortcut?.route}
-        permissions={files?.effectivePermissions ?? files?.grants}
-      />
     </section>
   )
 }
