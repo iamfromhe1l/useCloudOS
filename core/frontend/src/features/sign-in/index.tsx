@@ -3,6 +3,8 @@ import { type PropsWithChildren, useState } from 'react'
 
 import { ApiError, request } from '@/shared/api'
 import { ErrorState, Icon, LoadingState, PillButton, Spinner, TextField } from '@/shared/ui'
+
+import { ConnectionGate } from './ConnectionGate'
 export function SessionGate({ children }: PropsWithChildren) {
   const session = useQuery({
     queryKey: ['session'],
@@ -10,11 +12,28 @@ export function SessionGate({ children }: PropsWithChildren) {
     retry: false,
     refetchInterval: 60_000,
   })
-  if (session.isPending) return <LoadingState message="Connecting to useCloudOS..." />
-  if (session.error instanceof ApiError && session.error.status === 401) return <SignIn />
-  if (session.isError)
-    return <ErrorState message="Core is unavailable. Check the platform service." />
-  return children
+  const signedOut = session.error instanceof ApiError && session.error.status === 401
+  return (
+    <ConnectionGate
+      check={async () => {
+        const result = await session.refetch()
+        return result.isSuccess
+      }}
+    >
+      {session.isPending ? (
+        <LoadingState message="Connecting to useCloudOS..." />
+      ) : signedOut ? (
+        <SignIn />
+      ) : session.isError ? (
+        <ErrorState
+          message="Core is unavailable. Check the platform service."
+          action={<PillButton onClick={() => void session.refetch()}>Retry connection</PillButton>}
+        />
+      ) : (
+        children
+      )}
+    </ConnectionGate>
+  )
 }
 function SignIn() {
   const [username, setUsername] = useState('owner')
