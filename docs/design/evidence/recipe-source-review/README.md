@@ -15,3 +15,7 @@ Checks cover keyboard access, axe serious/critical findings, shell layout,
 no request on entry or edit, a fixed metadata request body, invalid identity
 in the response, permission denial, cancellation and clearing on close.
 Unit tests separately resolve a late response after editing.
+
+The [previous result](before-p2/) was captured on 6e1038ba7aeaf5cf5a433ca8168cf862c5ced832.
+The dark pair uses the same synthetic response. Light now exercises an archived
+fork, including both cautions. The [initial layout](before/) predates both revisions.

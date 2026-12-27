@@ -31,8 +31,8 @@ export function registerRecipeSourceTests() {
           json: {
             full_name: mode === 'mismatch' ? 'example/other' : 'restic/restic',
             default_branch: 'fixture-branch',
-            archived: false,
-            fork: false,
+            archived: theme === 'light',
+            fork: theme === 'light',
           },
         })
       })
@@ -111,8 +111,20 @@ export function registerRecipeSourceTests() {
       await expect(check).toBeFocused()
       await page.keyboard.press('Enter')
       await expect(result).toBeVisible()
-      await expect(region.getByText(/No release, package/)).toBeVisible()
-      await expect(region.getByText(/Signatures and license/)).toBeVisible()
+      const facts = region.getByRole('group', { name: 'GitHub result' })
+      await expect(facts.getByText('restic/restic', { exact: true })).toHaveCount(1)
+      for (const label of [
+        'Release & contents',
+        'Package & Compose',
+        'Signatures',
+        'License',
+        'Publisher trust',
+        'Install readiness',
+        theme === 'light' ? 'Find a maintained source' : 'immutable revision',
+        theme === 'light' ? 'Check upstream' : 'Not a fork',
+      ])
+        await expect(facts).toContainText(label)
+      await expect(region.getByText('Review plan')).toHaveCount(0)
       await capture('checked')
       const enlarged = await page.addStyleTag({ content: 'html {font-size:200%}' })
       expect(await region.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true)

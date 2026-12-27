@@ -110,16 +110,47 @@ function SourceComparison({
       </div>
       <div aria-live="polite" aria-atomic="true" className="space-y-2 text-body-medium">
         {review?.kind === 'ready' ? (
-          <p>GitHub returned the documented repository name at the last check.</p>
+          <div
+            className="grid gap-2 rounded-2xl bg-surface-container-high p-3"
+            role="group"
+            aria-label="GitHub result"
+          >
+            <div className="flex flex-wrap items-center gap-2 text-label-large">
+              <StatusChip tone="info">Name matched at last check</StatusChip>
+              <bdi className="font-mono">{review.metadata.full_name}</bdi>
+              <span>
+                Default branch · <bdi>{review.metadata.default_branch}</bdi>
+              </span>
+              <StatusChip tone={review.metadata.archived ? 'warning' : 'neutral'}>
+                {review.metadata.archived ? 'Archived · Find a maintained source' : 'Not archived'}
+              </StatusChip>
+              <StatusChip tone={review.metadata.fork ? 'warning' : 'neutral'}>
+                {review.metadata.fork ? 'Fork · Check upstream' : 'Not a fork'}
+              </StatusChip>
+            </div>
+            <div className="flex flex-wrap items-baseline gap-x-2 text-body-small">
+              <strong>Unverified</strong>
+              <span>
+                Release &amp; contents · Package &amp; Compose · Signatures · License · Publisher
+                trust · Install readiness
+              </span>
+            </div>
+            {!review.metadata.archived && (
+              <p className="text-label-medium">
+                Branches can change · Compare an immutable revision before choosing a package.
+              </p>
+            )}
+          </div>
         ) : (
-          <p>Public repository identity unconfirmed.</p>
+          <>
+            <p>Public repository identity unconfirmed.</p>
+            {review && <RepositoryResult review={review} />}
+            <p className="text-body-small text-on-surface-variant">
+              Release existence, contents, signatures, trust, license and install readiness are
+              unverified.
+            </p>
+          </>
         )}
-        {review && <RepositoryResult review={review} />}
-        <p className="text-body-small text-on-surface-variant">
-          {review?.kind === 'ready'
-            ? 'Signatures and license remain unverified.'
-            : 'Release existence, contents, signatures, trust, license and install readiness are unverified.'}
-        </p>
       </div>
     </section>
   )
