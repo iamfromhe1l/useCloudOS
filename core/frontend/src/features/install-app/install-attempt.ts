@@ -68,9 +68,7 @@ export async function checkInstall(
       confirmed: false,
     }
   const rejected = proof.result === 'rejected'
-  const history = rejected
-    ? 'Core did not register this request. '
-    : 'Core registered this request. '
+  const registration = rejected ? 'Rejected' : 'Registered'
   try {
     signal.throwIfAborted()
     const registry = await readRegistry()
@@ -80,21 +78,21 @@ export async function checkInstall(
     const [app] = matches
     if (rejected)
       return {
-        message:
-          history +
-          (app
-            ? 'An entry was listed separately. Review it in Settings.'
-            : 'No entry was listed. Close and review the package before trying again.'),
+        registration,
+        message: app
+          ? 'An entry was listed separately. Review it in Settings.'
+          : 'No entry was listed. Close and review the package before trying again.',
         confirmed: true,
       }
     if (!app)
       return {
-        message: history + 'At last check the application was no longer listed.',
+        registration,
+        message: 'Application is no longer listed.',
         confirmed: true,
       }
     if (!app.digest || !app.status || !app.manifest.metadata.version) throw new Error()
     if (app.digest !== ref.digest || app.manifest.metadata.version !== ref.version)
-      return { message: history + 'At last check a different package was listed.', confirmed: true }
+      return { registration, message: 'A different package is listed.', confirmed: true }
     const status =
       app.status === 'failed'
         ? 'Startup or trust checks failed. Check Settings → Installed applications.'
@@ -105,10 +103,16 @@ export async function checkInstall(
               app.manifest.runtime.type !== 'container'
             ? 'Ready.'
             : 'Readiness not confirmed. Check Settings → Installed applications.'
-    return { message: history + 'At last check the package matched. ' + status, confirmed: true }
+    return {
+      registration,
+      failed: app.status === 'failed',
+      message: 'Package matched · ' + status,
+      confirmed: true,
+    }
   } catch {
     return {
-      message: history + 'The current registry could not be confirmed. Check again.',
+      registration,
+      message: 'The current registry could not be confirmed. Check again.',
       confirmed: false,
     }
   }

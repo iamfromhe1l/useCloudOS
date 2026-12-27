@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 
 import { applicationKeys, type useApplicationRegistry } from '@/entities/application'
 import { request } from '@/shared/api'
-import { PillButton } from '@/shared/ui'
+import { PillButton, StatusChip } from '@/shared/ui'
 
 import { checkInstall, clearReference, readReference } from './install-attempt'
 
@@ -29,15 +29,17 @@ export function InstallReceipt({
   const active = useRef<AbortController | null>(null)
   const [showUnavailable, setShowUnavailable] = useState(unavailable)
   const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState(
-    'Installation outcome unconfirmed. Checking only reads the registration record and installed applications.',
-  )
+  const [failed, setFailed] = useState(false)
+  const [registration, setRegistration] = useState<string>()
+  const [message, setMessage] = useState('Installation outcome unconfirmed. Do not resubmit.')
   useLayoutEffect(() => () => active.current?.abort(), [])
   async function check() {
     if (!ref || active.current) return
     const controller = new AbortController()
     active.current = controller
     setShowUnavailable(false)
+    setFailed(false)
+    setRegistration(undefined)
     setBusy(true)
     const session = () => client.getQueryData<{ id: string; role: string }>(['session'])
     const actor = session()?.id
@@ -69,6 +71,8 @@ export function InstallReceipt({
         return fresh.applications
       })
       if (!current()) return
+      setFailed(result.failed === true)
+      setRegistration(result.registration)
       setMessage(result.message)
       if (result.confirmed) {
         if (fresh && client.getQueryState(applicationKeys.all)?.dataUpdateCount === before)
@@ -91,7 +95,7 @@ export function InstallReceipt({
     <>
       <Dialog.Description className="text-body-medium">
         {ref
-          ? 'Reviewed version ' + ref.version + '. No package will be installed by this check.'
+          ? 'Read-only check · No installation or retry'
           : 'Installation reference unavailable. Check Installed applications with an administrator.'}
       </Dialog.Description>
       {showUnavailable && (
@@ -99,9 +103,34 @@ export function InstallReceipt({
           Service is temporarily unavailable. The installation may still have been registered.
         </p>
       )}
-      <p role="status" className="text-body-medium">
-        {busy ? 'Checking installation…' : message}
-      </p>
+      <div role="status" className="grid gap-1 text-body-medium">
+        {ref && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-surface-container-high p-3">
+            <span className="text-label-large">
+              Version <bdi className="font-mono">{ref.version}</bdi>
+            </span>
+            <StatusChip tone={registration === 'Registered' ? 'info' : 'warning'}>
+              {registration ?? 'Registration unknown'}
+            </StatusChip>
+          </div>
+        )}
+        <div className="grid gap-1 rounded-2xl bg-surface-container-high p-3">
+          <span className="text-label-medium text-on-surface-variant">
+            Installed applications · Last check
+          </span>
+          {busy ? (
+            'Checking installation…'
+          ) : failed ? (
+            <>
+              <StatusChip tone="error">Startup or trust checks failed</StatusChip>
+              <strong>Package matched</strong>
+              <span>Check Settings → Installed applications</span>
+            </>
+          ) : (
+            message
+          )}
+        </div>
+      </div>
       <div className="flex flex-wrap gap-2">
         {ref && (
           <PillButton ref={checkButton} aria-disabled={busy} onClick={() => void check()}>

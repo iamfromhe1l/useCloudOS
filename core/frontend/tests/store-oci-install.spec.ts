@@ -233,6 +233,10 @@ for (const theme of ['light', 'dark'] as const) {
           ),
           animations: 'disabled',
         })
+      await expect(dialog.getByText('Registered', { exact: true })).toBeVisible()
+      const enlarged = await page.addStyleTag({ content: 'html {font-size:200%}' })
+      expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true)
+      await enlarged.evaluate((node) => (node as HTMLElement).remove())
       await page.keyboard.press('Escape')
       await expect(card.getByRole('link', { name: 'Manage application' })).toBeFocused()
       expect(posted).toBe(1)
