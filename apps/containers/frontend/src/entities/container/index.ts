@@ -4,6 +4,7 @@ import { ApiError, request } from '@/shared/api'
 
 import type { ContainerDetails, ContainerLogs, ContainersResponse, ContainerStats } from './types'
 export { ContainerItem } from './ContainerItem'
+export { inPortReadScope, usePortReadScope } from './portReadScope'
 export type * from './types'
 export const containerKeys = {
   all: ['containers'] as const,

@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, renderHook, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 
-import { containerKeys } from '@/entities/container'
+import { containerKeys, usePortReadScope } from '@/entities/container'
 
 import { PortCheck, PortReadAccess } from './PortCheck'
 import { portEvidence } from './portEvidence'
@@ -94,4 +94,37 @@ it('hides matching names on access loss and when the older detail expires', () =
   } finally {
     vi.useRealTimers()
   }
+})
+
+it('requires new authorized inventory and detail reads after an immediate regrant', async () => {
+  const client = fixture()
+  const now = Date.now()
+  const scope = renderHook((allowed: boolean) => usePortReadScope(client, allowed), {
+    initialProps: true,
+  })
+  expect(portEvidence(client, now).checked).toBe(1)
+  let release!: (value: typeof details) => void
+  const pending = client.fetchQuery({
+    queryKey: key,
+    staleTime: 0,
+    queryFn: () =>
+      new Promise<typeof details>((resolve) => {
+        release = resolve
+      }),
+  })
+  scope.rerender(false)
+  scope.rerender(true)
+  expect(portEvidence(client, now).inventory).toBe('unknown')
+  release(details)
+  await pending
+  expect(portEvidence(client, Date.now()).matches.size).toBe(0)
+  await client.fetchQuery({
+    queryKey: containerKeys.all,
+    staleTime: 0,
+    queryFn: async () => ({ containers: [one] }),
+  })
+  expect(portEvidence(client, Date.now()).missing).toBe(1)
+  await client.fetchQuery({ queryKey: key, staleTime: 0, queryFn: async () => details })
+  expect(portEvidence(client, Date.now()).checked).toBe(1)
+  scope.unmount()
 })

@@ -68,6 +68,14 @@ for (const theme of ['light', 'dark'] as const) {
           }
         })
         await expect(panel).toContainText('without container read access')
+        await page.locator(manifest.frontend.element).evaluate((node) => {
+          const app = node as ApplicationElement
+          app.host = { ...app.host, permissions: [...app.host.permissions, 'docker.read'] }
+        })
+        await expect(panel).toContainText('Inventory unavailable.')
+        await expect(rows).toHaveCount(0)
+        if (evidence)
+          await page.screenshot({ path: evidence + '/' + info.project.name + '-regrant.png' })
       } else {
         await page.clock.setFixedTime(new Date('2026-10-14T20:43:06Z'))
         await page.evaluate(() =>

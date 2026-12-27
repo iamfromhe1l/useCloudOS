@@ -1,6 +1,11 @@
 import type { QueryClient } from '@tanstack/react-query'
 
-import { type ContainerDetails, containerKeys, type ContainersResponse } from '@/entities/container'
+import {
+  type ContainerDetails,
+  containerKeys,
+  type ContainersResponse,
+  inPortReadScope,
+} from '@/entities/container'
 
 export interface PortEvidence {
   matches: Map<string, Set<string>>
@@ -30,7 +35,7 @@ export function portEvidence(client: QueryClient, now: number): PortEvidence {
   const ttl = staleTime
   function read<T>(key: readonly string[]) {
     const state = client.getQueryState<T>(key)
-    if (!state?.data) return { status: 'unknown' } as const
+    if (!state?.data || !inPortReadScope(client, key)) return { status: 'unknown' } as const
     const expires = state.dataUpdatedAt + ttl
     if (
       state.fetchStatus !== 'idle' ||
