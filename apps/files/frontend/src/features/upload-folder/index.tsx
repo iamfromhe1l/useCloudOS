@@ -4,7 +4,9 @@ import { Dialog } from '@usecloud/ui/overlays'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { fileKeys, formatBytes } from '@/entities/file-entry'
+import { UploadDestination } from '@/shared/ui/UploadDestination'
 
+import { FolderContents } from './FolderContents'
 import { type Plan, planFolder } from './plan'
 import { transfer } from './transfer'
 
@@ -95,16 +97,16 @@ function FolderReview({ path, max, disabled }: Omit<Props, 'portal'>) {
         tabIndex={0}
         className="-mx-1 min-h-0 space-y-3 overflow-y-auto px-1 text-body-medium wrap-anywhere"
       >
-        <Dialog.Description>Destination: Shared storage{path && ' / ' + path}</Dialog.Description>
+        <UploadDestination path={path} />
         {phase === 'review' && (
           <>
-            <p>
-              Creates a new folder. No merging or replacing. Only files returned by your browser are
-              included, including any hidden files. Empty folders are omitted.
-            </p>
-            <p className="text-body-small text-on-surface-variant">
-              Up to 20 files, 60 entries, 12 folder levels and {formatBytes(max)} total.
-            </p>
+            <div className="space-y-1 text-body-small text-on-surface-variant">
+              <p className="text-label-large text-on-surface">
+                New folder only · No merging or replacing
+              </p>
+              <p>Includes hidden files returned by the browser. Empty folders are omitted.</p>
+              {!plan && <p>Up to 20 files · 60 entries · 12 levels · {formatBytes(max)} total</p>}
+            </div>
             {supported ? (
               <>
                 <input
@@ -128,7 +130,7 @@ function FolderReview({ path, max, disabled }: Omit<Props, 'portal'>) {
                   }}
                 />
                 <PillButton
-                  tone="neutral"
+                  tone={plan ? 'quiet' : 'primary'}
                   disabled={disabled}
                   onClick={() => picker.current?.click()}
                 >
@@ -141,32 +143,10 @@ function FolderReview({ path, max, disabled }: Omit<Props, 'portal'>) {
           </>
         )}
         {plan && (
-          <>
-            <p className="text-title-medium">
-              {plan.count} files · {plan.steps.length - plan.count} folders ·{' '}
-              {formatBytes(plan.bytes)}
-            </p>
-            <ul aria-label="Folder contents" className="divide-y divide-outline-variant">
-              {plan.steps.map((step) => (
-                <li
-                  key={step.path}
-                  className="flex flex-wrap justify-between gap-2 py-2 text-body-small"
-                >
-                  <span className="min-w-0 whitespace-pre-wrap">
-                    <bdi>{step.relative}</bdi>
-                    {step.file ? ' · ' + formatBytes(step.file.size) : ' /'}
-                  </span>
-                  <span className="text-on-surface-variant">
-                    {states.get(step.path) ??
-                      (finished ? 'Not sent' : running ? 'Waiting' : step.file ? 'File' : 'Folder')}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </>
+          <FolderContents plan={plan} states={states} finished={finished} running={running} />
         )}
       </div>
-      <p role="status" className="text-body-medium wrap-anywhere">
+      <p role="status" className="text-label-large wrap-anywhere empty:hidden">
         {running
           ? 'Checking and sending one item at a time…'
           : message || (disabled ? 'Shared storage unavailable.' : '')}
@@ -184,7 +164,7 @@ function FolderReview({ path, max, disabled }: Omit<Props, 'portal'>) {
               </PillButton>
             </Dialog.Close>
             {plan && !finished && (
-              <PillButton disabled={disabled} onClick={() => void start()}>
+              <PillButton tone="primary" disabled={disabled} onClick={() => void start()}>
                 Create and upload
               </PillButton>
             )}

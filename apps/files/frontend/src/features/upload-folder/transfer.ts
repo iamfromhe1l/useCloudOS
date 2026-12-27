@@ -6,9 +6,9 @@ import { UploadRequestError } from '@/shared/api/upload-request-error'
 
 import type { Plan, Step } from './plan'
 
-const conflict = 'Already exists. Nothing was replaced.'
-const denied = 'Write access unavailable.'
-const unknown = 'Unknown result. Check Shared storage before trying again.'
+export const conflict = 'Already exists. Nothing was replaced.'
+export const denied = 'Write access unavailable.'
+export const unknown = 'Unknown result. Check Shared storage before trying again.'
 
 async function checkDestination(plan: Plan, signal: AbortSignal) {
   const root = await api.request<StorageRoot>('/root', { signal })
