@@ -11,6 +11,7 @@ export function BackupRestore({
   state,
   snapshots,
   readOrder,
+  stateUnconfirmed,
   repositoryBlockedReason,
   selected,
   setSelected,
@@ -19,6 +20,7 @@ export function BackupRestore({
   planId: string
   state: BackupState
   snapshots: Job[]
+  stateUnconfirmed?: boolean
   readOrder?: TrialReadOrder
   repositoryBlockedReason: string
   selected: string
@@ -86,6 +88,7 @@ export function BackupRestore({
             snapshot={selected}
             folder={state.sourceKind === 'directory'}
             readOrder={readOrder}
+            stateUnconfirmed={stateUnconfirmed}
             attempt={state.trials?.find((trial) => trial.snapshot === selected)}
             disabled={Boolean(repositoryBlockedReason)}
             onOpenRecoveryKit={

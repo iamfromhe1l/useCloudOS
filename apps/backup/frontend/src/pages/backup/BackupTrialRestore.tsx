@@ -67,6 +67,7 @@ export function BackupTrialRestore({
   attempt,
   readOrder,
   disabled,
+  stateUnconfirmed,
   onOpenRecoveryKit,
 }: {
   planId: string
@@ -75,6 +76,7 @@ export function BackupTrialRestore({
   attempt?: TrialAttempt
   readOrder?: TrialReadOrder
   disabled: boolean
+  stateUnconfirmed?: boolean
   onOpenRecoveryKit?: () => void
 }) {
   const controller = useRef<AbortController>(null)
@@ -84,7 +86,7 @@ export function BackupTrialRestore({
   useEffect(() => () => controller.current?.abort(), [])
 
   async function run() {
-    if (disabled || running) return
+    if (stateUnconfirmed || disabled || running) return
     const task = new AbortController()
     controller.current = task
     setCurrent({ status: 'running' })
@@ -145,13 +147,15 @@ export function BackupTrialRestore({
       : undefined
   const savedResult = visibleAttempt?.status === 'succeeded' ? visibleAttempt.result : undefined
   const confirmedSavedResult = isTrialResult(savedResult) ? savedResult : undefined
-  const verified = response?.result ?? (!current || server ? confirmedSavedResult : undefined)
+  const verified = stateUnconfirmed
+    ? undefined
+    : (response?.result ?? (!current || server ? confirmedSavedResult : undefined))
   return (
     <div className="grid gap-2">
       <Button
         className="w-fit rounded-shape-control"
         tone="neutral"
-        disabled={disabled}
+        disabled={disabled || stateUnconfirmed}
         aria-disabled={running || undefined}
         onClick={() => void run()}
       >
@@ -163,11 +167,13 @@ export function BackupTrialRestore({
         optional check. Downloading a copy does not require one.
       </p>
       {running && <p role="status">Checking the stored {folder ? 'folder archive' : 'file'}…</p>}
-      {(visibleAttempt || !current || server) && (
+      {(stateUnconfirmed || visibleAttempt || !current || server) && (
         <p role="status">
+          {stateUnconfirmed && 'Current trial status is unknown. '}
           {visibleAttempt ? (
             <>
-              {showSaved ? 'Saved trial' : 'Latest trial'} for this version:{' '}
+              {stateUnconfirmed ? 'Last known trial' : showSaved ? 'Saved trial' : 'Latest trial'}{' '}
+              for this version:{' '}
               {visibleAttempt.status === 'succeeded' && !confirmedSavedResult
                 ? 'Result not confirmed'
                 : trialOutcome[visibleAttempt.status]}{' '}
@@ -175,12 +181,16 @@ export function BackupTrialRestore({
               <time dateTime={visibleAttempt.time}>
                 {new Date(visibleAttempt.time).toLocaleString()}
               </time>
-              {showSaved && confirmedSavedResult && ' · ' + trialEvidence(confirmedSavedResult)}
+              {stateUnconfirmed
+                ? confirmedSavedResult?.contentVerified === true &&
+                  ' · SHA-256 matched at that time.'
+                : showSaved && confirmedSavedResult && ' · ' + trialEvidence(confirmedSavedResult)}
             </>
-          ) : server ? (
-            'Current trial success is not confirmed. Run a new trial to check this version.'
           ) : (
-            'This version has not been tested.'
+            !stateUnconfirmed &&
+            (server
+              ? 'Current trial success is not confirmed. Run a new trial to check this version.'
+              : 'This version has not been tested.')
           )}
         </p>
       )}

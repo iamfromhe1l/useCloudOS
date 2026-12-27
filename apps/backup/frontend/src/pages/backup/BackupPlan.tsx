@@ -102,7 +102,8 @@ export function BackupPlan({ planId, reloadPlans, header, pageError }: BackupPla
   const operationStatus = state?.latestOperation?.status ?? latestJob?.status
   const running = !loadError && operationStatus === 'running'
   let repositoryBlockedReason = ''
-  if (loadError || operationStatus === 'unknown') {
+  const stateUnconfirmed = Boolean(loadError) || operationStatus === 'unknown'
+  if (stateUnconfirmed) {
     repositoryBlockedReason = 'Wait for Backup to confirm the repository is available.'
   } else if (running) {
     repositoryBlockedReason = 'Wait for the current operation to finish.'
@@ -195,6 +196,7 @@ export function BackupPlan({ planId, reloadPlans, header, pageError }: BackupPla
               planId={planId}
               state={state}
               readOrder={{ applied: plan?.read ?? 0, started: () => nextRead.current }}
+              stateUnconfirmed={stateUnconfirmed}
               snapshots={snapshots}
               repositoryBlockedReason={repositoryBlockedReason}
               selected={snapshots.some((point) => point.snapshot === selected) ? selected : ''}
