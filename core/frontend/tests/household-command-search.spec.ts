@@ -90,6 +90,9 @@ test('optional household commands use current role and safe destinations', async
   )
   const open = async (capture = false) => {
     await page.goto('/')
+    return expandSearch(capture)
+  }
+  const expandSearch = async (capture = false) => {
     await page.getByRole('button', { name: 'Open control center' }).click()
     const center = page.getByRole('dialog', { name: 'Control Center' })
     const summary = center.getByText('Household command search', { exact: true })
@@ -158,12 +161,20 @@ test('optional household commands use current role and safe destinations', async
   await sessionRequest
   await expect(reviewApps).toHaveCount(0)
   await expect(input).toBeFocused()
-  // Switch principal in the same mounted SPA while the registry may still
-  // contain the prior participant's affirmative effective permissions.
+  // A new principal gets a new document. The previous query must not
+  // survive, even when the registry still reports affirmative grants.
+  const freshHome = page.waitForEvent('domcontentloaded')
   participant = 'synthetic-member'
   role = 'user'
   releaseSession!()
   sessionGate = undefined
+  await freshHome
+  await expect(center).toHaveCount(0)
+  center = await expandSearch()
+  await expect(input).toHaveValue('')
+  await input.fill('app status, backup')
+  await input.press('Enter')
+  await expect(reviewApps).toHaveCount(0)
   await expect(
     center.getByText('Ask the server owner to review application failures.'),
   ).toBeVisible()
