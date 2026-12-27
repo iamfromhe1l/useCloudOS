@@ -1,10 +1,10 @@
-import { Button } from '@usecloud/ui'
+import { Button, Icon, StatusChip } from '@usecloud/ui'
 import { useEffect, useRef, useState } from 'react'
 
 import { type CopyPoint, createCopy, reviewCopy } from './transfer'
 
 const field =
-  'min-w-0 rounded-shape-control border border-[var(--uc-outline)] bg-[var(--uc-surface)] p-3'
+  'min-w-0 rounded-shape-control border border-[var(--uc-outline)] bg-[var(--uc-surface)] text-on-surface p-3'
 function valid(path: string) {
   return (
     new TextEncoder().encode(path).length <= 4096 &&
@@ -102,58 +102,89 @@ export function RestoreCopy({
   }
   if (step === 'closed')
     return (
-      <Button ref={trigger} tone="neutral" disabled={blocked} onClick={() => setStep('edit')}>
-        Restore as a copy
-      </Button>
+      <div className="flex flex-wrap items-center gap-3">
+        <strong className="min-w-0 [overflow-wrap:anywhere]">
+          Shared / <bdi>{point.source}</bdi>
+        </strong>
+        <Button ref={trigger} tone="primary" disabled={blocked} onClick={() => setStep('edit')}>
+          Restore as a copy
+        </Button>
+      </div>
     )
   return (
     <section
-      className="grid min-w-0 gap-3 rounded-shape-large bg-surface-container p-4"
+      className="@container grid min-w-0 gap-3 rounded-shape-large bg-surface-container p-3 [overflow-wrap:anywhere]"
       ref={section}
       tabIndex={-1}
       aria-label="Restore as a copy"
     >
-      <h3 className="font-medium">Restore as a copy</h3>
-      <p className="break-all">
-        Plan: <bdi>{name}</bdi> ({point.plan}) · {new Date(time).toLocaleString()}
-      </p>
-      <p className="break-all">Snapshot: {point.snapshot}</p>
-      <p className="break-all">
-        Original: Shared / <bdi>{point.source}</bdi>
-      </p>
-      {step === 'edit' ? (
-        <>
-          <label className="grid gap-1">
-            Existing Shared folder
-            <input
-              ref={input}
-              className={field}
-              value={folder}
-              onChange={(e) => setFolder(e.target.value)}
-              placeholder="Recovered or / for Shared root"
-            />
-          </label>
-          <label className="grid gap-1">
-            New file name
-            <input
-              className={field}
-              value={filename}
-              onChange={(e) => setFilename(e.target.value)}
-            />
-          </label>
-        </>
-      ) : (
-        <p className="break-all">
-          Copy: Shared / <bdi>{target}</bdi>
-        </p>
-      )}
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-lg font-semibold">Restore as a copy</h3>
+        {step === 'review' && <StatusChip tone="info">Review destination</StatusChip>}
+        {step === 'uncertain' && <StatusChip tone="warning">Not confirmed</StatusChip>}
+      </header>
+      <div className="grid min-w-0 gap-2 @min-[32rem]:grid-cols-[1fr_auto_1fr]">
+        <div className="grid min-w-0 content-center gap-1 rounded-shape-medium bg-surface p-3">
+          <span className="flex items-center gap-2 text-label-medium text-on-surface-variant">
+            <Icon name="backup" className="size-5 shrink-0" /> Historical file
+          </span>
+          <strong>
+            Shared / <bdi>{point.source}</bdi>
+          </strong>
+          <span className="text-sm text-on-surface-variant">
+            {name} · {new Date(time).toLocaleString()}
+          </span>
+        </div>
+        <Icon
+          name="arrowBack"
+          className="size-5 -rotate-90 place-self-center text-on-surface-variant @min-[32rem]:rotate-180"
+        />
+        <div className="grid min-w-0 content-center gap-2 rounded-shape-medium bg-secondary-container p-3 text-on-secondary-container">
+          <span className="flex items-center gap-2 text-label-medium">
+            <Icon name="folder" className="size-5 shrink-0" /> New copy
+          </span>
+          {step === 'edit' ? (
+            <>
+              <label className="grid gap-1">
+                Existing Shared folder
+                <input
+                  ref={input}
+                  className={field}
+                  value={folder}
+                  onChange={(e) => setFolder(e.target.value)}
+                  placeholder="Recovered or / for Shared root"
+                />
+              </label>
+              <label className="grid gap-1">
+                New file name
+                <input
+                  className={field}
+                  value={filename}
+                  onChange={(e) => setFilename(e.target.value)}
+                />
+              </label>
+            </>
+          ) : (
+            <strong>
+              Shared / <bdi>{target}</bdi>
+            </strong>
+          )}
+        </div>
+      </div>
       {(step === 'edit' || step === 'review') && (
-        <p>
-          Up to 8 MiB. After confirmation, Backup checks the saved checksum and sends the file
-          through this browser to Files. Existing files cannot be replaced.
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <StatusChip tone="neutral">Up to 8 MiB</StatusChip>
+          <span>Existing files cannot be replaced.</span>
+        </div>
+      )}
+      {error && (
+        <p
+          className="rounded-shape-medium bg-error-container p-3 text-on-error-container"
+          role="alert"
+        >
+          {error}
         </p>
       )}
-      {error && <p role="alert">{error}</p>}
       {pending && (
         <p role="status">
           {step === 'writing'
@@ -164,7 +195,12 @@ export function RestoreCopy({
         </p>
       )}
       {step === 'done' && (
-        <p role="status">Copy created in Shared. The original was not changed.</p>
+        <p
+          className="rounded-shape-medium bg-success-container p-3 text-on-success-container"
+          role="status"
+        >
+          Copy created in Shared. The original was not changed.
+        </p>
       )}
       <div className="flex flex-wrap gap-2">
         {step === 'edit' && (
@@ -190,7 +226,7 @@ export function RestoreCopy({
           )
         ) : (
           <Button
-            tone="neutral"
+            tone="quiet"
             onClick={() => {
               setError('')
               setStep('closed')
@@ -200,6 +236,14 @@ export function RestoreCopy({
           </Button>
         )}
       </div>
+      <details className="text-sm text-on-surface-variant">
+        <summary className="cursor-pointer py-3 font-medium">Snapshot and transfer details</summary>
+        <p>Plan: {point.plan}</p>
+        <p>Snapshot: {point.snapshot}</p>
+        <p>
+          Backup checks the saved SHA-256 before sending the file through this browser to Files.
+        </p>
+      </details>
     </section>
   )
 }

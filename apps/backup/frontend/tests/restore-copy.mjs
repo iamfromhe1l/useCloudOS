@@ -108,13 +108,25 @@ export async function restoreCopy(page, fixture, sections, runAxe, screenshots, 
   for (const action of ['denied', 'offline', 'saved']) {
     mode = action
     await preview.press('Enter')
-    await expect(region.getByText('Snapshot: snap-old')).toBeVisible()
-    await expect(region.getByText(target)).toBeVisible()
     const confirm = button('Confirm and create copy')
     await expect(confirm).toBeEnabled()
     await expect(region).toBeFocused()
-    expect(reads).toBe(writes)
     await page.keyboard.press('Tab')
+    await expect(confirm).toBeFocused()
+    const details = region.getByText('Snapshot and transfer details')
+    await details.press('Enter')
+    await expect(region.getByText('Snapshot: snap-old')).toBeVisible()
+    await expect(region.getByText('Plan: fixture-plan')).toBeVisible()
+    await details.press('Enter')
+    await expect(region.getByText('Existing files cannot be replaced.')).toBeVisible()
+    await expect(region.getByText('Up to 8 MiB')).toBeVisible()
+    await page.keyboard.press('Shift+Tab')
+    await expect(button('Close copy review')).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await expect(button('Change destination')).toBeFocused()
+    await expect(region.getByText(target)).toBeVisible()
+    expect(reads).toBe(writes)
+    await page.keyboard.press('Shift+Tab')
     await expect(confirm).toBeFocused()
     if (mode === 'denied') {
       expect(reads).toBe(0)
@@ -124,6 +136,19 @@ export async function restoreCopy(page, fixture, sections, runAxe, screenshots, 
         await page.screenshot({
           path: screenshots + '/restore-copy-' + layout + '-' + theme + '.png',
         })
+    }
+    if (mode === 'denied' && layout === 'compact') {
+      await page.evaluate(() => {
+        globalThis.document.documentElement.style.fontSize = '200%'
+      })
+      await confirm.scrollIntoViewIfNeeded()
+      await expect(confirm).toBeInViewport()
+      expect(await region.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+      if (screenshots)
+        await page.screenshot({ path: screenshots + '/restore-copy-zoom-' + theme + '.png' })
+      await page.evaluate(() => {
+        globalThis.document.documentElement.style.fontSize = ''
+      })
     }
     await confirm.press('Enter')
     if (mode === 'saved') await expect(region.getByRole('status')).toContainText('Copy created')
