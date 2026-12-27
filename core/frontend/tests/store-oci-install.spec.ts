@@ -1,3 +1,5 @@
+import './store-receipt-guards.cases'
+
 import { resolve } from 'node:path'
 
 import AxeBuilder from '@axe-core/playwright'

@@ -44,14 +44,18 @@ From core/frontend with the repository's locked dependencies and Chromium:
 
 ```sh
 USECLOUD_RECEIPT_EVIDENCE="$PWD/../../docs/design/evidence/store-install-receipt" \
-  npm run visual:test -- tests/store-oci-install.spec.ts --grep 'lost first-install' \
+  npm run visual:test -- tests/store-oci-install.spec.ts --grep 'lost first-install|held registry|denied session' \
   --project=desktop --project=compact --workers=2
 ```
 
-The four PNGs show synthetic registration with failed startup after a lost
+The four original PNGs show synthetic registration with failed startup after a lost
 response, account switch, held lookup, unavailable record and registry recovery.
 The fixture checks one POST, exact read scope, keyboard focus and axe. No Engine
 or real package installation is involved.
+
+The deadline-desktop-dark.png capture shows a held registry read after the
+shared 15-second deadline. The tab retains the attempt reference. A late
+response cannot resolve it. An explicit check repeats only the reads.
 
 The PostgreSQL tests use disposable schemas on a test database only. With
 USECLOUD_TEST_DATABASE_URL set to that isolated database, run from core/backend:

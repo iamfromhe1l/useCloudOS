@@ -1,7 +1,9 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { Dialog } from '@usecloud/ui/overlays'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 
-import { useApplicationRegistry } from '@/entities/application'
+import { applicationKeys, type useApplicationRegistry } from '@/entities/application'
+import { request } from '@/shared/api'
 import { PillButton } from '@/shared/ui'
 
 import { checkInstall, clearReference, readReference } from './install-attempt'
@@ -17,7 +19,8 @@ export function InstallReceipt({
   id: string
   onConfirmed: () => void
 }) {
-  const registry = useApplicationRegistry({ observeOnly: true })
+  const client = useQueryClient()
+  type Registry = NonNullable<ReturnType<typeof useApplicationRegistry>['data']>
   const [ref] = useState(() => readReference(storageKey))
   const checkButton = useRef<HTMLButtonElement>(null)
   useLayoutEffect(() => {
@@ -29,36 +32,59 @@ export function InstallReceipt({
   const [message, setMessage] = useState(
     'Installation outcome unconfirmed. Checking only reads the registration record and installed applications.',
   )
-  useEffect(() => () => active.current?.abort(), [])
+  useLayoutEffect(() => () => active.current?.abort(), [])
   async function check() {
     if (!ref || active.current) return
     const controller = new AbortController()
     active.current = controller
     setShowUnavailable(false)
     setBusy(true)
+    const session = () => client.getQueryData<{ id: string; role: string }>(['session'])
+    const actor = session()?.id
+    const current = () =>
+      !!actor &&
+      session()?.id === actor &&
+      session()?.role === 'admin' &&
+      !controller.signal.aborted
+    const deadline = window.setTimeout(() => {
+      if (active.current !== controller || controller.signal.aborted) return
+      controller.abort()
+      active.current = null
+      setMessage('Installation check timed out. Check again without resubmitting.')
+      setBusy(false)
+    }, 15000)
+    controller.signal.addEventListener('abort', () => window.clearTimeout(deadline), { once: true })
     try {
-      const result = await checkInstall(
-        id,
-        ref,
-        AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
-        async () => {
-          const read = await registry.refetch({ throwOnError: true })
-          if (!read.data || !read.isSuccess || read.fetchStatus !== 'idle') throw new Error()
-          return read.data.applications
-        },
-      )
-      if (controller.signal.aborted) return
+      if (!current()) return
+      const before = client.getQueryState(applicationKeys.all)?.dataUpdateCount
+      let fresh: Registry | undefined
+      const result = await checkInstall(id, ref, controller.signal, async () => {
+        if (!current()) throw new Error()
+        // A private read shares the receipt deadline, not the shell's polling or retries.
+        fresh = await request<Registry>('/api/v1/apps', {
+          signal: controller.signal,
+          cache: 'no-store',
+        })
+        if (!Array.isArray(fresh.systemApplications)) throw new Error()
+        return fresh.applications
+      })
+      if (!current()) return
       setMessage(result.message)
       if (result.confirmed) {
+        if (fresh && client.getQueryState(applicationKeys.all)?.dataUpdateCount === before)
+          client.setQueryData(applicationKeys.all, fresh)
         clearReference(storageKey, ref)
         onConfirmed()
       }
     } catch {
-      if (!controller.signal.aborted)
+      if (current())
         setMessage('Registration record unavailable. Check again without resubmitting.')
     } finally {
-      active.current = null
-      setBusy(false)
+      window.clearTimeout(deadline)
+      if (active.current === controller) {
+        active.current = null
+        setBusy(false)
+      }
     }
   }
   return (
