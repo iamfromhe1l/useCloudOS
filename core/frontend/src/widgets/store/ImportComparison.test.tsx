@@ -20,4 +20,6 @@ it('withdraws publisher and permission evidence when the catalog loses confirmat
   rerender(<ImportComparison catalog={[{ ...candidate, trust: 'signed' }]} />)
   expect(screen.getByText(/Publisher key not trusted/)).toBeVisible()
   expect(screen.queryByRole('button', { name: /install|grant/i })).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Reset comparison' }))
+  expect(screen.getByRole('textbox', { name: 'Compose image reference' })).toHaveFocus()
 })

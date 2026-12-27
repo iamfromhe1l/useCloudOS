@@ -1,5 +1,5 @@
 import { type PackageMetadata, permissionMetadata } from '@usecloud/manifest'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { TrustBadge } from '@/entities/application'
 import { localRecipes, validateRecipe } from '@/features/catalog-recipes'
@@ -40,6 +40,7 @@ function Match({ target, catalog }: Catalog & { target: Target }) {
 }
 
 export function ImportComparison({ catalog }: Catalog) {
+  const form = useRef<HTMLFormElement>(null)
   const [input, setInput] = useState('')
   const [choice, setChoice] = useState<string | null>(null)
   const image = input.trim()
@@ -58,6 +59,7 @@ export function ImportComparison({ catalog }: Catalog) {
           browser.
         </p>
         <form
+          ref={form}
           className="space-y-3"
           onSubmit={(event) => {
             event.preventDefault()
@@ -101,6 +103,7 @@ export function ImportComparison({ catalog }: Catalog) {
             onClick={() => {
               setInput('')
               setChoice(null)
+              form.current?.querySelector('input')?.focus()
             }}
           >
             Reset comparison
