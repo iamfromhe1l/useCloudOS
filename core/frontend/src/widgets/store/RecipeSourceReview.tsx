@@ -2,7 +2,7 @@ import { useState } from 'react'
 
 import { documentedRequirement, type LocalRecipe } from '@/features/catalog-recipes'
 import { RepositoryResult, useRepositoryCheck } from '@/features/github-importer-preview'
-import { PillButton, TextField, TonalSurface } from '@/shared/ui'
+import { PillButton, StatusChip, TextField, TonalSurface } from '@/shared/ui'
 
 export function RecipeSourceReview({ entry }: { entry: LocalRecipe }) {
   const source = documentedRequirement(entry)
@@ -33,14 +33,14 @@ function SourceComparison({
         <h3 className="text-title-medium font-semibold">
           {source.application} requirement · {source.requirement}
         </h3>
-        <p className="text-body-medium">
-          The {source.application} README lists <strong>{source.repository}</strong> at{' '}
-          <strong>{source.tag}</strong>. This tool is distributed separately. The recipe does not
-          link Files or Backup packages to GitHub releases.
-        </p>
+        <div className="flex flex-wrap items-center gap-2 text-label-large">
+          <StatusChip tone="neutral">README</StatusChip>
+          <code>{source.repository}</code>
+          <code>{source.tag}</code>
+        </div>
         <p className="text-body-small">
-          Compare a public repository name and release tag locally. Do not enter credentials or
-          URLs. Closing this review clears the comparison.
+          Separate tool · No Files or Backup release binding. Compare locally without credentials or
+          URLs.
         </p>
         <div className="grid gap-3 sm:grid-cols-2">
           <TextField
@@ -70,29 +70,28 @@ function SourceComparison({
             }}
           />
         </div>
-        <div role="status" className="space-y-1 text-body-medium">
-          <p>
+        <div role="status" className="flex flex-wrap gap-2 text-label-medium">
+          <StatusChip tone={!repository ? 'neutral' : matches ? 'info' : 'warning'}>
             {!repository
               ? 'Repository not compared'
               : matches
                 ? 'Repository name matches the README'
                 : 'Repository name differs from the README'}
-          </p>
-          <p>
+          </StatusChip>
+          <StatusChip tone={!tag ? 'neutral' : tag === source.tag ? 'info' : 'warning'}>
             {!tag
               ? 'Release tag not compared'
               : tag === source.tag
                 ? 'Exact tag label matches the README'
                 : 'Release tag differs from the README'}
-          </p>
-          {((!matches && repository) || (tag && tag !== source.tag)) && (
-            <p>Check the project and exact tag before choosing a release.</p>
-          )}
+          </StatusChip>
         </div>
-        <p className="text-body-small text-on-surface-variant">
-          Only an administrator can check public metadata. Check GitHub sends only{' '}
-          {source.repository} to api.github.com via this server without a GitHub token. The tag
-          stays local.
+      </TonalSurface>
+      <div className="grid gap-2 rounded-2xl bg-surface-container-high p-3">
+        <h4 className="text-label-large">External check · Administrator only</h4>
+        <p className="text-body-small">
+          This server sends only <code>{source.repository}</code> to api.github.com without a token.
+          The tag stays local.
         </p>
         <div className="flex flex-wrap gap-2">
           <PillButton
@@ -104,11 +103,11 @@ function SourceComparison({
           >
             Check GitHub
           </PillButton>
-          <PillButton aria-disabled={!review || undefined} onClick={clear}>
+          <PillButton tone="quiet" aria-disabled={!review || undefined} onClick={clear}>
             {review?.kind === 'loading' ? 'Cancel check' : 'Clear result'}
           </PillButton>
         </div>
-      </TonalSurface>
+      </div>
       <div aria-live="polite" aria-atomic="true" className="space-y-2 text-body-medium">
         {review?.kind === 'ready' ? (
           <p>GitHub returned the documented repository name at the last check.</p>
@@ -117,8 +116,9 @@ function SourceComparison({
         )}
         {review && <RepositoryResult review={review} />}
         <p className="text-body-small text-on-surface-variant">
-          Release existence, contents, signatures, publisher trust, license and installation
-          readiness remain unverified.
+          {review?.kind === 'ready'
+            ? 'Signatures and license remain unverified.'
+            : 'Release existence, contents, signatures, trust, license and install readiness are unverified.'}
         </p>
       </div>
     </section>
