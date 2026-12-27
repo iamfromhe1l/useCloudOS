@@ -8,6 +8,7 @@ import { registerAppearanceTests } from './settings-appearance.cases'
 import { registerDeveloperVisibilityTests } from './settings-developer-visibility'
 import { registerPausedDeviceTests } from './settings-device-paused'
 import { registerMigrationTests } from './settings-migration'
+import { registerNetworkTests } from './settings-network'
 
 async function evidence(page: Page, project: string, theme: string, state: string) {
   await assertShellGeometry(page)
@@ -35,7 +36,7 @@ const sections = [
   'Accessibility',
   'Device info',
   'About',
-  'Network (later)',
+  'Network',
 ]
 
 for (const theme of ['light', 'dark']) {
@@ -109,9 +110,9 @@ for (const theme of ['light', 'dark']) {
     await evidence(page, info.project.name, theme, 'device-details')
     await page.keyboard.press('Enter')
     await expect(page.getByText('Kernel', { exact: true })).toBeHidden()
-    await nav.getByRole('tab', { name: 'Network (later)', exact: true }).click()
+    await nav.getByRole('tab', { name: 'Network', exact: true }).click()
     await expect(page).toHaveURL(/section=network$/)
-    await expect(page.getByText('Coming later. This capability is not enabled yet.')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Local access' })).toBeVisible()
     await evidence(page, info.project.name, theme, 'network')
     await page.goBack()
     await expect(page).toHaveURL(/section=system$/)
@@ -242,3 +243,4 @@ registerDeveloperVisibilityTests(evidence)
 registerMigrationTests(evidence)
 
 registerAppearanceTests()
+registerNetworkTests()

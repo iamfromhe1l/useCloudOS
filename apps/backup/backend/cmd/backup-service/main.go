@@ -790,7 +790,7 @@ func (s *service) load() error {
 		if s.state.KeepLast < 0 || s.state.KeepLast > maxKeepLast {
 			return errors.New("invalid stored retention policy")
 		}
-		if schedule := s.state.Schedule; schedule != nil && (cadenceDuration(schedule.Cadence) == 0 || schedule.Next.IsZero() || s.state.Source == "") {
+		if schedule := s.state.Schedule; schedule != nil && (cadenceDuration(schedule.Cadence) == 0 || !validScheduleTime(schedule.Next) || s.state.Source == "") {
 			return errors.New("invalid stored backup schedule")
 		}
 		if s.state.Destination == "media" && s.state.MediaID == "" {

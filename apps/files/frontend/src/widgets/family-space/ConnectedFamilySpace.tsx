@@ -1,18 +1,17 @@
-import { onlineManager, useQuery } from '@tanstack/react-query'
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { PillButton } from '@usecloud/ui'
+import { useEffect, useRef, useState } from 'react'
 
 import { familyApi, familyAttachmentURL } from '@/shared/api/family'
 
 import { confirmed, viewState } from './family-query-state'
-import {
-  confirmSharingChange,
-  entrySummary,
-  folderSummary,
-  sharingSummary,
-} from './family-view-adapter'
+import { entrySummary, folderSummary } from './family-view-adapter'
+import { FamilySharingPanel } from './FamilySharingPanel'
 import { FamilySpace } from './FamilySpace'
-import type { FamilyEntry, FamilyFolderView, FamilySection, SharedAccess } from './types'
+import { SharedByMe } from './SharedByMe'
+import type { FamilyEntry, FamilyFolderView, FamilySection } from './types'
 import { useFamilyOperations } from './use-family-operations'
+import { useFolderSharing } from './use-folder-sharing'
 
 const pageSize = 100
 const unavailable = 'Current family folder information is unavailable. Try again.'
@@ -27,17 +26,10 @@ export function ConnectedFamilySpace({
   const [folderId, setFolderId] = useState<string>()
   const [path, setPath] = useState('')
   const [offset, setOffset] = useState(0)
-  const {
-    contentChange,
-    sharePending,
-    shareError,
-    shareSuccess,
-    reset,
-    runContent,
-    runSharing,
-    clearShareNotice,
-    clearShareSuccess,
-  } = useFamilyOperations(onPendingChange)
+  const operations = useFamilyOperations(onPendingChange)
+  const { contentChange, sharePending, shareError, reset, runContent } = operations
+  const [overview, setOverview] = useState(false)
+  const trigger = useRef<HTMLButtonElement>(null)
   const folders = useQuery({
     queryKey: ['family', 'folders'],
     queryFn: ({ signal }) => familyApi.folders(signal),
@@ -58,54 +50,15 @@ export function ConnectedFamilySpace({
   const entries = useQuery({
     queryKey: ['family', 'entries', selected?.id, path, offset],
     queryFn: ({ signal }) => familyApi.entries(selected!.id, path, offset, pageSize, signal),
-    enabled: !!selected,
+    enabled: !!selected && !overview,
     retry: false,
     staleTime: 0,
     gcTime: 0,
   })
-  const members = useQuery({
-    queryKey: ['family', 'members'],
-    queryFn: ({ signal }) => familyApi.members(signal),
-    enabled: !!selected?.canShare,
-    retry: false,
-    staleTime: 0,
-    gcTime: 0,
-  })
-  const grants = useQuery({
-    queryKey: ['family', 'grants', selected?.id],
-    queryFn: ({ signal }) => familyApi.grants(selected!.id, signal),
-    enabled: !!selected?.canShare,
-    retry: false,
-    staleTime: 0,
-    gcTime: 0,
-  })
-  const sharing: FamilyFolderView['sharing'] = !selected?.canShare
-    ? undefined
-    : members.isError ||
-        grants.isError ||
-        members.fetchStatus === 'paused' ||
-        grants.fetchStatus === 'paused'
-      ? { status: 'error', message: 'The current sharing list or member picker is unavailable.' }
-      : members.isSuccess &&
-          members.fetchStatus === 'idle' &&
-          grants.isSuccess &&
-          grants.fetchStatus === 'idle'
-        ? { status: 'ready', value: sharingSummary(members.data.members, grants.data.grants) }
-        : { status: 'loading' }
-  const sharingConfirmation =
-    shareSuccess && sharing?.status === 'ready' && grants.data
-      ? confirmSharingChange(
-          sharing.value.members,
-          grants.data.grants,
-          shareSuccess.member,
-          shareSuccess.access,
-        )
-      : undefined
-  useLayoutEffect(() => {
-    if (shareSuccess && sharing?.status === 'ready' && !sharingConfirmation) {
-      clearShareSuccess()
-    }
-  }, [shareSuccess, sharing?.status, sharingConfirmation, clearShareSuccess])
+  const { sharing, sharingConfirmation, updateShare, retrySharing } = useFolderSharing(
+    selected,
+    operations,
+  )
   const page = entries.isSuccess && entries.fetchStatus === 'idle' ? entries.data : undefined
   const folderView: FamilyFolderView | undefined = selected
     ? {
@@ -146,35 +99,6 @@ export function ConnectedFamilySpace({
       file ? 'New file confirmed.' : 'New folder confirmed.',
     )
   }
-  const updateShare = (member: string, access?: SharedAccess) => {
-    if (
-      !selected?.canShare ||
-      sharing?.status !== 'ready' ||
-      !sharing.value.members.some((item) => item.id === member)
-    )
-      return
-    void runSharing(
-      () =>
-        access
-          ? familyApi.setGrant(selected.id, member, access)
-          : familyApi.revokeGrant(selected.id, member),
-      async () => {
-        if (!onlineManager.isOnline()) return undefined
-        const [currentMembers, currentGrants] = await Promise.all([
-          members.refetch(),
-          grants.refetch(),
-        ])
-        if (!confirmed(currentMembers) || !confirmed(currentGrants)) return undefined
-        const message = confirmSharingChange(
-          currentMembers.data!.members,
-          currentGrants.data!.grants,
-          member,
-          access,
-        )
-        return message ? { member, access } : undefined
-      },
-    )
-  }
   const attachment = (entry: FamilyEntry) => {
     if (
       !selected ||
@@ -189,14 +113,54 @@ export function ConnectedFamilySpace({
     link.download = entry.name
     link.click()
   }
-  const retrySharing = () => {
-    clearShareNotice()
-    void members.refetch()
-    void grants.refetch()
-  }
   const busy = contentChange.status === 'pending' || sharePending
+  if (overview && section === 'mine')
+    return (
+      <SharedByMe
+        folders={folders}
+        folderId={folderId}
+        selected={selected}
+        busy={busy}
+        onReview={move}
+        onBack={() => {
+          if (busy) return
+          if (folderId) {
+            move(undefined)
+            void folders.refetch()
+          } else {
+            setOverview(false)
+            requestAnimationFrame(() => trigger.current?.focus())
+          }
+        }}
+      >
+        {selected?.canShare && sharing && (
+          <FamilySharingPanel
+            key={selected.id}
+            state={sharing}
+            busy={sharePending}
+            error={shareError}
+            success={sharingConfirmation}
+            onRetry={retrySharing}
+            onSave={updateShare}
+            onRevoke={updateShare}
+          />
+        )}
+      </SharedByMe>
+    )
   return (
     <FamilySpace
+      ownerOverview={
+        <PillButton
+          ref={trigger}
+          disabled={busy}
+          onClick={() => {
+            setOverview(true)
+            void folders.refetch()
+          }}
+        >
+          Shared by me
+        </PillButton>
+      }
       section={section}
       hideSectionSelector
       folders={list}

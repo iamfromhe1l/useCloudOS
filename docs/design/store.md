@@ -123,7 +123,9 @@ bundled first-party declarations. It does not change the active query, Installed
 filter, result count or package trust/installation semantics. Back restores the
 same search/filter and the Recipes button focus; opening again starts without
 a selected recipe. The local view is reachable even when the package catalog
-cannot be read. Package availability remains unknown. See
+cannot be read. Availability stays unknown until the catalog is confirmed.
+[Review on this server](catalog-recipes.md#review-on-this-server) compares the
+whole collection with the installed registry and catalog independently. See
 [Catalog recipes](catalog-recipes.md#store-integration-uc-063) and
 [UI evidence](evidence/store-recipes/README.md).
 
