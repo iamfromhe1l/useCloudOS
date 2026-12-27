@@ -6,6 +6,7 @@ import { expect, type Page, test } from '@playwright/test'
 import { parse } from 'yaml'
 
 import { assertShellGeometry, preparePage } from './helpers'
+import { recipeFixture } from './store-recipe-fixture'
 
 async function localOnly(page: Page, baseURL: string | undefined) {
   const unexpected: string[] = []
@@ -130,6 +131,70 @@ for (const theme of ['light', 'dark']) {
       await expect(page.getByRole('button', { name: 'Recipes', exact: true })).toBeFocused()
       await check(page)
       await capture(page, 'catalog-unavailable', theme, info.project.name)
+      expect(unexpected).toEqual([])
+    },
+  )
+}
+
+for (const theme of ['light', 'dark']) {
+  test(
+    'Recipe review separates installed versions from catalog matches in ' + theme,
+    async ({ page, baseURL }, info) => {
+      test.skip(!['compact', 'desktop'].includes(info.project.name))
+      const unexpected = await localOnly(page, baseURL)
+      await preparePage(page, theme)
+      const state = await recipeFixture(page)
+      await page.goto('/store')
+      const button = (name: string) => page.getByRole('button', { name, exact: true })
+      await button('Recipes').press('Enter')
+      await button('Shared files and recovery').press('Enter')
+      const start = button('Review on this server')
+      await start.press('Enter')
+      const review = page.getByRole('region', { name: 'Recipe review' })
+      const card = button('Review Files in Store')
+      await expect(button('Back to declarations')).toBeFocused()
+      await expect(review).toContainText('Installed version 0.6.0 · differs')
+      await expect(review).toContainText('Not offered in this catalog')
+      await expect(review).toContainText('Not installed')
+      await expect(button('Review Backup in Store')).toHaveCount(0)
+      await check(page)
+      await capture(page, 'comparison', theme, info.project.name)
+      await card.press('Enter')
+      const back = button('Back to recipe review')
+      await expect(back).toBeFocused()
+      await expect(page.getByText('Store catalog', { exact: true })).toBeVisible()
+      await expect(page.locator('[data-catalog-app="files"]').locator('button, a')).toHaveCount(0)
+      await expect(page.locator('[data-catalog-app="files"]')).toBeVisible()
+      await check(page)
+      await capture(page, 'card', theme, info.project.name)
+      await back.press('Enter')
+      await expect(card).toBeFocused()
+      state.catalogDown = true
+      await button('Refresh catalog').press('Enter')
+      await expect(review).toContainText('Unavailable · previous reading withheld')
+      await expect(review).toContainText('Installed version 0.6.0 · differs')
+      await expect(card).toHaveCount(0)
+      await check(page)
+      await capture(page, 'catalog-stale', theme, info.project.name)
+      state.catalogDown = false
+      state.both = true
+      await button('Refresh catalog').press('Enter')
+      await expect(button('Review Backup in Store')).toBeVisible()
+      state.registryDown = true
+      await button('Refresh installed apps').press('Enter')
+      await expect(review).toContainText('Unavailable · previous reading withheld')
+      await expect(review).not.toContainText('0.6.0')
+      await expect(review).toContainText('2 of 2 versions match')
+      await check(page)
+      await capture(page, 'registry-stale', theme, info.project.name)
+      state.registryDown = false
+      await button('Refresh installed apps').press('Enter')
+      await expect(review).toContainText('Installed version 0.6.0 · differs')
+      await button('Back to declarations').press('Enter')
+      await expect(start).toBeFocused()
+      await expect(button('Shared files and recovery')).toHaveAttribute('aria-pressed', 'true')
+      await button('All applications').press('Enter')
+      await expect(button('Recipes')).toBeFocused()
       expect(unexpected).toEqual([])
     },
   )
