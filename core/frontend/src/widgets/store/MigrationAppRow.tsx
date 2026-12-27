@@ -1,11 +1,11 @@
 import type { RefCallback } from 'react'
 
-import { type MigrationApp, portableInventoryVersion } from '@/shared/lib'
 import { PillButton } from '@/shared/ui'
 
-import type { LocalStatus } from './migrationReview'
+import type { ChecklistRow } from './migrationChecklist'
 
-const statusLabels: Record<LocalStatus, string> = {
+const statusLabels: Record<ChecklistRow['local']['status'], string> = {
+  ambiguous: 'Installed ID is ambiguous',
   unknown: 'Installed status unknown',
   missing: 'Not installed',
   same: 'Installed · same version',
@@ -14,17 +14,13 @@ const statusLabels: Record<LocalStatus, string> = {
 }
 
 export function MigrationAppRow({
-  app,
-  status,
-  localVersion,
+  row: { app, local, offer, steps },
   offered,
   catalogConfirmed,
   reviewRef,
   openPackage,
 }: {
-  app: MigrationApp
-  status: LocalStatus
-  localVersion: string | undefined
+  row: ChecklistRow
   offered: boolean
   catalogConfirmed: boolean
   reviewRef: RefCallback<HTMLButtonElement>
@@ -42,9 +38,24 @@ export function MigrationAppRow({
         <p className="text-body-small wrap-anywhere">
           Inventory version: {app.version ?? 'Not listed'}
         </p>
-        <p className="text-label-large">{statusLabels[status]}</p>
-        {portableInventoryVersion(localVersion) && (
-          <p className="text-body-small wrap-anywhere">Installed version: {localVersion}</p>
+        <p className="text-label-large">{statusLabels[local.status]}</p>
+        {local.version && (
+          <p className="text-body-small wrap-anywhere">Installed version: {local.version}</p>
+        )}
+
+        <p className="text-label-large">{catalogLabels[offer.status]}</p>
+        {offer.version && (
+          <p className="text-body-small wrap-anywhere">Catalog version: {offer.version}</p>
+        )}
+        {steps.length > 0 && (
+          <ul
+            aria-label="Next checks"
+            className="list-disc ps-5 text-body-small text-on-surface-variant"
+          >
+            {steps.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ul>
         )}
       </div>
       <div className="min-w-0">
@@ -60,14 +71,16 @@ export function MigrationAppRow({
             Review {app.name ?? app.id} in Store
           </PillButton>
         )}
-        {(!catalogConfirmed || !offered) && (
-          <p className="text-body-small text-on-surface-variant">
-            {catalogConfirmed
-              ? 'Not offered in the current catalog.'
-              : 'Catalog availability unknown.'}
-          </p>
-        )}
       </div>
     </div>
   )
+}
+
+const catalogLabels: typeof statusLabels = {
+  unknown: 'Catalog availability unknown.',
+  ambiguous: 'Catalog ID is ambiguous',
+  missing: 'Not offered in the current catalog.',
+  same: 'Catalog · same version',
+  different: 'Catalog · different version',
+  unspecified: 'Catalog · version comparison unavailable',
 }

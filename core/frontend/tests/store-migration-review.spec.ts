@@ -42,10 +42,11 @@ for (const theme of ['light', 'dark'] as const) {
       )
       let registryUnavailable = false
       let catalogUnavailable = false
+      let duplicate = false
       await page.route('**/api/v1/apps', (route) =>
         registryUnavailable
           ? route.fulfill({
-              status: 503,
+              status: 403,
               json: { error: { message: 'Synthetic registry unavailable' } },
             })
           : route.fallback(),
@@ -56,7 +57,12 @@ for (const theme of ['light', 'dark'] as const) {
               status: 503,
               json: { error: { message: 'Synthetic catalog unavailable' } },
             })
-          : route.fulfill({ json: { applications: candidates, source: 'local' } }),
+          : route.fulfill({
+              json: {
+                applications: duplicate ? [...candidates, candidates[1]] : candidates,
+                source: 'local',
+              },
+            }),
       )
       await page.goto('/store')
       const counter = page.locator('[data-catalog-count]')
@@ -135,18 +141,35 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(files.getByText('Not installed')).toBeVisible()
       await expect(backup.getByText('Inventory version: Not listed')).toBeVisible()
       await expect(backup.getByText('Not offered in the current catalog.')).toBeVisible()
+      await expect(region.getByRole('status')).toContainText('2 with differences or unknowns')
+      await expect(containers.getByText('Catalog · same version')).toBeVisible()
+      await expect(files.getByText('Catalog · different version')).toBeVisible()
+      const version = files.getByText(
+        'Catalog version: ' + candidates[1]!.manifest.metadata.version,
+      )
+      await expect(version).toBeVisible()
       await capture('comparison-top')
       const reviewFiles = files.getByRole('button', { name: 'Review Files in Store' })
       for (const control of [
         'Clear review',
         'Refresh installed apps',
         'Refresh catalog',
+        'Differences and unknowns only',
         'Review Containers in Store',
         'Review Files in Store',
       ]) {
         await page.keyboard.press('Tab')
         await expect(region.getByRole('button', { name: control })).toBeFocused()
       }
+      await page.keyboard.press('Shift+Tab')
+      await page.keyboard.press('Shift+Tab')
+      await page.keyboard.press('Space')
+      await expect(
+        region.getByRole('button', { name: 'Differences and unknowns only' }),
+      ).toHaveAttribute('aria-pressed', 'true')
+      await expect(containers).toHaveCount(0)
+      await page.keyboard.press('Tab')
+      await expect(reviewFiles).toBeFocused()
       await capture('comparison-files')
       await page.keyboard.press('Enter')
       const backToReview = page.getByRole('button', { name: 'Back to migration review' })
@@ -158,6 +181,7 @@ for (const theme of ['light', 'dark'] as const) {
       await page.keyboard.press('Enter')
       await expect(reviewFiles).toBeFocused()
       await expect(region.getByRole('status')).toContainText('1 installed · 2 not installed')
+      await expect(containers).toHaveCount(0)
       await backup.scrollIntoViewIfNeeded()
       await capture('comparison-bottom')
       registryUnavailable = true
@@ -169,7 +193,9 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(region.getByRole('status')).toContainText('Installed status is not confirmed')
       await expect(files.getByText('Installed status unknown')).toBeVisible()
       await expect(containers.getByText('Installed status unknown')).toBeVisible()
+      await expect(version).toBeVisible()
       await refreshCatalog.click()
+      await expect(version).toHaveCount(0)
       await expect(refreshCatalog).toBeEnabled()
       await expect(reviewFiles).toBeDisabled()
       await expect(files.getByText('Catalog availability unknown.')).toBeVisible()
@@ -182,6 +208,16 @@ for (const theme of ['light', 'dark'] as const) {
       await refreshCatalog.click()
       await expect(reviewFiles).toBeEnabled()
       await expect(refreshCatalog).toBeFocused()
+      await expect(version).toBeVisible()
+      await expect(containers).toHaveCount(0)
+      await region.getByRole('button', { name: 'Differences and unknowns only' }).click()
+      await expect(containers).toBeVisible()
+      duplicate = true
+      await refreshCatalog.click()
+      await expect(files.getByText('Catalog ID is ambiguous')).toBeVisible()
+      await expect(reviewFiles).toHaveCount(0)
+      await expect(version).toHaveCount(0)
+      await expect(containers.getByText('Catalog · same version')).toBeVisible()
       await page.getByRole('button', { name: 'All applications' }).click()
       await expect(menu).toBeFocused()
       await expect(search).toHaveValue('containers')
