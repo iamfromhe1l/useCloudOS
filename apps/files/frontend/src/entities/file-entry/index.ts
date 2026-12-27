@@ -34,6 +34,7 @@ export function useEntries(
   hidden: boolean,
   offset: number,
   search: string,
+  fresh = false,
 ) {
   const params = new URLSearchParams({
     path,
@@ -46,6 +47,7 @@ export function useEntries(
   // Keep data dots encoded so the SDK's API path guard sees only route syntax.
   const query = params.toString().replaceAll('.', '%2E')
   return useQuery<EntriesPage>({
+    ...(fresh ? { staleTime: 0 } : {}),
     queryKey: [...fileKeys.all, 'entries', path, sort, hidden, search, offset],
     placeholderData: (previous, previousQuery) =>
       previousQuery?.queryKey[2] === path &&

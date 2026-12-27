@@ -39,3 +39,33 @@ it('never describes an unavailable list as empty and keeps pending actions disab
   rerender(<FamilySettings {...input} pending />)
   expect(screen.getByRole('button', { name: 'Exclude Example member' })).toBeDisabled()
 })
+
+it.each(['Cancel', 'Confirm exclusion', 'Outside'])(
+  'invalidates the decision on refresh with focus on %s',
+  async (target) => {
+    const input = props()
+    const user = userEvent.setup()
+    const view = (state: FamilySettingsProps['state']) => (
+      <>
+        <FamilySettings {...input} state={state} />
+        <button>Outside</button>
+      </>
+    )
+    const { rerender } = render(view(input.state))
+    await user.click(screen.getByRole('button', { name: 'Exclude Example member' }))
+    if (target !== 'Cancel') await user.tab()
+    if (target === 'Outside') await user.tab()
+    expect(screen.getByRole('button', { name: target })).toHaveFocus()
+    const fallback =
+      target === 'Outside'
+        ? screen.getByRole('button', { name: target })
+        : screen.getByRole('heading', { name: 'Family' })
+    rerender(view({ status: 'loading' }))
+    expect(fallback).toHaveFocus()
+    rerender(view(props().state))
+    expect(fallback).toHaveFocus()
+    expect(input.onEnroll).not.toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: 'Confirm exclusion' })).not.toBeInTheDocument()
+    expect(input.onExclude).not.toHaveBeenCalled()
+  },
+)

@@ -23,6 +23,7 @@ for (const theme of ['light', 'dark'] as const) {
       [429, 'GITHUB_LIMIT', 'GitHub rate limit reached'],
       [503, 'GITHUB_UNAVAILABLE', 'GitHub metadata unavailable'],
       [422, 'GITHUB_UNSUPPORTED', 'Unsupported GitHub response'],
+      [403, 'PERMISSION_DENIED', 'Administrator access required'],
     ] as const
     let failure: (typeof errors)[number] | undefined
     await page.route('**' + endpoint, (route) => {
@@ -48,7 +49,7 @@ for (const theme of ['light', 'dark'] as const) {
     await field.fill('https://other.example/demo')
     await field.press('Enter')
     await expect(region.getByText('Unsupported repository reference')).toBeVisible()
-    await field.fill('Example/Library')
+    await field.fill('https://github.com/Example/Library/')
     expect(calls).toEqual([])
     await field.press('Enter')
     await expect(region.getByText('Example/Library')).toBeVisible()

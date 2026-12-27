@@ -11,9 +11,11 @@ export function App() {
       <div className="relative isolate min-h-dvh">
         <WallpaperBackground />
         <SessionGate>
-          <AppShell>
-            <AppRoutes />
-          </AppShell>
+          {(connected) => (
+            <AppShell>
+              <AppRoutes connected={connected} />
+            </AppShell>
+          )}
         </SessionGate>
       </div>
     </ShellErrorBoundary>
