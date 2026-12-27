@@ -26,12 +26,18 @@ func (p *linuxProvider) Inventory(ctx context.Context) (Inventory, error) {
 		return Inventory{}, err
 	}
 	defer root.Close()
+	before := readPlacement(statLocation)
 	var mounts []mountInfo
 	if f, e := os.Open("/proc/self/mountinfo"); e == nil {
 		mounts, _ = parseMountInfo(ctx, f)
 		f.Close()
 	}
-	return inventory(ctx, root, mounts)
+	result, err := inventory(ctx, root, mounts)
+	if err != nil {
+		return Inventory{}, err
+	}
+	result.RootMountRelation = placementRelation(before, readPlacement(statLocation), mounts)
+	return result, ctx.Err()
 }
 
 // Only fixed attributes under kernel-provided class entries. Bound reads even
