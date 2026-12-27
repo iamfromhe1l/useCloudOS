@@ -2,7 +2,6 @@ import { usePermission } from '@usecloud/app-sdk/react'
 import { ActionGroup, ErrorState, PillButton } from '@usecloud/ui'
 import { useRef, useState } from 'react'
 
-import { useEntries, useStorageRoot } from '@/entities/file-entry'
 import { CreateFolder } from '@/features/create-folder'
 import { UploadFile } from '@/features/upload-file'
 import { UploadFolder } from '@/features/upload-folder'
@@ -10,14 +9,13 @@ import { UploadFolder } from '@/features/upload-folder'
 import { FileList } from './FileList'
 import { FileLocationRow } from './FileLocationRow'
 import { FileSelectionBar } from './FileSelectionBar'
-import { FileStorageLocations } from './FileStorageLocations'
 import { FileViewMenu } from './FileViewMenu'
 import { FolderEmptyState, FolderLoadingState, type StorageState } from './FolderEmptyState'
 import { FolderFooter } from './FolderFooter'
 import { canPinInbox, SessionInbox } from './SessionInbox'
-import { storageCapacity } from './storage-capacity'
 import { useFolderNavigation } from './use-folder-navigation'
 import { useFolderView } from './use-folder-view'
+import { useSharedFolders } from './use-shared-folders'
 
 export function FileBrowser({ portal }: { portal: HTMLElement }) {
   const canRead = usePermission('storage.shared.read')
@@ -29,6 +27,8 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
 }
 
 function SharedBrowser({ portal }: { portal: HTMLElement }) {
+  const view = useFolderView()
+  const navigation = useFolderNavigation(view.resetFolderView)
   const {
     sort,
     hidden,
@@ -46,7 +46,7 @@ function SharedBrowser({ portal }: { portal: HTMLElement }) {
     setSelection,
     toggleEntry,
     resetFolderView,
-  } = useFolderView()
+  } = view
   const [inbox, setInbox] = useState('')
   const {
     path,
@@ -57,27 +57,25 @@ function SharedBrowser({ portal }: { portal: HTMLElement }) {
     stepHistory,
     up,
     locationRef,
-  } = useFolderNavigation(resetFolderView)
+  } = navigation
   const [layout, setLayout] = useState<'list' | 'grid'>('list')
   const dropTarget = useRef<HTMLDivElement>(null)
   const selectionToggle = useRef<HTMLButtonElement>(null)
-  const root = useStorageRoot()
-  const entries = useEntries(path, sort, hidden, offset, search, !!inbox && path === inbox)
+  const { root, entries, visible, checkingFavorite, capacity, sidebar, compactFavorites } =
+    useSharedFolders(view, navigation, inbox)
   const canWrite = usePermission('storage.shared.write')
   const uploadProps = { path, portal, max: root.data?.maxUploadBytes ?? 0 }
-  const capacity = storageCapacity(root.data, root.isError)
-  const writable = canWrite && !!root.data?.writable
+  const writable = canWrite && !!root.data?.writable && !checkingFavorite
   // Unknown storage (root pending or failed) must not be described as read-only.
   const storageState: StorageState =
     root.isError || !root.data ? 'unknown' : writable ? 'writable' : 'read-only'
-  const total = entries.data?.total ?? 0
-  const visible = entries.data?.entries ?? []
-  const selectionDisabled = entries.isPlaceholderData || entries.isError
+  const total = checkingFavorite ? 0 : (entries.data?.total ?? 0)
+  const selectionDisabled = checkingFavorite || entries.isPlaceholderData || entries.isError
   const selected = selection ? visible.filter((entry) => selection.has(entry.path)) : []
   return (
     <FileList
       context={JSON.stringify([path, search, sort, hidden, offset])}
-      stale={entries.isError || entries.isPlaceholderData}
+      stale={selectionDisabled}
       fallback={locationRef}
       layout={layout}
       selection={
@@ -98,7 +96,8 @@ function SharedBrowser({ portal }: { portal: HTMLElement }) {
       sort={sort}
       workspace={dropTarget}
       busy={entries.isFetching}
-      startSidebar={<FileStorageLocations path={path} navigate={navigate} capacity={capacity} />}
+      startSidebar={sidebar}
+      compactFavorites={compactFavorites}
       bodyHeader={
         <header className="files-toolbar">
           <FileLocationRow
@@ -191,7 +190,7 @@ function SharedBrowser({ portal }: { portal: HTMLElement }) {
           <FolderFooter
             total={total}
             search={search}
-            unavailable={entries.isPending || entries.isError}
+            unavailable={checkingFavorite || entries.isPending || entries.isError}
             capacity={capacity}
             offset={offset}
             busy={entries.isFetching}
@@ -227,7 +226,7 @@ function SharedBrowser({ portal }: { portal: HTMLElement }) {
           Showing last known entries; the current folder contents are not confirmed.
         </p>
       )}
-      {!writable && root.data && (
+      {!checkingFavorite && !writable && root.data && (
         <p role="status" className="py-3 text-body-small text-on-surface-variant">
           Read-only storage. Write permission is required to change files.
         </p>
@@ -240,7 +239,7 @@ function SharedBrowser({ portal }: { portal: HTMLElement }) {
           action={<PillButton onClick={() => entries.refetch()}>Retry</PillButton>}
         />
       )}
-      {entries.data && !entries.isError && visible.length === 0 && (
+      {entries.data && !checkingFavorite && !entries.isError && visible.length === 0 && (
         <div className="py-12">
           <FolderEmptyState
             offset={offset}
