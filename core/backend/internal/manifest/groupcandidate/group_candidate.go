@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"regexp"
 	"sort"
 
 	"usecloudos/backend/internal/manifest"
@@ -45,11 +44,6 @@ type GroupService struct {
 	InternalPort   *int     `yaml:"internalPort,omitempty"`
 	PersistentData bool     `yaml:"persistentData,omitempty"`
 }
-
-// Conservative subset of named OCI references: no tag, lowercase
-// repository components and canonical digest; no registry resolution.
-// Explicit registry ports are outside this candidate subset.
-var candidateImage = regexp.MustCompile(`^(?:[a-z0-9]+(?:[.-][a-z0-9]+)*/)?[a-z0-9]+(?:[._-][a-z0-9]+)*(?:/[a-z0-9]+(?:[._-][a-z0-9]+)*)*@sha256:[a-f0-9]{64}$`)
 
 func ParseGroupCandidate(data []byte) (GroupCandidate, error) {
 	var c GroupCandidate
@@ -114,7 +108,7 @@ func (g ServiceGroup) plan(hasData bool) (GroupPlan, error) {
 		if _, ok := services[s.ID]; ok {
 			return plan, errors.New("duplicate group service")
 		}
-		if len(s.Image) > 512 || !candidateImage.MatchString(s.Image) {
+		if !manifest.NamedImagePin(s.Image) {
 			return plan, errors.New("group image requires a named digest pin")
 		}
 		if s.PersistentData && !hasData {
