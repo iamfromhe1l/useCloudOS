@@ -128,6 +128,7 @@ test('collect and review Shared documents without overwriting or keeping a short
   await expect(button('A.txt')).toBeVisible()
   await expect(button('B.txt')).toHaveCount(0)
   await press('Clear shortcut')
+  await expect(page.getByRole('region', { name: 'File selection' })).toHaveCount(0)
   await expect(button('Intake')).toBeFocused()
   await press('View')
   await page.getByRole('menuitem', { name: 'Use this folder as session inbox' }).press('Enter')

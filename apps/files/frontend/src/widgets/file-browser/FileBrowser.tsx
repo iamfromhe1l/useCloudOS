@@ -176,6 +176,8 @@ function SharedBrowser({ portal }: { portal: HTMLElement }) {
               onClear={() => setSelection(new Set())}
               onExit={() => {
                 setSelection(null)
+                // Dialog close autofocus runs later. Keep a newer navigation or inbox focus.
+                if (locationRef.current?.matches(':focus')) return
                 if (!visible.length || selectionDisabled) searchInput.current?.focus()
                 else selectionToggle.current?.focus()
               }}
