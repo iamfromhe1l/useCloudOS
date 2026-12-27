@@ -220,3 +220,34 @@ administrator-only backend contract and the synthetic browser cases.
 A supported trusted release provider, signed native installation, deployment
 compatibility, recovery and update execution are separate future work.
 See [browser evidence](evidence/core-update-plan/README.md).
+
+## Offline Core proposal and confirmation
+
+The internal system package supports a synthetic, read-only preparation cycle.
+The production About endpoint still uses PlanCoreUpdate and reports no trusted
+channel. No production source, installation authority or API is introduced.
+
+1. PrepareCoreUpdate evaluates the channel with the existing trust provider
+   and explicit clock. Inspect Channel for missing, malformed, untrusted or
+   expired input. A blocked proposal has a stable first Blocker.
+2. The installed identity must match the running process exactly. An identical
+   target needs no change and a reused version with another commit is blocked.
+   Only an independent policy assessment of this exact installed/target pair
+   can attest upgrade direction. Never infer ordering from DifferentBuild.
+   The provider must bind verified artifact bytes to the trusted target and
+   confirm deployment, schema, application compatibility and recovery.
+3. Keep the reviewed proposal in trusted memory. ConfirmCorePreparation takes
+   a fresh snapshot, time and running identity and repeats all reads. A changed
+   channel byte digest, target or artifact digest requires fresh review.
+   Confirmed describes equality at this read only. It cannot authorize an
+   installation, guarantee future freshness or replace post-restart checks.
+
+Run from the repository root with Go from go.work:
+
+```sh
+go test -race ./core/backend/internal/system ./core/backend/internal/buildinfo
+go vet ./core/backend/internal/system ./core/backend/internal/buildinfo
+```
+
+The adapter tests exercise synthetic decisions only. They do not establish
+a signing policy, inspect Debian packages or exercise APT or registry recovery.
