@@ -1,6 +1,6 @@
 # Control Center installation guidance
 
-Source 3d536c5f8d68594eb9f49fa15a13fe440ec9027b. Local Chromium, synthetic API and browser events, desktop 1440×900 and compact 390×844 in both themes. The manual and dismissed captures show keyboard focus. These are functional evidence only, separate from canonical CI references.
+Source 9245be9ea3fb80dbf1d7b044d88cfe38dc8ec0ac. Local Chromium, synthetic API and browser events, desktop 1440×900 and compact 390×844 in both themes. The manual and dismissed captures show keyboard focus. These are functional evidence only, separate from canonical CI references.
 
 Open Control Center → How to install useCloudOS. The disclosure describes possible menu entries without inferring browser support. In insecure contexts it also suggests asking the owner for HTTPS. A real browser offer replaces the disclosure until used. Cancellation or failure opens the instructions. Acceptance does not confirm installation. Standalone mode or appinstalled suppresses the entry. Connection to the server is still required. No service worker or offline data storage.
 
