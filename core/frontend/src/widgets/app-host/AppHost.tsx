@@ -10,6 +10,7 @@ import { useTheme } from '@/shared/config/theme'
 import { EmptyState, LoadingState } from '@/shared/ui'
 
 import { ApplicationRecovery } from './ApplicationRecovery'
+import { currentInstallation } from './installed-identity'
 import { loadApplication, RegistrationConflict } from './load-application'
 
 export function AppHost({
@@ -99,11 +100,13 @@ export function AppHost({
       client,
     ],
   )
+  const latest = useRef(application)
   const context = useRef(host)
   useEffect(() => {
+    latest.current = application
     context.current = host
     if (element.current) element.current.host = host
-  }, [host])
+  }, [host, application])
   useEffect(() => {
     const sources = eventSources.current
     let active = true
@@ -118,8 +121,10 @@ export function AppHost({
     async function mountApplication() {
       try {
         if (!frontend || frontend.type !== 'web-component') return
+        if (!currentInstallation(client, latest.current)) throw Error('Unconfirmed installation')
         await loadApplication(base + frontend.entry, frontend.element, application.digest)
         if (!active) return
+        if (!currentInstallation(client, latest.current)) throw Error('Installation changed')
         const app = document.createElement(frontend.element) as ApplicationElement
         app.host = context.current
         app.addEventListener('usecloud:app-error', onError)
@@ -142,7 +147,7 @@ export function AppHost({
       for (const source of sources) source.close()
       sources.clear()
     }
-  }, [base, m.frontend, application.digest, failure])
+  }, [base, m.frontend, application.digest, failure, client])
   if (failure) return <ApplicationRecovery kind={failure} reopen={() => setFailure(null)} />
   if (m.frontend?.type === 'external')
     return (

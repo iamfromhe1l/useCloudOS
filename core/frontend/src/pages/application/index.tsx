@@ -1,13 +1,19 @@
 import { useLocation, useParams } from 'react-router-dom'
 
-import { AppWindow, useApplication, useApplicationRegistry } from '@/entities/application'
+import { AppWindow, useApplicationRegistry } from '@/entities/application'
 import { LoadingState } from '@/shared/ui'
-import { AppHost, AppHostErrorBoundary, ApplicationRecovery } from '@/widgets/app-host'
+import {
+  AppHost,
+  AppHostErrorBoundary,
+  ApplicationRecovery,
+  resolveInstalled,
+} from '@/widgets/app-host'
 export function ApplicationPage() {
   const params = useParams()
   const { search } = useLocation()
   const registry = useApplicationRegistry()
-  const app = useApplication(params.appId ?? '')
+  const id = params.appId ?? ''
+  const app = resolveInstalled(registry.data, id)
   const route = (params['*'] ? '/' + params['*'] : '/') + search
   // Keep the window's registry observers mounted across failures. Mounting
   // a new observer on each error would restart the failed initial read.
@@ -17,25 +23,25 @@ export function ApplicationPage() {
         <LoadingState />
       </AppWindow>
     )
-  if (!app?.installed)
+  if (!app || app === 'ambiguous')
     return (
       <AppWindow appId="home" title="Application unavailable">
         <ApplicationRecovery
           key={params.appId}
-          kind={!registry.isSuccess || registry.fetchStatus !== 'idle' ? 'registry' : 'absent'}
+          kind={
+            !registry.isSuccess || registry.fetchStatus !== 'idle'
+              ? 'registry'
+              : app === 'ambiguous'
+                ? 'ambiguous'
+                : 'absent'
+          }
         />
       </AppWindow>
     )
   return (
-    <AppWindow appId={app.id}>
-      <AppHostErrorBoundary
-        key={JSON.stringify([
-          app.id,
-          app.installed.manifest.metadata.version,
-          app.installed.digest,
-        ])}
-      >
-        <AppHost application={app.installed} route={route} />
+    <AppWindow appId={id}>
+      <AppHostErrorBoundary key={JSON.stringify([id, app.manifest.metadata.version, app.digest])}>
+        <AppHost application={app} route={route} />
       </AppHostErrorBoundary>
     </AppWindow>
   )

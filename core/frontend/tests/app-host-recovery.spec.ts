@@ -199,3 +199,51 @@ test('Removal during a pending retry never reopens the old module or steals focu
   expect(loads).toBe(1)
   expect(reads).toBe(1)
 })
+
+test('Ambiguous retry cannot execute either module and a unique read recovers', async ({
+  page,
+}) => {
+  const manifest = parse(
+    await readFile(
+      new URL('../../../apps/containers/manifest/manifest.yaml', import.meta.url),
+      'utf8',
+    ),
+  )
+  const first = { manifest, digest: 'a', status: 'running', grants: [] }
+  const second = {
+    ...first,
+    digest: 'b',
+    manifest: {
+      ...manifest,
+      metadata: { ...manifest.metadata, version: '0.4.0' },
+      frontend: { ...manifest.frontend, element: 'fixture-second' },
+    },
+  }
+  let mode = 'absent'
+  const requests: string[] = []
+  await page.route('**/api/v1/apps', (route) =>
+    route.fulfill({
+      json: {
+        applications: mode === 'absent' ? [] : mode === 'duplicates' ? [first, second] : [second],
+        systemApplications: [],
+      },
+    }),
+  )
+  await page.route(asset, (route) => {
+    requests.push(new URL(route.request().url()).pathname)
+    return route.fulfill(script('fixture-second'))
+  })
+  await page.goto('/apps/containers')
+  const retry = page.getByRole('button', { name: 'Retry', exact: true })
+  await expect(page.getByText(/No installed interface was found/)).toBeVisible()
+  mode = 'duplicates'
+  await retry.press('Enter')
+  await expect(page.getByText(/Multiple entries match/)).toBeVisible()
+  await expect(retry).toBeFocused()
+  await expect(page.locator('[data-app-host]')).toHaveCount(0)
+  expect(requests).toEqual([])
+  mode = 'unique'
+  await retry.press('Enter')
+  await expect(page.getByText('Opened /', { exact: true })).toBeVisible()
+  expect(requests).toEqual(['/app-assets/containers/0.4.0/frontend/index.js'])
+})

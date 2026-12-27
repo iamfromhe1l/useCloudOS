@@ -1,16 +1,18 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 
 import { useApplicationRegistry } from '@/entities/application'
 import { ErrorState, PillButton } from '@/shared/ui'
+
+import { resolveInstalled } from './installed-identity'
 
 type Session = { id: string; role: string }
 export function ApplicationRecovery({
   kind,
   reopen,
 }: {
-  kind: 'registry' | 'absent' | 'conflict' | 'load' | 'render'
+  kind: 'ambiguous' | 'registry' | 'absent' | 'conflict' | 'load' | 'render'
   reopen?: () => void
 }) {
   const client = useQueryClient()
@@ -18,6 +20,20 @@ export function ApplicationRecovery({
   const navigate = useNavigate()
   const { appId } = useParams()
   const button = useRef<HTMLButtonElement>(null)
+  const attachRetry = useCallback((node: HTMLButtonElement | null) => {
+    button.current = node
+    if (!node) return
+    return () => {
+      button.current = null
+      if (document.activeElement !== node) return
+      const main = node.closest('main')
+      queueMicrotask(() => {
+        if (main?.isConnected && document.activeElement === document.body) {
+          ;(main.querySelector<HTMLElement>('[data-app-retry]') ?? main).focus()
+        }
+      })
+    }
+  }, [])
   const pending = useRef(false)
   const [state, setState] = useState<'idle' | 'checking' | 'failed' | 'missing' | 'changed'>('idle')
   async function retry() {
@@ -44,7 +60,7 @@ export function ApplicationRecovery({
       )
         throw Error('Session changed')
       if (!button.current) return
-      const before = registry.data?.applications.find((app) => app.manifest.metadata.id === appId)
+      const before = resolveInstalled(registry.data, appId ?? '')
       const result = await registry.refetch({ cancelRefetch: false })
       if (
         !result.isSuccess ||
@@ -55,12 +71,12 @@ export function ApplicationRecovery({
       )
         throw Error('Registry unavailable')
       if (!button.current) return
-      const matches = result.data.applications.filter((app) => app.manifest.metadata.id === appId)
-      if (matches.length > 1) throw Error('Ambiguous app')
-      if (button.current === document.activeElement && (reopen || matches.length === 1)) {
+      const match = resolveInstalled(result.data, appId ?? '')
+      if (match === 'ambiguous') throw Error('Ambiguous app')
+      if (button.current === document.activeElement && (reopen || match)) {
         button.current.closest<HTMLElement>('main')?.focus({ preventScroll: true })
       }
-      if (reopen && (!before || before !== matches[0])) {
+      if (reopen && (!before || before !== match)) {
         // A registry replacement can unmount this recovery view. Never
         // dispatch a retry to the previous instance while React reconciles.
         setState('changed')
@@ -75,6 +91,8 @@ export function ApplicationRecovery({
     }
   }
   const message = {
+    ambiguous:
+      'Multiple entries match this application. Check the installed apps before reopening it.',
     registry:
       'Installed apps could not be confirmed. Check again before deciding whether to install.',
     absent: 'No installed interface was found for this address. Check again or return Home.',
@@ -95,7 +113,8 @@ export function ApplicationRecovery({
       <div className="flex flex-wrap gap-2">
         {kind !== 'conflict' && (
           <PillButton
-            ref={button}
+            ref={attachRetry}
+            data-app-retry=""
             tone="primary"
             aria-disabled={state === 'checking' || undefined}
             onClick={() => void retry()}
