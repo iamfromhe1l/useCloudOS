@@ -11,7 +11,7 @@ test('Core guidance reflows at doubled text without losing controls', async ({ p
     await target.scrollIntoViewIfNeeded()
     await expect(target).toBeInViewport()
     expect(await target.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true)
-    await style.evaluate((node) => node.remove())
+    await style.evaluate((node) => node.parentNode?.removeChild(node))
   }
   await page.goto('/')
   await page.getByRole('button', { name: 'Open control center' }).press('Enter')
