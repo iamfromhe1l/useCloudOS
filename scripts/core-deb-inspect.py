@@ -9,6 +9,7 @@ from pathlib import Path, PurePosixPath
 import re
 import resource
 import runpy
+import signal
 import stat
 import subprocess
 import sys
@@ -103,16 +104,35 @@ def verify_tar(stream, files, args):
             "extra member or invalid tar end")
 
 
-def check_part(archive, option, files, args, limit):
+def run_decoder(command, archive, stream, limit, timeout=60):
     def limits():
         resource.setrlimit(resource.RLIMIT_FSIZE, (limit, limit))
         resource.setrlimit(resource.RLIMIT_AS, (512 * MIB, 512 * MIB))
 
+    process = subprocess.Popen(
+        command, stdin=archive, stdout=stream, stderr=subprocess.DEVNULL,
+        env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"},
+        start_new_session=True, preexec_fn=limits,
+    )
+    try:
+        status = process.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        # The unreaped session leader pins the group ID. Kill the whole
+        # decoder group before reaping it, including helpers holding stdout.
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        process.wait(timeout=3)
+        raise
+    if status:
+        raise subprocess.CalledProcessError(status, command)
+
+
+def check_part(archive, option, files, args, limit):
     archive.seek(0)
     with tempfile.TemporaryFile() as stream:
-        subprocess.run(["/usr/bin/dpkg-deb", option, "-"], stdin=archive, stdout=stream,
-                       stderr=subprocess.DEVNULL, env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"},
-                       check=True, timeout=60, preexec_fn=limits)
+        run_decoder(["/usr/bin/dpkg-deb", option, "-"], archive, stream, limit)
         stream.seek(0)
         verify_tar(stream, files, args)
 

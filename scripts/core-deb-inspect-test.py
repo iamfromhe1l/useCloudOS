@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Offline CLI tests. Synthetic ELF bytes are never run."""
 
+import fcntl
 import hashlib
 import io
 import json
@@ -11,6 +12,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import unittest
 
 HERE = Path(__file__).resolve().parent
@@ -80,6 +82,37 @@ class InspectTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertNotIn("Traceback", result.stderr)
         self.assertEqual(result.stdout, "")
+
+    def test_timeout_releases_descendant_output(self):
+        # Only the synthetic child holds a process-owned lock on the output.
+        # Killing the immediate parent alone leaves that lock in place.
+        helper = """
+import fcntl, os, signal, time
+if os.fork() == 0:
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    fcntl.lockf(1, fcntl.LOCK_EX)
+    os.write(1, b"locked")
+time.sleep(12)
+"""
+        run_decoder = runpy.run_path(str(INSPECT))["run_decoder"]
+        with tempfile.TemporaryFile() as output:
+            started = time.monotonic()
+            with self.assertRaises(subprocess.TimeoutExpired):
+                run_decoder([sys.executable, "-c", helper], subprocess.DEVNULL,
+                            output, 1024, timeout=1)
+            self.assertLess(time.monotonic() - started, 5)
+            output.seek(0)
+            self.assertEqual(output.read(), b"locked")
+            output.seek(0)
+            deadline = time.monotonic() + 2
+            while True:
+                try:
+                    fcntl.lockf(output, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except BlockingIOError:
+                    if time.monotonic() >= deadline:
+                        self.fail("decoder descendant retained the output lock")
+                    time.sleep(0.01)
 
     def test_finished_profiles(self):
         for arch in ("amd64", "arm64"):
