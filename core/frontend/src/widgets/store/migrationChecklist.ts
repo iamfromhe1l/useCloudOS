@@ -32,18 +32,18 @@ function compare(app: MigrationApp, index: Index) {
 }
 type Status = LocalStatus | 'ambiguous'
 const installedActions: Partial<Record<Status, string>> = {
-  unknown: 'Refresh installed apps to confirm local state.',
-  ambiguous: 'Resolve duplicate installed IDs before comparing.',
-  missing: 'Decide whether this app is needed on the new server.',
-  different: 'Check data compatibility with the installed release.',
-  unspecified: 'Verify the original and installed versions separately.',
+  unknown: 'Refresh installed apps.',
+  ambiguous: 'Resolve duplicate installed IDs.',
+  missing: 'Confirm this app is needed.',
+  different: 'Check data compatibility.',
+  unspecified: 'Verify installed version.',
 }
 const catalogActions: Partial<Record<Status, string>> = {
-  unknown: 'Refresh the catalog to check availability.',
-  ambiguous: 'Resolve duplicate catalog IDs before reviewing a package.',
-  missing: 'Check your trusted package source for this ID.',
-  different: 'Check the offered release notes before changing versions.',
-  unspecified: 'Verify the source version before choosing a package.',
+  unknown: 'Refresh catalog.',
+  ambiguous: 'Resolve duplicate catalog IDs.',
+  missing: 'Check trusted sources.',
+  different: 'Read release notes.',
+  unspecified: 'Verify source version.',
 }
 export function migrationChecklist(apps: MigrationApp[], installed: Index, catalog: Index) {
   const rows = apps.map((app) => {

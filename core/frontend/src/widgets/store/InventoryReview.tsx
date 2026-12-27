@@ -85,9 +85,7 @@ export function InventoryReview({
             Review application inventory
           </h2>
           <p className="mt-1 text-body-small text-on-surface-variant">
-            Choose a JSON inventory exported from your old useCloudOS server. The file stays in this
-            browser; nothing is installed, removed or restored. Store compares only entries in the
-            file. The file may omit applications or metadata.
+            Local JSON comparison · Only listed apps appear. No upload, install, removal or restore.
           </p>
         </header>
         <TonalSurface className="space-y-3">
@@ -106,7 +104,11 @@ export function InventoryReview({
             }}
           />
           <div className="flex flex-wrap gap-2">
-            <PillButton ref={chooser} onClick={() => input.current?.click()}>
+            <PillButton
+              tone={review.status === 'ready' ? 'neutral' : 'primary'}
+              ref={chooser}
+              onClick={() => input.current?.click()}
+            >
               Choose inventory file
             </PillButton>
             {review.status !== 'empty' && (
