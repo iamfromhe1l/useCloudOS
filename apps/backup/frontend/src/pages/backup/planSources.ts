@@ -28,10 +28,13 @@ export function planLabel(plan: PlanSummary, plans: PlanSummary[]) {
   )
 }
 
-export function repositoryLabel(destination: BackupState['destination']) {
+export function repositoryLabel(
+  destination: BackupState['destination'],
+  mediaConfigured?: boolean,
+) {
   switch (destination) {
     case 'media':
-      return 'Configured backup drive'
+      return mediaConfigured === true ? 'Configured backup drive' : 'Backup drive'
     case 'local':
     case undefined:
       return 'App storage'

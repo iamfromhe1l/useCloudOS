@@ -50,7 +50,7 @@ export function SourceComparison({
 }
 
 export function SourceReview({ state, stale }: { state: BackupState; stale: boolean }) {
-  const destination = repositoryLabel(state.destination)
+  const destination = repositoryLabel(state.destination, state.mediaConfigured)
   return (
     <details className="min-w-0 text-sm">
       <summary className="cursor-pointer py-3 font-medium text-primary">
@@ -79,7 +79,9 @@ export function SourceReview({ state, stale }: { state: BackupState; stale: bool
             {state.destination === 'media'
               ? state.mediaConfigured === false
                 ? 'The plan targets a drive, but no backup drive location was reported as configured.'
-                : 'The plan targets a configured drive. Its connection and availability are not checked here.'
+                : state.mediaConfigured === true
+                  ? 'The plan targets a configured drive. Its connection and availability are not checked here.'
+                  : 'Drive configuration is unknown.'
               : state.destination === undefined || state.destination === 'local'
                 ? 'The repository uses Backup app storage on this NAS.'
                 : 'This service did not report a recognized location.'}

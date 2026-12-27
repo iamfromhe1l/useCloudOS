@@ -13,6 +13,7 @@ export async function reviewSources(page, runAxe, screenshots, layout, theme) {
   const reads = []
   let catalogFailed = false
   let missing = false
+  let configured = false
   await page.route('**/api/apps/backup/**', async (route) => {
     const request = route.request()
     const url = new URL(request.url())
@@ -39,7 +40,7 @@ export async function reviewSources(page, runAxe, screenshots, layout, theme) {
         source: plan.source,
         sourceKind: id === 'c' ? 'file' : 'directory',
         destination: id === 'b' ? 'media' : 'local',
-        mediaConfigured: true,
+        mediaConfigured: configured,
         jobs: [],
       },
     })
@@ -86,7 +87,19 @@ export async function reviewSources(page, runAxe, screenshots, layout, theme) {
   await expect(picker).toHaveValue('b')
   await expect(picker).toBeFocused()
   await review.press('Enter')
+  const facts = page.locator('dl[aria-label="Plan details"]')
+  for (const message of [/no backup drive location/, /Drive configuration is unknown/]) {
+    await expect(page.getByText(message)).toBeVisible()
+    await expect(facts.getByText('Backup drive', { exact: true })).toBeVisible()
+    await expect(
+      page.getByText('Repository location · Backup drive', { exact: true }),
+    ).toBeVisible()
+    await expect(media).toHaveCount(0)
+    configured = undefined
+  }
+  configured = true
   await expect(media).toBeVisible()
+  await expect(facts.getByText('Configured backup drive', { exact: true })).toBeVisible()
   await expect(local).toHaveCount(0)
   await expect(page.getByText(/does not prove a successful backup/)).toBeVisible()
   assert.equal(reads.at(-1), 'b')

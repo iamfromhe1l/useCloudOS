@@ -215,7 +215,7 @@ export function BackupOverview({
           label={
             stateUnavailable ? 'Last known destination' : last ? 'Backed up to' : 'Destination'
           }
-          value={repositoryLabel(state.destination)}
+          value={repositoryLabel(state.destination, state.mediaConfigured)}
         />
         <PlanFact
           icon="refresh"
