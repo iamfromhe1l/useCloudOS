@@ -4,6 +4,8 @@ import { type StorageDevice, useStorageDevices } from '@/entities/storage'
 import { formatBytes } from '@/shared/lib'
 import { Icon, PillButton, StatusChip } from '@/shared/ui'
 
+import { StoragePlacement } from './StoragePlacement'
+
 const kinds = {
   disk: 'Disk',
   partition: 'Partition',
@@ -118,6 +120,7 @@ function Reading({ adminId }: { adminId: string }) {
             : 'Some devices or mount details could not be confirmed.'}
         </p>
       )}
+      {data && <StoragePlacement reading={data} stale={stale} />}
       {data && !devices.length && !data.partial && !stale && <p>No block devices reported.</p>}
       {!!primaryRows.length && (
         <ul className="grid gap-1" aria-label="Disks and partitions">

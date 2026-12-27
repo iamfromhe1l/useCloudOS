@@ -59,7 +59,17 @@ export function registerInventoryTest(
         })
       return route.fulfill({
         json: {
-          devices: state === 'empty' ? [] : devices,
+          devices:
+            state === 'empty'
+              ? []
+              : state === 'siblings'
+                ? [
+                    devices[0],
+                    devices[1],
+                    { ...devices[1], name: 'sda3', data_mount: false, system_mount: true },
+                  ]
+                : devices,
+          root_mount_relation: 'different',
           truncated: false,
           partial: state === 'partial',
         },
@@ -81,14 +91,22 @@ export function registerInventoryTest(
     await expect(region.getByText('Home SSD')).toBeVisible()
     await expect(region.getByText('Partition of sda')).toBeVisible()
     await expect(region.getByText('Mounted read-only')).toBeVisible()
-    await expect(region.getByText('Data /data')).toBeVisible()
+    await expect(
+      region.getByRole('list', { name: 'Disks and partitions' }).getByText('Data /data'),
+    ).toBeVisible()
     await expect(action('Hide devices')).toBeFocused()
     const shot = async (state: string) => {
       await region.evaluate((el) => el.scrollIntoView({ block: 'start' }))
       await accessible(page)
       await capture(page, 'inventory-' + state, info.project.name, theme)
     }
+    const comparison = region.getByRole('region', { name: 'Storage placement' })
+    await expect(comparison).toContainText('Different reported disks')
+    await expect(comparison).toContainText('sda1 · on sda')
+    await expect(comparison).toContainText('Not reported')
     await shot('devices')
+    await comparison.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await capture(page, 'placement', info.project.name, theme)
     await page.keyboard.press('Tab')
     await expect(action('Refresh devices')).toBeFocused()
     await page.keyboard.press('Tab')
@@ -100,6 +118,8 @@ export function registerInventoryTest(
     await action('Refresh devices').focus()
     expect(await region.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
     await shot('zoom')
+    await comparison.evaluate((el) => el.scrollIntoView({ block: 'start' }))
+    await capture(page, 'placement-text200', info.project.name, theme)
     const first = region.getByText('Home SSD')
     await first.evaluate((el) => el.scrollIntoView({ block: 'start' }))
     await capture(page, 'inventory-zoom-rows', info.project.name, theme)
@@ -111,27 +131,45 @@ export function registerInventoryTest(
     await action('Refresh devices').press('Enter')
     await expect(region.getByText('Last known')).toBeVisible()
     await expect(region.getByRole('alert')).toContainText('Refresh failed')
+    await expect(comparison).toContainText('Placement unknown')
+    await expect(comparison).not.toContainText('nvme0n1')
     await shot('stale')
     state = 'empty'
     await action('Retry devices').press('Enter')
     await expect(region.getByText('No block devices reported.')).toBeVisible()
+    state = 'siblings'
+    await action('Refresh devices').press('Enter')
+    await expect(comparison).toContainText('Same parent disk')
+    await expect(comparison).not.toContainText('nvme0n1')
+    await shot('siblings')
     state = 'partial'
     await action('Refresh devices').press('Enter')
     await expect(region.getByText('Partial reading')).toBeVisible()
+    await expect(comparison).toContainText('Placement unknown')
     state = 'denied'
     await action('Refresh devices').press('Enter')
     await expect(region.getByRole('alert')).toHaveText('Device access denied.')
+    await expect(comparison).toHaveCount(0)
     await expect(region.getByText('Home SSD')).toHaveCount(0)
     state = 'error'
     await action('Retry devices').press('Enter')
     await expect(region.getByText('Reading devices…')).toBeVisible()
+    await expect(comparison).toHaveCount(0)
     await expect(region.getByText('Home SSD')).toHaveCount(0)
     release()
     await expect(region.getByText('Reading devices…')).toHaveCount(0)
     await expect(region.getByRole('alert')).toHaveText('Device access denied.')
+    await expect(comparison).toHaveCount(0)
     await expect(region.getByText('Home SSD')).toHaveCount(0)
     await expect(region.getByText('Last known')).toHaveCount(0)
-    expect(calls.slice(initial)).toEqual(['error', 'empty', 'partial', 'denied', 'error'])
+    expect(calls.slice(initial)).toEqual([
+      'error',
+      'empty',
+      'siblings',
+      'partial',
+      'denied',
+      'error',
+    ])
   })
 }
 
