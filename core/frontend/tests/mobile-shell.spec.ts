@@ -77,9 +77,13 @@ for (const theme of ['dark', 'light']) {
   })
 }
 
-test('a return to the network still requires a reachable session', async ({ page, context }) => {
+test('a return to the network still requires a reachable session', async ({
+  page,
+  context,
+}, info) => {
   await preparePage(page, 'dark')
-  await page.goto('/settings')
+  await page.goto('/settings?section=system')
+  await expect(page.getByText('usecloud-dev', { exact: true })).toBeVisible()
   await expect(page.locator('[data-app-window]')).toBeVisible()
   const home = page.getByRole('link', { name: 'Open Home', exact: true })
   await expect(home).toBeVisible()
@@ -93,7 +97,26 @@ test('a return to the network still requires a reachable session', async ({ page
   const retry = page.getByRole('button', { name: 'Retry connection' })
   await expect(retry).toBeVisible()
   await page.unroute(session)
+  let release!: () => void
+  const delay = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/api/v1/system/info', async (route) => {
+    await delay
+    await route.fulfill({ json: updated })
+  })
+  const request = page.waitForRequest('**/api/v1/system/info')
   await retry.press('Enter')
+  await request
+  await expect(page.getByRole('dialog', { name: 'Checking your connection…' })).toBeVisible()
+  if (process.env.MOBILE_EVIDENCE)
+    await page.screenshot({
+      path: process.env.MOBILE_EVIDENCE + '/' + info.project.name + '-waiting.png',
+    })
+  release()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByText(updated.hostname, { exact: true })).toBeVisible()
+  await expect(page).toHaveURL(/settings\?section=system$/)
   await expect(home).toBeVisible()
   await expect(page).toHaveURL(/\/settings/)
   await home.press('Enter')
@@ -112,3 +135,82 @@ test('interrupted route download can reload the original path', async ({ page })
   await expect(page.locator('[data-app-window]')).toBeVisible()
   await expect(page).toHaveURL(/\/settings/)
 })
+
+const updated = {
+  hostname: 'updated-home',
+  os: { name: 'Debian', version: '13' },
+  kernel: { release: 'test', architecture: 'x86_64' },
+  uptime_seconds: 60,
+}
+for (const user of [
+  { id: 'member', role: 'admin' },
+  { id: 'development', role: 'user' },
+]) {
+  test('new shell after identity change ' + user.id, async ({ page, context }) => {
+    await preparePage(page, 'light')
+    await page.goto('/settings?section=system')
+    await expect(page.getByText('usecloud-dev', { exact: true })).toBeVisible()
+    await page.evaluate(() => {
+      document.body.dataset.oldRuntime = 'yes'
+    })
+    await context.setOffline(true)
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await page.route('**/api/v1/session', (route) => route.fulfill({ json: user }))
+    await page.route('**/api/v1/system/info', (route) => route.fulfill({ json: updated }))
+    await context.setOffline(false)
+    await expect(page).toHaveURL(/\/$/)
+    await expect(page.getByText(updated.hostname, { exact: true })).toBeVisible()
+    await expect(page.locator('body')).not.toHaveAttribute('data-old-runtime', 'yes')
+    await expect(page.getByText('usecloud-dev', { exact: true })).toHaveCount(0)
+    await expect(page.locator('[data-app-window]')).toHaveCount(0)
+  })
+}
+
+for (const endpoint of ['session', 'system/info']) {
+  test('bounded retry for ' + endpoint, async ({ page, context }, info) => {
+    await preparePage(page, 'dark')
+    await page.goto('/settings?section=system')
+    await expect(page.getByText('usecloud-dev', { exact: true })).toBeVisible()
+    await context.setOffline(true)
+    await expect(page.getByRole('dialog')).toBeVisible()
+    let release!: () => void
+    const delay = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let delivered!: () => void
+    const lateResponse = new Promise<void>((resolve) => {
+      delivered = resolve
+    })
+    const pattern = '**/api/v1/' + endpoint
+    await page.route(pattern, async (route) => {
+      await delay
+      await route.fulfill({
+        json:
+          endpoint === 'session' ? { id: 'late', role: 'user' } : { ...updated, hostname: 'late' },
+      })
+      delivered()
+    })
+    await context.setOffline(false)
+    const retry = page.getByRole('button', { name: 'Retry connection' })
+    await expect(retry).toBeVisible({ timeout: 20000 })
+    if (process.env.MOBILE_EVIDENCE && endpoint === 'session')
+      await page.screenshot({
+        path: process.env.MOBILE_EVIDENCE + '/' + info.project.name + '-timeout.png',
+      })
+    await page.unroute(pattern)
+    await page.route('**/api/v1/system/info', (route) => route.fulfill({ json: updated }))
+    await retry.press('Enter')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.getByText(updated.hostname, { exact: true })).toBeVisible()
+    release()
+    await lateResponse
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    )
+    await expect(page.getByText(updated.hostname, { exact: true })).toBeVisible()
+    await expect(page).toHaveURL(/settings\?section=system$/)
+  })
+}

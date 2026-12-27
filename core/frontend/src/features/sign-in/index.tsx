@@ -1,39 +1,12 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { type PropsWithChildren, useState } from 'react'
 
-import { ApiError, request } from '@/shared/api'
-import { ErrorState, Icon, LoadingState, PillButton, Spinner, TextField } from '@/shared/ui'
+import { request } from '@/shared/api'
+import { ErrorState, Icon, PillButton, Spinner, TextField } from '@/shared/ui'
 
 import { ConnectionGate } from './ConnectionGate'
 export function SessionGate({ children }: PropsWithChildren) {
-  const session = useQuery({
-    queryKey: ['session'],
-    queryFn: () => request('/api/v1/session'),
-    retry: false,
-    refetchInterval: 60_000,
-  })
-  const signedOut = session.error instanceof ApiError && session.error.status === 401
-  return (
-    <ConnectionGate
-      check={async () => {
-        const result = await session.refetch()
-        return result.isSuccess
-      }}
-    >
-      {session.isPending ? (
-        <LoadingState message="Connecting to useCloudOS..." />
-      ) : signedOut ? (
-        <SignIn />
-      ) : session.isError ? (
-        <ErrorState
-          message="Core is unavailable. Check the platform service."
-          action={<PillButton onClick={() => void session.refetch()}>Retry connection</PillButton>}
-        />
-      ) : (
-        children
-      )}
-    </ConnectionGate>
-  )
+  return <ConnectionGate signIn={<SignIn />}>{children}</ConnectionGate>
 }
 function SignIn() {
   const [username, setUsername] = useState('owner')

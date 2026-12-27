@@ -1,59 +1,139 @@
-import { useQueryClient } from '@tanstack/react-query'
-import { type PropsWithChildren, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  type PropsWithChildren,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 
-import { Icon } from '@/shared/ui'
+import { ApiError,request } from '@/shared/api'
+import { Icon, LoadingState, PillButton } from '@/shared/ui'
 
-export function ConnectionGate({
-  children,
-  check,
-}: PropsWithChildren<{ check: () => Promise<boolean> }>) {
+type Session = { id: string; role: string }
+const deadline = 15_000
+function identity(user?: Session) {
+  if (
+    typeof user?.id === 'string' &&
+    user.id.trim() &&
+    typeof user.role === 'string' &&
+    user.role.trim()
+  )
+    return JSON.stringify([user.id, user.role])
+}
+const dependent = {
+  predicate: (q: { queryKey: readonly unknown[] }) => q.queryKey[0] !== 'session',
+}
+
+export function ConnectionGate({ children, signIn }: PropsWithChildren<{ signIn: ReactNode }>) {
   const client = useQueryClient()
-  const [state, setState] = useState<'offline' | 'checking' | 'ready'>(() =>
+  const session = useQuery({
+    queryKey: ['session'],
+    queryFn: ({ signal }) =>
+      request<Session>('/api/v1/session', {
+        signal: AbortSignal.any([signal, AbortSignal.timeout(deadline)]),
+      }),
+    retry: false,
+    refetchOnReconnect: false,
+    refetchInterval: 60_000,
+  })
+  const { refetch } = session
+  const signedOut = session.error instanceof ApiError && session.error.status === 401
+  const subject = identity(session.data)
+  const [previous, setPrevious] = useState<string>()
+  const reset = Boolean(previous && subject && previous !== subject)
+  useLayoutEffect(() => {
+    if (signedOut) {
+      client.removeQueries(dependent)
+      client.getMutationCache().clear()
+    } else if (session.isSuccess && subject) {
+      if (!previous) setPrevious(subject)
+    }
+  }, [client, signedOut, session.isSuccess, subject, previous])
+  useLayoutEffect(() => {
+    if (!reset) return
+    // Discard independent app runtimes and the former account's deep link too.
+    client.clear()
+    window.location.replace('/')
+  }, [client, reset])
+
+  const [state, setState] = useState<'offline' | 'checking' | 'failed' | 'ready'>(() =>
     navigator.onLine ? 'ready' : 'offline',
   )
   const dialog = useRef<HTMLDialogElement>(null)
-  const verify = useRef(check)
-  useLayoutEffect(() => {
-    verify.current = check
-  }, [check])
-  useEffect(() => {
-    let attempt = 0
-    function offline() {
-      attempt++
-      setState('offline')
-    }
-    async function reconnect() {
-      const current = ++attempt
-      setState('checking')
-      const ok = await verify.current()
-      if (current !== attempt) return
-      if (ok) {
-        await client.invalidateQueries({
-          predicate: (query) =>
-            ['system', 'storage', 'platform', 'notifications'].includes(String(query.queryKey[0])),
-        })
+  const attempt = useRef(0)
+  const invalidateAttempt = useCallback(() => {
+    attempt.current++
+  }, [])
+  const reconnect = useCallback(async () => {
+    const current = ++attempt.current
+    setState('checking')
+    const timer = setTimeout(() => {
+      if (current !== attempt.current) return
+      attempt.current++
+      void client.cancelQueries()
+      setState('failed')
+    }, deadline)
+    try {
+      const before = identity(client.getQueryData<Session>(['session']))
+      const result = await refetch()
+      if (current !== attempt.current) return
+      if (result.isError) {
+        setState(
+          result.error instanceof ApiError && result.error.status === 401 ? 'ready' : 'failed',
+        )
+        return
       }
-      if (current === attempt) setState('ready')
+      const next = identity(result.data)
+      if (!next) {
+        setState('failed')
+        return
+      }
+      // Keep the old document blocked until the session observer triggers a clean launch.
+      if (before && before !== next) return
+      await client.invalidateQueries(dependent)
+      if (current === attempt.current) setState('ready')
+    } finally {
+      clearTimeout(timer)
+    }
+  }, [client, refetch])
+  useEffect(() => {
+    function offline() {
+      attempt.current++
+      setState('offline')
     }
     window.addEventListener('offline', offline)
     window.addEventListener('online', reconnect)
     if (!navigator.onLine) offline()
     return () => {
-      attempt++
+      invalidateAttempt()
       window.removeEventListener('offline', offline)
       window.removeEventListener('online', reconnect)
     }
-  }, [client])
+  }, [invalidateAttempt, reconnect])
+  const failed =
+    state === 'failed' ||
+    (state === 'ready' && !signedOut && (session.isError || (session.isSuccess && !subject)))
+  const blocked = state !== 'ready' || failed
   useLayoutEffect(() => {
     const element = dialog.current
     if (!element) return
-    if (state === 'ready') {
+    if (!blocked) {
       if (element.open) element.close()
     } else if (!element.open) element.showModal()
-  }, [state])
+  }, [blocked])
+  if (reset) return null
   return (
     <>
-      {children}
+      {signedOut ? (
+        signIn
+      ) : subject ? (
+        children
+      ) : session.isPending ? (
+        <LoadingState message="Connecting to useCloudOS..." />
+      ) : null}
       <dialog
         ref={dialog}
         aria-labelledby="connection-title"
@@ -62,13 +142,20 @@ export function ConnectionGate({
       >
         <Icon name="cloud" className="size-8" />
         <p id="connection-title" role="status" className="my-3 text-title-large">
-          {state === 'offline' ? 'You’re offline' : 'Checking your connection…'}
+          {failed
+            ? 'Connection unavailable'
+            : state === 'offline'
+              ? 'You’re offline'
+              : 'Checking your connection…'}
         </p>
         <p className="mb-4 text-body-medium">
-          {state === 'offline'
-            ? 'Reconnect to your network. This screen will close after we check your connection.'
-            : 'Waiting for your cloud to respond.'}
+          {failed
+            ? 'Check your connection and try again.'
+            : state === 'offline'
+              ? 'Reconnect to your network. This screen will close after we check your connection.'
+              : 'Waiting for your cloud to respond.'}
         </p>
+        {failed && <PillButton onClick={reconnect}>Retry connection</PillButton>}
       </dialog>
     </>
   )
