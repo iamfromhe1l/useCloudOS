@@ -9,7 +9,9 @@ export function FileStorageLocations({
   path,
   navigate,
   capacity,
+  children,
 }: {
+  children?: React.ReactNode
   path: string
   capacity: StorageCapacity
   navigate: (path: string) => void
@@ -33,6 +35,7 @@ export function FileStorageLocations({
           <p className="text-body-medium wrap-anywhere">{path}</p>
         </div>
       )}
+      {children}
       {capacity.status !== 'unknown' ? (
         <div className="files-capacity">
           <p className="text-label-medium text-on-surface-variant">

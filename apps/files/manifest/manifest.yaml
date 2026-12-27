@@ -21,6 +21,7 @@ backend:
     - { method: GET, path: /root, permission: storage.shared.read }
     - { method: GET, path: /entries, permission: storage.shared.read }
     - { method: GET, path: /content, permission: storage.shared.read }
+    - { method: POST, path: /archive, permission: storage.shared.read }
     - { method: PUT, path: /content, permission: storage.shared.write }
     - { method: POST, path: /directories, permission: storage.shared.write }
     - { method: POST, path: /move, permission: storage.shared.write }

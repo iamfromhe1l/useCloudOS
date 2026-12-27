@@ -66,6 +66,7 @@ func failure(w http.ResponseWriter, err error) {
 }
 func (s *Service) Handler() http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("POST /archive", s.archive)
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) { jsonResponse(w, 200, map[string]string{"status": "ok"}) })
 	mux.HandleFunc("GET /root", func(w http.ResponseWriter, r *http.Request) {
 		var stat unix.Statfs_t
@@ -220,7 +221,7 @@ func (s *Service) Handler() http.Handler {
 				return
 			}
 			permission := "storage.shared.read"
-			if r.Method != "GET" {
+			if r.Method != "GET" && !(r.Method == "POST" && r.URL.Path == "/archive") {
 				permission = "storage.shared.write"
 			}
 			grants := strings.Split(r.Header.Get("X-Usecloud-Permissions"), ",")
@@ -228,9 +229,15 @@ func (s *Service) Handler() http.Handler {
 				(r.Method == "POST" && r.URL.Path == "/copy" && !slices.Contains(grants, "storage.shared.read")) {
 				// The gateway sends headers before the body and closes each Unix
 				// connection. Closing on unread bytes can turn this 403 into EPIPE
-				// at the proxy. Discard only a bounded copy envelope, never parse it.
-				if r.Method == http.MethodPost && r.URL.Path == "/copy" &&
-					r.ContentLength > 0 && r.ContentLength <= copyBodyLimit &&
+				// at the proxy. Discard only a bounded envelope, never parse it.
+				limit := int64(0)
+				switch r.URL.Path {
+				case "/copy":
+					limit = copyBodyLimit
+				case "/archive":
+					limit = archiveRequestLimit
+				}
+				if r.Method == http.MethodPost && r.ContentLength > 0 && r.ContentLength <= limit &&
 					http.NewResponseController(w).SetReadDeadline(time.Now().Add(time.Second)) == nil {
 					_, _ = io.CopyN(io.Discard, r.Body, r.ContentLength)
 				}
