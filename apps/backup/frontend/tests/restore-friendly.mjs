@@ -78,6 +78,7 @@ try {
       const page = await context.newPage()
       const unexpected = []
       const downloads = []
+      const selections = []
       let trialResponse
       let trialRequests = 0
       let holdState
@@ -125,13 +126,29 @@ try {
               mediaConfigured: true,
             },
           })
+        if (url.pathname === '/api/apps/backup/restore' && url.searchParams.has('pick')) {
+          selections.push([request.method(), ...url.searchParams.entries()])
+          return route.fulfill({
+            headers: { 'Content-Disposition': 'attachment; filename=selected-files.tar' },
+            body: 'synthetic download',
+          })
+        }
         if (url.pathname === '/api/apps/backup/restore' && url.searchParams.has('browse'))
           return route.fulfill({
             json: {
-              entries: [
-                { name: 'notes.txt', directory: false, size: 12 },
-                { name: 'scans', directory: true, size: 0 },
-              ],
+              entries:
+                url.searchParams.get('folder') === 'scans'
+                  ? [
+                      { name: 'front & back.jpg', directory: false, size: 1500 },
+                      { name: 'K.txt', directory: false, size: 1 },
+                      { name: 'K.txt', directory: false, size: 1 },
+                      { name: 'Kxtxt', directory: false, size: 1 },
+                      { name: 'large.jpg', directory: false, size: 8388608 },
+                    ]
+                  : [
+                      { name: 'notes.txt', directory: false, size: 12 },
+                      { name: 'scans', directory: true, size: 0 },
+                    ],
             },
           })
         if (url.pathname === '/api/apps/backup/state' && unavailable)
@@ -509,6 +526,67 @@ try {
       await expect(readiness.getByText(/SHA-256 not checked/)).toBeVisible()
       await expect(readiness.getByText(/SHA-256 matches/)).toHaveCount(0)
       assert.deepEqual(downloads, [], 'handoff must not start a download')
+      await page.reload()
+      await freezeMotion(page)
+      await sections.getByRole('button', { name: 'Restore', exact: true }).press('Enter')
+      await select.selectOption('snap-old')
+      const notes = page.getByRole('checkbox', { name: 'notes.txt' })
+      const archive = page.getByRole('link', { name: 'Download selected files' })
+      await notes.press('Space')
+      await expect(notes).toBeChecked()
+      await page.getByRole('button', { name: 'scans', exact: true }).press('Enter')
+      await page.getByRole('checkbox', { name: 'front & back.jpg' }).press('Space')
+      await page.getByRole('checkbox', { name: 'large.jpg' }).press('Space')
+      await expect(page.getByRole('alert')).toContainText('8 MiB')
+      await expect(page.getByRole('checkbox', { name: 'large.jpg' })).not.toBeChecked()
+      await page.getByRole('button', { name: 'Up one folder' }).press('Enter')
+      await expect(notes).toBeChecked()
+      await notes.press('Space')
+      await notes.press('Space')
+      await page.getByText('Selected: 2 · 1,512 bytes').press('Enter')
+      await expect(page.getByText('scans/front & back.jpg', { exact: true })).toBeVisible()
+      await page.keyboard.press('Tab')
+      await page.keyboard.press('Tab')
+      await page.keyboard.press('Tab')
+      await expect(archive).toBeFocused()
+      await runAxe(page)
+      if (screenshots)
+        await page.screenshot({ path: screenshots + '/selection-' + layout + '-' + theme + '.png' })
+      assert.deepEqual(selections, [])
+      const download = page.waitForEvent('download')
+      await page.keyboard.press('Enter')
+      assert.equal((await download).suggestedFilename(), 'selected-files.tar')
+      assert.deepEqual(selections, [
+        [
+          'GET',
+          ['snapshot', 'snap-old'],
+          ['plan', 'fixture-plan'],
+          ['file', '.'],
+          ['pick', 'scans/front & back.jpg'],
+          ['pick', 'notes.txt'],
+        ],
+      ])
+      await select.selectOption('snap-other')
+      await expect(notes).not.toBeChecked()
+      await expect(archive).toHaveCount(0)
+      const contents = page.getByRole('heading', { name: 'Snapshot contents' })
+      await notes.press('Space')
+      await page.getByText('Selected: 1 · 12 bytes').press('Enter')
+      await page.getByRole('button', { name: 'Remove notes.txt' }).press('Enter')
+      await expect(contents).toBeFocused()
+      await expect(archive).toHaveCount(0)
+      await page.getByRole('button', { name: 'scans', exact: true }).press('Enter')
+      const checkbox = (name) => page.getByRole('checkbox', { name, exact: true })
+      await checkbox('K.txt').press('Space')
+      await checkbox('K.txt').press('Space')
+      await expect(checkbox('K.txt')).not.toBeChecked()
+      await expect(page.getByRole('alert')).toContainText('conflicting names')
+      await checkbox('Kxtxt').press('Space')
+      await expect(checkbox('Kxtxt')).toBeChecked()
+      await page.getByRole('button', { name: 'Clear selection' }).press('Enter')
+      await expect(contents).toBeFocused()
+      await expect(archive).toHaveCount(0)
+      assert.equal(downloads.length, 1)
       assert.deepEqual(unexpected, [], 'unexpected requests were made')
       console.log(layout, theme, 'PASS')
       await context.close()
