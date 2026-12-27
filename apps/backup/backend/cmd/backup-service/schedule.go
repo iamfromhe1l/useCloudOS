@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log"
 	"net/http"
 	"sort"
@@ -19,6 +20,8 @@ type backupSchedule struct {
 }
 
 var errRepositoryBusy = errors.New("a backup operation is already running")
+
+const scheduleTimeError = "Cannot determine the next backup time. Check the server clock."
 
 const scheduleSaveError = "Could not save the scheduled operation. Check Backup app storage."
 
@@ -37,13 +40,36 @@ func cadenceDuration(cadence string) time.Duration {
 	}
 }
 
+// Only save UTC deadlines that survive a state.json round trip. Never
+// advance a schedule using an unset clock or an unrepresentable deadline.
+func validScheduleTime(t time.Time) bool {
+	year := t.UTC().Year()
+	return !t.IsZero() && year >= 1 && year <= 9999
+}
+
+func scheduleFrom(now time.Time, interval time.Duration) (time.Time, bool) {
+	next := now.UTC().Add(interval)
+	return next, interval > 0 && validScheduleTime(now) && validScheduleTime(next)
+}
+
+// Preserve the saved phase without subtracting distant dates: time.Sub
+// saturates after about 292 years. Both offsets here are below one interval.
+func nextBoundary(first, now time.Time, interval time.Duration) time.Time {
+	phase := first.Sub(first.Truncate(interval))
+	next := now.UTC().Truncate(interval).Add(phase)
+	if !next.After(now) {
+		next = next.Add(interval)
+	}
+	return next
+}
+
 func (s *service) configureSchedule(w http.ResponseWriter, r *http.Request, now time.Time) {
 	var input struct {
 		Cadence string `json:"cadence"`
 	}
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2048))
 	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&input); err != nil {
+	if err := decoder.Decode(&input); err != nil || decoder.Decode(new(any)) != io.EOF {
 		http.Error(w, "Invalid schedule.", http.StatusBadRequest)
 		return
 	}
@@ -68,7 +94,12 @@ func (s *service) configureSchedule(w http.ResponseWriter, r *http.Request, now 
 	next := s.state
 	next.Schedule = nil
 	if duration != 0 {
-		next.Schedule = &backupSchedule{Cadence: input.Cadence, Next: now.UTC().Add(duration), Paused: current != nil && current.Paused}
+		deadline, ok := scheduleFrom(now, duration)
+		if !ok {
+			http.Error(w, scheduleTimeError, http.StatusServiceUnavailable)
+			return
+		}
+		next.Schedule = &backupSchedule{Cadence: input.Cadence, Next: deadline, Paused: current != nil && current.Paused}
 	}
 	if err := s.save(next); err != nil {
 		if isCapacityError(err) {
@@ -91,15 +122,20 @@ func (s *service) tickSchedule(now time.Time) {
 	}
 
 	interval := cadenceDuration(current.Cadence)
-	if interval == 0 {
+	if interval == 0 || !validScheduleTime(current.Next) || !validScheduleTime(now) {
+		s.scheduleError = scheduleTimeError
 		return
 	}
-	elapsed := now.Sub(current.Next)
-	if elapsed >= interval {
+	deadline := nextBoundary(current.Next, now, interval)
+	if !validScheduleTime(deadline) {
+		s.scheduleError = scheduleTimeError
+		return
+	}
+	if !now.Before(current.Next.Add(interval)) {
 		// Collapse expired intervals into one record. Resume at the next
 		// boundary instead of starting a backlog of old jobs.
 		next := s.state
-		next.Schedule = &backupSchedule{Cadence: current.Cadence, Next: now.UTC().Add(interval - elapsed%interval)}
+		next.Schedule = &backupSchedule{Cadence: current.Cadence, Next: deadline}
 		next.Jobs = append([]job{{
 			Kind: "backup", Status: "skipped", Time: now.UTC(), Scheduled: true,
 			Error: "Scheduled backup window expired. Use Back up now to make a copy before the next run.",
@@ -108,7 +144,7 @@ func (s *service) tickSchedule(now time.Time) {
 		return
 	}
 
-	next := &backupSchedule{Cadence: current.Cadence, Next: current.Next.Add(interval)}
+	next := &backupSchedule{Cadence: current.Cadence, Next: deadline}
 	err := s.startJob("backup", now.UTC(), next)
 	if !errors.Is(err, errRepositoryBusy) {
 		s.reportScheduleSave(err)
@@ -136,8 +172,15 @@ func (p *planRegistry) tickSchedules(now time.Time) {
 	add := func(plan *service) {
 		plan.mu.Lock()
 		defer plan.mu.Unlock()
-		if schedule := plan.state.Schedule; schedule != nil && !schedule.Paused && !now.Before(schedule.Next) {
+		schedule := plan.state.Schedule
+		if schedule == nil || schedule.Paused {
+			return
+		}
+		if !now.Before(schedule.Next) {
 			candidates = append(candidates, duePlan{plan, schedule.Next})
+		} else if plan.scheduleError == scheduleTimeError && validScheduleTime(now) {
+			// A corrected clock can put the saved deadline back in the future.
+			plan.scheduleError = ""
 		}
 	}
 	add(p.legacy)
