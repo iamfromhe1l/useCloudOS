@@ -113,7 +113,15 @@ try {
         if (url.pathname === '/api/apps/backup/state' && url.searchParams.has('plans'))
           return route.fulfill({
             json: {
-              plans: [{ id: 'fixture-plan', name: 'Family photos', source }],
+              plans: [
+                {
+                  id: 'fixture-plan',
+                  name: 'Family photos',
+                  source,
+                  latestBackup: jobs[0],
+                  latestTrial: trials?.[0],
+                },
+              ],
               mediaConfigured: true,
             },
           })
@@ -293,6 +301,9 @@ try {
         ),
       ).toBeVisible()
       await expect(page.getByText('Results apply to this server.')).toBeVisible()
+      await expect(
+        page.getByText(/Readability and archive structure only. SHA-256 not checked/),
+      ).toBeVisible()
       await expect(handoff).toBeVisible()
       await handoff.focus()
       await page.keyboard.press('Enter')
@@ -392,10 +403,19 @@ try {
       await expect(handoff).toHaveCount(0)
 
       trials = [
-        { ...newerTrial, status: 'succeeded', result: { ...passedTrial.result, bytes: 4608 } },
+        {
+          ...newerTrial,
+          status: 'succeeded',
+          result: { ...passedTrial.result, bytes: 4608, contentVerified: true },
+        },
       ]
       await expect(page.getByText(/^Trial restore passed. Read 4,608 bytes/)).toBeVisible()
       await expect(handoff).toBeVisible()
+      const match = page.getByText(/SHA-256 matches the original backup/)
+      await expect(match).toBeVisible()
+      await match.scrollIntoViewIfNeeded()
+      if (screenshots)
+        await page.screenshot({ path: `${screenshots}/checksum-${layout}-${theme}.png` })
       assert.equal(trialRequests, 3, 'polling must restore the action without another trial POST')
       assert.deepEqual(downloads, [], 'confirmed polling must not start a download')
 
@@ -416,7 +436,7 @@ try {
         await expect(runTrial).toBeFocused()
       }
 
-      trialResponse = { json: { ...passedTrial.result, bytes: 5120 } }
+      trialResponse = { json: { ...passedTrial.result, bytes: 5120, contentVerified: false } }
       await runTrial.press('Enter')
       await expect(page.getByText(/^Trial restore passed. Read 5,120 bytes/)).toBeVisible()
 
@@ -427,10 +447,31 @@ try {
       await expect(page.getByRole('alert')).toContainText('Repository is busy.')
       await expect(page.getByText(/^Trial restore passed/)).toHaveCount(0)
       assert.equal(trialRequests, 10)
+      trialResponse = {
+        status: 422,
+        contentType: 'text/plain',
+        body: 'restored content does not match the backup checksum',
+      }
+      await runTrial.press('Enter')
+      await expect(page.getByRole('alert')).toContainText(
+        'Trial restore failed. restored content does not match the backup checksum',
+      )
+      await expect(handoff).toHaveCount(0)
+      await expect(runTrial).toBeFocused()
+      assert.equal(trialRequests, 11)
       await select.selectOption('snap-other')
       await expect(page.getByText(/This trial result could not be confirmed/)).toHaveCount(0)
       await expect(handoff).toHaveCount(0)
       await expect(instructions).toHaveAttribute('href', /snapshot=snap-other/)
+      await page.getByRole('button', { name: 'Restore readiness' }).press('Enter')
+      const readiness = page.getByRole('region', { name: 'Restore readiness' })
+      await expect(readiness.getByText(/SHA-256 matches the original backup/)).toBeVisible()
+      await runAxe(page)
+      if (screenshots)
+        await page.screenshot({ path: `${screenshots}/readiness-${layout}-${theme}.png` })
+      trials = [passedTrial]
+      await expect(readiness.getByText(/SHA-256 not checked/)).toBeVisible()
+      await expect(readiness.getByText(/SHA-256 matches/)).toHaveCount(0)
       assert.deepEqual(downloads, [], 'handoff must not start a download')
       assert.deepEqual(unexpected, [], 'unexpected requests were made')
       console.log(layout, theme, 'PASS')

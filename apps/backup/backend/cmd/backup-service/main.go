@@ -6,6 +6,8 @@ import (
 	"bufio"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -20,6 +22,7 @@ import (
 	"os/signal"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -32,13 +35,19 @@ const maxSource = 1 << 30
 
 const directorySource = "directory"
 
+type backupReceipt struct {
+	ID     string
+	Digest string
+}
+
 type job struct {
-	Kind      string    `json:"kind"`
-	Status    string    `json:"status"`
-	Time      time.Time `json:"time"`
-	Snapshot  string    `json:"snapshot,omitempty"`
-	Error     string    `json:"error,omitempty"`
-	Scheduled bool      `json:"scheduled,omitempty"`
+	ContentSHA256 *string   `json:"contentSHA256,omitempty"`
+	Kind          string    `json:"kind"`
+	Status        string    `json:"status"`
+	Time          time.Time `json:"time"`
+	Snapshot      string    `json:"snapshot,omitempty"`
+	Error         string    `json:"error,omitempty"`
+	Scheduled     bool      `json:"scheduled,omitempty"`
 }
 
 type state struct {
@@ -171,15 +180,15 @@ func (s *service) initRepository(ctx context.Context, media *os.File, hasSnapsho
 	return diagnostics.classify(cmd.Run())
 }
 
-func (s *service) backup(ctx context.Context, name, kind string, media *os.File, hasSnapshot bool) (string, error) {
+func (s *service) backup(ctx context.Context, name, kind string, media *os.File, hasSnapshot bool) (backupReceipt, error) {
 	file, err := s.openSource(name, kind)
 	if err != nil {
-		return "", err
+		return backupReceipt{}, err
 	}
 	defer file.Close()
 	info, err := file.Stat()
 	if err != nil {
-		return "", err
+		return backupReceipt{}, err
 	}
 	size := info.Size()
 	storedName := "protected-file"
@@ -187,43 +196,46 @@ func (s *service) backup(ctx context.Context, name, kind string, media *os.File,
 		storedName = "protected-directory.tar"
 		size, err = archiveDirectorySize(ctx, file)
 		if err != nil {
-			return "", err
+			return backupReceipt{}, err
 		}
 	}
 	if err := s.checkBackupSpace(media, size); err != nil {
-		return "", err
+		return backupReceipt{}, err
 	}
 	if err := s.initRepository(ctx, media, hasSnapshot); err != nil {
-		return "", asCapacityError(err, errStagingSpace)
+		return backupReceipt{}, asCapacityError(err, errStagingSpace)
 	}
 	cmd := s.command(ctx, media, "backup", "--json", "--stdin", "--stdin-filename", storedName)
 	// Stage before invoking restic so a source read error cannot commit a truncated snapshot.
 	staged, err := os.CreateTemp(s.data, ".source-")
 	if err != nil {
-		return "", asCapacityError(err, errStagingSpace)
+		return backupReceipt{}, asCapacityError(err, errStagingSpace)
 	}
 	defer staged.Close()
 	if err := os.Remove(staged.Name()); err != nil {
-		return "", err
+		return backupReceipt{}, err
 	}
+	// Hash exactly the bytes staged for Restic, including TAR padding and terminator.
+	digest := sha256.New()
+	payload := io.MultiWriter(staged, digest)
 	if kind == directorySource {
-		err = archiveDirectory(ctx, &limitedStage{Writer: staged, remaining: maxSource}, file)
+		err = archiveDirectory(ctx, &limitedStage{Writer: payload, remaining: maxSource}, file)
 	} else {
-		_, err = io.Copy(staged, &boundedInput{ctx: ctx, reader: file, remaining: maxSource})
+		_, err = io.Copy(payload, &boundedInput{ctx: ctx, reader: file, remaining: maxSource})
 	}
 	if err != nil {
-		return "", asCapacityError(err, errStagingSpace)
+		return backupReceipt{}, asCapacityError(err, errStagingSpace)
 	}
 	actual, err := staged.Stat()
 	if err != nil {
-		return "", err
+		return backupReceipt{}, err
 	} else if space, err := s.repositorySpace(media); err != nil {
-		return "", err
+		return backupReceipt{}, err
 	} else if !space.fits(actual.Size() + repositoryWriteAllowance) {
-		return "", errRepositorySpace
+		return backupReceipt{}, errRepositorySpace
 	}
 	if _, err := staged.Seek(0, io.SeekStart); err != nil {
-		return "", err
+		return backupReceipt{}, err
 	}
 	if total := actual.Size(); total > 0 {
 		s.publishCopyProgress(copyProgress{Phase: "sending", Total: total})
@@ -238,10 +250,10 @@ func (s *service) backup(ctx context.Context, name, kind string, media *os.File,
 	cmd.Stderr = &diagnostics
 	output, err := cmd.StdoutPipe()
 	if err != nil {
-		return "", err
+		return backupReceipt{}, err
 	}
 	if err := cmd.Start(); err != nil {
-		return "", err
+		return backupReceipt{}, err
 	}
 	scanner := bufio.NewScanner(output)
 	var snapshot string
@@ -268,14 +280,14 @@ func (s *service) backup(ctx context.Context, name, kind string, media *os.File,
 	}
 	if err := cmd.Wait(); err != nil {
 		if jsonSpaceError {
-			return "", errRepositorySpace
+			return backupReceipt{}, errRepositorySpace
 		}
-		return "", diagnostics.classify(err)
+		return backupReceipt{}, diagnostics.classify(err)
 	}
 	if scanner.Err() != nil || snapshot == "" {
-		return "", errors.New("no confirmed snapshot")
+		return backupReceipt{}, errors.New("no confirmed snapshot")
 	}
-	return snapshot, nil
+	return backupReceipt{ID: snapshot, Digest: hex.EncodeToString(digest.Sum(nil))}, nil
 }
 
 type boundedInput struct {
@@ -337,11 +349,11 @@ func (s *service) startJob(kind string, now time.Time, schedule *backupSchedule)
 	}
 	go func() {
 		defer cancel()
-		var snapshot string
+		var receipt backupReceipt
 		media, err := s.openRepository(mediaID)
 		if err == nil {
 			if kind == "backup" {
-				snapshot, err = s.backup(ctx, source, sourceKind, media, hasSnapshot)
+				receipt, err = s.backup(ctx, source, sourceKind, media, hasSnapshot)
 			} else {
 				cmd := s.command(ctx, media, "check", "--read-data")
 				var diagnostics resticDiagnostic
@@ -360,7 +372,10 @@ func (s *service) startJob(kind string, now time.Time, schedule *backupSchedule)
 		j := &next.Jobs[0]
 		switch {
 		case err == nil:
-			j.Status, j.Snapshot = "succeeded", snapshot
+			j.Status, j.Snapshot = "succeeded", receipt.ID
+			if receipt.ID != "" {
+				j.ContentSHA256 = &receipt.Digest
+			}
 		case s.lifetime.Err() != nil:
 			j.Status = "interrupted"
 		case ctx.Err() != nil:
@@ -375,7 +390,7 @@ func (s *service) startJob(kind string, now time.Time, schedule *backupSchedule)
 		}
 		if err := s.save(next); err != nil {
 			log.Print("backup operation result could not be persisted")
-			j.Status, j.Snapshot = "failed", ""
+			j.Status, j.Snapshot, j.ContentSHA256 = "failed", "", nil
 			if j.Error == "" && isCapacityError(err) {
 				j.Error = errStagingSpace.Error()
 			}
@@ -389,9 +404,11 @@ func (s *service) startJob(kind string, now time.Time, schedule *backupSchedule)
 
 func (s *service) prepareRestore(ctx context.Context, snapshot string, archiveOnly bool, trial *trialRestoreResult, record bool) (staged *os.File, filename string, status int, err error) {
 	s.mu.Lock()
+	var expected *string
 	found := false
 	for _, j := range s.state.Jobs {
 		if j.Snapshot != "" && j.Snapshot == snapshot {
+			expected = j.ContentSHA256
 			found = true
 			break
 		}
@@ -425,7 +442,14 @@ func (s *service) prepareRestore(ctx context.Context, snapshot string, archiveOn
 			return nil, "", status, err
 		}
 		defer func() {
-			if saveErr := s.saveTrial(completedTrial(ctx, attempt, trial, err)); saveErr != nil {
+			// Cancellation may arrive after the last read but before recording.
+			completed := completedTrial(ctx, attempt, trial, err)
+			if err == nil && completed.Status == "interrupted" {
+				staged.Close()
+				staged = nil
+				status, err = http.StatusServiceUnavailable, errors.New("trial restore interrupted")
+			}
+			if saveErr := s.saveTrial(completed); saveErr != nil {
 				if staged != nil {
 					staged.Close()
 					staged = nil
@@ -478,7 +502,7 @@ func (s *service) prepareRestore(ctx context.Context, snapshot string, archiveOn
 		status, publicErr := restoreFailure(cause, "could not read this restore point. Check the repository and try again")
 		return nil, "", status, publicErr
 	}
-	if trial != nil && maxSource-output.remaining != size {
+	if maxSource-output.remaining != size {
 		f.Close()
 		return nil, "", http.StatusUnprocessableEntity, errors.New("restored data does not match the snapshot size")
 	}
@@ -486,10 +510,13 @@ func (s *service) prepareRestore(ctx context.Context, snapshot string, archiveOn
 		f.Close()
 		return nil, "", http.StatusInternalServerError, errors.New("could not reopen restored file")
 	}
-	if trial != nil {
-		result, err := verifyTrialRestore(ctx, f, size, folderSnapshot)
+	if trial != nil || expected != nil {
+		result, err := checkStagedContent(ctx, f, size, folderSnapshot, trial != nil, expected)
 		if err != nil {
 			f.Close()
+			if errors.Is(err, errContentMismatch) {
+				return nil, "", http.StatusUnprocessableEntity, errContentMismatch
+			}
 			if errors.Is(err, errInvalidArchive) {
 				return nil, "", http.StatusUnprocessableEntity, errors.New("the stored folder archive is invalid or exceeds the trial restore limits")
 			}
@@ -498,7 +525,12 @@ func (s *service) prepareRestore(ctx context.Context, snapshot string, archiveOn
 			}
 			return nil, "", http.StatusInternalServerError, errors.New("could not finish reading the staged data")
 		}
-		*trial = result
+		if trial != nil {
+			*trial = result
+		} else if _, err := f.Seek(0, io.SeekStart); err != nil {
+			f.Close()
+			return nil, "", http.StatusInternalServerError, errors.New("could not reopen verified data")
+		}
 	}
 	return f, filename, http.StatusOK, nil
 }
@@ -606,6 +638,10 @@ func (s *service) handler() http.Handler {
 		w.Header().Set("Cache-Control", "no-store")
 		public := s.state
 		public.MediaID = ""
+		public.Jobs = slices.Clone(s.state.Jobs)
+		for i := range public.Jobs {
+			public.Jobs[i].ContentSHA256 = nil
+		}
 		points := previewRetention(public.Jobs, public.KeepLast)
 		json.NewEncoder(w).Encode(struct {
 			state
