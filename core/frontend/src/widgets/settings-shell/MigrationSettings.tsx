@@ -1,8 +1,7 @@
 import { type Ref, useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
-import { useApplicationRegistry } from '@/entities/application'
-import { ApiError } from '@/shared/api'
+import { useApplicationRegistry, useRegistryBlock } from '@/entities/application'
 import { MAX_MIGRATION_INVENTORY_APPS } from '@/shared/lib'
 import { EmptyState, LoadingState, PillButton, SettingsSection, StatusChip } from '@/shared/ui'
 
@@ -19,11 +18,9 @@ export function MigrationSettings({
 }) {
   // Observe existing Shell registry reads. This view performs no fetch of its own.
   const query = useApplicationRegistry({ observeOnly: true })
-  const denied = [query.error, query.failureReason].some(
-    (error) => error instanceof ApiError && [401, 403].includes(error.status),
-  )
+  const block = useRegistryBlock()
   const registry =
-    !denied && Array.isArray(query.data?.applications) ? query.data.applications : undefined
+    !block && Array.isArray(query.data?.applications) ? query.data.applications : undefined
   const inventory = registry ? migrationInventory(registry) : undefined
   const confirmed = query.isSuccess && query.fetchStatus === 'idle' && inventory !== undefined
   const downloadAvailable = confirmed && Boolean(inventory?.apps.length)
@@ -92,8 +89,13 @@ export function MigrationSettings({
         <div className="space-y-3">
           {!confirmed && (
             <div role="status" className="space-y-2 text-body-small">
-              {denied ? (
-                <p>Registry access denied. Inventory hidden.</p>
+              {block ? (
+                <p>
+                  {block === 'denied'
+                    ? 'Registry access denied.'
+                    : 'Registry access could not be verified.'}{' '}
+                  Inventory hidden.
+                </p>
               ) : inventory ? (
                 <>
                   <StatusChip tone="warning">Last known inventory</StatusChip>

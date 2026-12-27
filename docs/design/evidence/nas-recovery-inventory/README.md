@@ -45,3 +45,13 @@ The local run used cloud Chromium with a temporary executable path and Vite
 port. The 200% checks resize root text, not native browser zoom. The existing
 Settings harness checks keyboard interaction, geometry and axe serious/critical
 findings. Independent architecture and design reviews are still required.
+
+## Registry denial and recovery
+
+The two dark recovery-denial captures show Settings after a synthetic 403,
+a retry returning 503 and reopening the screen. No stale names, identifiers,
+versions or declarations may reappear. A query-scoped, in-memory block lasts
+until a successful server read with an applications array. Manual cache writes
+do not clear it. Session teardown discards the old query. An indeterminate
+transport or decoding TypeError hides the inventory without claiming a denial.
+This view still issues no requests. Its test drives the existing shell refresh.

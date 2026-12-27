@@ -8,6 +8,57 @@ export function registerRecoveryTests(
   evidence: (page: Page, project: string, theme: string, state: string) => Promise<void>,
   systemApplications: unknown[],
 ) {
+  test('Settings recovery keeps a denied inventory hidden across retry and reopening', async ({
+    page,
+  }, info) => {
+    await preparePage(page, 'dark')
+    let outcome = 'ready'
+    let errors = 0
+    const app = {
+      manifest: {
+        metadata: { id: 'journal', name: 'Journal', version: '3.2.1' },
+        runtime: { type: 'native' },
+        permissions: ['storage.app-data'],
+        navigation: { icon: 'apps', colorRole: 'primary' },
+      },
+      grants: [],
+      status: 'running',
+      trust: 'verified',
+    }
+    await page.route('**/api/v1/apps', (route) => {
+      expect(route.request().method()).toBe('GET')
+      if (outcome === 'failed')
+        return route.fulfill({ status: ++errors === 1 ? 403 : 503, json: {} })
+      return route.fulfill({ json: { systemApplications, applications: [app] } })
+    })
+    await page.goto('/settings?section=apps&view=migration')
+    const pane = page.getByRole('tabpanel')
+    const download = pane.getByRole('button', { name: 'Download application inventory' })
+    await expect(pane.getByText('Journal', { exact: true })).toBeVisible()
+    outcome = 'failed'
+    const refresh = async (second: number) => {
+      await page.clock.setFixedTime(new Date(Date.UTC(2026, 9, 14, 20, 43, second)))
+      await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
+    }
+    await refresh(10)
+    const hidden = async () => {
+      await expect(pane.getByText(/Registry access denied/)).toBeVisible()
+      await expect(pane.getByText(/Journal|journal|3\.2\.1|App data declared/)).toHaveCount(0)
+      await expect(download).toBeDisabled()
+    }
+    await hidden()
+    await expect.poll(() => errors).toBeGreaterThanOrEqual(2)
+    await page.getByRole('tab', { name: 'Appearance', exact: true }).click()
+    await expect(download).toHaveCount(0)
+    await page.goBack()
+    await hidden()
+    await evidence(page, info.project.name, 'dark', 'recovery-denial')
+    outcome = 'ready'
+    await refresh(20)
+    await expect(download).toBeEnabled()
+    await expect(pane.getByText('Journal', { exact: true })).toBeVisible()
+    await expect(pane.getByText('App data declared')).toBeVisible()
+  })
   for (const theme of ['dark', 'light']) {
     test('Settings recovery declarations ' + theme, async ({ page }, info) => {
       await preparePage(page, theme)
