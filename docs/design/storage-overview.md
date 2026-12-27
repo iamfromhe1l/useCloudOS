@@ -14,7 +14,7 @@ a backend endpoint or action.
   refresh in progress, failed refresh with last known readings, and recovery.
   Refresh and Retry only request fresh readings.
 - Keep the Settings entry point responsive, keyboard-operable and accessible in
-  light and dark themes. Use existing Design System 2.0 components.
+  light and dark themes. Use existing Design System 3.0 components.
 - Do not claim device inventory or physical disk health. No mounting, formatting,
   disk modification, installation or privileged workflow is in scope.
 
@@ -74,3 +74,26 @@ change from low space to unavailable and then zero available bytes. Set
 USECLOUD_STORAGE_EVIDENCE to capture the desktop and compact views.
 
 [Selected browser captures](evidence/storage-capacity/) show the synthetic 10 GB transfer, failed read and Developer mode details.
+
+## Mount mode and location comparison
+
+Settings → Storage uses the optional [Core mount diagnostics](../development/backend.md#storage-mount-diagnostics)
+from the existing filesystem read. The access summary pairs each location with
+its reported mode and valid available bytes. Read-only warns against saving,
+even when a size fits. Read-write says nothing about the current account's
+permissions, quotas or ability to complete a transfer. Developer mode adds
+the reported mode alongside the path and byte counts without changing access.
+
+Only the comparison on the data row is used, and only when both locations
+were reported. One mount may share space. Different mounts may still use
+one physical drive. Neither indicates a safe independent backup destination.
+Missing, unrecognized and unknown values never become affirmative claims.
+Older servers retain capacity planning. No path matching, capacity comparison
+or filesystem type is used to guess the relationship.
+
+During refresh, pause or error, the screen withdraws mount conclusions and
+estimates until a successful read. Refresh and Retry remain GET-only. There
+is no permission check by trial write, disk operation or health diagnosis.
+
+[Browser evidence](evidence/storage-mounts/README.md) covers the Settings
+journey on compact and desktop layouts.

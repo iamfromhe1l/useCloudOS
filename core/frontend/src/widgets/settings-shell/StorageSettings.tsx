@@ -12,6 +12,7 @@ import {
 
 import { capacityAt } from './storage-capacity'
 import { LocationAdvice, StorageEstimate } from './StorageCapacity'
+import { StorageMounts } from './StorageMounts'
 
 function CapacityValue({
   label,
@@ -176,6 +177,7 @@ export function StorageSettings() {
                 </p>
               </div>
             )}
+          <StorageMounts rows={filesystems} current={current} />
           {filesystems.length > 0 && <StorageEstimate rows={filesystems} current={current} />}
           {filesystems.length === 0 ? (
             <EmptyState

@@ -68,7 +68,11 @@ export function StorageEstimate({ rows, current }: { rows: Filesystem[]; current
             <ul className="space-y-1">
               {rows.map((row) => (
                 <li key={row.mount_point}>
-                  <strong>{location(row.mount_point)}</strong> · {outcome(row, bytes)}
+                  <strong>{location(row.mount_point)}</strong> ·{' '}
+                  {row.mount_mode === 'read-only' && (
+                    <strong>Read-only · space estimate only. </strong>
+                  )}
+                  {outcome(row, bytes)}
                 </li>
               ))}
             </ul>
@@ -113,6 +117,12 @@ export function LocationAdvice({ row, current }: { row: Filesystem; current: boo
         ) : null)}
       {technical && capacity && (
         <dl className="space-y-1 border-t border-outline-variant pt-2">
+          {current && (row.mount_mode === 'read-only' || row.mount_mode === 'read-write') && (
+            <>
+              <dt className="font-semibold">Mount mode at {path}</dt>
+              <dd>{row.mount_mode} · Reported by Core without a write test.</dd>
+            </>
+          )}
           <dt className="font-semibold">{current ? 'Reported bytes' : 'Last known bytes'}</dt>
           <dd>
             Capacity {capacity.total} · Used {capacity.used} · Available {capacity.available}
