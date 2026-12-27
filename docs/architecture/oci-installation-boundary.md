@@ -57,6 +57,10 @@ runtime:
   and actual mounts. Labels are consistency checks within the trusted Engine,
   not signature evidence. Disable daemon restart for this profile so Core
   controls re-entry. Legacy manifests retain their restart policy and tags.
+- This profile requires `NetworkMode: none`. Reject either network permission
+  in the manifest or grants. Before start and when reporting status require
+  an explicit observed `none`, including after a failed container removal.
+  Paired bridge grants remain available only to legacy single containers.
 - No new permission, host port, socket, group network, secret provisioning
   or generated ingress. No readiness claim for Jellyfin or Immich. The earlier
   Debian results below cover legacy behavior only. Verify Engine API support

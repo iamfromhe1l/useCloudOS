@@ -24,6 +24,9 @@ func configuredTarget(a registry.Application) (string, error) {
 	if c == nil {
 		return "", nil
 	}
+	if a.Has("network.lan") || a.Has("network.internet") {
+		return "", errConfig
+	}
 	if a.Manifest.Validate() != nil || a.Trust != "verified" || a.PublisherKey == "" || a.Digest == "" {
 		return "", errConfig
 	}
@@ -80,6 +83,11 @@ type observedMount struct {
 // An app/version label alone cannot attest to the configuration of a
 // previously stopped container. Never restart a stale bind after revocation.
 func checkConfiguredContainer(a registry.Application, s containerState, target string) error {
+	// A persisted revocation can outlive a failed container removal.
+	// Require positive evidence even on reuse of the same package.
+	if s.HostConfig.NetworkMode != "none" {
+		return errConfig
+	}
 	if s.HostConfig.RestartPolicy.Name != "no" || len(s.HostConfig.Mounts) != len(s.Mounts) {
 		return errConfig
 	}

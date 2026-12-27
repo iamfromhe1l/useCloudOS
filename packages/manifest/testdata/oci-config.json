@@ -67,6 +67,9 @@
     { "config": { "dataTarget": "/config", "source": "/host" } },
     { "config": { "dataTarget": "/data", "mounts": ["/data/cache"] } },
     { "config": { "dataTarget": "", "env": { "TZ": "UTC" } } },
+    { "config": { "env": { "TZ": "UTC" } }, "network": ["network.lan"] },
+    { "config": { "env": { "TZ": "UTC" } }, "network": ["network.internet"] },
+    { "config": { "env": { "TZ": "UTC" } }, "network": ["network.lan", "network.internet"] },
     { "config": { "ports": [8080] } }
   ]
 }

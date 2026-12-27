@@ -45,12 +45,13 @@ type createRequest struct {
 	}
 }
 type recordingEngine struct {
-	t       *testing.T
-	creates []createRequest
-	current *createRequest
-	running bool
-	starts  int
-	volumes map[string]any
+	t                       *testing.T
+	creates                 []createRequest
+	current                 *createRequest
+	running                 bool
+	starts                  int
+	volumes                 map[string]any
+	failRemove, failInspect bool
 }
 
 func (e *recordingEngine) RoundTrip(r *http.Request) (*http.Response, error) {
@@ -63,6 +64,10 @@ func (e *recordingEngine) RoundTrip(r *http.Request) (*http.Response, error) {
 	case r.Method == "GET" && strings.HasPrefix(path, "/images/"):
 		json.NewEncoder(w).Encode(map[string]any{"Os": "linux", "Architecture": "amd64", "Config": map[string]any{"Volumes": e.volumes}})
 	case r.Method == "GET" && path == container+"/json":
+		if e.failInspect {
+			w.WriteHeader(500)
+			break
+		}
 		if e.current == nil {
 			w.WriteHeader(404)
 			break
@@ -92,6 +97,10 @@ func (e *recordingEngine) RoundTrip(r *http.Request) (*http.Response, error) {
 		e.running = false
 		w.WriteHeader(204)
 	case r.Method == "DELETE" && path == container && !e.running:
+		if e.failRemove {
+			w.WriteHeader(500)
+			break
+		}
 		e.current = nil
 		w.WriteHeader(204)
 	default:
@@ -206,6 +215,51 @@ func TestConfiguredOCIPackageLifecycle(t *testing.T) {
 	call("POST", "example/restart", nil, 204)
 	if e.starts != 2 || len(e.creates) != 1 {
 		t.Fatal("restart recreated container")
+	}
+	// Simulate a registry record from before the restricted network gate.
+	// Persist both denials while the stopped bridge container survives DELETE.
+	original, err := repo.Get(ctx, "example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	prior := original
+	prior.Manifest.Permissions = []string{"storage.app-data", "network.lan", "network.internet"}
+	prior.Grants = prior.Manifest.Permissions
+	if err := repo.Save(ctx, prior); err != nil {
+		t.Fatal(err)
+	}
+	e.current.HostConfig.NetworkMode = "bridge"
+	e.failRemove = true
+	for _, permission := range []string{"network.lan", "network.internet"} {
+		if err := manager.SetPermission(ctx, "example", permission, false); err == nil {
+			t.Fatal("expected removal failure")
+		}
+	}
+	denied, err := repo.Get(ctx, "example")
+	if err != nil || denied.Has("network.lan") || denied.Has("network.internet") || e.current == nil || e.running {
+		t.Fatal("revocation did not survive failed removal")
+	}
+	call("POST", "example/start", nil, 503)
+	// Even with a valid declaration and grants, inspect must prevent reuse.
+	denied.Manifest = original.Manifest
+	if err := repo.Save(ctx, denied); err != nil {
+		t.Fatal(err)
+	}
+	e.failRemove = false
+	for _, mode := range []string{"bridge", "host", "default", "", "unknown", "none"} {
+		e.current.HostConfig.NetworkMode = mode
+		e.failInspect = mode == "none"
+		if runtime.Status(ctx, denied) != "failed" {
+			t.Fatal("unconfirmed network reported healthy", mode)
+		}
+		call("POST", "example/start", nil, 503)
+		if e.starts != 2 || len(e.creates) != 1 {
+			t.Fatal("reused unconfirmed container", mode)
+		}
+	}
+	e.failInspect = false
+	if runtime.Status(ctx, denied) != "stopped" {
+		t.Fatal("confirmed container unavailable")
 	}
 	current, _ := repo.Get(ctx, "example")
 	b := fixture("1.1.0", "b", "info")

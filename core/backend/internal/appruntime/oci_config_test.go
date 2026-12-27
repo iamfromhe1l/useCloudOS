@@ -29,6 +29,7 @@ func TestConfiguredDataOwnership(t *testing.T) {
 		t.Fatal(got, err)
 	}
 	s := containerState{Mounts: []observedMount{{"bind", p, "/data", true}}}
+	s.HostConfig.NetworkMode = "none"
 	s.HostConfig.RestartPolicy.Name = "no"
 	s.HostConfig.Mounts = make([]struct{ BindOptions struct{ NonRecursive bool } }, 1)
 	s.HostConfig.Mounts[0].BindOptions.NonRecursive = true
@@ -66,6 +67,7 @@ func TestConfiguredDataOwnership(t *testing.T) {
 	}
 	o := OCI{Client: &http.Client{Transport: roundTrip(func(*http.Request) (*http.Response, error) { t.Fatal("contacted engine"); return nil, nil })}}
 	for _, mutate := range []func(*registry.Application){
+		func(b *registry.Application) { b.Grants = []string{"network.lan", "network.internet"} },
 		func(b *registry.Application) { b.Trust = "signed" },
 		func(b *registry.Application) { b.PublisherKey = "" },
 		func(b *registry.Application) { b.Manifest.Permissions = nil },

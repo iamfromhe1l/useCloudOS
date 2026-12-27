@@ -14,6 +14,7 @@ it('shares configured OCI admission vectors with Core and the standalone schema'
   for (const c of fixtures.cases) {
     const m = structuredClone(fixtures.base)
     m.runtime.config = c.config
+    if (c.network) m.permissions.push(...c.network)
     if (c.noGrant) m.permissions = []
     if (c.image) m.runtime.image = c.image
     expect(check(m)).toBe(!!c.valid)
@@ -24,6 +25,8 @@ it('shares configured OCI admission vectors with Core and the standalone schema'
 it('preserves legacy tags and refuses configuration on other runtimes', () => {
   const m = structuredClone(fixtures.base)
   m.runtime.image = 'example:test'
+  m.permissions.push('network.lan', 'network.internet')
+  expect(check(m)).toBe(true)
   expect(validateManifest(m).valid).toBe(true)
   for (const type of ['native', 'external', 'managed-oci-group']) {
     m.runtime = { type, config: { env: { TZ: 'UTC' } } }

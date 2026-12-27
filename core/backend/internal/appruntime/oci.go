@@ -100,6 +100,7 @@ func (o OCI) version(ctx context.Context) (string, error) {
 
 type containerState struct {
 	HostConfig struct {
+		NetworkMode   string
 		RestartPolicy struct{ Name string }
 		Mounts        []struct{ BindOptions struct{ NonRecursive bool } }
 	}
@@ -238,7 +239,7 @@ func (o OCI) Start(ctx context.Context, a registry.Application) error {
 			}
 			r.Body.Close()
 		}
-		host := ociHostConfig(a.Has("network.lan") && a.Has("network.internet"), a.Has("storage.app-data") && config == nil, a.DataPath)
+		host := ociHostConfig(config == nil && a.Has("network.lan") && a.Has("network.internet"), a.Has("storage.app-data") && config == nil, a.DataPath)
 		if config != nil {
 			if err := o.checkImageVolumes(ctx, version, a.Manifest.Runtime.Image, target); err != nil {
 				return err

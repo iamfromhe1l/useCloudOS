@@ -19,6 +19,7 @@ func TestOCIConfigContract(t *testing.T) {
 		Base  map[string]any
 		Cases []struct {
 			Valid, NoGrant bool
+			Network        []string
 			Image          string
 			Config         any
 		}
@@ -33,7 +34,7 @@ func TestOCIConfigContract(t *testing.T) {
 		if c.Image != "" {
 			r["image"] = c.Image
 		}
-		m["permissions"] = []string{"storage.app-data"}
+		m["permissions"] = append([]string{"storage.app-data"}, c.Network...)
 		if c.NoGrant {
 			m["permissions"] = []string{}
 		}

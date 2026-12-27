@@ -316,5 +316,29 @@
         }
       }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "runtime": {
+            "type": "object",
+            "required": ["config"]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "permissions": {
+            "type": "array",
+            "items": {
+              "not": {
+                "enum": ["network.lan", "network.internet"]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }

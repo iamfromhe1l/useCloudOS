@@ -34,6 +34,9 @@ func (m Manifest) ValidateOCIConfig() error {
 	if c == nil {
 		return nil
 	}
+	if slices.Contains(m.Permissions, "network.lan") || slices.Contains(m.Permissions, "network.internet") {
+		return badConfig
+	}
 	if m.Runtime.Type != "container" || !NamedImagePin(m.Runtime.Image) || len(c.Env) == 0 && c.DataTarget == "" {
 		return badConfig
 	}
