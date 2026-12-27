@@ -18,6 +18,7 @@ not a second socket convention). No TCP port and no Files-specific Core routes.
 | PUT /content?path=relative                                  | raw streaming upload                               |
 | GET /content?path=relative                                  | attachment download                                |
 | POST /move {source,target}                                  | atomic no-overwrite rename/move                    |
+| POST /copy {source,folder}                                  | copy to another Shared folder, keeping the name    |
 | POST /copy {source,name}                                    | copy one regular file in its current directory     |
 | DELETE /entries?path=&recursive=1                           | permanent explicit deletion                        |
 
@@ -156,7 +157,13 @@ changed-size or cancelled transfer never produces a partial archive.
 
 Duplicate files reviews and copies up to ten selected regular files in the current
 folder, with a 100 MiB combined selection limit and the existing per-file limit.
+Choose **Copy to another folder…** inside that dialog to browse existing Shared
+folders. Review each full source and destination before creating the copies.
+The server keeps the original basename. An empty folder string selects the
+Shared root. Supply either a folder or a new name, never both. This action
+does not copy folders, follow links, create parents or enter Family storage.
 It runs the standard no-replace copy one file at a time and reports each result.
+A reconnect stops the batch without automatically repeating an uncertain write.
 Known name conflicts are skipped; if a connection is lost, check the folder
 before trying again. Stop after current prevents the next copy from starting.
 
