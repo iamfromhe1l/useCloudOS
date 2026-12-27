@@ -9,3 +9,4 @@ export const useFilesystems = () =>
     queryKey: ['storage', 'filesystems'],
     queryFn: () => request<FilesystemsResponse>('/api/v1/storage/filesystems'),
   })
+export { type StorageDevice, useStorageDevices } from './devices'

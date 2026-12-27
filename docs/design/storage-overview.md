@@ -1,8 +1,8 @@
 # Storage overview
 
 Settings → Storage is a read-only view of filesystem usage reported by Core. It
-uses the existing `GET /api/v1/storage/filesystems` query and does not introduce
-a backend endpoint or action.
+keeps the existing `GET /api/v1/storage/filesystems` query independent of the
+optional administrator inventory below.
 
 ## Acceptance criteria
 
@@ -15,11 +15,10 @@ a backend endpoint or action.
   Refresh and Retry only request fresh readings.
 - Keep the Settings entry point responsive, keyboard-operable and accessible in
   light and dark themes. Use existing Design System 3.0 components.
-- Do not claim device inventory or physical disk health. No mounting, formatting,
+- Do not infer device inventory or physical disk health from capacity. No mounting, formatting,
   disk modification, installation or privileged workflow is in scope.
 
-Core currently reports its configured candidate mount points, not an exhaustive
-inventory of devices. See [backend documentation](../development/backend.md).
+Capacity covers the configured candidate mount points. See [backend documentation](../development/backend.md).
 No physical disk or production host was inspected for this change.
 
 See [browser evidence](evidence/storage-overview/README.md).
@@ -97,3 +96,17 @@ is no permission check by trial write, disk operation or health diagnosis.
 
 [Browser evidence](evidence/storage-mounts/README.md) covers the Settings
 journey on compact and desktop layouts.
+
+## Storage devices (NAS-STORAGE-INVENTORY-V1)
+
+Administrators can open **View devices** without leaving Settings → Storage.
+The initial view reads only capacity. The device list has an independent refresh,
+a last-read time, a short mount label and an expandable group for virtual devices.
+A partition may be part of a listed disk. Never sum these sizes.
+
+A failed refresh preserves last-known rows with a warning. Losing access hides
+the rows and clears the cached result. An incomplete reading is distinguished
+from a successful empty list. Disk names can be reused between reads.
+
+[Chromium evidence](evidence/storage-inventory/README.md) covers synthetic devices.
+The administration boundary is enforced by Core, independently of the control.
