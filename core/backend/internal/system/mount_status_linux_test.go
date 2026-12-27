@@ -114,3 +114,13 @@ func TestMountInputBounds(t *testing.T) {
 		}
 	}
 }
+
+func TestMountFinalRecordRequiresLF(t *testing.T) {
+	const data = "12 11 8:2 / /data rw - ext4 hidden rw"
+	if rows, err := parseMountInfo(context.Background(), strings.NewReader(rootLine+data+"\n")); err != nil || len(rows) != 2 {
+		t.Fatalf("complete table: %v, %v", rows, err)
+	}
+	if rows, err := parseMountInfo(context.Background(), strings.NewReader(rootLine+data)); err == nil || rows != nil {
+		t.Fatalf("accepted unterminated table: %v, %v", rows, err)
+	}
+}

@@ -2,6 +2,7 @@ package system
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -202,6 +203,13 @@ const (
 func parseMountInfo(ctx context.Context, input io.Reader) ([]mountInfo, error) {
 	limited := &io.LimitedReader{R: input, N: maxMountBytes + 1}
 	scanner := bufio.NewScanner(limited)
+	// Unlike ScanLines, mountinfo must not accept a valid-looking prefix at EOF.
+	scanner.Split(func(data []byte, atEOF bool) (int, []byte, error) {
+		if atEOF && len(data) > 0 && bytes.IndexByte(data, '\n') < 0 {
+			return 0, nil, errors.New("unterminated mountinfo record")
+		}
+		return bufio.ScanLines(data, atEOF)
+	})
 	var mounts []mountInfo
 	ids := make(map[uint64]bool)
 	for scanner.Scan() {
