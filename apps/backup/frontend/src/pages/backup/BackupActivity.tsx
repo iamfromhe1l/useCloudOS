@@ -69,6 +69,11 @@ export function BackupActivity({
           Backup will check again automatically.
         </p>
       )}
+      {!stateUnavailable && !latestOperation && jobs[0]?.status === 'running' && (
+        <p role="status" className="text-body-small text-on-surface-variant">
+          The last record says running. This service has not confirmed a current operation.
+        </p>
+      )}
       {latestOperation && (
         <div role="group" aria-label="Latest reported operation">
           <LatestOperation operation={latestOperation} />
