@@ -1,7 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query'
+import type { ApplicationElement } from '@usecloud/app-sdk'
+import { useAppContext } from '@usecloud/app-sdk/react'
 import { PillButton } from '@usecloud/ui'
 import { Dialog } from '@usecloud/ui/overlays'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { type FileEntry, fileKeys } from '@/entities/file-entry'
 
@@ -36,7 +38,18 @@ export function MoveSelection({
     valid &&
     selected.length === items.length &&
     items.every((entry, i) => entry.path === selected[i]?.path && entry.kind === selected[i]?.kind)
-  useEffect(() => () => running.current?.abort(), [])
+  const host = useAppContext()
+  useLayoutEffect(() => () => running.current?.abort(), [])
+  useLayoutEffect(
+    () => () => {
+      if (running.current) stop.current = true
+    },
+    [host.route, host.applicationId],
+  )
+  useLayoutEffect(() => {
+    if (!writable && running.current) stop.current = true
+  }, [writable])
+
   useEffect(() => {
     if (phase !== 'choose') title.current?.focus()
   }, [phase])
@@ -53,7 +66,19 @@ export function MoveSelection({
       folder,
       controller.signal,
       (index, value) => setResults((old) => old.map((v, i) => (i === index ? value : v))),
-      () => stop.current,
+      () => {
+        // HostContext is assigned before the SDK schedules React's render.
+        // Check the live element again after the asynchronous root read.
+        const tree = portal.getRootNode()
+        if (stop.current || !portal.isConnected || !(tree instanceof ShadowRoot)) return true
+        const current = (tree.host as ApplicationElement).host
+        return (
+          current.applicationId !== host.applicationId ||
+          current.route !== host.route ||
+          !current.permissions.includes('storage.shared.read') ||
+          !current.permissions.includes('storage.shared.write')
+        )
+      },
     )
     if (controller.signal.aborted) return
     running.current = null

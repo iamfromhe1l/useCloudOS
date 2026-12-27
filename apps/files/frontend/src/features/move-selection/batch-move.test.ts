@@ -56,3 +56,29 @@ it('checks access again between writes and stops on a read-only root', async () 
   ])
   expect(request.mock.calls.map(([path]) => path)).toEqual(['/root', '/move', '/root'])
 })
+
+it('stops before POST if access ends during the writable root read', async () => {
+  let revoked = false
+  const request = vi.spyOn(api, 'request').mockImplementationOnce(async () => {
+    revoked = true
+    return { writable: true }
+  })
+  const report = vi.fn()
+  await moveBatch(items, '', new AbortController().signal, report, () => revoked)
+  expect(request.mock.calls.map(([path]) => path)).toEqual(['/root'])
+  expect(report).not.toHaveBeenCalled()
+})
+
+it('does not report or continue a late reply after teardown', async () => {
+  const controller = new AbortController()
+  const request = vi
+    .spyOn(api, 'request')
+    .mockResolvedValueOnce({ writable: true })
+    .mockImplementationOnce(async () => {
+      controller.abort()
+    })
+  const report = vi.fn()
+  await moveBatch(items, '', controller.signal, report)
+  expect(request.mock.calls.map(([path]) => path)).toEqual(['/root', '/move'])
+  expect(report).not.toHaveBeenCalled()
+})

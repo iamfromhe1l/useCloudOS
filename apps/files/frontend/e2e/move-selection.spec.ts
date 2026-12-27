@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
+import type { ApplicationElement } from '@usecloud/app-sdk'
 
 test('reviews a mixed Shared move and reports collisions without overwriting', async ({
   page,
@@ -76,7 +77,14 @@ test('reviews a mixed Shared move and reports collisions without overwriting', a
   await expect(button('Notes.txt')).toHaveCount(0)
 })
 
-for (const scenario of ['read-only', 'access changed', 'response lost']) {
+for (const scenario of [
+  'read-only',
+  'access changed',
+  'response lost',
+  'permission revoked',
+  'route changed',
+  'unmount',
+]) {
   test('Shared move stops safely: ' + scenario, async ({ page, colorScheme }) => {
     let writable = true
     const writes: string[] = []
@@ -84,6 +92,22 @@ for (const scenario of ['read-only', 'access changed', 'response lost']) {
       const url = new URL(route.request().url())
       if (route.request().method() !== 'GET') {
         writes.push(url.pathname)
+        if (scenario === 'unmount') {
+          await page.locator('usecloud-files-v0-7-0').evaluate((element) => element.remove())
+          return route.fulfill({ status: 204 })
+        }
+        if (scenario === 'permission revoked' || scenario === 'route changed') {
+          // Hold the first POST while the shell updates the mounted element.
+          if (writes.length === 1)
+            await page.locator('usecloud-files-v0-7-0').evaluate((element, reason) => {
+              const app = element as ApplicationElement
+              app.host =
+                reason === 'permission revoked'
+                  ? { ...app.host, permissions: ['storage.shared.read'] }
+                  : { ...app.host, route: '/other' }
+            }, scenario)
+          return route.fulfill({ status: 204 })
+        }
         return route.abort('failed')
       }
       if (url.pathname.endsWith('/root'))
@@ -122,7 +146,24 @@ for (const scenario of ['read-only', 'access changed', 'response lost']) {
     await dialog.getByRole('button', { name: 'Archive' }).click()
     await button('Review move here').click()
     writable = scenario !== 'access changed'
+    const aborted =
+      scenario === 'unmount'
+        ? page.waitForEvent('requestfailed', (req) => req.url().endsWith('/move'))
+        : undefined
     await button('Move 2 items').click()
+    if (aborted) {
+      await aborted
+      await expect(page.locator('usecloud-files-v0-7-0')).toHaveCount(0)
+      expect(writes).toEqual(['/api/apps/files/move'])
+      return
+    }
+    if (scenario === 'permission revoked' || scenario === 'route changed') {
+      await expect(dialog.getByRole('status')).toHaveText('1 of 2 moved')
+      await expect(dialog.getByText('Not attempted')).toBeVisible()
+      await expect(dialog.getByRole('button', { name: 'Close' })).toBeVisible()
+      expect(writes).toEqual(['/api/apps/files/move'])
+      return
+    }
     await expect(dialog.getByRole('status')).toHaveText('0 of 2 moved')
     await expect(dialog.getByText(writable ? /Outcome unknown/ : /Not moved/)).toBeVisible()
     await expect(dialog.getByText('Not attempted')).toBeVisible()

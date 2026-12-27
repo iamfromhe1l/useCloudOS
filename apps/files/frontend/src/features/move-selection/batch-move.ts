@@ -64,6 +64,7 @@ export async function moveBatch(
           target: folder ? folder + '/' + item.name : item.name,
         }),
       })
+      if (signal.aborted) return
       if (result !== undefined) {
         report(index, 'unknown')
         return
