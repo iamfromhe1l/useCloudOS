@@ -134,7 +134,7 @@ export function parseCompose(source: string): ComposePreview {
       const name = text(key)
       if (!name || !isMap(value)) return error('Each service must have a text name and a mapping.')
       const context = 'Service ' + name
-      ignoredFields(value, ['image', 'ports', 'volumes'], context, warnings)
+      ignoredFields(value, ['image', 'ports', 'volumes', 'depends_on'], context, warnings)
       const image = text(value.get('image', true))
       if (image === null)
         warnings.push(

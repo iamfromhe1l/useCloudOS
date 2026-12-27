@@ -12,12 +12,14 @@ import { Destination } from './Destination'
 
 export function MoveSelection({
   selected,
+  inbox,
   portal,
   writable,
   disabled,
   onFinish,
 }: {
   selected: readonly FileEntry[]
+  inbox?: string
   portal: HTMLElement
   writable: boolean
   disabled: boolean
@@ -146,6 +148,7 @@ export function MoveSelection({
           {phase === 'choose' ? (
             items.length > 0 && (
               <Destination
+                inbox={inbox}
                 items={items}
                 review={(path) => {
                   setFolder(path)

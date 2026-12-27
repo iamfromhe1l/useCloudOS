@@ -7,6 +7,7 @@ import { ReadingStatus } from './ReadingStatus'
 
 export function ContainerStatsView({ id }: { id: string }) {
   const query = useContainerStats(id)
+  if (query.isPaused && !query.data) return <p role="status">Offline. Stats unavailable.</p>
   if (query.isPending) return <LoadingState />
   if (!query.data)
     return (

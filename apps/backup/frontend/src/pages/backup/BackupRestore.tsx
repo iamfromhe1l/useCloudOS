@@ -78,7 +78,11 @@ export function BackupRestore({
                 selected date. The source stays in place.
               </p>
               {state.sourceKind === 'directory' && (
-                <SnapshotBrowser key={selected} planId={planId} snapshot={selected} />
+                <SnapshotBrowser
+                  key={JSON.stringify([planId, selected])}
+                  planId={planId}
+                  snapshot={selected}
+                />
               )}
             </>
           )}
