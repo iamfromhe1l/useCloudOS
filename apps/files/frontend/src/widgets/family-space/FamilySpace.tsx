@@ -102,7 +102,6 @@ export function FamilySpace(props: FamilySpaceProps) {
           <h3 ref={title} tabIndex={-1} className="text-title-medium font-semibold">
             {section === 'mine' ? 'My files' : 'Shared with me'}
           </h3>
-          {section === 'mine' && props.ownerOverview}
           <ContentOutcome change={props.contentChange} />
           {section === 'mine' && folders.status === 'ready' && props.canCreatePersonal && (
             <>
@@ -113,6 +112,7 @@ export function FamilySpace(props: FamilySpaceProps) {
               />
             </>
           )}
+          {section === 'mine' && props.ownerOverview}
           {folders.status === 'loading' ? (
             <LoadingState message="Reading folders…" />
           ) : folders.status === 'error' ? (
