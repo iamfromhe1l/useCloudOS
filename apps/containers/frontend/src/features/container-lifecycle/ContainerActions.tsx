@@ -38,12 +38,22 @@ export function ContainerActions({ id, name, state, children, navigationState }:
   const primaryButton = useRef<HTMLButtonElement>(null)
   const moreButton = useRef<HTMLButtonElement>(null)
   const initiator = useRef<HTMLButtonElement | null>(null)
+  // An action takes focus itself. Let the menu restore focus only for ordinary dismissal.
+  const menuAction = useRef(false)
+  function restoreMenuFocus(event: Event) {
+    if (!menuAction.current) return
+    menuAction.current = false
+    event.preventDefault()
+    const target = cancel.current ?? group.current
+    target?.focus()
+  }
   function submit(action: ContainerAction) {
     group.current?.focus()
     setConfirm(null)
     mutation.mutate(action)
   }
   const run = (action: ContainerAction, trigger = moreButton.current) => {
+    menuAction.current = trigger === moreButton.current
     initiator.current = trigger
     if (action === 'start') submit(action)
     else setConfirm(action)
@@ -138,7 +148,9 @@ export function ContainerActions({ id, name, state, children, navigationState }:
               <Icon name="moreHoriz" className="size-5" />
             </PillButton>
           </DropdownMenu.Trigger>
-          <MenuContent align="end">{items(false)}</MenuContent>
+          <MenuContent align="end" onCloseAutoFocus={restoreMenuFocus}>
+            {items(false)}
+          </MenuContent>
         </DropdownMenu.Root>
       </div>
       {confirm && (
@@ -187,7 +199,7 @@ export function ContainerActions({ id, name, state, children, navigationState }:
       <ContextMenu.Trigger asChild>
         <div>{children(controls)}</div>
       </ContextMenu.Trigger>
-      <ContextMenuContent>{items(true)}</ContextMenuContent>
+      <ContextMenuContent onCloseAutoFocus={restoreMenuFocus}>{items(true)}</ContextMenuContent>
     </ContextMenu.Root>
   )
 }
