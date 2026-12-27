@@ -1,0 +1,1 @@
+Local Chromium on 1d8e7bd1a60ba7ce225be2d31110d2e280750033, dark desktop 1440×900 and compact 390×844. Synthetic administrator, mocked clipboard and API. Run core-update-plan.spec.ts with DIAG_DIR set to an absolute path. Confirmed shows a partial build and a separate successful explicit check. Stale shows failed reads, suppressed cached values and denied clipboard access.
