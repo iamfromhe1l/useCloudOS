@@ -284,7 +284,15 @@ try {
       await page.getByLabel('Backup date').selectOption('snap-old')
       await expect(page.getByRole('region', { name: 'Snapshot contents' })).toBeVisible()
       await expect(page.getByRole('link', { name: 'Download folder archive' })).toBeVisible()
+      const file = page.getByRole('checkbox', { name: 'notes.txt' })
+      await expect(file).toBeVisible()
       await assertNoHorizontalOverflow(page, `restore ${layout} ${theme}`)
+      await file.press('Space')
+      await page.getByText(/^Selected: 1 · 12 bytes/).press('Enter')
+      await expect(page.getByRole('button', { name: 'Remove notes.txt' })).toBeVisible()
+      await assertNoHorizontalOverflow(page, `selection ${layout} ${theme}`)
+      await page.getByRole('button', { name: 'Clear selection' }).press('Enter')
+      await expect(file).not.toBeChecked()
       await runAxe(page)
 
       // Keyboard: the date select, trial action and download links are reachable.

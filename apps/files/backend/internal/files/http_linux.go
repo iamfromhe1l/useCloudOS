@@ -22,6 +22,8 @@ import (
 	"golang.org/x/sys/unix"
 )
 
+const copyBodyLimit = 16384
+
 func jsonResponse(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
@@ -147,10 +149,11 @@ func (s *Service) Handler() http.Handler {
 	})
 	mux.HandleFunc("POST /copy", func(w http.ResponseWriter, r *http.Request) {
 		var input struct {
-			Source string `json:"source"`
-			Name   string `json:"name"`
+			Source string  `json:"source"`
+			Name   *string `json:"name"`
+			Folder *string `json:"folder"`
 		}
-		r.Body = http.MaxBytesReader(w, r.Body, 16384)
+		r.Body = http.MaxBytesReader(w, r.Body, copyBodyLimit)
 		decoder := json.NewDecoder(r.Body)
 		decoder.DisallowUnknownFields()
 		if decoder.Decode(&input) != nil || decoder.Decode(new(any)) != io.EOF {
@@ -160,7 +163,16 @@ func (s *Service) Handler() http.Handler {
 		// Leave room for the Core gateway's response-header timeout.
 		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 		defer cancel()
-		if err := s.Copy(ctx, input.Source, input.Name); err != nil {
+		var err error
+		switch {
+		case input.Name != nil && input.Folder == nil:
+			err = s.Copy(ctx, input.Source, *input.Name)
+		case input.Folder != nil && input.Name == nil:
+			err = s.CopyTo(ctx, input.Source, *input.Folder)
+		default:
+			err = ErrPath
+		}
+		if err != nil {
 			failure(w, err)
 			return
 		}
@@ -213,6 +225,14 @@ func (s *Service) Handler() http.Handler {
 			grants := strings.Split(r.Header.Get("X-Usecloud-Permissions"), ",")
 			if !slices.Contains(grants, permission) ||
 				(r.Method == "POST" && r.URL.Path == "/copy" && !slices.Contains(grants, "storage.shared.read")) {
+				// The gateway sends headers before the body and closes each Unix
+				// connection. Closing on unread bytes can turn this 403 into EPIPE
+				// at the proxy. Discard only a bounded copy envelope, never parse it.
+				if r.Method == http.MethodPost && r.URL.Path == "/copy" &&
+					r.ContentLength > 0 && r.ContentLength <= copyBodyLimit &&
+					http.NewResponseController(w).SetReadDeadline(time.Now().Add(time.Second)) == nil {
+					_, _ = io.CopyN(io.Discard, r.Body, r.ContentLength)
+				}
 				failure(w, os.ErrPermission)
 				return
 			}

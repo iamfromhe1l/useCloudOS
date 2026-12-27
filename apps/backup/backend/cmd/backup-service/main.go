@@ -540,10 +540,15 @@ func (s *service) restore(w http.ResponseWriter, r *http.Request) {
 	browse, selected := query.Has("browse"), query.Get("file")
 	folder, after := query.Get("folder"), query.Get("after")
 	trial := query.Has("trial")
+	selection := query.Has("pick")
+	if selection && (len(r.URL.RawQuery) > maxSelectionQuery || !validSelection(query)) {
+		http.Error(w, "Invalid file selection.", http.StatusBadRequest)
+		return
+	}
 	if parseErr != nil || r.Method == http.MethodPost && !trial || trial && (query.Get("trial") != "1" || browse || query.Has("file") || query.Has("folder") || query.Has("after")) || browse && (query.Get("browse") != "1" || query.Has("file") ||
 		folder != "" && !validSnapshotPath(folder) ||
 		after != "" && (!validSnapshotPath(after) || path.Base(after) != after)) ||
-		query.Has("file") && !validSnapshotPath(selected) {
+		!selection && query.Has("file") && !validSnapshotPath(selected) {
 		http.Error(w, "Invalid snapshot entry.", http.StatusBadRequest)
 		return
 	}
@@ -578,7 +583,19 @@ func (s *service) restore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body io.ReadSeeker = f
-	if selected != "" {
+	if selection {
+		archive, err := selectedArchive(ctx, f, query["pick"])
+		if err != nil {
+			if errors.Is(err, errInvalidArchive) {
+				http.Error(w, "Invalid selection or folder archive. Select up to 8 MiB of regular files.", http.StatusUnprocessableEntity)
+				return
+			}
+			writeSnapshotError(w, err)
+			return
+		}
+		body = archive
+		filename = "selected-files.tar"
+	} else if selected != "" {
 		file, err := snapshotFile(ctx, f, selected)
 		if err != nil {
 			writeSnapshotError(w, err)
