@@ -31,3 +31,5 @@ account transitions and reconnect.
 
 [Desktop dark](desktop-dark.png) · [Desktop light](desktop-light.png) ·
 [Compact dark](compact-dark.png) · [Compact light](compact-light.png)
+
+[Paired review, checking, denial, recovery and 200% captures](review/README.md)
