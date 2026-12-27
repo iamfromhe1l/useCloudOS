@@ -4,7 +4,7 @@ import { useRef, useState } from 'react'
 import { TrustBadge } from '@/entities/application'
 import { localRecipes, validateRecipe } from '@/features/catalog-recipes'
 import { InstallDecisionSummary } from '@/features/install-app'
-import { PillButton, TextField, TonalSurface } from '@/shared/ui'
+import { Icon, PillButton, StatusChip, TextField, TonalSurface } from '@/shared/ui'
 
 import { compareImport, supportedImage, type Target } from './import-comparison'
 
@@ -12,29 +12,57 @@ type Catalog = { catalog?: readonly PackageMetadata[] }
 
 function Match({ target, catalog }: Catalog & { target: Target }) {
   const { candidate, reason } = compareImport(target, catalog)
-  if (!candidate) return <p>{reason}</p>
+  if (!candidate)
+    return (
+      <p className="flex items-start gap-2 text-body-small">
+        <Icon name="info" className="size-5 shrink-0" />
+        {reason}
+      </p>
+    )
   const { manifest, trust, signature } = candidate
   return (
     <div className="space-y-2">
-      <p className="text-title-medium">
-        Catalog match · {manifest.metadata.name} {manifest.metadata.version}
-      </p>
-      <InstallDecisionSummary selected={candidate} local={false} />
-      <div className="flex flex-wrap items-center gap-2">
-        Signing publisher: {signature?.publisherName ?? 'Not provided'} <TrustBadge trust={trust} />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h4 className="text-title-medium font-semibold">
+          Catalog match · {manifest.metadata.name} {manifest.metadata.version}
+        </h4>
+        <TrustBadge trust={trust} />
       </div>
-      <p>
-        Requested access:{' '}
-        {manifest.permissions.map((id) => permissionMetadata[id].title).join(', ') || 'None'}. No
-        grants changed.
-      </p>
-      <p>
+      <dl className="grid gap-2 text-body-small sm:grid-cols-[1fr_2fr]">
+        <div>
+          <dt className="text-label-medium text-on-surface-variant">Signing publisher</dt>
+          <dd>{signature?.publisherName ?? 'Not provided'}</dd>
+        </div>
+        <div>
+          <dt className="text-label-medium text-on-surface-variant">Requested access:</dt>
+          <dd>
+            {manifest.permissions.length ? (
+              <ul className="list-disc pl-4">
+                {manifest.permissions.map((id) => (
+                  <li key={id}>{permissionMetadata[id].title}</li>
+                ))}
+              </ul>
+            ) : (
+              'None'
+            )}
+            <span className="block text-on-surface-variant">No grants changed.</span>
+          </dd>
+        </div>
+      </dl>
+      <p className="flex gap-2 text-body-small">
+        <Icon name="info" className="size-5 shrink-0" />
         {trust === 'verified'
-          ? 'Review this package and its requested access in Store. Only the package signing key is trusted.'
+          ? 'Only the package signing key is trusted. Review access in Store.'
           : trust === 'signed'
             ? 'Publisher key not trusted. Verify its identity independently before proceeding.'
             : 'No verified signature. Ask the publisher for a signed package.'}
       </p>
+      <details>
+        <summary className="min-h-11 cursor-pointer py-3 text-label-large text-primary">
+          Package details · {manifest.metadata.name}
+        </summary>
+        <InstallDecisionSummary selected={candidate} local={false} />
+      </details>
     </div>
   )
 }
@@ -51,39 +79,44 @@ export function ImportComparison({ catalog }: Catalog) {
       aria-label="Local catalog comparison"
       className="space-y-3 text-body-medium wrap-anywhere"
     >
-      <h2 className="text-title-large font-semibold">Compare with Store</h2>
+      <div className="flex flex-wrap items-center gap-2">
+        <Icon name="deployedCode" className="size-6" />
+        <h2 className="text-title-large font-semibold">Compare with Store</h2>
+        <StatusChip>Local only</StatusChip>
+      </div>
       <TonalSurface className="space-y-3">
-        <p id="image-guide">
-          In Containers → Compose preview, review excluded declarations first. Copy one image
-          reference from the static plan. Leave out YAML and credentials. This check stays in your
-          browser.
+        <p id="image-guide" className="text-body-small text-on-surface-variant">
+          Check exclusions in Containers → Compose preview. Paste one image reference without YAML
+          or credentials.
         </p>
         <form
           ref={form}
-          className="space-y-3"
+          className="flex flex-wrap items-end gap-2"
           onSubmit={(event) => {
             event.preventDefault()
             if (image) setChoice('image')
           }}
         >
-          <TextField
-            label="Compose image reference"
-            aria-describedby="image-guide"
-            autoComplete="off"
-            spellCheck={false}
-            autoCapitalize="none"
-            value={input}
-            onChange={(e) => {
-              setInput(e.target.value)
-              setChoice(null)
-            }}
-          />
-          <PillButton type="submit" disabled={!image}>
+          <div className="min-w-0 flex-1 basis-64">
+            <TextField
+              label="Compose image reference"
+              aria-describedby="image-guide"
+              autoComplete="off"
+              spellCheck={false}
+              autoCapitalize="none"
+              value={input}
+              onChange={(e) => {
+                setInput(e.target.value)
+                setChoice(null)
+              }}
+            />
+          </div>
+          <PillButton type="submit" tone={image ? 'primary' : 'neutral'} disabled={!image}>
             Compare image
           </PillButton>
         </form>
-        <h3 className="text-title-medium">Or review a local recipe</h3>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 className="text-label-medium text-on-surface-variant">Local recipe</h3>
           {localRecipes.map((item) => (
             <PillButton
               key={item.id}
@@ -99,6 +132,7 @@ export function ImportComparison({ catalog }: Catalog) {
           ))}
           <PillButton
             tone="quiet"
+            className="sm:ml-auto"
             disabled={!choice && !input}
             onClick={() => {
               setInput('')
@@ -119,8 +153,13 @@ export function ImportComparison({ catalog }: Catalog) {
             {choice === 'image' &&
               (supportedImage(image) ? (
                 <>
+                  <p className="font-mono text-body-small">
+                    <bdi>{image}</bdi>
+                  </p>
                   {!image.includes('@sha256:') && (
-                    <p>Tags can change. Verify the image digest before relying on a tag.</p>
+                    <p className="text-body-small">
+                      Tags can change. Verify the image digest before relying on a tag.
+                    </p>
                   )}
                   <Match catalog={catalog} target={{ image }} />
                 </>
@@ -136,7 +175,7 @@ export function ImportComparison({ catalog }: Catalog) {
                     <h4 className="text-title-medium">
                       {app.name} · {app.id} {app.version}
                     </h4>
-                    <p>
+                    <p className="text-body-small text-on-surface-variant">
                       {app.upstream} · Requires {app.requirements.join(', ') || 'nothing declared'}
                     </p>
                     <Match catalog={catalog} target={{ app }} />
@@ -144,8 +183,8 @@ export function ImportComparison({ catalog }: Catalog) {
                 ))
               ))}
             <p className="text-body-small text-on-surface-variant">
-              A match does not establish GitHub origin, Compose compatibility or host readiness. No
-              package was installed.
+              A match does not verify GitHub origin, Compose compatibility or host readiness.
+              Nothing installed.
             </p>
           </TonalSurface>
         )}
