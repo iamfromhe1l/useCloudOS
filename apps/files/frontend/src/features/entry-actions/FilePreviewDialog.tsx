@@ -1,15 +1,12 @@
-import { ErrorState, PillButton, Spinner } from '@usecloud/ui'
+import { PillButton } from '@usecloud/ui'
 import { Dialog } from '@usecloud/ui/overlays'
 import { useEffect, useRef, useState } from 'react'
 
-import {
-  contentURL,
-  type PreviewImageFormat,
-  readTextPreview,
-  readImagePreview,
-} from '@/shared/api'
+import { type PreviewImageFormat, readImagePreview, readTextPreview } from '@/shared/api'
 import { parseCsvPreview } from '@/shared/api/csv-preview'
 import { PreviewError } from '@/shared/api/preview-bytes'
+
+import { PreviewNotice } from './PreviewNotice'
 
 type Kind = 'text' | PreviewImageFormat
 type PreviewState =
@@ -75,44 +72,19 @@ function PreviewContents({
       if (url) URL.revokeObjectURL(url)
     }
   }, [path, name, kind, size, attempt])
-  if (state.type === 'loading')
+  if (state.type === 'loading' || state.type === 'error')
     return (
-      <p role="status" className="flex items-center gap-2 text-body-small">
-        <Spinner />
-        {kind === 'text' ? 'Loading preview…' : 'Loading image…'}
-      </p>
+      <PreviewNotice
+        state={state}
+        kind={kind}
+        path={path}
+        onRetry={() => {
+          focusClose()
+          setState({ type: 'loading' })
+          retry((value) => value + 1)
+        }}
+      />
     )
-  if (state.type === 'error') {
-    const { reason, message } = state.error
-    return (
-      <div className="space-y-3">
-        <ErrorState
-          title={kind === 'text' ? 'Unable to preview text' : 'Unable to preview image'}
-          message={message}
-        />
-        {(reason === 'interrupted' || reason === 'timeout') && (
-          <PillButton
-            onClick={() => {
-              focusClose()
-              setState({ type: 'loading' })
-              retry((value) => value + 1)
-            }}
-          >
-            Retry preview
-          </PillButton>
-        )}
-        {(reason === 'text' || reason === 'image') && (
-          <a
-            className="inline-flex min-h-11 items-center text-primary underline"
-            href={contentURL(path)}
-            download
-          >
-            Download original
-          </a>
-        )}
-      </div>
-    )
-  }
   if (state.type === 'image')
     return (
       <div className="grid min-h-0 min-w-0 place-items-center overflow-hidden rounded-shape-overlay-inner bg-surface-container-low p-3">
