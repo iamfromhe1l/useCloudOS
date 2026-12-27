@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"syscall"
@@ -86,37 +87,65 @@ func (p *linuxProvider) Filesystems(ctx context.Context) ([]Filesystem, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	mountData, err := os.ReadFile("/proc/self/mountinfo")
+	mountData, err := os.Open("/proc/self/mountinfo")
 	if err != nil {
 		return nil, fmt.Errorf("read /proc/self/mountinfo: %w", err)
 	}
-	mounts, err := parseMountInfo(string(mountData))
+	defer mountData.Close()
+	return collectFilesystems(ctx, mountData, filepath.EvalSymlinks, syscall.Statfs)
+}
+
+func collectFilesystems(ctx context.Context, input io.Reader, resolve func(string) (string, error), stat func(string, *syscall.Statfs_t) error) ([]Filesystem, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	mounts, err := parseMountInfo(ctx, input)
 	if err != nil {
 		return nil, err
 	}
 
+	var rootID uint64
 	candidates := []string{"/", "/data"}
 	filesystems := make([]Filesystem, 0, len(candidates))
 	for _, displayPath := range candidates {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		resolvedPath, err := filepath.EvalSymlinks(displayPath)
+		resolvedPath, err := resolve(displayPath)
 		if err != nil {
 			if errors.Is(err, os.ErrNotExist) && displayPath != "/" {
 				continue
 			}
 			return nil, fmt.Errorf("resolve %s: %w", displayPath, err)
 		}
-		filesystemType, found := findFilesystemType(resolvedPath, mounts)
-		if !found || !isUserFilesystem(filesystemType) {
+		mount, found := findMount(resolvedPath, mounts)
+		if !found || !isUserFilesystem(mount.Filesystem) {
 			continue
 		}
-		filesystem, err := statFilesystem(displayPath, resolvedPath, filesystemType)
-		if err != nil {
+		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
+		var stats syscall.Statfs_t
+		if err := stat(resolvedPath, &stats); err != nil {
+			return nil, fmt.Errorf("statfs %s: %w", displayPath, err)
+		}
+		filesystem := filesystemReading(displayPath, mount, stats)
+		if displayPath == "/" {
+			rootID = mount.id
+		} else {
+			switch {
+			case rootID == 0 || mount.id == 0:
+				filesystem.RootMountRelation = RootMountUnknown
+			case rootID == mount.id:
+				filesystem.RootMountRelation = SameRootMount
+			default:
+				filesystem.RootMountRelation = DifferentRootMount
+			}
+		}
 		filesystems = append(filesystems, filesystem)
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	if len(filesystems) == 0 {
 		return nil, errors.New("no user filesystems found")
@@ -135,10 +164,12 @@ func int8String(values []int8) string {
 	return string(bytes)
 }
 
-func statFilesystem(displayPath, resolvedPath, filesystemType string) (Filesystem, error) {
-	var stats syscall.Statfs_t
-	if err := syscall.Statfs(resolvedPath, &stats); err != nil {
-		return Filesystem{}, fmt.Errorf("statfs %s: %w", displayPath, err)
+func filesystemReading(displayPath string, mount mountInfo, stats syscall.Statfs_t) Filesystem {
+	// Linux statfs f_flags uses ST_VALID to distinguish missing flags from rw.
+	const stReadOnly, stValid = 1, 0x20
+	mode := MountModeUnknown
+	if stats.Flags&stValid != 0 && (stats.Flags&stReadOnly != 0) == (mount.mode == MountReadOnly) {
+		mode = mount.mode
 	}
 	blockSize := uint64(stats.Bsize)
 	total := stats.Blocks * blockSize
@@ -151,10 +182,11 @@ func statFilesystem(displayPath, resolvedPath, filesystemType string) (Filesyste
 	}
 	return Filesystem{
 		MountPoint:     displayPath,
-		Filesystem:     filesystemType,
+		Filesystem:     mount.Filesystem,
+		MountMode:      mode,
 		TotalBytes:     total,
 		UsedBytes:      used,
 		AvailableBytes: available,
 		UsagePercent:   roundPercent(usage),
-	}, nil
+	}
 }
