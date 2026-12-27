@@ -1,5 +1,5 @@
 import { type Filesystem, useFilesystems } from '@/entities/storage'
-import { formatBytes, formatPercentage } from '@/shared/lib'
+import { formatBytes, formatPercentage, useConfirmedRead } from '@/shared/lib'
 import {
   EmptyState,
   ErrorState,
@@ -9,6 +9,9 @@ import {
   Progress,
   TonalSurface,
 } from '@/shared/ui'
+
+import { capacityAt } from './storage-capacity'
+import { LocationAdvice, StorageEstimate } from './StorageCapacity'
 
 function CapacityValue({
   label,
@@ -35,16 +38,12 @@ function CapacityValue({
   )
 }
 
-function FilesystemCard({ filesystem }: { filesystem: Filesystem }) {
+function FilesystemCard({ filesystem, current }: { filesystem: Filesystem; current: boolean }) {
+  const capacity = capacityAt(filesystem)
   const path = filesystem.mount_point
   const title = path === '/' ? 'System space' : path === '/data' ? 'Data space' : 'Other space'
   const percent = filesystem.usage_percent
-  const showUsage =
-    Number.isFinite(percent) &&
-    percent >= 0 &&
-    percent <= 100 &&
-    Number.isFinite(filesystem.total_bytes) &&
-    filesystem.total_bytes > 0
+  const showUsage = Number.isFinite(percent) && percent >= 0 && percent <= 100 && capacity !== null
   return (
     <TonalSurface
       className={
@@ -72,15 +71,17 @@ function FilesystemCard({ filesystem }: { filesystem: Filesystem }) {
           </p>
         </div>
       </div>
-      <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))] items-end gap-3">
-        <CapacityValue
-          label="Available"
-          bytes={filesystem.available_bytes}
-          prominent={path === '/data'}
-        />
-        <CapacityValue label="Capacity" bytes={filesystem.total_bytes} />
-        <CapacityValue label="Used" bytes={filesystem.used_bytes} />
-      </dl>
+      {capacity && (
+        <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))] items-end gap-3">
+          <CapacityValue
+            label="Available"
+            bytes={filesystem.available_bytes}
+            prominent={path === '/data'}
+          />
+          <CapacityValue label="Capacity" bytes={filesystem.total_bytes} />
+          <CapacityValue label="Used" bytes={filesystem.used_bytes} />
+        </dl>
+      )}
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2 text-body-small">
           <span className="text-on-surface-variant">Space used</span>
@@ -92,6 +93,7 @@ function FilesystemCard({ filesystem }: { filesystem: Filesystem }) {
           <Progress value={percent} label={'Space used at ' + filesystem.mount_point} />
         )}
       </div>
+      <LocationAdvice row={filesystem} current={current} />
     </TonalSurface>
   )
 }
@@ -99,10 +101,19 @@ function FilesystemCard({ filesystem }: { filesystem: Filesystem }) {
 export function StorageSettings() {
   const query = useFilesystems()
   const filesystems = Array.isArray(query.data?.filesystems) ? query.data.filesystems : undefined
-  const hasReadings = filesystems !== undefined
+  const valid =
+    filesystems?.every(
+      (row) =>
+        typeof row?.mount_point === 'string' &&
+        row.mount_point.startsWith('/') &&
+        typeof row.filesystem === 'string' &&
+        row.filesystem.trim(),
+    ) && new Set(filesystems.map((row) => row.mount_point)).size === filesystems.length
+  const hasReadings = filesystems !== undefined && valid
   const unavailable = query.isError || (query.isSuccess && !hasReadings)
   const paused = query.fetchStatus === 'paused'
   const busy = query.isFetching || query.isPending || paused
+  const current = useConfirmedRead(query)
   return (
     <div className="min-w-0 space-y-4">
       <header className="flex flex-wrap items-start justify-between gap-3">
@@ -156,6 +167,7 @@ export function StorageSettings() {
           {query.isSuccess &&
             query.fetchStatus === 'idle' &&
             filesystems.length > 0 &&
+            current &&
             !filesystems.some((filesystem) => filesystem.mount_point === '/data') && (
               <div className="rounded-shape-panel-inner bg-surface-container-low p-3">
                 <p className="text-label-large font-semibold">Data space not reported</p>
@@ -164,6 +176,7 @@ export function StorageSettings() {
                 </p>
               </div>
             )}
+          {filesystems.length > 0 && <StorageEstimate rows={filesystems} current={current} />}
           {filesystems.length === 0 ? (
             <EmptyState
               title={
@@ -179,7 +192,11 @@ export function StorageSettings() {
             [...filesystems]
               .sort((a, b) => Number(b.mount_point === '/data') - Number(a.mount_point === '/data'))
               .map((filesystem) => (
-                <FilesystemCard key={filesystem.mount_point} filesystem={filesystem} />
+                <FilesystemCard
+                  key={filesystem.mount_point}
+                  filesystem={filesystem}
+                  current={current}
+                />
               ))
           )}
           <p className="text-body-small text-on-surface-variant">

@@ -4,6 +4,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page, test } from '@playwright/test'
 
 import { assertShellGeometry, preparePage } from './helpers'
+import { registerCapacityTest } from './storage-capacity'
 import { registerPausedStorageTest } from './storage-paused'
 
 const GB = 1024 ** 3
@@ -178,6 +179,7 @@ for (const theme of ['light', 'dark'] as const) {
   })
 
   registerPausedStorageTest(theme, root, data, accessible, capture)
+  registerCapacityTest(theme, root, data, accessible, capture)
 
   test('Storage unavailable before first reading in ' + theme, async ({ page }, info) => {
     test.skip(!['compact', 'desktop'].includes(info.project.name))
