@@ -23,7 +23,8 @@ func TestRetentionValidationReadsRealRepository(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(s.root, "notes.txt"), []byte("fixture"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	id, err := s.backup(context.Background(), "notes.txt", "file", nil, false)
+	receipt, err := s.backup(context.Background(), "notes.txt", "file", nil, false)
+	id := receipt.ID
 	if err != nil {
 		t.Fatal(err)
 	}

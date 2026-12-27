@@ -216,7 +216,8 @@ func TestDirectoryRoundTrip(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	snapshot, err := s.backup(context.Background(), "photos", directorySource, nil, false)
+	receipt, err := s.backup(context.Background(), "photos", directorySource, nil, false)
+	snapshot := receipt.ID
 	if err != nil {
 		t.Fatal(err)
 	}
