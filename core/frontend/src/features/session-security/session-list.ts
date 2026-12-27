@@ -54,9 +54,13 @@ export function readSessions(payload: unknown, checked = Date.now()) {
 }
 export type SessionList = ReturnType<typeof readSessions>
 
+export function withinLimits(row: Row, checked: number) {
+  return row.seen <= checked && row.expires > checked && checked - row.seen < 12 * 60 * 60 * 1000
+}
+
 export function timing(row: Row, checked: number) {
   if (row.seen > checked) return 'Check device clock'
   if (row.expires <= checked) return 'Past listed expiry'
-  if (checked - row.seen >= 12 * 60 * 60 * 1000) return 'Past inactivity limit'
+  if (!withinLimits(row, checked)) return 'Past inactivity limit'
   return 'Within listed time limits'
 }

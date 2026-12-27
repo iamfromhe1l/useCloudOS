@@ -6,27 +6,34 @@ import { request } from '@/shared/api'
 import { useConfirmedRead } from '@/shared/lib'
 import { ErrorState, LoadingState, PillButton } from '@/shared/ui'
 
-import { readSessions, timing } from './session-list'
+import { readSessions, withinLimits } from './session-list'
 import { SessionListView } from './SessionListView'
 
 const others = '/api/v1/sessions?others=1'
 export function SessionSecurity() {
   const client = useQueryClient()
   // Observe the identity already owned by the connection gate.
-  const session = useQuery<{ id: string; role: string }>({ queryKey: ['session'], enabled: false })
+  const session = useQuery({
+    queryKey: ['session'],
+    queryFn: () => request<{ id: string; role: string }>('/api/v1/session'),
+    enabled: false,
+  })
   const account =
     session.isSuccess && session.fetchStatus === 'idle' && session.data?.id && session.data.role
       ? session.data
       : undefined
+  const key = ['sessions', session.data?.id, session.data?.role] as const
   const sessions = useQuery({
-    queryKey: ['sessions', account?.id, account?.role],
+    queryKey: key,
     enabled: !!account,
+    refetchOnMount: 'always',
     retry: false,
     queryFn: async ({ signal }) =>
       readSessions(await request<unknown>('/api/v1/sessions', { signal, cache: 'no-store' })),
   })
   const confirmed = useConfirmedRead(sessions)
-  const [review, setReview] = useState<typeof sessions.data>()
+  const [review, setReview] = useState<{ version: number; checked: number }>()
+  const version = client.getQueryState(key)?.dataUpdateCount
   const mutation = useMutation({
     mutationFn: (path: typeof others | '/api/v1/logout') =>
       request<void>(path, { method: path === others ? 'DELETE' : 'POST' }),
@@ -40,8 +47,23 @@ export function SessionSecurity() {
     !!list?.current &&
     !list.partial &&
     list.others.length > 0 &&
-    timing(list.current, list.checked) === 'Within listed time limits'
-  const canConfirm = canReview && review === list
+    withinLimits(list.current, list.checked)
+  const canConfirm =
+    canReview && !!review && review.version === version && review.checked === list.checked
+  function confirmOthers() {
+    const snapshot = client.getQueryState(key)
+    const identity = client.getQueryState(['session'])
+    if (
+      canConfirm &&
+      snapshot?.status === 'success' &&
+      snapshot.fetchStatus === 'idle' &&
+      snapshot.dataUpdateCount === review.version &&
+      identity?.status === 'success' &&
+      identity.fetchStatus === 'idle' &&
+      identity.data === account
+    )
+      mutation.mutate(others)
+  }
   return (
     <section aria-label="Account security" className="space-y-3">
       <h2 className="text-title-large">Account security</h2>
@@ -76,7 +98,13 @@ export function SessionSecurity() {
       <div className="flex flex-wrap gap-2">
         <AlertDialog.Root
           open={!!review}
-          onOpenChange={(open) => setReview(open && canReview ? list : undefined)}
+          onOpenChange={(open) =>
+            setReview(
+              open && canReview && version !== undefined
+                ? { version, checked: list.checked }
+                : undefined,
+            )
+          }
         >
           <AlertDialog.Trigger asChild>
             <PillButton aria-disabled={!canReview || undefined}>Sign out other sessions</PillButton>
@@ -99,13 +127,7 @@ export function SessionSecurity() {
                   <PillButton>Cancel</PillButton>
                 </AlertDialog.Cancel>
                 <AlertDialog.Action asChild>
-                  <PillButton
-                    tone="danger"
-                    disabled={!canConfirm}
-                    onClick={() => {
-                      if (canConfirm) mutation.mutate(others)
-                    }}
-                  >
+                  <PillButton tone="danger" disabled={!canConfirm} onClick={confirmOthers}>
                     Confirm sign out
                   </PillButton>
                 </AlertDialog.Action>
