@@ -32,6 +32,8 @@ Default shared user files live under /data/shared, never mixed with app-private
 metadata or /data/platform secrets. Uninstall, including app-data purge, does not
 delete shared files. Files has no database. See [filesystem security](../../docs/security/filesystem.md).
 
+See [Shared folder favorites](review/shared-favorites/README.md) to pin paths while browsing Shared storage.
+
 See [Review a temporary inbox](review/session-inbox/README.md) for session-only collection and filing in Shared storage.
 
 ## Family in Files 0.7.0 (UC-113)

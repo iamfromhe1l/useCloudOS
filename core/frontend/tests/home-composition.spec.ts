@@ -110,6 +110,8 @@ for (const theme of ['light', 'dark']) {
           await page.goto('/')
           await quickActions.getByRole('link', { name: label }).click()
           await expect(page).toHaveURL(new RegExp('/apps/' + app.toLowerCase() + '$'))
+          // Wait for the shell’s route focus before opening the compact application menu.
+          await expect(page.getByRole('main')).toBeFocused()
           await closeApplication(page, app)
           await expect(quickActions).toBeVisible()
         }

@@ -47,7 +47,12 @@ func (s *service) managePlan(w http.ResponseWriter, r *http.Request, now time.Ti
 			schedule := *next.Schedule
 			schedule.Paused = *input.Paused
 			if !schedule.Paused {
-				schedule.Next = now.UTC().Add(cadenceDuration(schedule.Cadence))
+				deadline, ok := scheduleFrom(now, cadenceDuration(schedule.Cadence))
+				if !ok {
+					http.Error(w, scheduleTimeError, http.StatusServiceUnavailable)
+					return
+				}
+				schedule.Next = deadline
 			}
 			next.Schedule = &schedule
 			changedSchedule = true
