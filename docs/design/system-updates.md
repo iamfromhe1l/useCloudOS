@@ -227,6 +227,13 @@ The internal system package supports a synthetic, read-only preparation cycle.
 The production About endpoint still uses PlanCoreUpdate and reports no trusted
 channel. No production source, installation authority or API is introduced.
 
+PlanCoreUpdateWithEvidence is the internal checklist entry point. Pass nil
+for the reviewed proposal on the first call and supply that proposal on the
+second call. Only the three preparation steps can become confirmed. Installation,
+restart and post-restart verification stay blocked. PlanCoreUpdate uses this
+same path without a source. No HTTP input can supply one. Wiring a real source
+requires an approved channel verifier, package evidence and transition policy.
+
 1. PrepareCoreUpdate evaluates the channel with the existing trust provider
    and explicit clock. Inspect Channel for missing, malformed, untrusted or
    expired input. A blocked proposal has a stable first Blocker.

@@ -127,3 +127,26 @@ func TestCorePreparationBlockers(t *testing.T) {
 		})
 	}
 }
+
+func TestCoreUpdateChecklistReview(t *testing.T) {
+	f, running := newPreparationFixture()
+	raw := []byte("signed")
+	plan, proposal := PlanCoreUpdateWithEvidence(running, f, raw, snapshotNow, nil)
+	if plan.Target == nil || *plan.Target != proposal.Candidate || plan.Blocker.Code != "REVIEW_REQUIRED" || proposal.Confirmed {
+		t.Fatalf("review: %+v", plan)
+	}
+	plan, receipt := PlanCoreUpdateWithEvidence(running, f, raw, snapshotNow, &proposal)
+	if !receipt.Confirmed || plan.Status != "prepared" || plan.Blocker.Code != "INSTALLATION_UNAVAILABLE" || len(plan.Steps) != 6 {
+		t.Fatalf("confirmation: %+v", plan)
+	}
+	for i, step := range plan.Steps {
+		if (i < 3 && step.Status != "confirmed") || (i >= 3 && step.Status != "blocked") {
+			t.Fatalf("unexpected step: %+v", step)
+		}
+	}
+	f.evidence.RecoveryVerified = false
+	plan, receipt = PlanCoreUpdateWithEvidence(running, f, raw, snapshotNow, &proposal)
+	if plan.Target != nil || receipt.Confirmed || plan.Blocker.Code != "RECOVERY_UNCONFIRMED" {
+		t.Fatalf("lost evidence: %+v", plan)
+	}
+}
