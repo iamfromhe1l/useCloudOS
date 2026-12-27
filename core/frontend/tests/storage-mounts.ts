@@ -46,6 +46,8 @@ export function registerMountTest(
     await shot('different')
     await refresh.focus()
     await page.keyboard.press('Tab')
+    await expect(page.getByRole('button', { name: 'View devices', exact: true })).toBeFocused()
+    await page.keyboard.press('Tab')
     await expect(size).toBeFocused()
     await size.fill('10')
     await expect(page.getByRole('listitem').filter({ hasText: 'Read-only' })).toContainText(

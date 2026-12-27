@@ -41,6 +41,8 @@ export function registerCapacityTest(
     const calls = requests
     await page.getByRole('button', { name: 'Refresh', exact: true }).focus()
     await page.keyboard.press('Tab')
+    await expect(page.getByRole('button', { name: 'View devices', exact: true })).toBeFocused()
+    await page.keyboard.press('Tab')
     await expect(size).toBeFocused()
     await size.fill('0')
     await expect(page.getByText(/Enter a positive/)).toBeVisible()

@@ -12,6 +12,7 @@ import {
 
 import { capacityAt } from './storage-capacity'
 import { LocationAdvice, StorageEstimate } from './StorageCapacity'
+import { StorageInventory } from './StorageInventory'
 import { StorageMounts } from './StorageMounts'
 
 function CapacityValue({
@@ -99,7 +100,7 @@ function FilesystemCard({ filesystem, current }: { filesystem: Filesystem; curre
   )
 }
 
-export function StorageSettings() {
+export function StorageSettings({ adminId }: { adminId?: string }) {
   const query = useFilesystems()
   const filesystems = Array.isArray(query.data?.filesystems) ? query.data.filesystems : undefined
   const valid =
@@ -135,6 +136,7 @@ export function StorageSettings() {
           {paused ? 'Waiting…' : busy ? 'Reading…' : unavailable ? 'Retry' : 'Refresh'}
         </PillButton>
       </header>
+      {adminId && <StorageInventory key={adminId} adminId={adminId} />}
       {paused && (
         <LoadingState
           message={
