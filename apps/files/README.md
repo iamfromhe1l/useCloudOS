@@ -17,6 +17,7 @@ not a second socket convention). No TCP port and no Files-specific Core routes.
 | POST /directories {path}                                    | create folder                                      |
 | PUT /content?path=relative                                  | raw streaming upload                               |
 | GET /content?path=relative                                  | attachment download                                |
+| POST /restore-copy?mode=preview/create&source=…&target=…     | check or create a separate Shared file             |
 | POST /move {source,target}                                  | atomic no-overwrite rename/move                    |
 | POST /copy {source,folder}                                  | copy to another Shared folder, keeping the name    |
 | POST /copy {source,name}                                    | copy one regular file in its current directory     |
@@ -26,6 +27,14 @@ Browser prefixes all paths with /api/apps/files through Core. Shared read/write
 and notifications/background capabilities are declared in manifest. The service
 checks Core identity and granted headers as defence in depth; private socket
 ownership is the trusted transport boundary. Standard users are read-only in Shared storage; family operations below are a separate conditional contract.
+
+The [Backup copy flow](../backup/README.md#restore-one-file-as-a-new-shared-copy)
+uses the existing Shared write permission. POST /restore-copy takes one
+source and one different target path. Preview checks for an existing parent
+and absent target. Create rechecks these conditions, available space, and the
+smaller of the service upload limit and 8 MiB. It requires a known length and
+`X-Usecloud-Copy-SHA256` transfer checksum. Only a complete matching stream
+reaches the ordinary atomic no-replace upload commit. Preview reserves nothing.
 
 Default shared user files live under /data/shared, never mixed with app-private
 metadata or /data/platform secrets. Uninstall, including app-data purge, does not

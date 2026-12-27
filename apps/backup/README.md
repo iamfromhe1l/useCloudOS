@@ -148,6 +148,34 @@ staged file without extracting the archive or changing the source or
 repository. The result applies to the current server. The usual browse
 and download actions remain available.
 
+## Restore one file as a new Shared copy
+
+In **Restore**, select a successful single-file snapshot with a saved SHA-256
+and choose **Restore as a copy**. Enter an existing Shared folder such as
+`Recovered` (or `/` for the Shared root) and a new name. **Review copy**
+checks the destination through Files without reading backup bytes or creating
+anything. Review the plan, date, snapshot ID and both paths before choosing
+**Confirm and create copy**. An existing file, folder or link is never replaced.
+If creation is not confirmed, check the target in Files before trying again.
+There is no automatic retry. An interrupted connection can lose the response
+after the new file is already visible.
+
+This requires both updated applications, access to the Backup restore route
+and an administrator with Files Shared read/write grants. Backup itself
+retains read-only Shared access. Core checks each app's own route and current
+grants, including a fresh check on the Files write after preview. There is no
+direct backend socket access from Backup to Files. No Family paths are used.
+
+The plan state lists eligible snapshot IDs in `copySnapshots`. The copy form
+of GET /restore takes one explicit plan, source, snapshot and `copy=1`.
+It uses the existing private staging and checksum verification with an 8 MiB
+limit. The browser relays bytes in memory to Files. Both services compute a
+separate transfer checksum, SHA-256 of `usecloud-copy-v1`, one zero byte and
+the file bytes. This detects transfer errors and conveys no authority. Files
+does not independently authenticate a backup's provenance. Older snapshots
+without a digest, larger files and folders retain the existing download paths.
+A copy does not record a trial or demonstrate off-server recovery.
+
 ## Download selected files
 
 In **Restore**, choose one folder backup date. Check regular files in

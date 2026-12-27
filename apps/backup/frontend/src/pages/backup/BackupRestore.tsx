@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 
+import { RestoreCopy } from '@/features/restore-copy'
 import { type BackupState, type Job, planRoute } from '@/shared/api'
 
 import { BackupRecoveryKit } from './BackupRecoveryKit'
@@ -27,6 +28,7 @@ export function BackupRestore({
   setSelected: (value: string) => void
   surface: string
 }) {
+  const point = snapshots.find((job) => job.snapshot === selected)
   const recoveryKit = useRef<HTMLElement>(null)
 
   return (
@@ -86,6 +88,18 @@ export function BackupRestore({
               )}
             </>
           )}
+          {point &&
+            (state.sourceKind === 'file' || state.sourceKind === undefined) &&
+            Array.isArray(state.copySnapshots) &&
+            state.copySnapshots.includes(selected) && (
+              <RestoreCopy
+                key={JSON.stringify([planId, selected, state.source])}
+                point={{ plan: planId, snapshot: selected, source: state.source }}
+                name={state.name || state.source}
+                time={point.time}
+                blocked={!!repositoryBlockedReason || !!stateUnconfirmed}
+              />
+            )}
           <BackupTrialRestore
             key={selected}
             planId={planId}
