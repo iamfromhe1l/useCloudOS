@@ -99,17 +99,25 @@ export function ConnectionGate({
     }
   }, [client, refetch])
   useEffect(() => {
-    function offline() {
-      attempt.current++
-      flushSync(() => setState('offline'))
+    // Query reads can pause independently. Only a browser connectivity
+    // transition should interrupt the whole shell and start revalidation.
+    let online = navigator.onLine
+    function syncConnection() {
+      if (online === navigator.onLine) return
+      online = navigator.onLine
+      if (online) void reconnect()
+      else {
+        invalidateAttempt()
+        flushSync(() => setState('offline'))
+      }
     }
-    window.addEventListener('offline', offline)
-    window.addEventListener('online', reconnect)
-    if (!navigator.onLine) setState('offline')
+    window.addEventListener('offline', syncConnection)
+    window.addEventListener('online', syncConnection)
+    if (!online) setState('offline')
     return () => {
       invalidateAttempt()
-      window.removeEventListener('offline', offline)
-      window.removeEventListener('online', reconnect)
+      window.removeEventListener('offline', syncConnection)
+      window.removeEventListener('online', syncConnection)
     }
   }, [invalidateAttempt, reconnect])
   const failed =

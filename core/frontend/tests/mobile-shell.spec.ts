@@ -217,6 +217,7 @@ for (const endpoint of ['session', 'system/info']) {
 
 test('disconnect tears down the installed runtime until identity is confirmed', async ({
   page,
+  context,
 }) => {
   await preparePage(page, 'dark')
   await page.route('**/app-assets/containers/0.3.0/frontend/index.js*', (route) =>
@@ -241,10 +242,10 @@ test('disconnect tears down the installed runtime until identity is confirmed', 
     await route.fallback()
   })
   const session = page.waitForRequest('**/api/v1/session')
-  await page.evaluate(() => {
-    window.dispatchEvent(new Event('offline'))
-    window.dispatchEvent(new Event('online'))
-  })
+  await context.setOffline(true)
+  await expect(page.getByRole('dialog', { name: 'You’re offline' })).toBeVisible()
+  await expect(runtime).toHaveCount(0)
+  await context.setOffline(false)
   await session
   await expect(page.getByRole('dialog', { name: 'Checking your connection…' })).toBeVisible()
   expect(await previous.evaluate((el) => el.getAttribute('data-stopped'))).toBe('yes')
