@@ -55,3 +55,9 @@ Run from apps/files/frontend with Chromium available:
 ```sh
 npm run test:e2e -- -c playwright.ds3-files.config.ts folder-upload.spec.ts
 ```
+
+[Desktop](desktop-dark-receipts.png) and [compact](compact-light-receipts.png)
+show two sibling folders containing чек.pdf. The browser test compares the
+relative path of each File passed to XHR with the complete PUT destination.
+The second reply is lost. Reconfirming the tree finds the existing root and
+sends no further writes. The empty third folder is absent from the FileList.
