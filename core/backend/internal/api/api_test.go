@@ -130,3 +130,48 @@ func TestUnknownAPIEndpointUsesJSON(t *testing.T) {
 		t.Fatalf("Content-Type = %q", response.Header().Get("Content-Type"))
 	}
 }
+
+func TestStorageMountContract(t *testing.T) {
+	const route = "/api/v1/storage/filesystems"
+	service := &fakeSystemService{filesystems: []system.Filesystem{
+		{MountPoint: "/", Filesystem: "ext4", TotalBytes: 100},
+		{MountPoint: "/data", Filesystem: "ext4", TotalBytes: 100, MountMode: system.MountReadOnly, RootMountRelation: system.DifferentRootMount},
+	}}
+	handler := newTestHandler(service)
+	read := func(method string) *httptest.ResponseRecorder {
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, httptest.NewRequest(method, route, nil))
+		return response
+	}
+	got := read(http.MethodGet)
+	var wire struct {
+		Filesystems []map[string]any `json:"filesystems"`
+	}
+	if got.Code != 200 || json.Unmarshal(got.Body.Bytes(), &wire) != nil || len(wire.Filesystems) != 2 {
+		t.Fatalf("unexpected response %s", got.Body)
+	}
+	root, data := wire.Filesystems[0], wire.Filesystems[1]
+	if len(root) != 6 || len(data) != 8 || data["mount_mode"] != "read-only" || data["root_mount_relation"] != "different" {
+		t.Fatalf("unexpected fields: %s", got.Body)
+	}
+	var legacy struct {
+		Filesystems []struct {
+			Path  string `json:"mount_point"`
+			Total uint64 `json:"total_bytes"`
+		}
+	}
+	if err := json.Unmarshal(got.Body.Bytes(), &legacy); err != nil || len(legacy.Filesystems) != 2 || legacy.Filesystems[1].Path != "/data" || legacy.Filesystems[1].Total != 100 {
+		t.Fatalf("legacy decode: %+v %v", legacy, err)
+	}
+	if res := read(http.MethodPost); res.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("POST returned %d", res.Code)
+	}
+	service.err = errors.New("private fixture source")
+	res := read(http.MethodGet)
+	var failure struct {
+		Error struct{ Code, Message string }
+	}
+	if res.Code != 500 || json.Unmarshal(res.Body.Bytes(), &failure) != nil || failure.Error.Code != "FILESYSTEMS_UNAVAILABLE" || failure.Error.Message != "failed to read filesystem information" {
+		t.Fatalf("error contract: %s", res.Body)
+	}
+}
