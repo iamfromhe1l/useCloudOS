@@ -7,6 +7,7 @@ import {
 } from '@usecloud/ui/overlays'
 
 export function FileViewMenu({
+  pinInbox,
   layout,
   setLayout,
   sort,
@@ -14,6 +15,7 @@ export function FileViewMenu({
   hidden,
   setHidden,
 }: {
+  pinInbox?: () => void
   layout: 'list' | 'grid'
   setLayout: (value: 'list' | 'grid') => void
   sort: string
@@ -72,6 +74,14 @@ export function FileViewMenu({
           <span className="size-4">{hidden && <Icon name="checkCircle" className="size-4" />}</span>
           Show hidden files
         </Menu.CheckboxItem>
+        {pinInbox && (
+          <>
+            <Menu.Separator className={menuSeparatorClass} />
+            <Menu.Item className={menuItemClass} onSelect={pinInbox}>
+              Use this folder as session inbox
+            </Menu.Item>
+          </>
+        )}
       </MenuContent>
     </Menu.Root>
   )
