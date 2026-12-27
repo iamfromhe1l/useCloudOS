@@ -187,7 +187,8 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
               onClear={() => setSelection(new Set())}
               onExit={() => {
                 setSelection(null)
-                selectionToggle.current?.focus()
+                if (!visible.length || selectionDisabled) searchInput.current?.focus()
+                else selectionToggle.current?.focus()
               }}
             />
           )}

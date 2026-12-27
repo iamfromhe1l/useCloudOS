@@ -86,6 +86,16 @@ are not accepted. The Upload files button remains available as a fallback. Entry
 touch-friendly controls.
 List and grid layouts support selecting visible entries and copying selected paths
 relative to shared storage, without write permission or changes to files.
+
+With Shared write access, use **Select items → Move to…** for files and
+folders on the current page. Browse existing visible folders, go up to the
+Shared root if needed, then review the destination and names before confirming.
+Selected folders cannot be destinations. Links and Family spaces are excluded.
+The existing per-item move endpoint enforces access and never replaces entries.
+A name collision skips that item. Stop after current leaves earlier moves in place.
+On lost confirmation, check both folders before starting a new selection.
+The batch stops without retrying or rolling back completed moves.
+
 The Details action displays metadata already available from the listing; it
 does not read the file contents, resolve symbolic links or require write access.
 
