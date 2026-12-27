@@ -31,11 +31,11 @@ export function HomeOverview() {
   const filesReady = confirmed && files?.status === 'running'
   const retryFocus = useRef<HTMLButtonElement | null>(null)
   const prompt = { registry, confirmed, installed: !!files, retryFocus }
-  const setupFocus = useRef<HTMLAnchorElement | null>(null)
+  const guidanceFocus = useRef<HTMLAnchorElement | null>(null)
   useLayoutEffect(() => {
-    const previous = setupFocus.current
+    const previous = guidanceFocus.current
     if (!previous || previous.isConnected) return
-    setupFocus.current = null
+    guidanceFocus.current = null
     if (document.activeElement === document.body) heading.current?.focus()
   })
   const archiveSummary = useRef<HTMLElement>(null)
@@ -111,7 +111,7 @@ export function HomeOverview() {
         <NasSetup
           apps={registry.data.applications}
           current={confirmed}
-          focus={setupFocus}
+          focus={guidanceFocus}
           storage={storageHint(disk, storageCurrent, !!valid)}
           feedback={!filesReady && <FilesPrompt {...prompt} insideSetup />}
         />
@@ -215,6 +215,12 @@ export function HomeOverview() {
               <Link
                 key={app.id}
                 data-shortcut={app.id}
+                onFocus={(event) => {
+                  guidanceFocus.current = event.currentTarget
+                }}
+                onBlur={() => {
+                  guidanceFocus.current = null
+                }}
                 to={app.route!}
                 ref={app.id === 'files' ? filesLink : undefined}
                 aria-label={app.id === 'files' ? 'Browse files' : 'Open Backup'}

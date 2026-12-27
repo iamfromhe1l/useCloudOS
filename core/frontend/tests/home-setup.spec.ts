@@ -147,3 +147,31 @@ test('Ordinary household member has no setup or management actions', async ({ pa
   await expect(page.getByRole('region', { name: 'Home setup' })).toHaveCount(0)
   await expect(page.locator('a[href="/settings?section=apps"]')).toHaveCount(0)
 })
+
+test('Backup shortcut removal restores focus only if it was still focused', async ({ page }) => {
+  await page.clock.install()
+  const state = await fixture(page, 'dark')
+  state.apps = [app('files'), app('backup')]
+  await page.goto('/')
+  const backup = page.getByRole('link', { name: 'Open Backup' })
+  const outside = page
+    .getByRole('navigation', { name: 'Desktop applications' })
+    .getByRole('link', { name: 'Settings' })
+  const heading = page.getByRole('heading', { name: 'Your cloud at home' })
+  for (const moveAway of [false, true]) {
+    await backup.focus()
+    await expect(backup).toBeFocused()
+    if (moveAway) await outside.focus()
+    let release!: () => void
+    state.hold = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await page.clock.fastForward(31000)
+    await expect(backup).toHaveCount(0)
+    const target = moveAway ? outside : heading
+    await expect(target).toBeFocused()
+    release()
+    await expect(backup).toBeVisible()
+    await expect(target).toBeFocused()
+  }
+})
