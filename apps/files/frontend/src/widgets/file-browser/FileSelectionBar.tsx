@@ -117,15 +117,15 @@ export function FileSelectionBar({
           disabled={disabled}
           onFinish={onExit}
         />
-        {writable && (
-          <CopySelection
-            portal={portal}
-            selected={selected}
-            visible={visible}
-            disabled={disabled}
-            maxFileBytes={maxFileBytes}
-          />
-        )}
+        <CopySelection
+          writable={writable}
+          onExit={onExit}
+          portal={portal}
+          selected={selected}
+          visible={visible}
+          disabled={disabled}
+          maxFileBytes={maxFileBytes}
+        />
         <PillButton
           className="max-w-full wrap-anywhere whitespace-normal"
           tone="quiet"

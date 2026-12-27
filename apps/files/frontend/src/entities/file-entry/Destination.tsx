@@ -1,15 +1,16 @@
 import { PillButton } from '@usecloud/ui'
 import { useRef, useState } from 'react'
 
-import { type FileEntry, useEntries } from '@/entities/file-entry'
-
-import { allowed, parent } from './batch-move'
+import { allowed, parent } from './destination-path'
+import { type FileEntry, useEntries } from './index'
 
 export function Destination({
+  action = 'move',
   inbox,
   items,
   review,
 }: {
+  action?: 'copy' | 'move'
   inbox?: string
   items: readonly FileEntry[]
   review: (folder: string) => void
@@ -89,7 +90,7 @@ export function Destination({
         <p>No other folders on this page.</p>
       )}
       <PillButton disabled={!ready || !allowed(items, folder)} onClick={() => review(folder)}>
-        Review move here
+        Review {action} here
       </PillButton>
     </>
   )

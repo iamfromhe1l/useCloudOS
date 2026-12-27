@@ -15,6 +15,7 @@ import { Switch } from '@/shared/ui/selection'
 
 import { BuildInfoCopy } from './BuildInfoCopy'
 import { CoreUpdateSettings } from './CoreUpdateSettings'
+import { buildReading } from './DiagnosticSummary'
 import { SettingRow } from './SettingRow'
 import styles from './Settings.module.css'
 export function ComingLater({ title }: { title: string }) {
@@ -229,6 +230,7 @@ export function AboutSettings({
         )}
       </SettingsSection>
       <CoreUpdateSettings
+        reading={buildReading(build)}
         adminId={adminId}
         sessionConfirmed={sessionConfirmed}
         developerVisibility={readDeveloperVisibility()}

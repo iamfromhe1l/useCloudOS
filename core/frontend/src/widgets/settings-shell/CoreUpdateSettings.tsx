@@ -3,12 +3,16 @@ import { useState } from 'react'
 import { useCoreUpdatePlan } from '@/entities/system'
 import { InfoRow, PillButton, SettingsSection, StatusChip } from '@/shared/ui'
 
+import { DiagnosticSummary, publicVersion } from './DiagnosticSummary'
+
 function OperatorPlan({
+  reading,
   adminId,
   developerVisibility,
   sessionConfirmed,
 }: {
   adminId: string
+  reading?: string
   developerVisibility: boolean
   sessionConfirmed: boolean
 }) {
@@ -80,16 +84,38 @@ function OperatorPlan({
             ? 'Retry Core update check'
             : 'Check Core update status'}
       </PillButton>
+      {sessionConfirmed && developerVisibility && reading && (
+        <DiagnosticSummary
+          text={[
+            reading,
+            !checked
+              ? 'Update plan: not checked'
+              : query.fetchStatus === 'paused'
+                ? 'Update plan: paused'
+                : busy
+                  ? 'Update plan: checking'
+                  : plan
+                    ? [
+                        'Update channel: not configured',
+                        'Version at check: ' + publicVersion(plan.running.version),
+                        'Applicability, compatibility and pending restart: unknown',
+                      ].join('\n')
+                    : 'Update plan: read failed' + (query.data ? ' (cached values omitted)' : ''),
+          ].join('\n')}
+        />
+      )}
     </div>
   )
 }
 
 export function CoreUpdateSettings({
+  reading,
   adminId,
   developerVisibility,
   sessionConfirmed = true,
 }: {
   adminId?: string
+  reading?: string
   developerVisibility: boolean
   sessionConfirmed?: boolean
 }) {
@@ -102,6 +128,7 @@ export function CoreUpdateSettings({
         {adminId ? (
           <OperatorPlan
             key={adminId}
+            reading={reading}
             adminId={adminId}
             developerVisibility={developerVisibility}
             sessionConfirmed={sessionConfirmed}
