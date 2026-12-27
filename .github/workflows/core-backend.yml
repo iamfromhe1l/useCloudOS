@@ -11,6 +11,7 @@ on:
       - 'core/backend/internal/platform/github_preview*.go'
       - 'core/backend/internal/platform/http.go'
       - 'core/backend/internal/buildinfo/**'
+      - 'core/backend/internal/system/**'
       - 'core/backend/internal/manifest/**'
       - 'core/backend/internal/apppackage/**'
       - 'core/backend/internal/appruntime/**'
@@ -50,8 +51,8 @@ jobs:
           cache: false
       - name: Test and vet build identity and version contract
         run: |
-          go test -race ./core/backend/internal/buildinfo/... ./core/backend/internal/api/...
-          go vet ./core/backend/internal/buildinfo/... ./core/backend/internal/api/...
+          go test -race ./core/backend/internal/buildinfo/... ./core/backend/internal/system/... ./core/backend/internal/api/...
+          go vet ./core/backend/internal/buildinfo/... ./core/backend/internal/system/... ./core/backend/internal/api/...
       - name: Test and vet OCI package and lifecycle contracts
         run: |
           go test -race ./core/backend/internal/manifest/groupcandidate/... ./core/backend/internal/apppackage/... ./core/backend/internal/appruntime/... ./core/backend/internal/appmanager/...
