@@ -19,7 +19,7 @@ export async function restoreCopy(page, fixture, sections, runAxe, screenshots, 
   const target = 'Recovered/Restored-notes.txt'
   const bytes = Buffer.from([1, 0, 255])
   const digest = createHash('sha256').update('usecloud-copy-v1\0').update(bytes).digest('hex')
-  let mode = 'collision'
+  let mode = 'unavailable'
   let reads = 0
   let writes = 0
   const calls = []
@@ -58,6 +58,7 @@ export async function restoreCopy(page, fixture, sections, runAxe, screenshots, 
     calls.push(action)
     if (action === 'preview') {
       expect(req.postDataBuffer()?.length ?? 0).toBe(0)
+      if (mode === 'unavailable') return route.fulfill({ status: 403 })
       if (mode === 'collision') return route.fulfill({ status: 409 })
       return route.fulfill({ json: { source: saved.source, target } })
     }
@@ -87,6 +88,22 @@ export async function restoreCopy(page, fixture, sections, runAxe, screenshots, 
   expect(calls).toEqual([])
   await folder.fill('Recovered')
   await preview.press('Enter')
+  const accessMessage =
+    'Check that your Files version supports restoring copies and you have write access to this Shared folder.'
+  await expect(region.getByRole('alert')).toHaveText(accessMessage)
+  await expect(button('Confirm and create copy')).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Download restored file' })).toBeVisible()
+  expect(calls).toEqual(['preview'])
+  expect(reads).toBe(0)
+  expect(writes).toBe(0)
+  if (screenshots) {
+    await region.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await page.screenshot({
+      path: screenshots + '/restore-copy-unavailable-' + layout + '-' + theme + '.png',
+    })
+  }
+  mode = 'collision'
+  await preview.press('Enter')
   await expect(region.getByRole('alert')).toContainText('already uses')
   for (const action of ['denied', 'offline', 'saved']) {
     mode = action
@@ -112,14 +129,23 @@ export async function restoreCopy(page, fixture, sections, runAxe, screenshots, 
     if (mode === 'saved') await expect(region.getByRole('status')).toContainText('Copy created')
     else
       await expect(region.getByRole('alert')).toContainText(
-        mode === 'denied' ? 'needs permission' : 'not confirmed',
+        mode === 'denied' ? accessMessage : 'not confirmed',
       )
     await expect(confirm).toHaveCount(0)
     await button('Close copy review').press('Enter')
     await expect(trigger).toBeFocused()
     if (mode !== 'saved') await trigger.press('Enter')
   }
-  expect(calls).toEqual(['preview', 'preview', 'create', 'preview', 'create', 'preview', 'create'])
+  expect(calls).toEqual([
+    'preview',
+    'preview',
+    'preview',
+    'create',
+    'preview',
+    'create',
+    'preview',
+    'create',
+  ])
   expect(writes).toBe(3)
   expect(reads).toBe(3)
 }

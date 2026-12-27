@@ -16,7 +16,7 @@ function refusal(status: number) {
       return 'A file or folder already uses this name. Choose a different name.'
     case 401:
     case 403:
-      return 'Files needs permission to write to this Shared folder. Check access and avoid links.'
+      return 'Check that your Files version supports restoring copies and you have write access to this Shared folder.'
     case 404:
     case 405:
       return 'Check that the folder exists and Files supports restoring copies.'
