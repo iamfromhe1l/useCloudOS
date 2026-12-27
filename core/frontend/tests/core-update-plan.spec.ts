@@ -169,6 +169,10 @@ test('administrator previews and copies only confirmed Core diagnostics', async 
       },
     })
   })
+  let release!: () => void
+  const delayed = new Promise<void>((resolve) => {
+    release = resolve
+  })
   let stale = false
   let reads = 0
   await page.route('**/api/v1/version', (route) =>
@@ -176,8 +180,9 @@ test('administrator previews and copies only confirmed Core diagnostics', async 
       ? route.fulfill({ status: 503, json: { message: 'private' } })
       : route.fulfill({ json: { version: 'v0.4.0-rc.1', commit: build.commit } }),
   )
-  await page.route('**/api/v1/system/core-update-plan', (route) => {
+  await page.route('**/api/v1/system/core-update-plan', async (route) => {
     reads++
+    await delayed
     return stale
       ? route.fulfill({ status: 503, json: { message: 'private' } })
       : route.fulfill({ json: { ...plan, running: { ...build, version: 'v0.4.0' } } })
@@ -199,10 +204,21 @@ test('administrator previews and copies only confirmed Core diagnostics', async 
   await check.press('Enter')
   const text =
     'Core build at last successful read\nVersion: v0.4.0-rc.1\nCommit: 299a433e11d5\nBuild time (UTC): Not recorded\nUpdate channel: not configured\nVersion at check: v0.4.0\nApplicability, compatibility and pending restart: unknown'
-  await expect(preview).toHaveText(text)
+  await expect(preview).toContainText('Update plan: checking')
   const copy = page.getByRole('button', { name: 'Copy diagnostic summary' })
   await disclosure.press('Tab')
   await expect(copy).toBeFocused()
+  const original = await copy.elementHandle()
+  release()
+  await expect(preview).toHaveText(text)
+  await expect(copy).toBeFocused()
+  await expect(copy).toBeInViewport({ ratio: 0.95 })
+  expect(await original.evaluate((button) => document.activeElement === button)).toBe(true)
+  if (process.env.DIAG_DIR)
+    await page.screenshot({
+      path: resolve(process.env.DIAG_DIR, info.project.name + '-focus-after-response.png'),
+      animations: 'disabled',
+    })
   await page.keyboard.press('Enter')
   await expect(page.locator('body')).toHaveAttribute('data-summary', text)
   await expect(page.getByText('Summary copied.')).toBeVisible()

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 
 import type { CoreBuildVersion } from '@/entities/system'
 import { PillButton } from '@/shared/ui'
@@ -45,30 +45,46 @@ export function DiagnosticSummary({ text }: { text: string }) {
       <pre className="my-3 text-body-small [overflow-wrap:anywhere] whitespace-pre-wrap">
         {text}
       </pre>
-      <CopySummary key={text} text={text} />
+      <CopySummary text={text} />
     </details>
   )
 }
 
 function CopySummary({ text }: { text: string }) {
-  const [feedback, setFeedback] = useState('')
+  const [feedback, setFeedback] = useState<{ text: string; message: string }>()
+  const button = useRef<HTMLButtonElement>(null)
+  const attempt = useRef(0)
+  // Invalidate pending clipboard completions without replacing the focused button.
+  useLayoutEffect(() => {
+    attempt.current++
+    setFeedback(undefined)
+    if (button.current === document.activeElement)
+      button.current?.scrollIntoView({ block: 'nearest' })
+  }, [text])
   const available = typeof navigator.clipboard?.writeText === 'function'
   async function copy() {
+    const id = ++attempt.current
     try {
       await navigator.clipboard.writeText(text)
-      setFeedback('Summary copied.')
+      if (attempt.current === id) setFeedback({ text, message: 'Summary copied.' })
     } catch {
-      setFeedback('Copy blocked. Select the summary above to copy it manually.')
+      if (attempt.current === id)
+        setFeedback({
+          text,
+          message: 'Copy blocked. Select the summary above to copy it manually.',
+        })
     }
   }
   return (
     <>
-      <PillButton disabled={!available} onClick={() => void copy()}>
+      <PillButton ref={button} disabled={!available} onClick={() => void copy()}>
         Copy diagnostic summary
       </PillButton>
       <p role="status" className="text-body-small">
         {available
-          ? feedback
+          ? feedback?.text === text
+            ? feedback.message
+            : null
           : 'Clipboard unavailable. Select the summary above to copy it manually.'}
       </p>
     </>
