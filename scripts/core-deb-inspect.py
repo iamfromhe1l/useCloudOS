@@ -32,12 +32,14 @@ def require(condition, message):
 def snapshot(path, copy):
     # Both dpkg-deb passes and the envelope check see the same bounded input.
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    digest = hashlib.sha256()
     with os.fdopen(fd, "rb") as source:
         info = os.fstat(fd)
         require(stat.S_ISREG(info.st_mode) and 0 < info.st_size <= MAX_ARCHIVE,
                 "expected a bounded regular archive")
         while chunk := source.read(64 * 1024):
             require(copy.tell() + len(chunk) <= info.st_size, "archive grew")
+            digest.update(chunk)
             copy.write(chunk)
         require(copy.tell() == info.st_size, "truncated archive")
     copy.seek(0)
@@ -61,6 +63,7 @@ def snapshot(path, copy):
             if size % 2:
                 require(copy.read(1) == b"\n", "invalid ar padding")
     require(copy.tell() == info.st_size, "unexpected trailing ar data")
+    return digest.hexdigest()
 
 
 def verify_tar(stream, files, args):
@@ -137,15 +140,7 @@ def check_part(archive, option, files, args, limit):
         verify_tar(stream, files, args)
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("archive")
-    parser.add_argument("--architecture", required=True, choices=stage["ARCHITECTURES"])
-    parser.add_argument("--version", required=True)
-    parser.add_argument("--binary-sha256", required=True)
-    parser.add_argument("--fixture-service", action="store_true")
-    parser.add_argument("--fixture-build-commit")
-    args = parser.parse_args()
+def archive_profile(args):
     stage["validate_version"](args.version)
     require(re.fullmatch("[0-9a-f]{64}", args.binary_sha256), "invalid binary SHA-256")
     commit = args.fixture_build_commit
@@ -165,13 +160,32 @@ def main():
         files[stage["FIXTURE_METADATA"]] = (metadata + "\n").encode()
     control = stage["CONTROL_TEMPLATE"].format(package=package, version=args.version,
                                                architecture=args.architecture, description=description)
+    return package, control, files
+
+
+def inspect_archive(args):
+    """Return metadata and digest of exactly the snapshot checked by both decoders."""
+    package, control, files = archive_profile(args)
     with tempfile.TemporaryFile() as archive:
-        snapshot(args.archive, archive)
+        archive_sha256 = snapshot(args.archive, archive)
         check_part(archive, "--ctrl-tarfile", {"control": control.encode()}, args, MIB)
         check_part(archive, "--fsys-tarfile", files, args, MAX_BINARY + MIB)
-    print(json.dumps(dict(package=package, version=args.version, architecture=args.architecture,
-                          manifest_commit=commit, binary_sha256=args.binary_sha256,
-                          signature_checked=False), sort_keys=True))
+    return dict(package=package, version=args.version, architecture=args.architecture,
+                manifest_commit=args.fixture_build_commit, binary_sha256=args.binary_sha256,
+                signature_checked=False), archive_sha256
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("archive")
+    parser.add_argument("--architecture", required=True, choices=stage["ARCHITECTURES"])
+    parser.add_argument("--version", required=True)
+    parser.add_argument("--binary-sha256", required=True)
+    parser.add_argument("--fixture-service", action="store_true")
+    parser.add_argument("--fixture-build-commit")
+    args = parser.parse_args()
+    report, _ = inspect_archive(args)
+    print(json.dumps(report, sort_keys=True))
 
 
 if __name__ == "__main__":
