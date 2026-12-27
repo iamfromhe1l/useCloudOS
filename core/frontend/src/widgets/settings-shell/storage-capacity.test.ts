@@ -30,3 +30,17 @@ it('rounds fractional transfers up to a byte and accepts a decimal comma', () =>
   for (const input of ['', '0', '-2', '1e3', '0.0001', '8388608', '1.5TB'])
     expect(transferBytes(input)).toBeNull()
 })
+
+it('keeps a one-byte shortfall when a large GiB fraction rounds down as a float', () => {
+  const bytes = transferBytes('131072.017')
+  expect(bytes).toBe(140737506608940)
+  const available = 140737506608939
+  const disk = {
+    ...row,
+    total_bytes: available,
+    used_bytes: 0,
+    available_bytes: available,
+    usage_percent: 0,
+  }
+  expect(estimate(disk, bytes!)).toEqual({ status: 'short', remaining: -1 })
+})
