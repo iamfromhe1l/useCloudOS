@@ -47,8 +47,26 @@ export function registerRecipeSourceTests() {
       const tag = region.getByRole('textbox', { name: 'Release tag to compare' })
       const check = button('Check GitHub')
       const result = region.getByText('fixture-branch')
-      async function capture(name: string) {
+      const desktop = info.project.name === 'desktop'
+      const header = page.locator('[data-window-titlebar]')
+      const initialHeader = desktop ? await header.boundingBox() : null
+      async function capture(name: 'checked' | 'different') {
         await page.evaluate(() => document.fonts.ready)
+        // scrollIntoView can also scroll the overflow-hidden app window.
+        const target = name === 'checked' ? region.getByRole('status') : region
+        await target.evaluate((el) => {
+          let body = el.closest('[aria-label="Store content"]')
+          // Compact layouts scroll the enclosing layout instead of the split pane.
+          while (
+            body &&
+            !body.matches('[data-app-window]') &&
+            (getComputedStyle(body).overflowY !== 'auto' || body.scrollHeight <= body.clientHeight)
+          )
+            body = body.parentElement
+          if (!body || body.matches('[data-app-window]'))
+            throw new Error('Missing Store scroll region')
+          body.scrollTop += el.getBoundingClientRect().top - body.getBoundingClientRect().top - 12
+        })
         await assertShellGeometry(page)
         const { violations } = await new AxeBuilder({ page })
           .include('[data-app-window]')
@@ -57,6 +75,22 @@ export function registerRecipeSourceTests() {
         expect(violations.filter((v) => v.impact === 'critical' || v.impact === 'serious')).toEqual(
           [],
         )
+        if (desktop) {
+          await expect(header).toBeInViewport({ ratio: 1 })
+          expect(await header.boundingBox()).toEqual(initialHeader)
+          for (const action of [/^(Maximize|Restore) window$/, /^Close Store$/i]) {
+            const control = header.getByRole('button', { name: action })
+            await expect(control).toBeVisible()
+            await expect(control).toBeInViewport({ ratio: 1 })
+          }
+        }
+        for (const item of [
+          region.getByRole('status'),
+          check,
+          name === 'checked' ? result : repo,
+        ]) {
+          await expect(item).toBeInViewport({ ratio: 1 })
+        }
         await page.screenshot({ path: info.outputPath(name + '.png'), animations: 'disabled' })
       }
       await page.keyboard.press('Tab')
@@ -67,7 +101,6 @@ export function registerRecipeSourceTests() {
       await expect(region.getByText('Repository name differs from the README')).toBeVisible()
       await expect(region.getByText('Release tag differs from the README')).toBeVisible()
       await expect(check).toBeDisabled()
-      await region.evaluate((el) => el.scrollIntoView({ block: 'start' }))
       await capture('different')
       await repo.fill('Restic/Restic')
       await tag.fill('v0.20.0')
@@ -79,7 +112,6 @@ export function registerRecipeSourceTests() {
       await page.keyboard.press('Enter')
       await expect(result).toBeVisible()
       await expect(region.getByText(/Release existence/)).toBeVisible()
-      await check.evaluate((el) => el.scrollIntoView({ block: 'center' }))
       await capture('checked')
       await tag.fill('V0.20.0')
       await expect(result).toHaveCount(0)
