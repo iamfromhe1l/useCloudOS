@@ -147,8 +147,9 @@ func (s *Service) Handler() http.Handler {
 	})
 	mux.HandleFunc("POST /copy", func(w http.ResponseWriter, r *http.Request) {
 		var input struct {
-			Source string `json:"source"`
-			Name   string `json:"name"`
+			Source string  `json:"source"`
+			Name   *string `json:"name"`
+			Folder *string `json:"folder"`
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, 16384)
 		decoder := json.NewDecoder(r.Body)
@@ -160,7 +161,16 @@ func (s *Service) Handler() http.Handler {
 		// Leave room for the Core gateway's response-header timeout.
 		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 		defer cancel()
-		if err := s.Copy(ctx, input.Source, input.Name); err != nil {
+		var err error
+		switch {
+		case input.Name != nil && input.Folder == nil:
+			err = s.Copy(ctx, input.Source, *input.Name)
+		case input.Folder != nil && input.Name == nil:
+			err = s.CopyTo(ctx, input.Source, *input.Folder)
+		default:
+			err = ErrPath
+		}
+		if err != nil {
 			failure(w, err)
 			return
 		}
