@@ -1,0 +1,139 @@
+import { expect, type Page, test } from '@playwright/test'
+
+import { preparePage } from './helpers'
+
+const devices = [
+  {
+    name: 'sda',
+    model: 'Home SSD',
+    transport: 'USB',
+    kind: 'disk',
+    removable: true,
+    mount: 'not-observed',
+    size_bytes: 128 * 1024 ** 3,
+  },
+  {
+    name: 'sda1',
+    parent: 'sda',
+    kind: 'partition',
+    data_mount: true,
+    mount: 'read-only',
+    size_bytes: 64 * 1024 ** 3,
+  },
+  {
+    name: 'nvme0n1',
+    transport: 'NVMe',
+    kind: 'disk',
+    mount: 'read-write',
+    system_mount: true,
+    size_bytes: 512 * 1024 ** 3,
+  },
+  { name: 'loop0', kind: 'virtual', mount: 'unknown' },
+]
+
+export function registerInventoryTest(
+  theme: 'light' | 'dark',
+  accessible: (page: Page) => Promise<void>,
+  capture: (page: Page, state: string, project: string, theme: string) => Promise<void>,
+) {
+  test('Device inventory in ' + theme, async ({ page }, info) => {
+    test.skip(!['compact', 'desktop'].includes(info.project.name))
+    test.setTimeout(90000)
+    await preparePage(page, theme)
+    const calls: string[] = []
+    let state = 'ready'
+    await page.route('**/api/v1/storage/devices', async (route) => {
+      expect(route.request().method()).toBe('GET')
+      calls.push(state)
+      if (state === 'error' || state === 'denied')
+        return route.fulfill({ status: state === 'error' ? 503 : 403, json: {} })
+      return route.fulfill({
+        json: {
+          devices: state === 'empty' ? [] : devices,
+          truncated: false,
+          partial: state === 'partial',
+        },
+      })
+    })
+    await page.goto('/')
+    await page
+      .getByRole('navigation', { name: 'Desktop applications' })
+      .getByRole('link', { name: 'Settings' })
+      .click()
+    await page.getByRole('tab', { name: 'Storage', exact: true }).press('Enter')
+    const region = page.getByRole('region', { name: 'Storage devices' })
+    const action = (name: string) => region.getByRole('button', { name })
+    await expect(action('View devices')).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Data space (filesystem /data)' })).toBeVisible()
+    await capture(page, 'inventory-entry', info.project.name, theme)
+    expect(calls).toEqual([])
+    await action('View devices').press('Enter')
+    await expect(region.getByText('Home SSD')).toBeVisible()
+    await expect(region.getByText('Partition of sda')).toBeVisible()
+    await expect(region.getByText('Mounted read-only')).toBeVisible()
+    await expect(region.getByText('Data /data')).toBeVisible()
+    await expect(action('Hide devices')).toBeFocused()
+    const shot = async (state: string) => {
+      await region.evaluate((el) => el.scrollIntoView({ block: 'start' }))
+      await accessible(page)
+      await capture(page, 'inventory-' + state, info.project.name, theme)
+    }
+    await shot('devices')
+    await page.keyboard.press('Tab')
+    await expect(action('Refresh devices')).toBeFocused()
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Enter')
+    await expect(region.getByText('loop0')).toBeVisible()
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%'
+    })
+    await action('Refresh devices').focus()
+    expect(await region.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+    await shot('zoom')
+    const first = region.getByText('Home SSD')
+    await first.evaluate((el) => el.scrollIntoView({ block: 'start' }))
+    await capture(page, 'inventory-zoom-rows', info.project.name, theme)
+    const initial = calls.length
+    state = 'error'
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = ''
+    })
+    await action('Refresh devices').press('Enter')
+    await expect(region.getByText('Last known')).toBeVisible()
+    await expect(region.getByRole('alert')).toContainText('Refresh failed')
+    await shot('stale')
+    state = 'empty'
+    await action('Retry devices').press('Enter')
+    await expect(region.getByText('No block devices reported.')).toBeVisible()
+    state = 'partial'
+    await action('Refresh devices').press('Enter')
+    await expect(region.getByText('Partial reading')).toBeVisible()
+    state = 'denied'
+    await action('Refresh devices').press('Enter')
+    await expect(region.getByRole('alert')).toHaveText('Device access denied.')
+    await expect(region.getByText('Home SSD')).toHaveCount(0)
+    expect(calls.slice(initial)).toEqual(['error', 'empty', 'partial', 'denied'])
+  })
+}
+
+test('Member sees capacity without requesting inventory', async ({ page }, info) => {
+  test.skip(!['compact', 'desktop'].includes(info.project.name))
+  await preparePage(page, 'dark')
+  await page.route('**/api/v1/session', (route) =>
+    route.fulfill({ json: { id: 'member', role: 'user', username: 'Test' } }),
+  )
+  let calls = 0
+  await page.route('**/api/v1/storage/devices', (route) => {
+    calls++
+    return route.fulfill({ status: 403, json: {} })
+  })
+  await page.goto('/')
+  await page
+    .getByRole('navigation', { name: 'Desktop applications' })
+    .getByRole('link', { name: 'Settings' })
+    .click()
+  await page.getByRole('tab', { name: 'Storage', exact: true }).press('Enter')
+  await expect(page.getByRole('group', { name: 'Data space (filesystem /data)' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'View devices' })).toHaveCount(0)
+  expect(calls).toBe(0)
+})
