@@ -5,19 +5,20 @@ import { PillButton } from '@usecloud/ui'
 import { Dialog } from '@usecloud/ui/overlays'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
-import { type FileEntry, fileKeys } from '@/entities/file-entry'
+import { Destination, eligible, type FileEntry, fileKeys, parent } from '@/entities/file-entry'
 
-import { eligible, moveBatch, type Outcome, outcomes, parent } from './batch-move'
-import { Destination } from './Destination'
+import { moveBatch, type Outcome, outcomes } from './batch-move'
 
 export function MoveSelection({
   selected,
+  inbox,
   portal,
   writable,
   disabled,
   onFinish,
 }: {
   selected: readonly FileEntry[]
+  inbox?: string
   portal: HTMLElement
   writable: boolean
   disabled: boolean
@@ -146,6 +147,7 @@ export function MoveSelection({
           {phase === 'choose' ? (
             items.length > 0 && (
               <Destination
+                inbox={inbox}
                 items={items}
                 review={(path) => {
                   setFolder(path)

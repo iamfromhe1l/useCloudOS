@@ -151,6 +151,21 @@ func TestFilesCopyAndSearchThroughGateway(t *testing.T) {
 		t.Fatalf("copy overwritten: %q", actual)
 	}
 
+	if err := os.Mkdir(filepath.Join(storage, "Archive"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	toFolder := []byte(`{"source":"original.txt","folder":"Archive"}`)
+	for _, want := range []int{204, 409} {
+		if res := do("POST", "/api/apps/files/copy", toFolder); res.Code != want {
+			t.Fatalf("copy to folder: %d want %d", res.Code, want)
+		}
+	}
+	for _, name := range []string{"original.txt", "Archive/original.txt"} {
+		res := do("GET", "/api/apps/files/content?path="+name, nil)
+		if res.Code != 200 || !bytes.Equal(res.Body.Bytes(), original) {
+			t.Fatalf("content mismatch for %s: %d", name, res.Code)
+		}
+	}
 	for _, grant := range []string{"storage.shared.read", "storage.shared.write"} {
 		application.Grants = []string{grant}
 		if err := repository.Save(context.Background(), application); err != nil {
@@ -174,6 +189,12 @@ func TestFilesCopyAndSearchThroughGateway(t *testing.T) {
 				t.Fatalf("search via gateway got %d: %s (decode: %v)", recorder.Code, recorder.Body, err)
 			}
 		})
+		if res := do("POST", "/api/apps/files/copy", []byte(`{"source":"copied.txt","folder":"Archive"}`)); res.Code != 403 {
+			t.Fatalf("copy to folder with only %s: %d %s", grant, res.Code, res.Body.String())
+		}
+		if _, err := os.Stat(filepath.Join(storage, "Archive", "copied.txt")); !os.IsNotExist(err) {
+			t.Fatalf("unexpected copy after denial: %v", err)
+		}
 		denied := []byte(`{"source":"original.txt","name":"denied.txt"}`)
 		if recorder := do("POST", "/api/apps/files/copy", denied); recorder.Code != http.StatusForbidden {
 			t.Fatalf("copy with only %s: status %d, want 403: %s", grant, recorder.Code, recorder.Body.String())
