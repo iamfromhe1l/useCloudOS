@@ -103,7 +103,7 @@ test('Store cannot infer completeness from identical capped inventory exports', 
   await expect(review.getByRole('status')).toContainText('0 installed · 256 not installed')
   await expect(review.getByText(/It could list every application or omit some/)).toBeVisible()
   await expect(review.getByText(/does not confirm compatibility/)).toBeVisible()
-  await expect(review.getByText(/nothing is installed, removed or restored/)).toBeVisible()
+  await expect(review.getByText(/No upload, install, removal or restore\./)).toBeVisible()
   await page.screenshot({ path: info.outputPath('store-limit.png'), animations: 'disabled' })
   expect(unexpected).toEqual([])
 })
