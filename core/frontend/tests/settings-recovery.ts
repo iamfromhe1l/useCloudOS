@@ -65,6 +65,14 @@ export function registerRecoveryTests(
       await page.evaluate(() => {
         document.documentElement.style.fontSize = '200%'
       })
+      // Wait for SettingsShell’s rem-based ResizeObserver before using the reflowed controls.
+      if (info.project.name === 'desktop')
+        await expect(page.getByRole('tablist', { name: 'Settings sections' })).toHaveAttribute(
+          'aria-orientation',
+          'horizontal',
+        )
+      await button(/Recovery steps/).scrollIntoViewIfNeeded()
+      await expect(button(/Recovery steps/)).toBeInViewport()
       await button(/Recovery steps/).press('Enter')
       const step = pane.getByRole('heading', { name: 'Protect your files' })
       await expect(step).toBeFocused()

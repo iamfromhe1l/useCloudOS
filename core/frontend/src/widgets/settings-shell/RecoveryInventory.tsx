@@ -65,7 +65,7 @@ export function RecoveryInventory({
               apps.length +
               ' · Download includes all listed apps.'
             : 'No matches. Choose All to review the list.'
-          : 'Last known inventory · Storage details unavailable.'}
+          : 'Storage details unavailable. Filters paused.'}
       </p>
       <ul
         aria-label="Installed applications for migration"
