@@ -7,6 +7,12 @@ import { activityHistory, defaultReview, kinds, outcomes } from './activityHisto
 import { LatestOperation } from './LatestOperation'
 import styles from './Workspace.module.css'
 
+const choices: Record<'kind' | 'outcome' | 'order', Record<string, string>> = {
+  kind: { '': 'All operations', ...kinds },
+  outcome: { '': 'All outcomes', ...outcomes },
+  order: { newest: 'Newest first', oldest: 'Oldest first' },
+}
+
 function explanation(status: Job['status'] | 'unknown') {
   switch (status) {
     case 'running':
@@ -100,37 +106,36 @@ export function BackupActivity({
               <div
                 role="group"
                 aria-label="Review history"
-                className="flex flex-wrap items-end gap-2 rounded-shape-medium bg-surface-container p-3"
+                className="flex flex-wrap items-end gap-2"
               >
                 {(['kind', 'outcome', 'order'] as const).map((field) => (
                   <label
                     key={field}
-                    className="grid min-w-0 flex-[1_1_9rem] gap-1 text-label-medium text-on-surface-variant"
+                    className="grid min-w-0 flex-[1_1_17rem] gap-1 text-label-medium text-on-surface-variant"
                   >
                     {{ kind: 'Operation', outcome: 'Outcome', order: 'Order' }[field]}
-                    <select
-                      ref={field === 'kind' ? firstFilter : undefined}
-                      className={styles.planSelect}
-                      value={review[field]}
-                      onChange={(event) => change(field, event.target.value)}
-                    >
-                      {field !== 'order' && (
-                        <option value="">
-                          {field === 'kind' ? 'All operations' : 'All outcomes'}
-                        </option>
-                      )}
-                      {Object.entries(
-                        field === 'kind'
-                          ? kinds
-                          : field === 'outcome'
-                            ? outcomes
-                            : { newest: 'Newest first', oldest: 'Oldest first' },
-                      ).map(([key, label]) => (
-                        <option key={key} value={key}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
+                    <span className="relative grid min-w-0 rounded-shape-control focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus-ring">
+                      {/* Native selects clip long values. Keep native input and let its label wrap. */}
+                      <span
+                        aria-hidden="true"
+                        className={`${styles.planSelect} flex flex-wrap items-center justify-between gap-x-1 [overflow-wrap:anywhere]`}
+                      >
+                        <span>{choices[field][review[field]]}</span>
+                        <Icon name="chevronRight" className="size-4 rotate-90" />
+                      </span>
+                      <select
+                        ref={field === 'kind' ? firstFilter : undefined}
+                        className="absolute inset-0 size-full cursor-pointer opacity-0"
+                        value={review[field]}
+                        onChange={(event) => change(field, event.target.value)}
+                      >
+                        {Object.entries(choices[field]).map(([key, label]) => (
+                          <option key={key} value={key}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                    </span>
                   </label>
                 ))}
                 <Button
@@ -217,14 +222,14 @@ export function BackupActivity({
                       }
                     >
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <span className="flex items-center gap-2 font-semibold">
+                        <span className="flex flex-wrap items-center gap-2 font-semibold">
                           <Icon
                             name={
                               kind === 'check' ? 'storage' : kind === 'unknown' ? 'info' : 'backup'
                             }
                             className="size-5 shrink-0 text-on-surface-variant"
                           />
-                          {kinds[kind]}
+                          <span>{kinds[kind]}</span>
                         </span>
                         <time className="text-sm text-on-surface-variant" dateTime={job.time}>
                           {new Date(job.time).toLocaleString()}

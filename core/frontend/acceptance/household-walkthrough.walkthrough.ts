@@ -233,7 +233,9 @@ for (const theme of ['light', 'dark']) {
       .click()
     const history = page.getByRole('list', { name: 'Recorded history' })
     await expect(history).toBeVisible()
-    const entry = history.getByRole('listitem').filter({ hasText: 'Backup ·' })
+    const entry = history
+      .getByRole('listitem')
+      .filter({ has: page.getByText('Manual backup', { exact: true }) })
     await expect(entry).toHaveCount(1)
     await expect(entry.getByText(/^Succeeded$/i)).toBeVisible()
     await expect(entry.locator('time')).toHaveAttribute('datetime', time)

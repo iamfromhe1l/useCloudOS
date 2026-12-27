@@ -1,5 +1,35 @@
 import { expect } from '@playwright/test'
 
+async function readableWords(label, expected) {
+  await expect(label).toBeVisible()
+  await expect(label).toHaveText(expected)
+  const broken = await label.evaluate((el) => {
+    const text = el.firstChild
+    const range = el.ownerDocument.createRange()
+    const box = el.parentElement.getBoundingClientRect()
+    return Array.from(text.textContent.matchAll(/\S+/g)).some((match) => {
+      const start = match.index
+      range.setStart(text, start)
+      range.setEnd(text, start + match[0].length)
+      const rect = range.getBoundingClientRect()
+      return (
+        range.getClientRects().length !== 1 ||
+        rect.left < box.left - 1 ||
+        rect.right > box.right + 1
+      )
+    })
+  })
+  expect(broken, expected).toBe(false)
+}
+
+async function readableSelection(select, expected) {
+  expect(await select.evaluate((el) => el.selectedOptions[0].text)).toBe(expected)
+  await readableWords(
+    select.locator('..').locator('span[aria-hidden=true]').getByText(expected, { exact: true }),
+    expected,
+  )
+}
+
 export async function reviewHistory({ activity, page, list, capture, setUnavailable, setLegacy }) {
   const rows = list.getByRole('listitem')
   const latest = activity.getByRole('group', { name: 'Latest reported operation' })
@@ -31,11 +61,19 @@ export async function reviewHistory({ activity, page, list, capture, setUnavaila
   await expect(rows.first().locator('time')).toHaveAttribute('datetime', '2026-12-03T22:00:00Z')
   await kind.scrollIntoViewIfNeeded()
   await expect(list.getByText('The operation did not complete successfully.')).toHaveCount(0)
+  await readableSelection(kind, 'Scheduled backup')
   await capture('filtered')
   if (page.viewportSize().width === 390) {
     await page.evaluate(() => {
       globalThis.document.documentElement.style.fontSize = '200%'
     })
+    await readableSelection(kind, 'Scheduled backup')
+    await readableWords(
+      rows.first().getByText('Scheduled backup', { exact: true }),
+      'Scheduled backup',
+    )
+    await kind.scrollIntoViewIfNeeded()
+    await capture('filters-zoom')
     await rows.first().scrollIntoViewIfNeeded()
     expect(await activity.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
     await capture('zoom')
@@ -68,5 +106,18 @@ export async function reviewHistory({ activity, page, list, capture, setUnavaila
   await outcome.selectOption('unknown')
   await expect(list.getByText('Last reported: running')).toHaveCount(4)
   await expect(list.getByText('running', { exact: true })).toHaveCount(0)
+  await readableSelection(outcome, 'Unknown or unconfirmed')
+  await outcome.scrollIntoViewIfNeeded()
   await capture('legacy')
+  if (page.viewportSize().width === 390) {
+    await page.evaluate(() => {
+      globalThis.document.documentElement.style.fontSize = '200%'
+    })
+    await outcome.scrollIntoViewIfNeeded()
+    await readableSelection(outcome, 'Unknown or unconfirmed')
+    await capture('unknown-zoom')
+    await page.evaluate(() => {
+      globalThis.document.documentElement.style.fontSize = ''
+    })
+  }
 }
