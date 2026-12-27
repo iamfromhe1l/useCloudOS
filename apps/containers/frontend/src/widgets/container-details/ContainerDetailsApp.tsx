@@ -88,6 +88,12 @@ export function ContainerDetailsApp({
         <StatusChip tone={containerStatusTone(container.state)}>{container.state}</StatusChip>
       }
     >
+      {query.isError && (
+        <div role="alert" className="flex flex-wrap items-center gap-2 p-3 text-error">
+          Unable to refresh. Showing the last known container state.
+          <RetryAction onRetry={() => void query.refetch()} />
+        </div>
+      )}
       <Tabs.Root key={id} value={tab} onValueChange={setTab}>
         <div className={styles.toolbar}>
           <Tabs.List
