@@ -193,3 +193,34 @@ the mounted Store and can be cleared; no uploaded JSON is sent or stored.
 
 See [user guide](../users/moving-server.md) and
 [synthetic browser evidence](evidence/household-migration-review/README.md).
+
+## Local import plan
+
+Open Store → Store options → Review GitHub repository or Compose.
+The plan has two independent checks. Closing the view discards both.
+
+1. Optionally paste a public GitHub repository root link or owner/repository.
+   Only **Check GitHub** sends the normalized name through the existing
+   [metadata check](github-importer-preview.md). A branch, fork or archive flag
+   cannot establish package provenance. Changing the input or clearing the
+   review cancels pending results.
+2. In Containers → [Compose preview](compose-preview.md), review excluded
+   declarations and copy one literal image reference from the static plan.
+   Use **Compare image** in Store. A tag can move. A digest match still
+   covers only the declared image, never the service configuration. A partial
+   Compose plan stays partial. YAML, issues and service names are not handed
+   across app boundaries. Automatic transfer would need a separate contract.
+3. Alternatively choose a [local recipe](catalog-recipes.md) to compare each
+   proposed ID and version. Recipe requirements come from local metadata.
+   No association with the GitHub project or Compose service is inferred.
+
+Comparison uses only the current confirmed Store catalog. A missing, changed
+or ambiguous candidate, or a pending or failed catalog read, cannot contribute
+publisher or access evidence. The existing package summary describes each
+unique exact match. Check the signing publisher separately from the author
+and review requested access in Store before any independent install decision.
+Reset comparison discards the local choice without repeating a GitHub check.
+
+Browser coverage in core/frontend/tests/store-import-plan.spec.ts uses the built
+Containers app and synthetic catalog. It exercises a plan with an excluded
+field and manual reference transfer. No engine or registry is required.
