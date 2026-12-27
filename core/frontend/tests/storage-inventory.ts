@@ -40,13 +40,23 @@ export function registerInventoryTest(
     test.skip(!['compact', 'desktop'].includes(info.project.name))
     test.setTimeout(90000)
     await preparePage(page, theme)
+    let release!: () => void
+    const pending = new Promise<void>((resolve) => {
+      release = resolve
+    })
     const calls: string[] = []
     let state = 'ready'
     await page.route('**/api/v1/storage/devices', async (route) => {
       expect(route.request().method()).toBe('GET')
       calls.push(state)
-      if (state === 'error' || state === 'denied')
-        return route.fulfill({ status: state === 'error' ? 503 : 403, json: {} })
+      if (state === 'error' && calls.includes('denied')) await pending
+      if (state === 'error') return route.fulfill({ status: 503, json: {} })
+      if (state === 'denied')
+        return route.fulfill({
+          status: theme === 'light' ? 403 : 401,
+          contentType: 'application/json',
+          body: 'null',
+        })
       return route.fulfill({
         json: {
           devices: state === 'empty' ? [] : devices,
@@ -112,7 +122,16 @@ export function registerInventoryTest(
     await action('Refresh devices').press('Enter')
     await expect(region.getByRole('alert')).toHaveText('Device access denied.')
     await expect(region.getByText('Home SSD')).toHaveCount(0)
-    expect(calls.slice(initial)).toEqual(['error', 'empty', 'partial', 'denied'])
+    state = 'error'
+    await action('Retry devices').press('Enter')
+    await expect(region.getByText('Reading devices…')).toBeVisible()
+    await expect(region.getByText('Home SSD')).toHaveCount(0)
+    release()
+    await expect(region.getByText('Reading devices…')).toHaveCount(0)
+    await expect(region.getByRole('alert')).toHaveText('Device access denied.')
+    await expect(region.getByText('Home SSD')).toHaveCount(0)
+    await expect(region.getByText('Last known')).toHaveCount(0)
+    expect(calls.slice(initial)).toEqual(['error', 'empty', 'partial', 'denied', 'error'])
   })
 }
 
