@@ -64,7 +64,7 @@ async function walkCommands(page: Page, section: Locator, writable: boolean, fro
     'Clear selection',
     /Copy .* selected .* to clipboard/,
     'Download ZIP',
-    ...(writable ? ['Duplicate files'] : []),
+    ...(writable ? ['Move to…', 'Duplicate files'] : []),
     'Done and clear selection',
   ]
   const commands = names.map((name) =>
@@ -191,6 +191,7 @@ test('Files compact read-only selection at enlarged root text', async ({ page },
   await page.keyboard.press('Space')
   const section = page.getByRole('region', { name: 'File selection' })
   await expect(section.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
+  await expect(section.getByRole('button', { name: 'Move to…' })).toHaveCount(0)
   await expect(section.getByRole('button', { name: 'Duplicate files' })).toHaveCount(0)
   const done = section.getByRole('button', { name: 'Done and clear selection' })
   await walkCommands(page, section, false)
