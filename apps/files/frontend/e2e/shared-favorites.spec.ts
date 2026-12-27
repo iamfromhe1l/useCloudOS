@@ -122,3 +122,69 @@ for (const theme of ['dark', 'light'] as const) {
     },
   )
 }
+
+test('a denied root hides a favorite even when its entries refresh successfully', async ({
+  page,
+  colorScheme,
+}, info) => {
+  let denied = false
+  let refreshed = false
+  await page.clock.install()
+  await page.route('**/api/apps/files/**', async (route) => {
+    const url = new URL(route.request().url())
+    if (route.request().method() !== 'GET') throw Error('Unexpected write')
+    if (url.pathname.endsWith('/root')) {
+      if (denied)
+        return route.fulfill({
+          status: 403,
+          json: { error: { code: 'DENIED', message: 'Root unavailable' } },
+        })
+      return route.fulfill({
+        json: {
+          name: 'Shared storage',
+          writable: true,
+          totalBytes: 4096,
+          availableBytes: 3024,
+          maxUploadBytes: 1024,
+        },
+      })
+    }
+    if (!url.pathname.endsWith('/entries')) throw Error(url.pathname)
+    const folder = url.searchParams.get('path')
+    const item = folder
+      ? { name: 'Note.txt', path: 'Work/Note.txt', kind: 'file' }
+      : { name: 'Work', path: 'Work', kind: 'directory' }
+    await route.fulfill({
+      json: {
+        entries: [{ ...item, size: 10, modifiedAt: '2026-12-10T12:00:00Z' }],
+        total: 1,
+        offset: 0,
+        limit: 100,
+      },
+    })
+    if (denied && folder === 'Work') refreshed = true
+  })
+  await page.goto('/e2e/fixture.html?theme=' + colorScheme)
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('Work').press('Enter')
+  await expect(button('Note.txt')).toBeVisible()
+  if (info.project.name.startsWith('compact'))
+    await page.getByText('Favorites · this session').press('Enter')
+  await button('Pin current folder').press('Enter')
+  await expect(button('Upload files')).toBeEnabled()
+  await page.clock.fastForward(6000)
+  denied = true
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event('offline'))
+    window.dispatchEvent(new Event('online'))
+  })
+  await expect.poll(() => refreshed).toBe(true)
+  await expect(page.getByText('Access denied', { exact: true })).toBeVisible()
+  await expect(button('Note.txt')).toHaveCount(0)
+  await expect(button('Upload files')).toBeDisabled()
+  await expect(button('New folder')).toBeDisabled()
+  denied = false
+  await button('Open favorite Work').press('Enter')
+  await expect(button('Note.txt')).toBeVisible()
+  await expect(button('Upload files')).toBeEnabled()
+})

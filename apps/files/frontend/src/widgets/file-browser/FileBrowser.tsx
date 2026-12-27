@@ -63,17 +63,17 @@ function SharedBrowser({ portal }: { portal: HTMLElement }) {
   const { root, entries, visible, checkingFavorite, capacity, sidebar, compactFavorites } =
     useSharedFolders(view, navigation, inbox)
   const canWrite = usePermission('storage.shared.write')
-  const writable = canWrite && !!root.data?.writable
+  const writable = canWrite && !!root.data?.writable && !checkingFavorite
   // Unknown storage (root pending or failed) must not be described as read-only.
   const storageState: StorageState =
     root.isError || !root.data ? 'unknown' : writable ? 'writable' : 'read-only'
-  const total = entries.data?.total ?? 0
-  const selectionDisabled = entries.isPlaceholderData || entries.isError
+  const total = checkingFavorite ? 0 : (entries.data?.total ?? 0)
+  const selectionDisabled = checkingFavorite || entries.isPlaceholderData || entries.isError
   const selected = selection ? visible.filter((entry) => selection.has(entry.path)) : []
   return (
     <FileList
       context={JSON.stringify([path, search, sort, hidden, offset])}
-      stale={entries.isError || entries.isPlaceholderData}
+      stale={selectionDisabled}
       fallback={locationRef}
       layout={layout}
       selection={
@@ -185,7 +185,7 @@ function SharedBrowser({ portal }: { portal: HTMLElement }) {
           <FolderFooter
             total={total}
             search={search}
-            unavailable={entries.isPending || entries.isError}
+            unavailable={checkingFavorite || entries.isPending || entries.isError}
             capacity={capacity}
             offset={offset}
             busy={entries.isFetching}
@@ -221,7 +221,7 @@ function SharedBrowser({ portal }: { portal: HTMLElement }) {
           Showing last known entries; the current folder contents are not confirmed.
         </p>
       )}
-      {!writable && root.data && (
+      {!checkingFavorite && !writable && root.data && (
         <p role="status" className="py-3 text-body-small text-on-surface-variant">
           Read-only storage. Write permission is required to change files.
         </p>

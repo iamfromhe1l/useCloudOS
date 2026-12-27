@@ -29,9 +29,9 @@ export function useSharedFolders(
     search,
     (!!inbox && path === inbox) || favorites.includes(path),
   )
+  const status = favoriteStatus(root, entries)
   const checkingFavorite =
-    (favorites.includes(path) || path === unpinnedVisit) &&
-    (entries.fetchStatus !== 'idle' || entries.isError)
+    (favorites.includes(path) || path === unpinnedVisit) && status !== null
   if (unpinnedVisit !== null && (unpinnedVisit !== path || !checkingFavorite))
     setUnpinnedVisit(null)
   const visible = checkingFavorite ? [] : (entries.data?.entries ?? [])
@@ -40,7 +40,7 @@ export function useSharedFolders(
       path={path}
       paths={favorites}
       status={
-        favoriteStatus(root, entries) ??
+        status ??
         (!favorites.includes(path) && (search || offset)
           ? 'Return to the unfiltered first page to pin.'
           : null)
