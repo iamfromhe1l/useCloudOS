@@ -1,7 +1,13 @@
 import { Button } from '@usecloud/ui'
 import { useEffect, useRef, useState } from 'react'
 
-import { planRoute, request, type TrialAttempt, type TrialResult } from '@/shared/api'
+import {
+  BackupResponseError,
+  planRoute,
+  request,
+  type TrialAttempt,
+  type TrialResult,
+} from '@/shared/api'
 
 export const trialOutcome: Record<TrialAttempt['status'], string> = {
   running: 'In progress',
@@ -26,17 +32,26 @@ type TrialRequest =
       previousAttemptTime?: string
     }
   | { status: 'server'; attemptTime?: string; observed: boolean }
-  | { status: 'unconfirmed'; detail: string }
+  | { status: 'unconfirmed' | 'failed'; detail: string }
 
 function isTrialResult(value: unknown): value is TrialResult {
   if (!value || typeof value !== 'object') return false
-  const { folder, bytes, files, directories } = value as Partial<TrialResult>
+  const { folder, bytes, files, directories, contentVerified } = value as Partial<TrialResult>
   return (
     typeof folder === 'boolean' &&
+    (contentVerified === undefined || typeof contentVerified === 'boolean') &&
     [bytes, files, directories].every(
       (count) => typeof count === 'number' && Number.isInteger(count) && count >= 0,
     )
   )
+}
+
+export function trialEvidence(result: unknown) {
+  if (!isTrialResult(result)) return 'Result not confirmed'
+  if (result.contentVerified === true) return 'SHA-256 matches the original backup.'
+  return result.folder
+    ? 'Readability and archive structure only. SHA-256 not checked.'
+    : 'Readability and file size only. SHA-256 not checked.'
 }
 
 // Trial start times are server-generated UTC RFC3339Nano. Removing the Z
@@ -89,7 +104,10 @@ export function BackupTrialRestore({
     } catch (failure) {
       if (!task.signal.aborted) {
         setCurrent({
-          status: 'unconfirmed',
+          status:
+            failure instanceof BackupResponseError && failure.status === 422
+              ? 'failed'
+              : 'unconfirmed',
           detail: failure instanceof Error ? failure.message : '',
         })
       }
@@ -157,6 +175,7 @@ export function BackupTrialRestore({
               <time dateTime={visibleAttempt.time}>
                 {new Date(visibleAttempt.time).toLocaleString()}
               </time>
+              {showSaved && confirmedSavedResult && ' · ' + trialEvidence(confirmedSavedResult)}
             </>
           ) : server ? (
             'Current trial success is not confirmed. Run a new trial to check this version.'
@@ -171,7 +190,7 @@ export function BackupTrialRestore({
           {verified.folder
             ? ` and checked the archive structure: ${entryCount(verified.files, 'file')}, ${entryCount(verified.directories, 'folder')}.`
             : ' and matched the stored file size.'}{' '}
-          Results apply to this server.
+          {trialEvidence(verified)} Results apply to this server.
           {response && (
             <>
               {' '}
@@ -189,9 +208,12 @@ export function BackupTrialRestore({
           Go to recovery kit for this snapshot
         </Button>
       )}
-      {current?.status === 'unconfirmed' && (
+      {(current?.status === 'unconfirmed' || current?.status === 'failed') && (
         <p className="text-error" role="alert">
-          This trial result could not be confirmed.{current.detail && ' ' + current.detail}
+          {current.status === 'failed'
+            ? 'Trial restore failed.'
+            : 'This trial result could not be confirmed.'}
+          {current.detail && ' ' + current.detail}
         </p>
       )}
     </div>
