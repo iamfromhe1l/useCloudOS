@@ -8,7 +8,7 @@ import { manifest } from './manifest-fixture'
 const yaml = `services:
   gallery:
     image: example/gallery:1
-    ports: ["8088:9000", "8088:53/udp", "9001:80"]`
+    ports: ["8088:53/udp", "8088:9000", "9001:80"]`
 
 for (const theme of ['light', 'dark'] as const) {
   test(
@@ -41,9 +41,9 @@ for (const theme of ['light', 'dark'] as const) {
       const panel = page.getByRole('region', { name: 'Published port comparison' })
       const rows = panel.getByRole('listitem')
       await expect(rows).toHaveText([
-        /8088\/tcp.*Possible conflict with example-container/,
-        /8088\/udp.*No match in checked details/,
-        /9001\/tcp.*No match in checked details/,
+        /Possible conflict with example-container.*8088\/tcp.*gallery/,
+        /No match in checked details.*8088\/udp.*gallery/,
+        /No match in checked details.*9001\/tcp.*gallery/,
       ])
       await assertShellGeometry(page)
       await panel.scrollIntoViewIfNeeded()
@@ -54,6 +54,9 @@ for (const theme of ['light', 'dark'] as const) {
           path: evidence + '/' + info.project.name + '-' + theme + '.png',
           animations: 'disabled',
         })
+      const enlarged = await page.addStyleTag({ content: 'html {font-size:200%}' })
+      expect(await panel.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true)
+      await enlarged.evaluate((node) => (node as HTMLElement).remove())
       const { violations } = await new AxeBuilder({ page })
         .include('[data-app-window]')
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])

@@ -1,6 +1,8 @@
 import { onlineManager, useQueryClient } from '@tanstack/react-query'
 import { createContext, useContext, useEffect, useReducer } from 'react'
 
+import { StatusChip } from '@/shared/ui'
+
 import { portEvidence } from './portEvidence'
 import type { StaticPlan } from './staticPlan'
 
@@ -59,11 +61,10 @@ function ObservedPorts({ published }: { published: { service: string; key: strin
   const current = evidence?.inventory === 'current'
   return (
     <>
-      <p>
-        Only recently viewed container details are compared. No host check is made. A port without a
-        match may still be in use.
+      <p className="text-label-large">
+        Recently viewed details only · No host check. Unmatched ports may still be in use.
       </p>
-      <p role="status">
+      <p role="status" className="text-label-medium text-on-surface-variant">
         {!current
           ? evidence?.inventory === 'unknown'
             ? 'Inventory unavailable.'
@@ -82,27 +83,31 @@ function ObservedPorts({ published }: { published: { service: string; key: strin
       )}
       {current && evidence.checked > 0 && (
         <ul className="space-y-2">
-          {published.map(({ service, key }) => {
-            const names = evidence.matches.get(key)
-            return (
-              <li key={key}>
-                <strong>
-                  {service} · {key}
-                </strong>
-                <br />
-                {names
-                  ? 'Possible conflict with ' + Array.from(names).join(', ')
-                  : 'No match in checked details.'}
-              </li>
+          {[...published]
+            .sort(
+              (a, b) => Number(evidence.matches.has(b.key)) - Number(evidence.matches.has(a.key)),
             )
-          })}
+            .map(({ service, key }) => {
+              const names = evidence.matches.get(key)
+              return (
+                <li
+                  key={key}
+                  className="flex flex-wrap items-center gap-2 rounded-shape-medium bg-surface-container p-3"
+                >
+                  <StatusChip tone={names ? 'warning' : 'neutral'}>
+                    {names
+                      ? 'Possible conflict with ' + Array.from(names).join(', ')
+                      : 'No match in checked details.'}
+                  </StatusChip>
+                  <code className="text-label-large">{key}</code>
+                  <span className="text-body-small">{service}</span>
+                </li>
+              )
+            })}
         </ul>
       )}
       {(!current || evidence.missing + evidence.stale > 0) && (
-        <p>
-          Unchecked ports are unknown. Open container details in Inventory before previewing again.
-          Leaving clears this draft.
-        </p>
+        <p>Unknown ports · Review missing details in Inventory. Leaving clears this draft.</p>
       )}
     </>
   )
