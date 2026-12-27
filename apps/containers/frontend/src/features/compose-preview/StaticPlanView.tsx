@@ -18,6 +18,33 @@ export function StaticPlanView({ plan }: { plan: StaticPlan }) {
         Checked locally against a limited static subset. No host availability, image access,
         deployment compatibility or permission checks were performed. Nothing will be installed.
       </p>
+      {plan.dependencyOrder === null && (
+        <p className="text-body-medium">
+          Dependency order unavailable. Review the excluded declarations below.
+        </p>
+      )}
+      {plan.dependencyOrder && (
+        <section
+          aria-label="Service dependencies"
+          className="space-y-2 rounded-shape-medium bg-surface-container-high p-3"
+        >
+          <h5 className="font-medium">One possible dependency order</h5>
+          <p className="text-body-small text-on-surface-variant">
+            Based on short depends_on lists only. Independent services may start in another order.
+            This does not check service health or readiness.
+          </p>
+          <ol className="list-decimal space-y-1 ps-5 text-body-medium">
+            {plan.dependencyOrder.map(({ service, requires }) => (
+              <li key={service}>
+                <strong>{service}</strong> —{' '}
+                {requires.length
+                  ? 'Depends on: ' + requires.join(', ')
+                  : 'No declared dependencies'}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
       {plan.services.map((service) => (
         <div key={service.name} className="space-y-1 border-t border-outline-variant pt-2">
           <h5 className="font-medium">Service: {service.name}</h5>

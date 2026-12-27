@@ -88,3 +88,26 @@ it('respects keyboard focus moved away while the release digest is pending', asy
     vi.unstubAllGlobals()
   }
 })
+
+it('removes the order on edit and never shows a partial graph after an invalid replacement', async () => {
+  const user = userEvent.setup()
+  renderPage(<ComposePreviewForm />)
+  const source = screen.getByRole('textbox', { name: 'Compose YAML' })
+  const preview = screen.getByRole('button', { name: 'Preview', exact: true })
+  const graph = () => screen.queryByRole('region', { name: 'Service dependencies' })
+  await user.click(source)
+  await user.paste(
+    'services:\n  web:\n    image: web:1\n    depends_on: [db]\n  db:\n    image: db:1',
+  )
+  await user.click(preview)
+  const list = await screen.findByRole('region', { name: 'Service dependencies' })
+  expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent(
+    'db — No declared dependencies',
+  )
+  await user.click(source)
+  await user.paste('\n    depends_on: [web]')
+  expect(graph()).toBeNull()
+  await user.click(preview)
+  expect(await screen.findByText(/Dependency cycle/)).toBeVisible()
+  expect(graph()).toBeNull()
+})
