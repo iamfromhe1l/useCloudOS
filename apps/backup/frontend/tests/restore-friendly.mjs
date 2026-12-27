@@ -419,6 +419,42 @@ try {
       assert.equal(trialRequests, 3, 'polling must restore the action without another trial POST')
       assert.deepEqual(downloads, [], 'confirmed polling must not start a download')
 
+      // A failed plan poll must survive section navigation as historical evidence only.
+      const verifiedTrial = trials[0]
+      await sections.getByRole('button', { name: 'Activity', exact: true }).click()
+      unavailable = true
+      await expect(page.getByRole('alert')).toContainText('Backup is unavailable')
+      await sections.getByRole('button', { name: 'Restore', exact: true }).click()
+      await expect(select).toHaveValue('snap-old')
+      const stale = page.getByText(/Current trial status is unknown/)
+      await expect(stale).toContainText('Last known trial for this version: Passed')
+      await expect(stale).toContainText('SHA-256 matched at that time')
+      await expect(match).toHaveCount(0)
+      await expect(page.getByText(/Latest trial for this version/)).toHaveCount(0)
+      await expect(runTrial).toBeDisabled()
+      await expect(handoff).toHaveCount(0)
+      await stale.scrollIntoViewIfNeeded()
+      if (screenshots)
+        await page.screenshot({ path: `${screenshots}/historical-${layout}-${theme}.png` })
+      await runAxe(page)
+      latestOperation = { kind: 'backup', status: 'unknown' }
+      unavailable = false
+      await expect(page.getByRole('alert')).toHaveCount(0)
+      await expect(stale).toBeVisible()
+      await expect(match).toHaveCount(0)
+      latestOperation = { kind: 'backup', status: 'succeeded', startedAt: confirmed.time }
+      trials = [
+        { snapshot: 'snap-old', time: '2026-11-04T09:00:00Z', status: 'failed' },
+        verifiedTrial,
+      ]
+      await expect(page.getByText(/Latest trial for this version: Failed/)).toBeVisible()
+      await expect(stale).toHaveCount(0)
+      await expect(match).toHaveCount(0)
+      trials = [{ ...verifiedTrial, time: '2026-11-05T09:00:00Z' }, ...trials]
+      await expect(match).toBeVisible()
+      await expect(runTrial).toBeEnabled()
+      assert.equal(trialRequests, 3, 'read-only recovery must not repeat a trial')
+
       for (const invalid of [
         { folder: true, bytes: 2048, files: 1 },
         { ...passedTrial.result, folder: 'true' },
@@ -430,7 +466,7 @@ try {
         await runTrial.press('Enter')
         await expect(page.getByRole('alert')).toContainText('did not return a valid trial result')
         await expect(page.getByText(/Saved trial for this version: Passed/)).toBeVisible()
-        await expect(page.locator('time[datetime="2026-11-03T09:00:00Z"]')).toBeVisible()
+        await expect(page.locator('time[datetime="2026-11-05T09:00:00Z"]')).toBeVisible()
         await expect(page.getByText(/^Trial restore passed/)).toHaveCount(0)
         await expect(handoff).toHaveCount(0)
         await expect(runTrial).toBeFocused()
