@@ -181,6 +181,7 @@ describe('Backup overview', () => {
       last: succeeded('2026-11-01T09:00:00Z', 'old'),
       source: 'pictures',
       destination: 'media',
+      mediaConfigured: true,
     })
     expect(markup).toContain('Backed up from')
     expect(markup).toContain('pictures')
@@ -189,7 +190,7 @@ describe('Backup overview', () => {
   })
 
   it('labels the plan source truthfully before the first backup', () => {
-    const markup = render({ source: 'pictures', destination: 'media' })
+    const markup = render({ source: 'pictures', destination: 'media', mediaConfigured: true })
     expect(markup).toContain('Source')
     expect(markup).toContain('pictures')
     expect(markup).toContain('Destination')
@@ -197,6 +198,23 @@ describe('Backup overview', () => {
     expect(markup).not.toContain('Backed up from')
     expect(markup).not.toContain('Backed up to')
   })
+
+  it.each([false, undefined, true])(
+    'reflects selected plan drive configuration %s in both places',
+    (mediaConfigured) => {
+      const markup = render({ destination: 'media', mediaConfigured })
+      expect(markup.split('Configured backup drive').length - 1).toBe(
+        mediaConfigured === true ? 2 : 0,
+      )
+      expect(markup).toContain(
+        mediaConfigured === true
+          ? 'Its connection and availability are not checked'
+          : mediaConfigured === false
+            ? 'no backup drive location'
+            : 'Drive configuration is unknown',
+      )
+    },
+  )
 
   it('reports app storage for a local destination', () => {
     const markup = render({ destination: 'local' })
