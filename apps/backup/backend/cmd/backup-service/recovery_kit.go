@@ -25,16 +25,9 @@ func (s *service) recoveryKit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.mu.Lock()
-	var saved time.Time
-	for _, j := range s.state.Jobs {
-		if j.Kind == "backup" && j.Status == "succeeded" && j.Snapshot == snapshot {
-			saved = j.Time
-			break
-		}
-	}
-	folder := s.state.SourceKind == directorySource
+	evidence := recoveryEvidence(s.state, snapshot, time.Now().UTC())
 	s.mu.Unlock()
-	if saved.IsZero() {
+	if evidence.saved.IsZero() {
 		http.Error(w, "Restore point not found.", http.StatusNotFound)
 		return
 	}
@@ -45,12 +38,12 @@ func (s *service) recoveryKit(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{
 		"filename": "usecloud-recovery-" + snapshot[:12] + ".md",
 	}))
-	writeRecoveryKit(w, snapshot, saved, folder)
+	writeRecoveryKit(w, snapshot, evidence)
 }
 
-func writeRecoveryKit(w io.Writer, snapshot string, saved time.Time, folder bool) {
+func writeRecoveryKit(w io.Writer, snapshot string, evidence kitEvidence) {
 	kind, stored, output := "Single file", "/protected-file", "restored-file"
-	if folder {
+	if evidence.folder {
 		kind, stored, output = "Folder archive (TAR)", "/protected-directory.tar", "restored-folder.tar"
 	}
 	fmt.Fprintf(w, `# useCloudOS Backup recovery kit
@@ -59,6 +52,9 @@ func writeRecoveryKit(w io.Writer, snapshot string, saved time.Time, folder bool
 - Backup started (UTC): %s
 - Format: %s
 
+`, snapshot, evidence.saved.UTC().Format(time.RFC3339), kind)
+	evidence.write(w)
+	_, _ = io.WriteString(w, `
 ## Before recovery
 
 Use Restic 0.20.0 on a trusted machine with a POSIX shell. For a folder, also
@@ -73,7 +69,7 @@ Run the block in a fresh shell so an error stops the remaining commands.
 
 ## Recover the selected version
 
-`, snapshot, saved.UTC().Format(time.RFC3339), kind)
+`)
 	fmt.Fprintln(w, "```sh")
 	fmt.Fprintf(w, `set -euC
 umask 077
@@ -90,7 +86,7 @@ restic_read ls "$snapshot" '%s'
 out=$(mktemp -d './usecloud-recovery.XXXXXXXX')
 restic_read dump "$snapshot" '%s' > "$out/%s"
 `, snapshot, stored, stored, output)
-	if folder {
+	if evidence.folder {
 		fmt.Fprint(w, `tar --list --file "$out/restored-folder.tar"
 mkdir "$out/folder"
 tar --extract --file "$out/restored-folder.tar" --directory "$out/folder" \

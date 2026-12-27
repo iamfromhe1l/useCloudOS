@@ -2,7 +2,6 @@ import { Dialog } from '@usecloud/ui/overlays'
 import { lazy, Suspense, useEffect, useState } from 'react'
 
 import { ControlCenterTrigger } from '@/features/control-center-toggle'
-import { InstallShell } from '@/features/install-shell'
 import { Icon } from '@/shared/ui'
 
 import styles from './ControlCenter.module.css'
@@ -37,7 +36,6 @@ export function ControlCenter({ initialOpen = false }: { initialOpen?: boolean }
               </button>
             </Dialog.Close>
           </header>
-          <InstallShell />
           <Suspense fallback={<p role="status">Loading controls…</p>}>
             <ControlCenterContent close={() => setOpen(false)} />
           </Suspense>
