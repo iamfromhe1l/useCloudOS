@@ -1,5 +1,7 @@
 import { isMap, isScalar, isSeq, type YAMLMap } from 'yaml'
 
+import { type DependencyStep, dependencySteps, namePattern } from './dependencies'
+
 export interface PlanIssue {
   field: string
   reason: string
@@ -36,12 +38,12 @@ export interface PlannedService {
   volumes: Volume[]
 }
 export interface StaticPlan {
+  dependencyOrder?: DependencyStep[] | null
   services: PlannedService[]
   namedVolumes: string[]
   issues: PlanIssue[]
 }
 
-const namePattern = /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$/
 const scalar = (node: unknown) => (isScalar(node) ? node.value : undefined)
 const literal = (node: unknown) => {
   const value = scalar(node)
@@ -174,7 +176,7 @@ export function buildStaticPlan(root: YAMLMap, services: YAMLMap): StaticPlan {
       issues.push({ field: path, reason: 'Expected a literal service name and mapping.' })
       continue
     }
-    unsupported(value, ['image', 'ports', 'volumes'], path, issues)
+    unsupported(value, ['image', 'ports', 'volumes', 'depends_on'], path, issues)
     const image = literalImage(value.get('image', true))
     if (!image)
       issues.push({
@@ -257,5 +259,6 @@ export function buildStaticPlan(root: YAMLMap, services: YAMLMap): StaticPlan {
       return true
     })
   }
-  return { services: accepted, namedVolumes: usableVolumes, issues }
+  const dependencyOrder = dependencySteps(services, accepted, issues)
+  return { services: accepted, namedVolumes: usableVolumes, issues, dependencyOrder }
 }
