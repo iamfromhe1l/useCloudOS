@@ -27,6 +27,7 @@ backend:
     - { method: POST, path: /move, permission: storage.shared.write }
     - { method: POST, path: /copy, permission: storage.shared.write }
     - { method: DELETE, path: /entries, permission: storage.shared.write }
+    - { method: POST, path: /restore-copy, permission: storage.shared.write }
     - { method: GET, path: /family/folders, permission: files.family }
     - { method: POST, path: /family/folders, permission: files.family }
     - { method: GET, path: /family/members, permission: files.family }

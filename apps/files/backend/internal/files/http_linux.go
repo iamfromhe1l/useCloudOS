@@ -186,6 +186,7 @@ func (s *Service) Handler() http.Handler {
 		}
 		w.WriteHeader(204)
 	})
+	mux.HandleFunc("POST /restore-copy", s.restoreCopy)
 	mux.HandleFunc("PUT /content", func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, s.MaxUpload+1)
 		if err := s.upload(r.Context(), r.URL.Query().Get("path"), r.Body); err != nil {
