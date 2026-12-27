@@ -14,3 +14,7 @@ Build shared packages and Files first. In Core frontend run `HAR_CAPTURE=/tmp/ha
 The guide issues no app API calls. Enter opens Files at its registered route. The user chooses Receipts, enables the optional session inbox and invokes Upload files. A synthetic five-byte file produces one intercepted PUT. Files confirms completion and lists Receipt.txt. Home holds no folder choice, file content or backup state. A direct folder destination would need a supported Files navigation contract.
 
 The keyboard test also checks effective permission denial, read-only browsing and the native offline modal blocking focus. Axe runs on the expanded Home guide. No physical device, real upload or backup was tested.
+
+## Registry refresh
+
+[Desktop](desktop-dark-checking.png) and [compact](compact-dark-checking.png) at `91f62c7cdc84969958192f8e282f8a902f833e40`. The synthetic registry GET is deliberately held across a scheduled refresh. The same open disclosure and focused action remain mounted, with no href or click handler until the server confirms access. A denial returns local focus to the summary. A stopped app returns focus to the Home heading only when the disclosure owned focus. Moving to Technical details during refresh keeps focus there.
