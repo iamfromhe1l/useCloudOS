@@ -6,6 +6,7 @@ import { useNotifications } from '@/entities/notification'
 import { useFilesystems } from '@/entities/storage'
 import { useSystemInfo } from '@/entities/system'
 import { HouseholdCommandSearch } from '@/features/household-helper'
+import { InstallShell } from '@/features/install-shell'
 import { useTheme } from '@/shared/config/theme'
 import { formatBytes, formatPercentage } from '@/shared/lib'
 import { Icon, InfoRow, QuickSettingTile, StatusChip } from '@/shared/ui'
@@ -120,6 +121,7 @@ export function ControlCenterContent({ close = () => {} }: { close?: () => void 
           </StatusChip>
         </span>
       </div>
+      <InstallShell />
       <section>
         <h2 className={styles.sectionTitle}>Quick controls</h2>
         <div className={styles.quick}>
