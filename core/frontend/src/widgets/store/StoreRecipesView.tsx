@@ -1,7 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { type LocalRecipe, localRecipes, RecipePreview } from '@/features/catalog-recipes'
+import {
+  type LocalRecipe,
+  localRecipes,
+  RecipePreview,
+  validateRecipe,
+} from '@/features/catalog-recipes'
 import { EmptyState, Icon, PillButton } from '@/shared/ui'
+
+import { RecipeReadiness } from './RecipeReadiness'
 
 export function StoreRecipesView({
   back,
@@ -11,11 +18,16 @@ export function StoreRecipesView({
   recipes?: readonly LocalRecipe[]
 }) {
   const [selected, setSelected] = useState<string | null>(null)
+  const [reviewing, setReviewing] = useState(false)
+  const reviewRef = useRef<HTMLButtonElement>(null)
   const backRef = useRef<HTMLButtonElement>(null)
   const recipe = recipes.find((item) => item.id === selected)
+  const result = recipe && validateRecipe(recipe.source)
   useEffect(() => {
-    backRef.current?.focus()
-  }, [])
+    if (!reviewing) (reviewRef.current ?? backRef.current)?.focus()
+  }, [reviewing])
+  if (reviewing && result && 'recipe' in result)
+    return <RecipeReadiness recipe={result.recipe} back={() => setReviewing(false)} />
   return (
     <div className="mx-auto max-w-4xl min-w-0 space-y-4">
       <PillButton
@@ -29,8 +41,8 @@ export function StoreRecipesView({
       <header>
         <h2 className="text-title-large font-semibold">Recipes</h2>
         <p className="mt-1 text-body-small text-on-surface-variant">
-          Curated local collections to review. Package availability and installed status are
-          unknown.
+          Curated local collections to review. Package availability and installed status are unknown
+          until you review this server.
         </p>
       </header>
       {recipes.length === 0 ? (
@@ -56,6 +68,11 @@ export function StoreRecipesView({
               ))}
             </div>
           </section>
+          {result && 'recipe' in result && (
+            <PillButton ref={reviewRef} onClick={() => setReviewing(true)}>
+              Review on this server
+            </PillButton>
+          )}
           <RecipePreview source={recipe ? recipe.source : null} />
         </>
       )}

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 
-import { request } from '@/shared/api'
+import { ApiError, request } from '@/shared/api'
 
 import type { ContainerDetails, ContainerLogs, ContainersResponse, ContainerStats } from './types'
 export { ContainerItem } from './ContainerItem'
@@ -24,17 +24,32 @@ export const useContainer = (id: string) =>
     queryFn: () => request<ContainerDetails>(path(id)),
     enabled: !!id,
   })
+export const logTail = 200
+// A denied or removed resource must replace any earlier snapshot, including
+// when a subsequent retry encounters a transient transport error.
+async function readSnapshot<T>(url: string, signal: AbortSignal) {
+  try {
+    return await request<T>(url, { signal })
+  } catch (error) {
+    if (error instanceof ApiError && error.status >= 400 && error.status < 500) return null
+    throw error
+  }
+}
+
 export const useContainerStats = (id: string, enabled = true) =>
   useQuery({
     queryKey: containerKeys.stats(id),
-    queryFn: () => request<ContainerStats>(path(id) + '/stats'),
+    queryFn: ({ signal }) => readSnapshot<ContainerStats>(path(id) + '/stats', signal),
     enabled: !!id && enabled,
     refetchInterval: 10_000,
   })
 export const useContainerLogs = (id: string, enabled = true) =>
   useQuery({
     queryKey: containerKeys.logs(id),
-    queryFn: () => request<ContainerLogs>(path(id) + '/logs?tail=200'),
+    queryFn: ({ signal }) =>
+      readSnapshot<ContainerLogs>(path(id) + '/logs?tail=' + logTail, signal),
+    gcTime: 0,
+    staleTime: 0,
     enabled: !!id && enabled,
   })
 export { containerStatusTone } from './state'

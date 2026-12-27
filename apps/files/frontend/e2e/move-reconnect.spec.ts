@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 
 for (const transition of ['offline then online', 'online alone']) {
   test('never resumes a pending move on ' + transition, async ({ page, context, colorScheme }) => {
+    const viaInbox = transition === 'offline then online'
     const posts: string[] = []
     let release!: () => void
     const hold = new Promise<void>((resolve) => {
@@ -38,9 +39,21 @@ for (const transition of ['offline then online', 'online alone']) {
     })
     await page.goto('/e2e/fixture.html?theme=' + colorScheme)
     const button = (name: string) => page.getByRole('button', { name, exact: true })
+    if (viaInbox) {
+      await button('Archive').click()
+      await expect(page.getByText(/No files here/)).toBeVisible()
+      await button('View').click()
+      await page.getByRole('menuitem', { name: 'Use this folder as session inbox' }).click()
+      await button('Up one folder').click()
+    }
     for (const name of ['Select items', 'One', 'Two', 'Move to…']) await button(name).click()
     const dialog = page.getByRole('dialog')
-    await dialog.getByRole('button', { name: 'Archive' }).click()
+    await dialog
+      .getByRole('button', {
+        name: viaInbox ? 'Choose session inbox: Archive' : 'Archive',
+        exact: true,
+      })
+      .click()
     await button('Review move here').click()
     const aborted = page.waitForEvent('requestfailed', (req) => req.url().endsWith('/move'))
     await button('Move 2 items').click()

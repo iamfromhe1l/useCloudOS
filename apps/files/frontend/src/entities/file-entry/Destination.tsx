@@ -1,14 +1,17 @@
 import { PillButton } from '@usecloud/ui'
 import { useRef, useState } from 'react'
 
-import { type FileEntry, useEntries } from '@/entities/file-entry'
-
-import { allowed, parent } from './batch-move'
+import { allowed, parent } from './destination-path'
+import { type FileEntry, useEntries } from './index'
 
 export function Destination({
+  action = 'move',
+  inbox,
   items,
   review,
 }: {
+  action?: 'copy' | 'move'
+  inbox?: string
   items: readonly FileEntry[]
   review: (folder: string) => void
 }) {
@@ -37,6 +40,15 @@ export function Destination({
         Shared storage / {folder}
       </p>
       <div className="flex flex-wrap gap-2">
+        {inbox && folder !== inbox && allowed(items, inbox) && (
+          <PillButton
+            tone="neutral"
+            className="max-w-full wrap-anywhere whitespace-normal"
+            onClick={() => navigate(inbox)}
+          >
+            Choose session inbox: {inbox}
+          </PillButton>
+        )}
         {folder && (
           <PillButton tone="quiet" onClick={() => navigate(parent(folder))}>
             Up one folder
@@ -78,7 +90,7 @@ export function Destination({
         <p>No other folders on this page.</p>
       )}
       <PillButton disabled={!ready || !allowed(items, folder)} onClick={() => review(folder)}>
-        Review move here
+        Review {action} here
       </PillButton>
     </>
   )

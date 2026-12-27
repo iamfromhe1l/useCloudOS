@@ -148,6 +148,25 @@ staged file without extracting the archive or changing the source or
 repository. The result applies to the current server. The usual browse
 and download actions remain available.
 
+## Download selected files
+
+In **Restore**, choose one folder backup date. Check regular files in
+**Snapshot contents**, including across folders and pages. Expand **Selected**
+to review relative paths or remove items. **Download selected files** requests
+one `selected-files.tar`. Extract into a fresh directory. Changing the plan or
+date clears the selection. Single-file and full-folder downloads remain available.
+
+The existing GET `/restore` accepts one explicit plan, one snapshot, `file=.`
+(an invalid single-file path on older services) and repeated `pick` paths.
+The selection allows 1–32 files, 8 MiB total file bytes and an 8 KiB encoded
+query. As with individual downloads, paths are in the URL. No links, directories,
+duplicate or case-equivalent file paths, mixed modes or extra fields are accepted.
+Backup checks the entire staged TAR, including any recorded SHA-256, before
+returning an attachment. Legacy snapshots get readability and structure checks
+only. A missing entry or failed check rejects the whole request. The bounded
+output contains only regular files with relative names and mode 0600. No source
+write, server-side extraction, new trial record or off-server recovery claim.
+
 ## Review restore readiness
 
 Backup saves the latest trial attempt for each tested snapshot. In **Restore**,
