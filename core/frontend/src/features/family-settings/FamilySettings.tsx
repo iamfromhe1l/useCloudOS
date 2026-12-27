@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { EmptyState, ErrorState, LoadingState, PillButton, TonalSurface } from '@/shared/ui'
 
@@ -49,6 +49,13 @@ export function FamilySettings({
   useEffect(() => {
     if (account) cancel.current?.focus()
   }, [account])
+  // Ref cleanup runs before removal, while the focused control is still identifiable.
+  const confirmationActions = useCallback((node: HTMLDivElement | null) => {
+    if (!node) return
+    return () => {
+      if (node.contains(node.ownerDocument.activeElement)) heading.current?.focus()
+    }
+  }, [])
   const close = () => {
     setIntent(undefined)
     if (intent) (actions.current.get(intent.id) ?? heading.current)?.focus()
@@ -190,7 +197,7 @@ export function FamilySettings({
               ? 'Their family access will end if the change is confirmed. Their account and documents are not deleted. Re-enrollment will not restore folders shared by or with this account.'
               : 'This adds the account to the household. It does not grant access to other people’s folders or restore previous grants.'}
           </p>
-          <div className="flex flex-wrap gap-2">
+          <div ref={confirmationActions} className="flex flex-wrap gap-2">
             <PillButton ref={cancel} onClick={close}>
               Cancel
             </PillButton>

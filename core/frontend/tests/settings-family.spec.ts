@@ -202,3 +202,41 @@ test('unconfirmed and ordinary session does not request family administration', 
   expect(familyReads).toBe(0)
   expect(unexpected).toEqual([])
 })
+
+test('membership refresh only restores focus from disappearing confirmation controls', async ({
+  page,
+  baseURL,
+}) => {
+  const unexpected = await fixture(page, baseURL, 'dark')
+  const methods: string[] = []
+  await page.route('**/api/v1/family/members**', (route) => {
+    methods.push(route.request().method())
+    return route.fulfill({
+      json: { accounts: [{ id: 'core-account-sam', name: 'Sam Example', member: true }] },
+    })
+  })
+  await page.goto('/settings?section=users&view=family')
+  const region = page.getByRole('region', { name: 'Family settings' })
+  const exclude = region.getByRole('button', { name: 'Exclude Sam Example' })
+  const back = page.getByRole('link', { name: 'Back to Account & trust' })
+  for (const outside of [false, true]) {
+    await exclude.click()
+    await expect(region.getByRole('button', { name: 'Cancel' })).toBeFocused()
+    if (outside) {
+      await page.keyboard.press('Shift+Tab')
+      await page.keyboard.press('Shift+Tab')
+      await expect(back).toBeFocused()
+    } else {
+      await page.keyboard.press('Tab')
+      await expect(region.getByRole('button', { name: 'Confirm exclusion' })).toBeFocused()
+    }
+    await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
+    await expect(region.getByRole('button', { name: 'Cancel' })).toHaveCount(0)
+    await expect(exclude).toBeVisible()
+    await expect(
+      outside ? back : region.getByRole('heading', { name: 'Family', exact: true }),
+    ).toBeFocused()
+  }
+  expect(methods).toEqual(['GET', 'GET', 'GET'])
+  expect(unexpected).toEqual([])
+})
