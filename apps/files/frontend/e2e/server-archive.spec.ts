@@ -72,27 +72,67 @@ test('reviews and saves one Shared server archive or fails closed', async ({
   await page.keyboard.press('Space')
   await expect(toggle).toBeChecked()
   expect(calls).toEqual([])
-  const axe = await new AxeBuilder({ page })
-    .include('usecloud-files-v0-7-0')
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-    .analyze()
-  expect(axe.violations).toEqual([])
-  if (process.env.ARCHIVE_CAPTURE)
-    await page.screenshot({ path: process.env.ARCHIVE_CAPTURE + '/' + info.project.name + '.png' })
+  const checkAccessibility = async () => {
+    const axe = await new AxeBuilder({ page })
+      .include('usecloud-files-v0-7-0')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze()
+    expect(axe.violations).toEqual([])
+  }
+  await checkAccessibility()
+  const limit = dialog.getByText('Up to 10 files · 32 MiB total', { exact: true })
+  await expect(limit).toBeVisible()
+  const capture = async (state: string) => {
+    if (process.env.ARCHIVE_CAPTURE)
+      await page.screenshot({
+        path:
+          process.env.ARCHIVE_CAPTURE +
+          '/' +
+          info.project.name +
+          (state ? '-' + state : '') +
+          '.png',
+        animations: 'disabled',
+      })
+  }
+  await capture('')
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%'
+  })
+  await expect(dialog.getByRole('listitem')).toHaveCount(2)
+  await expect(dialog.getByRole('list')).toBeVisible()
+  await page.keyboard.press('Tab')
+  await expect(dialog.getByRole('button', { name: 'Close', exact: true })).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(button('Prepare ZIP')).toBeFocused()
+  await expect(button('Prepare ZIP')).toBeInViewport({ ratio: 0.99 })
+  await expect(limit).toBeInViewport()
+  expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+  await checkAccessibility()
+  await capture('zoom')
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = ''
+  })
   await button('Prepare ZIP').press('Enter')
   await expect(dialog.getByRole('alert')).toContainText('unavailable')
   await expect(button('Save ZIP')).toHaveCount(0)
+  await capture('error')
   mode = 'cancel'
   await button('Prepare ZIP').press('Enter')
   await expect.poll(() => calls.length).toBe(2)
   await expect(button('Cancel preparation')).toBeFocused()
+  await expect(dialog.getByRole('status')).toHaveText('Preparing ZIP on the server…')
+  await expect(button('Save ZIP')).toHaveCount(0)
+  await capture('pending')
   await page.keyboard.press('Enter')
   release.resolve()
   await expect(dialog.getByRole('status')).toHaveText('Preparation cancelled.')
   await expect(button('Save ZIP')).toHaveCount(0)
+  await capture('cancelled')
   mode = 'success'
   await button('Prepare ZIP').press('Enter')
   await expect(button('Save ZIP')).toBeFocused()
+  await expect(dialog.getByRole('status')).toHaveText('ZIP ready to save.')
+  await capture('ready')
   expect(downloads).toBe(0)
   const download = page.waitForEvent('download')
   await page.keyboard.press('Enter')
