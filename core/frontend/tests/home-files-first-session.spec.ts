@@ -123,3 +123,55 @@ test('archive retains its disclosure and focus across held registry checks', asy
   release()
   await expect(page.getByRole('heading', { name: 'Your cloud at home' })).toBeFocused()
 })
+
+test('Retry returns focus to the open archive unless focus left the retry control', async ({
+  page,
+}) => {
+  await page.clock.install()
+  await preparePage(page, 'dark')
+  let failed = false
+  let hold: Promise<void> | undefined
+  await page.route('**/api/v1/apps', async (route) => {
+    if (failed) return route.fulfill({ status: 503, body: 'Unavailable' })
+    await hold
+    return route.fulfill({
+      json: {
+        systemApplications: [],
+        applications: [
+          {
+            manifest,
+            status: 'running',
+            effectivePermissions: ['storage.shared.read', 'storage.shared.write'],
+          },
+        ],
+      },
+    })
+  })
+  await page.goto('/')
+  const summary = page.getByText('Household archive', { exact: true })
+  const action = page.getByRole('link', { name: 'Open Files to choose a folder' })
+  const outside = page.getByText('Technical details', { exact: true })
+  await summary.press('Enter')
+  await expect(action).toBeVisible()
+  for (const leave of [false, true]) {
+    failed = true
+    await page.clock.fastForward(31000)
+    await expect(page.getByText('Files status could not be confirmed.')).toBeVisible()
+    await expect(action).toHaveCount(0)
+    failed = false
+    let release!: () => void
+    hold = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await page.getByRole('button', { name: 'Retry Files status' }).press('Enter')
+    await expect(page.getByRole('button', { name: /Retry Files status.*Retrying/ })).toBeVisible()
+    if (leave) await outside.focus()
+    release()
+    await expect(action).toBeVisible()
+    await expect(leave ? outside : summary).toBeFocused()
+    if (!leave) {
+      await page.keyboard.press('Tab')
+      await expect(action).toBeFocused()
+    }
+  }
+})

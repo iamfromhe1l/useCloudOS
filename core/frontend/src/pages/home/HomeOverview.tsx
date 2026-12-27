@@ -19,12 +19,16 @@ export function HomeOverview() {
   const files = registry.data?.applications.find((app) => app.manifest.metadata.id === 'files')
   const filesReady = confirmed && files?.status === 'running'
   const retryFocus = useRef<HTMLButtonElement | null>(null)
+  const archiveSummary = useRef<HTMLElement>(null)
   const filesLink = useRef<HTMLAnchorElement>(null)
   useLayoutEffect(() => {
     const previous = retryFocus.current
     if (!filesReady || !previous || previous.isConnected) return
     retryFocus.current = null
-    if (document.activeElement === document.body) filesLink.current?.focus()
+    if (document.activeElement !== document.body) return
+    const summary = archiveSummary.current
+    if (summary?.closest('details')?.open) summary.focus()
+    else filesLink.current?.focus()
   }, [filesReady])
   const applications = useApplications()
   const filesShortcut = applications.find(
@@ -200,6 +204,7 @@ export function HomeOverview() {
       )}
       <HouseholdArchive
         fallback={heading}
+        summary={archiveSummary}
         confirmed={confirmed}
         route={filesShortcut?.route}
         permissions={files?.effectivePermissions ?? files?.grants}

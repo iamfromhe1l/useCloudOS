@@ -15,16 +15,17 @@ export function HouseholdArchive({
   route,
   confirmed,
   fallback,
+  summary,
   permissions,
 }: {
   route?: string
   confirmed: boolean
   fallback: RefObject<HTMLHeadingElement | null>
+  summary: RefObject<HTMLElement | null>
   permissions?: string[]
 }) {
   const read = permissions?.includes('storage.shared.read')
   const write = permissions?.includes('storage.shared.write')
-  const summary = useRef<HTMLElement>(null)
   const focused = useRef(false)
   const navigate = useLinkClickHandler(route ?? '.')
   useLayoutEffect(() => {
@@ -33,7 +34,7 @@ export function HouseholdArchive({
       const target = summary.current ?? fallback.current
       target?.focus()
     }
-  }, [route, read, fallback])
+  }, [route, read, fallback, summary])
   if (!route) return null
   return (
     <details

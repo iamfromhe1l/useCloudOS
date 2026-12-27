@@ -8,3 +8,7 @@ Paired captures from Chromium 158.0.8127.0 on Dot cloud, reduced motion, English
 Compare desktop 1440 × 900 and compact 390 × 844 in dark and light. Guide screenshots follow keyboard focus and can differ in scroll position. The foreground guide replaces the duplicate shortcut and instructions with three steps. Privacy and copy limits remain visible. The temporary inbox is optional. Checking captures show the disabled link, and folder captures show Files after the synthetic upload.
 
 These are review artifacts, not strict baselines or independent design approval.
+
+## Retry focus delta
+
+The 503 recovery regression in home-files-first-session.spec.ts keeps the archive open and holds the retry response. On success the visible summary receives focus, then Tab reaches the Files action. If focus has moved to Technical details, it stays there. The collapsed case still returns to Browse files. Chromium 158 passed all 16 first-session and archive checks on desktop and compact, including axe and doubled text. This delta changes focus handling only. The paired PNGs above are the reviewed visual checkpoint.
