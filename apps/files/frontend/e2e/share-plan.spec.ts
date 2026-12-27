@@ -52,6 +52,8 @@ test('plan SMB for a checked Shared folder without changing anything', async ({
   await expect(page.getByRole('menuitemcheckbox')).toBeVisible()
   await expect(menu).toHaveCount(0)
   await page.keyboard.press('Escape')
+  await expect(page.getByRole('menuitemcheckbox')).toHaveCount(0)
+  await expect(view).toBeFocused()
   await button('Projects').press('Enter')
   await expect(button('Project.txt')).toBeVisible()
   await view.press('Enter')
