@@ -5,7 +5,9 @@ package gateway
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -119,6 +121,42 @@ func TestFilesCopyAndSearchThroughGateway(t *testing.T) {
 		return recorder
 	}
 
+	t.Run("restore copy rechecks the write grant", func(t *testing.T) {
+		const route = "/api/apps/files/restore-copy?source=original.txt&target=historical.bin&mode="
+		if w := do("POST", route+"preview", nil); w.Code != 200 {
+			t.Fatalf("preview: %d", w.Code)
+		}
+		create := func(want int) {
+			t.Helper()
+			req := httptest.NewRequest("POST", "http://localhost"+route+"create", bytes.NewBufferString("then"))
+			req.RemoteAddr = "127.0.0.1:1234"
+			req.Header.Set("X-Usecloud-Copy-SHA256", fmt.Sprintf("%x", sha256.Sum256([]byte("usecloud-copy-v1\x00then"))))
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, req)
+			if w.Code != want {
+				t.Fatalf("create got %d want %d", w.Code, want)
+			}
+		}
+		revoked := application
+		revoked.Grants = []string{"storage.shared.read"}
+		if err := repository.Save(ctx, revoked); err != nil {
+			t.Fatal(err)
+		}
+		create(403)
+		if _, err := os.Stat(filepath.Join(storage, "historical.bin")); !os.IsNotExist(err) {
+			t.Fatal("revoked write published")
+		}
+		if err := repository.Save(ctx, application); err != nil {
+			t.Fatal(err)
+		}
+		create(201)
+		if data, err := os.ReadFile(filepath.Join(storage, "historical.bin")); err != nil || string(data) != "then" {
+			t.Fatal("copy differs")
+		}
+		if err := os.Remove(filepath.Join(storage, "historical.bin")); err != nil {
+			t.Fatal(err)
+		}
+	})
 	copyBody := []byte(`{"source":"original.txt","name":"copied.txt"}`)
 	if recorder := do("POST", "/api/apps/files/copy", copyBody); recorder.Code != 204 {
 		t.Fatalf("copy status %d, want 204", recorder.Code)
