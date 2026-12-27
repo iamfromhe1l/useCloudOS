@@ -11,6 +11,8 @@ export function ConnectedFamilySettings({ actorId }: { actorId: string }) {
     queryKey: ['family-members', actorId],
     queryFn: ({ signal }) => getFamilyAccounts(signal),
     retry: false,
+    // Bind each confirmation to one completed GET, even for identical consecutive lists.
+    structuralSharing: false,
     staleTime: 0,
     gcTime: 0,
   })
@@ -22,16 +24,28 @@ export function ConnectedFamilySettings({ actorId }: { actorId: string }) {
     }
   }, [])
   const change = useMutation({
-    mutationFn: ({ id, member }: { id: string; member: boolean }) =>
-      changeFamilyMembership(id, member),
     retry: false,
-    onSettled: async () => {
-      if (mounted.current) await members.refetch()
+    // A paused membership write must never be queued for automatic replay.
+    networkMode: 'always',
+    mutationFn: async ({ id, member }: { id: string; member: boolean }) => {
+      try {
+        await changeFamilyMembership(id, member)
+      } catch (error) {
+        if (mounted.current) await members.refetch()
+        throw error
+      }
+      if (!mounted.current) return
+      const read = await members.refetch()
+      if (!read.isSuccess || read.fetchStatus !== 'idle') return
+      const account = read.data.accounts.find((item) => item.id === id)
+      if (!account || account.member !== member) return
+      return account
     },
   })
   // Prevent duplicate intents in the same event turn before React renders pending.
   const inFlight = useRef(false)
-  const confirmed = members.isSuccess && members.fetchStatus === 'idle'
+  const confirmed =
+    members.isSuccess && members.isFetchedAfterMount && members.fetchStatus === 'idle'
   const state: FamilyAccountsState =
     members.isError || members.fetchStatus === 'paused'
       ? {
@@ -63,9 +77,14 @@ export function ConnectedFamilySettings({ actorId }: { actorId: string }) {
     <FamilySettings
       state={state}
       pending={change.isPending}
+      result={
+        confirmed && change.data && members.data.accounts.includes(change.data)
+          ? change.data
+          : undefined
+      }
       error={
-        change.isError
-          ? 'The change could not be confirmed. Check the refreshed list before trying again.'
+        change.isError || (change.isSuccess && !change.data)
+          ? 'Check the current membership before trying again. Refreshing only reads the list.'
           : undefined
       }
       onRetry={retry}

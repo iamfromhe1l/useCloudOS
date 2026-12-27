@@ -54,3 +54,50 @@ it('waits for a confirmed refresh after explicit membership change', async () =>
   expect(await screen.findByRole('button', { name: 'Exclude Example member' })).toBeVisible()
   expect(methods).toEqual(['GET', 'PUT', 'GET', 'DELETE', 'GET'])
 })
+
+it.each(['missing', 'different', 'unavailable', 'lost response'])(
+  'does not infer a successful enrollment after %s',
+  async (scenario) => {
+    const methods: string[] = []
+    const sam = { id: 'sam', name: 'Sam', member: false }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_input: string, init?: RequestInit) => {
+        const method = init?.method ?? 'GET'
+        methods.push(method)
+        if (method === 'PUT') {
+          if (scenario === 'lost response') throw new Error('offline')
+          return new Response(null, { status: 204 })
+        }
+        if (methods.length === 3 && scenario === 'unavailable')
+          return new Response(null, { status: 503 })
+        const accounts =
+          methods.length === 3 && scenario === 'missing'
+            ? [{ ...sam, id: 'other', member: true }]
+            : [
+                {
+                  ...sam,
+                  member:
+                    methods.length > 3 || (methods.length === 3 && scenario === 'lost response'),
+                },
+              ]
+        return Response.json({ accounts })
+      }),
+    )
+    const user = userEvent.setup()
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ConnectedFamilySettings actorId="admin" />
+      </QueryClientProvider>,
+    )
+    await user.click(await screen.findByRole('button', { name: 'Enroll Sam' }))
+    await user.click(screen.getByRole('button', { name: 'Confirm enrollment' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Membership change not confirmed')
+    await user.click(
+      screen.getByRole('button', { name: scenario === 'unavailable' ? 'Retry' : 'Refresh list' }),
+    )
+    await screen.findByRole('button', { name: 'Exclude Sam' })
+    expect(screen.queryByText(/is now a family member/)).not.toBeInTheDocument()
+    expect(methods).toEqual(['GET', 'PUT', 'GET', 'GET'])
+  },
+)
