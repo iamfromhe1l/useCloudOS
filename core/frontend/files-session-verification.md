@@ -7,8 +7,9 @@ USECLOUD_CHROMIUM=/usr/bin/chromium npx --no-install playwright test -c verify.c
 
 Expected RED. First POST is held across offline and online. During the held session GET,
 the Core dialog is open and visible but aria-hidden=true with Files modal open.
-Return 204 for the first move. Playwright's request event for the next move wins
-the race before the session response is released (total test 2.8 s including navigation).
-Route interception logs the second POST after the release marker because the
-route callback runs after the request event. The final assertion counts both
-intercepted POSTs. Home and removal checks passed. No server-side effects tested.
+Return 204 for the first move. Playwright waits for either the next move request
+or 1500 ms before releasing the changed session. The recorded route callback
+for POST Two.txt ran after the release marker. The winner of the race was
+not logged; the exact ordering of request initiation versus release is unknown.
+Both POSTs were intercepted before the new Home document finished loading.
+Home and removal checks passed. No server-side effects tested.
