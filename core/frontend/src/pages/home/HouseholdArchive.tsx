@@ -64,9 +64,7 @@ export function HouseholdArchive({
                   <li key={icon}>
                     <Icon name={icon} className="size-6 shrink-0 text-primary" />
                     <div>
-                      <strong className="text-title-small">
-                        {index + 1}. {title}
-                      </strong>
+                      <strong className="text-title-small">{`${index + 1}. ${title}`}</strong>
                       <p className="text-on-surface-variant">{hint}</p>
                     </div>
                   </li>
@@ -103,10 +101,8 @@ export function HouseholdArchive({
             {write && (
               <details>
                 <summary className="cursor-pointer py-3 font-semibold">Sort later</summary>
-                <p>
-                  In a folder, try <strong>View → Use this folder as session inbox</strong>.
-                  This temporary shortcut moves nothing automatically.
-                </p>
+                <p>In a folder, try View → Use this folder as session inbox.</p>
+                <p>This temporary shortcut moves nothing automatically.</p>
               </details>
             )}
           </>
