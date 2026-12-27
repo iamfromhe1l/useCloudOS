@@ -1,6 +1,8 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
+import { checkUploadReflow } from './upload-reflow'
+
 test('reviews partial uploads and only retries a missing original after a second check', async ({
   page,
   context,
@@ -79,7 +81,11 @@ test('reviews partial uploads and only retries a missing original after a second
   await expect(modal.getByText(/Outcome unknown/)).toBeVisible()
   await context.setOffline(false)
   release.resolve()
-  await expect(modal.getByText('Cancelled before sending')).toHaveCount(2)
+  await expect(modal.getByText('Not sent', { exact: true })).toHaveCount(2)
+  const results = modal.getByRole('listitem')
+  await expect(results.filter({ hasText: 'lost.txt' })).toContainText('Outcome unknown')
+  for (const name of ['later.txt', 'late.txt'])
+    await expect(results.filter({ hasText: name })).toContainText('Not sent')
   await expect(modal.getByText('Name already exists')).toBeVisible()
   await expect(button('Close')).toBeFocused()
   await page.keyboard.press('Shift+Tab')
@@ -95,7 +101,7 @@ test('reviews partial uploads and only retries a missing original after a second
   await expect(modal.getByRole('button', { name: /Retry/ })).toHaveCount(0)
   writable = true
   await check.click()
-  await expect(modal.getByText(/Matching names/)).toBeVisible()
+  await expect(modal.getByText(/Matching names do not verify file contents/)).toBeVisible()
   await expect(modal.getByText(/Name present/)).toHaveCount(2)
   await expect(modal.getByRole('button', { name: /Retry/ })).toHaveCount(2)
   await expect(modal.getByRole('status')).toHaveText('1 of 5 uploaded')
@@ -107,6 +113,7 @@ test('reviews partial uploads and only retries a missing original after a second
   expect(axe.violations).toEqual([])
   if (process.env.UPLOAD_CAPTURE)
     await page.screenshot({ path: process.env.UPLOAD_CAPTURE + '/' + info.project.name + '.png' })
+  await checkUploadReflow(modal, 'Close')
   await page.keyboard.press('Tab')
   await expect(button('Retry later.txt')).toBeFocused()
   await page.keyboard.press('Enter')

@@ -126,7 +126,8 @@ test('first document in a folder, uncertain upload and deliberate retry', async 
     transfer.resolve()
   }
   await expect(dialog.getByText(/Upload outcome could not be confirmed/)).toBeVisible()
-  await expect(dialog.getByText(/Some files were not confirmed uploaded/)).toBeVisible()
+  await expect(dialog.getByText('Outcome unknown', { exact: true })).toBeVisible()
+  await expect(dialog.getByText(/Closing clears this selection/)).toBeVisible()
   expect(requests).toHaveLength(1)
   await capture('error')
   await dialog.getByRole('button', { name: 'Close' }).click()
