@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"golang.org/x/sys/unix"
 )
@@ -125,6 +126,7 @@ func TestCopyHTTPRequiresReadAndWrite(t *testing.T) {
 		{"missing read", "storage.shared.write", `{"source":"source.txt","name":"copy.txt"}`, 403},
 		{"missing write", "storage.shared.read", `{"source":"source.txt","name":"copy.txt"}`, 403},
 		{"missing input", "storage.shared.read,storage.shared.write", `{"source":"source.txt"}`, 400},
+		{"ambiguous target", "storage.shared.read,storage.shared.write", `{"source":"source.txt","folder":"Archive","name":"other"}`, 400},
 		{"trailing document", "storage.shared.read,storage.shared.write", `{"source":"source.txt","name":"copy.txt"}{}`, 400},
 		{"copy", "storage.shared.read,storage.shared.write", `{"source":"source.txt","name":"copy.txt"}`, 204},
 		{"conflict", "storage.shared.read,storage.shared.write", `{"source":"source.txt","name":"copy.txt"}`, 409},
@@ -137,6 +139,98 @@ func TestCopyHTTPRequiresReadAndWrite(t *testing.T) {
 			h.ServeHTTP(out, req)
 			if out.Code != tc.status {
 				t.Fatalf("got %d, want %d: %s", out.Code, tc.status, out.Body)
+			}
+		})
+	}
+}
+
+func TestCopyToSharedFolder(t *testing.T) {
+	s, root := service(t)
+	ctx := context.Background()
+	if err := s.Mkdir("Inbox"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Upload("Inbox/report.txt", strings.NewReader("original")); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Mkdir("Other"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("Other", filepath.Join(root, "shortcut")); err != nil {
+		t.Fatal(err)
+	}
+	for _, folder := range []string{"Inbox", "missing", "shortcut", "../outside", "/absolute", "Inbox/.."} {
+		if err := s.CopyTo(ctx, "Inbox/report.txt", folder); err == nil {
+			t.Fatalf("unexpected target %q", folder)
+		}
+	}
+	if err := s.CopyTo(ctx, "shortcut/report.txt", ""); !errors.Is(err, unix.ELOOP) {
+		t.Fatal("followed source link")
+	}
+	if err := s.CopyTo(ctx, "Inbox/report.txt", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.CopyTo(ctx, "Inbox/report.txt", ""); !errors.Is(err, os.ErrExist) {
+		t.Fatal(err)
+	}
+	if err := s.Mkdir("Archive"); err != nil {
+		t.Fatal(err)
+	}
+	s.MaxUpload = 1
+	if err := s.CopyTo(ctx, "Inbox/report.txt", "Archive"); !errors.Is(err, unix.EFBIG) {
+		t.Fatal(err)
+	}
+	s.Writable = false
+	if err := s.CopyTo(ctx, "Inbox/report.txt", "Archive"); !errors.Is(err, os.ErrPermission) {
+		t.Fatal(err)
+	}
+}
+
+type copyDeadlineRecorder struct {
+	*httptest.ResponseRecorder
+	deadline time.Time
+}
+
+func (r *copyDeadlineRecorder) SetReadDeadline(d time.Time) error { r.deadline = d; return nil }
+
+func TestDeniedCopyDrainsOnlyBoundedEnvelope(t *testing.T) {
+	s, root := service(t)
+	if err := s.Upload("original.txt", strings.NewReader("sample")); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Mkdir("Archive"); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name, body string
+		drain      bool
+	}{
+		{"current folder", `{"source":"original.txt","name":"copy.txt"}`, true},
+		{"another folder", `{"source":"original.txt","folder":"Archive"}`, true},
+		{"over limit", strings.Repeat(" ", copyBodyLimit+1), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			body := strings.NewReader(tc.body)
+			req := httptest.NewRequest(http.MethodPost, "/copy", body)
+			req.Header.Set("X-Usecloud-User", "test-owner")
+			req.Header.Set("X-Usecloud-Permissions", "storage.shared.write")
+			out := &copyDeadlineRecorder{ResponseRecorder: httptest.NewRecorder()}
+			start := time.Now()
+			s.Handler().ServeHTTP(out, req)
+			if out.Code != http.StatusForbidden {
+				t.Fatalf("status %d, want 403", out.Code)
+			}
+			if tc.drain {
+				if body.Len() != 0 || out.deadline.Before(start) || out.deadline.After(time.Now().Add(time.Second)) {
+					t.Fatal("expected a bounded drain before denying the copy")
+				}
+			} else if body.Len() != len(tc.body) || !out.deadline.IsZero() {
+				t.Fatal("read oversized denied request")
+			}
+			for _, dst := range []string{"copy.txt", "Archive/original.txt"} {
+				if _, err := os.Stat(filepath.Join(root, dst)); !os.IsNotExist(err) {
+					t.Fatalf("unexpected destination: %v", err)
+				}
 			}
 		})
 	}

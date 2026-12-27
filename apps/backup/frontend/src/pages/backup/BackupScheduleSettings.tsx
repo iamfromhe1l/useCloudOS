@@ -1,4 +1,4 @@
-import { Button } from '@usecloud/ui'
+import { Button, StatusChip } from '@usecloud/ui'
 import { useState } from 'react'
 
 import type { Schedule } from '@/shared/api'
@@ -38,7 +38,7 @@ export function BackupScheduleSettings({
             setDraftName(undefined)
         }}
       >
-        <label className="grid min-w-0 flex-1 gap-2">
+        <label className="grid min-w-0 flex-1 basis-48 gap-2">
           Plan name
           <input
             className="min-w-0 rounded-shape-control border border-outline bg-surface p-3"
@@ -53,58 +53,73 @@ export function BackupScheduleSettings({
           Save plan name
         </Button>
       </form>
-      <h3 className="font-medium">Backup schedule</h3>
-      <form
-        className="flex flex-wrap items-end gap-3"
-        onSubmit={async (event) => {
-          event.preventDefault()
-          if (cadence !== saved && (await save(cadence))) setDraft(undefined)
-        }}
-      >
-        <label className="grid min-w-0 flex-1 gap-2">
-          Backup frequency
-          <select
-            className="min-w-0 rounded-shape-control border border-outline bg-surface p-3"
-            value={cadence}
-            onChange={(event) => setDraft(event.target.value)}
-            disabled={pending}
-          >
-            <option value="manual">Manual only</option>
-            <option value="6h">Every 6 hours</option>
-            <option value="12h">Every 12 hours</option>
-            <option value="daily">Daily</option>
-            <option value="weekly">Weekly</option>
-          </select>
-        </label>
-        <Button type="submit" disabled={pending || cadence === saved}>
-          Save schedule
-        </Button>
-      </form>
-      {schedule && !schedule.paused && (
-        <p>
-          {stale ? 'Last known next scheduled backup:' : 'Next scheduled backup:'}{' '}
-          <time dateTime={schedule.next}>{new Date(schedule.next).toLocaleString()}</time>
-        </p>
-      )}
-      {schedule && (
-        <div className="grid gap-2">
-          {schedule.paused && (
-            <p role="status">
-              {stale
-                ? 'Schedule was paused at the last update.'
-                : 'Schedule paused. Manual backups and restores are available.'}
-            </p>
-          )}
-          <Button
-            className="w-fit"
-            tone="neutral"
-            disabled={pending}
-            onClick={() => void manage({ paused: !schedule.paused })}
-          >
-            {schedule.paused ? 'Resume schedule' : 'Pause schedule'}
+      <div className="grid gap-3 rounded-shape-medium bg-surface p-3 [overflow-wrap:anywhere]">
+        <header className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-lg font-semibold">Backup schedule</h3>
+          <StatusChip tone={stale || schedule?.paused ? 'warning' : 'neutral'}>
+            {stale
+              ? 'Last known'
+              : schedule?.paused
+                ? 'Paused'
+                : schedule
+                  ? 'Scheduled'
+                  : 'Manual only'}
+          </StatusChip>
+        </header>
+        <form
+          className="flex flex-wrap items-end gap-3"
+          onSubmit={async (event) => {
+            event.preventDefault()
+            if (cadence !== saved && (await save(cadence))) setDraft(undefined)
+          }}
+        >
+          <label className="grid min-w-0 flex-1 basis-48 gap-2">
+            Backup frequency
+            <select
+              className="min-w-0 rounded-shape-control border border-outline bg-surface p-3"
+              value={cadence}
+              onChange={(event) => setDraft(event.target.value)}
+              disabled={pending}
+            >
+              <option value="manual">Manual only</option>
+              <option value="6h">Every 6 hours</option>
+              <option value="12h">Every 12 hours</option>
+              <option value="daily">Daily</option>
+              <option value="weekly">Weekly</option>
+            </select>
+          </label>
+          <Button type="submit" disabled={pending || cadence === saved}>
+            Save schedule
           </Button>
-        </div>
-      )}
+        </form>
+        {schedule && !schedule.paused && (
+          <p className="flex flex-wrap items-center gap-2 text-sm text-on-surface-variant">
+            {stale ? 'Last known next scheduled backup:' : 'Next scheduled backup:'}{' '}
+            <time className="font-semibold text-on-surface" dateTime={schedule.next}>
+              {new Date(schedule.next).toLocaleString()}
+            </time>
+          </p>
+        )}
+        {schedule && (
+          <div className="grid gap-2">
+            {schedule.paused && (
+              <p role="status">
+                {stale
+                  ? 'Schedule was paused at the last update.'
+                  : 'Schedule paused. Manual backups and restores are available.'}
+              </p>
+            )}
+            <Button
+              className="w-fit"
+              tone="neutral"
+              disabled={pending}
+              onClick={() => void manage({ paused: !schedule.paused })}
+            >
+              {schedule.paused ? 'Resume schedule' : 'Pause schedule'}
+            </Button>
+          </div>
+        )}
+      </div>
     </section>
   )
 }

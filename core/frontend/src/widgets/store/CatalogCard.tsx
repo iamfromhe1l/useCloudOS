@@ -12,6 +12,7 @@ export function CatalogCard({
   showDetails,
   featured = false,
   detail = false,
+  readOnly = false,
   catalogStale = false,
   registryStale = false,
   detailUnconfirmed = false,
@@ -20,13 +21,14 @@ export function CatalogCard({
   showDetails?: () => void
   featured?: boolean
   detail?: boolean
+  readOnly?: boolean
   catalogStale?: boolean
   registryStale?: boolean
   detailUnconfirmed?: boolean
 }) {
   const m = candidate.manifest
   const installed = useApplication(m.metadata.id)
-  const runtime = installed?.installed
+  const runtime = readOnly ? undefined : installed?.installed
   const currentVersion = runtime?.manifest.metadata.version
   const oci = runtime?.manifest.runtime.type === 'container'
   const failed = oci && runtime.status === 'failed'
@@ -103,7 +105,7 @@ export function CatalogCard({
       {detailUnconfirmed && (
         <p className="self-end text-body-small">Actions available after status is confirmed.</p>
       )}
-      {featuredCard ? (
+      {readOnly ? null : featuredCard ? (
         <button
           data-featured-details
           className={buttonClassName({ tone: 'primary', shape: 'pill' })}

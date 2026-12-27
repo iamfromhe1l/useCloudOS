@@ -1,3 +1,4 @@
+import { buttonClassName, Icon, StatusChip } from '@usecloud/ui'
 import type { Ref } from 'react'
 
 import { planRoute } from '@/shared/api'
@@ -19,10 +20,16 @@ export function BackupRecoveryKit({
     <section
       ref={ref}
       tabIndex={-1}
-      className="grid gap-2 border-t border-outline-variant pt-4"
+      className="grid min-w-0 gap-3 rounded-shape-large bg-surface-container p-4 [overflow-wrap:anywhere]"
       aria-label="Recovery kit"
     >
-      <h3 className="font-medium">Recovery kit</h3>
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="flex items-center gap-2 text-lg font-semibold">
+          <Icon name="restartAlt" className="size-6 shrink-0" />
+          Recovery kit
+        </h3>
+        {hasSnapshots && <StatusChip tone="neutral">External recovery not verified</StatusChip>}
+      </header>
       {!hasSnapshots ? (
         <p>
           {repositoryBlocked
@@ -31,37 +38,50 @@ export function BackupRecoveryKit({
         </p>
       ) : (
         <>
-          <p>
-            The download exports recovery instructions for the selected date, not your files. To
-            restore on another computer you need both of the following, stored separately from this
-            guide:
-          </p>
-          <dl className="grid gap-2">
-            <div>
-              <dt className="font-medium">Repository copy</dt>
-              <dd>
-                Keep a complete copy of the backup repository outside this NAS. The instructions do
-                not include a copy and do not verify one on another computer.
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm">Selected date · Instructions only, no files or password.</p>
+            {snapshot ? (
+              <a
+                className={buttonClassName({ tone: 'neutral' })}
+                href={'/api/apps/backup/' + planRoute('recovery-kit', planId, { snapshot })}
+              >
+                Download recovery instructions
+              </a>
+            ) : (
+              <p>Choose a backup date to export its instructions.</p>
+            )}
+          </div>
+          <h4 className="text-label-large font-semibold">
+            For another computer · Keep separately from this guide
+          </h4>
+          <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-2">
+            <div className="rounded-shape-medium bg-surface p-3">
+              <dt className="flex items-center gap-2 font-semibold">
+                <Icon name="storage" className="size-5 shrink-0" />
+                Repository copy
+              </dt>
+              <dd className="mt-1 text-sm">
+                Keep a complete copy of the backup repository outside this NAS.
               </dd>
             </div>
-            <div>
-              <dt className="font-medium">Recovery password</dt>
-              <dd>
-                Settings → Backup repository explains where the repository is stored and provides
-                the recovery password. It does not export the repository.
-              </dd>
+            <div className="rounded-shape-medium bg-surface p-3">
+              <dt className="flex items-center gap-2 font-semibold">
+                <Icon name="settings" className="size-5 shrink-0" />
+                Recovery password
+              </dt>
+              <dd className="mt-1 text-sm">Settings → Backup repository</dd>
             </div>
           </dl>
-          {snapshot ? (
-            <a
-              className="w-fit text-primary underline"
-              href={'/api/apps/backup/' + planRoute('recovery-kit', planId, { snapshot })}
-            >
-              Download recovery instructions
-            </a>
-          ) : (
-            <p>Choose a backup date to export its instructions.</p>
-          )}
+          <details className="text-sm text-on-surface-variant">
+            <summary className="cursor-pointer py-3 font-medium">
+              What the guide cannot verify
+            </summary>
+            <p>The instructions do not include a copy and do not verify one on another computer.</p>
+            <p>
+              Settings → Backup repository explains where the repository is stored and provides the
+              recovery password. It does not export the repository.
+            </p>
+          </details>
         </>
       )}
     </section>

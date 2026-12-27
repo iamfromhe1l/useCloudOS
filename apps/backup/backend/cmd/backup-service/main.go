@@ -402,12 +402,16 @@ func (s *service) startJob(kind string, now time.Time, schedule *backupSchedule)
 	return nil
 }
 
-func (s *service) prepareRestore(ctx context.Context, snapshot string, archiveOnly bool, trial *trialRestoreResult, record bool) (staged *os.File, filename string, status int, err error) {
+func (s *service) prepareRestore(ctx context.Context, snapshot string, archiveOnly bool, trial *trialRestoreResult, record bool, copySource string) (staged *os.File, filename string, status int, err error) {
 	s.mu.Lock()
 	var expected *string
 	found := false
 	for _, j := range s.state.Jobs {
 		if j.Snapshot != "" && j.Snapshot == snapshot {
+			if copySource != "" && (s.state.Source != copySource || !copyEligible(j, s.state.SourceKind)) {
+				s.mu.Unlock()
+				return nil, "", http.StatusConflict, errors.New("selected file is not available for a verified copy")
+			}
 			expected = j.ContentSHA256
 			found = true
 			break
@@ -471,6 +475,9 @@ func (s *service) prepareRestore(ctx context.Context, snapshot string, archiveOn
 		status, cause := restoreFailure(err, "could not read this restore point. Check the repository and try again")
 		return nil, "", status, cause
 	}
+	if copySource != "" && size > copyLimit {
+		return nil, "", http.StatusRequestEntityTooLarge, errors.New("restore as copy supports files up to 8 MiB")
+	}
 	if err := s.checkRestoreSpace(size); err != nil {
 		status, cause := restoreFailure(err, "could not check restore space")
 		return nil, "", status, cause
@@ -489,7 +496,11 @@ func (s *service) prepareRestore(ctx context.Context, snapshot string, archiveOn
 		args = append(args, "--no-lock")
 	}
 	cmd := s.command(ctx, media, args...)
-	output := &limitedStage{Writer: f, remaining: maxSource}
+	limit := int64(maxSource)
+	if copySource != "" {
+		limit = size
+	}
+	output := &limitedStage{Writer: f, remaining: limit}
 	var diagnostics resticDiagnostic
 	cmd.Stdout = output
 	cmd.Stderr = &diagnostics
@@ -502,7 +513,7 @@ func (s *service) prepareRestore(ctx context.Context, snapshot string, archiveOn
 		status, publicErr := restoreFailure(cause, "could not read this restore point. Check the repository and try again")
 		return nil, "", status, publicErr
 	}
-	if maxSource-output.remaining != size {
+	if limit-output.remaining != size {
 		f.Close()
 		return nil, "", http.StatusUnprocessableEntity, errors.New("restored data does not match the snapshot size")
 	}
@@ -541,6 +552,14 @@ func (s *service) restore(w http.ResponseWriter, r *http.Request) {
 	folder, after := query.Get("folder"), query.Get("after")
 	trial := query.Has("trial")
 	selection := query.Has("pick")
+	copySource := ""
+	if query.Has("copy") {
+		if !s.validCopyRequest(r, query) {
+			http.Error(w, "Invalid copy request.", http.StatusBadRequest)
+			return
+		}
+		copySource = query.Get("source")
+	}
 	if selection && (len(r.URL.RawQuery) > maxSelectionQuery || !validSelection(query)) {
 		http.Error(w, "Invalid file selection.", http.StatusBadRequest)
 		return
@@ -563,7 +582,7 @@ func (s *service) restore(w http.ResponseWriter, r *http.Request) {
 	if trial {
 		result = &trialRestoreResult{}
 	}
-	f, filename, status, err := s.prepareRestore(ctx, query.Get("snapshot"), browse || selected != "", result, r.Method == http.MethodPost)
+	f, filename, status, err := s.prepareRestore(ctx, query.Get("snapshot"), browse || selected != "", result, r.Method == http.MethodPost, copySource)
 	if err != nil {
 		http.Error(w, err.Error(), status)
 		return
@@ -581,6 +600,12 @@ func (s *service) restore(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, http.StatusOK, page)
 		return
+	}
+	if copySource != "" {
+		if err := copyHeaders(ctx, w, f); err != nil {
+			http.Error(w, "Could not prepare verified copy.", http.StatusInternalServerError)
+			return
+		}
 	}
 	var body io.ReadSeeker = f
 	if selection {
@@ -656,12 +681,17 @@ func (s *service) handler() http.Handler {
 		public := s.state
 		public.MediaID = ""
 		public.Jobs = slices.Clone(s.state.Jobs)
+		var eligible []string
 		for i := range public.Jobs {
+			if copyEligible(public.Jobs[i], public.SourceKind) {
+				eligible = append(eligible, public.Jobs[i].Snapshot)
+			}
 			public.Jobs[i].ContentSHA256 = nil
 		}
 		points := previewRetention(public.Jobs, public.KeepLast)
 		json.NewEncoder(w).Encode(struct {
 			state
+			CopySnapshots     []string          `json:"copySnapshots,omitempty"`
 			MediaConfigured   bool              `json:"mediaConfigured"`
 			ScheduleError     string            `json:"scheduleError,omitempty"`
 			RetentionPreview  []retentionPoint  `json:"retentionPreview"`
@@ -669,7 +699,7 @@ func (s *service) handler() http.Handler {
 			CopyProgress      *copyProgress     `json:"copyProgress,omitempty"`
 			LatestOperation   *operationSummary `json:"latestOperation,omitempty"`
 		}{
-			state: public, MediaConfigured: s.mediaPath != "", ScheduleError: s.scheduleError,
+			state: public, CopySnapshots: eligible, MediaConfigured: s.mediaPath != "", ScheduleError: s.scheduleError,
 			RetentionPreview: points, RetentionRevision: s.retentionRevision(points),
 			CopyProgress: s.copyProgress, LatestOperation: latestOperationSummary(public.Jobs, s.cancel != nil),
 		})
@@ -790,7 +820,7 @@ func (s *service) load() error {
 		if s.state.KeepLast < 0 || s.state.KeepLast > maxKeepLast {
 			return errors.New("invalid stored retention policy")
 		}
-		if schedule := s.state.Schedule; schedule != nil && (cadenceDuration(schedule.Cadence) == 0 || schedule.Next.IsZero() || s.state.Source == "") {
+		if schedule := s.state.Schedule; schedule != nil && (cadenceDuration(schedule.Cadence) == 0 || !validScheduleTime(schedule.Next) || s.state.Source == "") {
 			return errors.New("invalid stored backup schedule")
 		}
 		if s.state.Destination == "media" && s.state.MediaID == "" {
