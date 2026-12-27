@@ -5,6 +5,7 @@ import { useRef, useState } from 'react'
 import { useEntries, useStorageRoot } from '@/entities/file-entry'
 import { CreateFolder } from '@/features/create-folder'
 import { UploadFile } from '@/features/upload-file'
+import { UploadFolder } from '@/features/upload-folder'
 
 import { FileList } from './FileList'
 import { FileLocationRow } from './FileLocationRow'
@@ -63,6 +64,7 @@ function SharedBrowser({ portal }: { portal: HTMLElement }) {
   const root = useStorageRoot()
   const entries = useEntries(path, sort, hidden, offset, search, !!inbox && path === inbox)
   const canWrite = usePermission('storage.shared.write')
+  const uploadProps = { path, portal, max: root.data?.maxUploadBytes ?? 0 }
   const capacity = storageCapacity(root.data, root.isError)
   const writable = canWrite && !!root.data?.writable
   // Unknown storage (root pending or failed) must not be described as read-only.
@@ -126,12 +128,15 @@ function SharedBrowser({ portal }: { portal: HTMLElement }) {
           >
             <UploadFile
               key={path}
-              path={path}
+              {...uploadProps}
               writable={writable}
               startDisabled={entries.isPending || entries.isError}
-              max={root.data?.maxUploadBytes ?? 0}
-              portal={portal}
               dropTarget={dropTarget}
+            />
+            <UploadFolder
+              key={'folder:' + path}
+              {...uploadProps}
+              disabled={storageState !== 'writable' || !entries.data || selectionDisabled}
             />
             <CreateFolder path={path} disabled={!writable} portal={portal} />
             <PillButton
