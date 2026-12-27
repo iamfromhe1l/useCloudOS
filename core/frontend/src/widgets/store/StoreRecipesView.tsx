@@ -6,7 +6,7 @@ import {
   RecipePreview,
   validateRecipe,
 } from '@/features/catalog-recipes'
-import { EmptyState, Icon, PillButton } from '@/shared/ui'
+import { EmptyState, Icon, PillButton, StatusChip } from '@/shared/ui'
 
 import { RecipeReadiness } from './RecipeReadiness'
 
@@ -38,11 +38,11 @@ export function StoreRecipesView({
       >
         All applications
       </PillButton>
-      <header>
+      <header className="flex flex-wrap items-center gap-2">
         <h2 className="text-title-large font-semibold">Recipes</h2>
-        <p className="mt-1 text-body-small text-on-surface-variant">
-          Curated local collections to review. Package availability and installed status are unknown
-          until you review this server.
+        <StatusChip>Local collections</StatusChip>
+        <p className="basis-full text-body-small text-on-surface-variant">
+          Package availability and installed status are unknown until review.
         </p>
       </header>
       {recipes.length === 0 ? (
@@ -52,14 +52,17 @@ export function StoreRecipesView({
         />
       ) : (
         <>
-          <section className="space-y-2">
-            <h3 className="text-title-medium font-semibold">Choose a collection</h3>
+          <section className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="sr-only">Choose a collection</h3>
             <div role="group" aria-label="Local recipes" className="flex flex-wrap gap-2">
               {recipes.map((item) => (
                 <PillButton
                   key={item.id}
                   className="max-w-full wrap-anywhere whitespace-normal"
-                  tone={item.id === selected ? 'primary' : 'neutral'}
+                  tone={selected ? 'neutral' : 'primary'}
+                  icon={
+                    <Icon name={selected === item.id ? 'checkCircle' : 'apps'} className="size-5" />
+                  }
                   aria-pressed={item.id === selected}
                   onClick={() => setSelected(item.id)}
                 >
@@ -67,12 +70,17 @@ export function StoreRecipesView({
                 </PillButton>
               ))}
             </div>
+            {result && 'recipe' in result && (
+              <PillButton
+                tone="primary"
+                icon={<Icon name="dns" className="size-5" />}
+                ref={reviewRef}
+                onClick={() => setReviewing(true)}
+              >
+                Review on this server
+              </PillButton>
+            )}
           </section>
-          {result && 'recipe' in result && (
-            <PillButton ref={reviewRef} onClick={() => setReviewing(true)}>
-              Review on this server
-            </PillButton>
-          )}
           <RecipePreview source={recipe ? recipe.source : null} />
         </>
       )}

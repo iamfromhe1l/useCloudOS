@@ -4,7 +4,7 @@ import { useApplicationRegistry, useCatalog } from '@/entities/application'
 import type { CatalogRecipe } from '@/features/catalog-recipes'
 import { InstallDecisionSummary } from '@/features/install-app'
 import { useConfirmedRead } from '@/shared/lib'
-import { PillButton, TonalSurface } from '@/shared/ui'
+import { Icon, PillButton, StatusChip, TonalSurface } from '@/shared/ui'
 
 import { CatalogCard } from './CatalogCard'
 import { rememberPlanPackage } from './plan-package-focus'
@@ -25,8 +25,7 @@ function describe(match: ReturnType<typeof observeVersion>, source: string, miss
   }
 }
 
-function reading(confirmed: boolean, cached: boolean, paused: boolean, busy: boolean) {
-  if (confirmed) return 'Confirmed'
+function reading(cached: boolean, paused: boolean, busy: boolean) {
   const state = paused ? 'Waiting for connection' : busy ? 'Checking' : 'Unavailable'
   return cached ? state + ' · previous reading withheld' : state
 }
@@ -91,9 +90,14 @@ export function RecipeReadiness({ recipe, back }: { recipe: CatalogRecipe; back:
   return (
     <section
       aria-label="Recipe review"
-      className="mx-auto max-w-3xl min-w-0 space-y-4 wrap-anywhere"
+      className="mx-auto max-w-4xl min-w-0 space-y-3 wrap-anywhere"
     >
-      <PillButton ref={backRef} tone="quiet" onClick={back}>
+      <PillButton
+        ref={backRef}
+        icon={<Icon name="arrowBack" className="size-5" />}
+        tone="quiet"
+        onClick={back}
+      >
         Back to declarations
       </PillButton>
       <div className="space-y-2">
@@ -101,90 +105,121 @@ export function RecipeReadiness({ recipe, back }: { recipe: CatalogRecipe; back:
           {recipe.title}
         </h2>
         <p className="text-body-small text-on-surface-variant">
-          Review dependencies first. Matching IDs and versions do not verify package identity,
-          trust, configuration or service health.
+          Read-only · Version matches do not verify package identity, trust, configuration or
+          service health.
         </p>
       </div>
-      <TonalSurface className="space-y-3">
-        <div role="status" className="grid gap-3 sm:grid-cols-2">
-          {[
-            { name: 'Catalog', query: catalog, confirmed: offered, count: exact },
-            { name: 'Installed apps', query: registry, confirmed: known, count: installed },
-          ].map(({ name, query, confirmed, count }) => (
-            <div key={name}>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {[
+          {
+            name: 'Catalog',
+            query: catalog,
+            confirmed: offered,
+            count: exact,
+            icon: 'apps' as const,
+          },
+          {
+            name: 'Installed apps',
+            query: registry,
+            confirmed: known,
+            count: installed,
+            icon: 'dns' as const,
+          },
+        ].map(({ name, query, confirmed, count, icon }) => (
+          <div
+            key={name}
+            className="flex items-center gap-2 rounded-shape-row bg-secondary-container p-3 text-on-secondary-container"
+          >
+            <Icon name={icon} className="size-6 shrink-0" />
+            <div role="status" className="min-w-0 flex-1">
               <h3 className="text-label-large">{name}</h3>
-              <p className="text-title-medium">
+              <p className="text-title-medium font-semibold">
                 {confirmed ? count + ' of ' + rows.length + ' versions match' : 'Unknown'}
               </p>
-              <p className="text-body-small text-on-surface-variant">
-                {reading(confirmed, !!query.data, query.fetchStatus === 'paused', query.isFetching)}
-              </p>
-            </div>
-          ))}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <PillButton
-            tone="neutral"
-            aria-disabled={catalog.fetchStatus !== 'idle'}
-            onClick={() => {
-              if (catalog.fetchStatus === 'idle') void catalog.refetch()
-            }}
-          >
-            Refresh catalog
-          </PillButton>
-          <PillButton
-            tone="neutral"
-            aria-disabled={registry.fetchStatus !== 'idle'}
-            onClick={() => {
-              if (registry.fetchStatus === 'idle') void registry.refetch()
-            }}
-          >
-            Refresh installed apps
-          </PillButton>
-        </div>
-      </TonalSurface>
-      <ol className="space-y-3">
-        {rows.map(({ app, offered: match, local, pending }, i) => (
-          <li key={app.id}>
-            <TonalSurface className="space-y-2 text-body-medium">
-              <h3 className="text-title-medium font-semibold">
-                {i + 1}. {app.name}
-              </h3>
-              <p className="text-body-small text-on-surface-variant">
-                Recipe · {app.id} · {app.version}
-              </p>
-              <div className="grid gap-1 sm:grid-cols-2">
-                <p>{describe(match, 'Catalog', 'Not offered in this catalog')}</p>
-                <p>{describe(local, 'Installed version', 'Not installed')}</p>
-              </div>
-              <p className="text-body-small">
-                {!app.dependencies.length
-                  ? 'No dependencies declared'
-                  : pending.length
-                    ? 'Check installed dependencies first: ' + pending.join(', ')
-                    : 'Installed dependency versions match: ' + app.dependencies.join(', ')}
-              </p>
-              {app.requirements.length > 0 && (
-                <p className="text-body-small text-on-surface-variant">
-                  Declared requirements · {app.requirements.join(' · ')}
+              {!confirmed && (
+                <p className="text-body-small">
+                  {reading(!!query.data, query.fetchStatus === 'paused', query.isFetching)}
                 </p>
               )}
-              {match.kind === 'exact' && match.entry.digest && (
-                <PillButton
-                  ref={rememberPlanPackage(links, heading, app.id)}
-                  className="max-w-full wrap-anywhere whitespace-normal"
-                  onClick={() => setDetail({ id: app.id, digest: match.entry.digest })}
-                >
-                  Review {app.name} in Store
-                </PillButton>
-              )}
-            </TonalSurface>
-          </li>
+            </div>
+            <PillButton
+              tone="neutral"
+              iconOnly
+              aria-label={'Refresh ' + name.toLowerCase()}
+              aria-disabled={query.fetchStatus !== 'idle'}
+              icon={<Icon name="refresh" className="size-5" />}
+              onClick={() => {
+                if (query.fetchStatus === 'idle') void query.refetch()
+              }}
+            >
+              <span className="sr-only">Refresh</span>
+            </PillButton>
+          </div>
         ))}
-      </ol>
-      <p className="text-body-small">
-        Only exact, unique catalog matches can be inspected here. If a version differs, compare its
-        requirements separately. Nothing is installed or changed.
+      </div>
+      <TonalSurface className="py-0">
+        <ol className="divide-y divide-outline-variant">
+          {rows.map(({ app, offered: match, local, pending }, i) => (
+            <li key={app.id} className="space-y-2 py-3">
+              <div className="grid items-center gap-2 sm:grid-cols-[1fr_1fr_1.25fr]">
+                <div>
+                  <h3 className="text-title-medium font-semibold">
+                    {i + 1}. {app.name}
+                  </h3>
+                  <p className="text-body-small text-on-surface-variant">
+                    Recipe · {app.id} · {app.version}
+                  </p>
+                </div>
+                {[match, local].map((value, index) => (
+                  <div key={index}>
+                    <StatusChip
+                      tone={
+                        value.kind === 'exact'
+                          ? 'info'
+                          : value.kind === 'missing'
+                            ? 'neutral'
+                            : 'warning'
+                      }
+                    >
+                      {index === 0
+                        ? describe(value, 'Catalog', 'Not offered in this catalog')
+                        : describe(value, 'Installed version', 'Not installed')}
+                    </StatusChip>
+                  </div>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-body-small">
+                <p className={pending.length ? 'font-semibold' : 'text-on-surface-variant'}>
+                  {!app.dependencies.length
+                    ? 'No dependencies declared'
+                    : pending.length
+                      ? 'Check installed dependencies first: ' + pending.join(', ')
+                      : 'Installed dependency versions match: ' + app.dependencies.join(', ')}
+                </p>
+                {match.kind === 'exact' && match.entry.digest && (
+                  <PillButton
+                    tone={exact === 1 ? 'primary' : 'neutral'}
+                    icon={<Icon name="chevronRight" className="size-5" />}
+                    ref={rememberPlanPackage(links, heading, app.id)}
+                    className="max-w-full wrap-anywhere whitespace-normal"
+                    onClick={() => setDetail({ id: app.id, digest: match.entry.digest })}
+                  >
+                    Review {app.name} in Store
+                  </PillButton>
+                )}
+              </div>
+              {app.requirements.length > 0 && (
+                <p className="text-body-small text-on-surface-variant">
+                  <span className="text-label-medium">Requires · </span>
+                  {app.requirements.join(' · ')}
+                </p>
+              )}
+            </li>
+          ))}
+        </ol>
+      </TonalSurface>
+      <p className="text-body-small text-on-surface-variant">
+        Only unique, exact catalog matches with a package digest can be reviewed.
       </p>
     </section>
   )
