@@ -4,6 +4,11 @@ import { validateRecipe } from './recipe'
 
 export function RecipePreview({ source }: { source: unknown }) {
   const result = source == null ? null : validateRecipe(source)
+  const independent =
+    result &&
+    'recipe' in result &&
+    result.recipe.applications.length > 1 &&
+    result.recipe.applications.every((app) => !app.dependencies.length)
   return (
     <section
       aria-label="Catalog recipe preview"
@@ -30,6 +35,9 @@ export function RecipePreview({ source }: { source: unknown }) {
             </span>
           </div>
           <p className="text-body-small">{result.recipe.description}</p>
+          {independent && (
+            <p className="text-label-medium text-on-surface-variant">No dependencies declared</p>
+          )}
           <TonalSurface className="divide-y divide-outline-variant py-0">
             {result.recipe.applications.map((app) => (
               <div
@@ -55,8 +63,14 @@ export function RecipePreview({ source }: { source: unknown }) {
                 <dl className="text-body-small">
                   <dt className="text-label-medium text-on-surface-variant">Declared upstream</dt>
                   <dd>{app.upstream}</dd>
-                  <dt className="mt-1 text-label-medium text-on-surface-variant">Dependencies</dt>
-                  <dd>{app.dependencies.join(', ') || 'None declared'}</dd>
+                  {!independent && (
+                    <>
+                      <dt className="mt-1 text-label-medium text-on-surface-variant">
+                        Dependencies
+                      </dt>
+                      <dd>{app.dependencies.join(', ') || 'None declared'}</dd>
+                    </>
+                  )}
                 </dl>
                 <div>
                   <h5 className="text-label-medium text-on-surface-variant">

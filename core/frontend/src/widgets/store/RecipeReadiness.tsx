@@ -40,6 +40,7 @@ export function RecipeReadiness({ recipe, back }: { recipe: CatalogRecipe; back:
     offered ? catalog.data?.applications : undefined,
     known ? registry.data?.applications : undefined,
   )
+  const ordered = rows.some(({ app }) => app.dependencies.length > 0)
   const exact = rows.filter((row) => row.offered.kind === 'exact').length
   const installed = rows.filter((row) => row.local.kind === 'exact').length
   const [detail, setDetail] = useState<{ id: string; digest: string } | null>(null)
@@ -157,15 +158,30 @@ export function RecipeReadiness({ recipe, back }: { recipe: CatalogRecipe; back:
           </div>
         ))}
       </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="text-title-medium font-semibold">
+          {ordered ? 'Dependencies first' : 'Independent entries'}
+        </h3>
+        <StatusChip>
+          {ordered ? rows.length + ' applications' : 'No dependencies declared'}
+        </StatusChip>
+      </div>
       <TonalSurface className="py-0">
         <ol className="divide-y divide-outline-variant">
           {rows.map(({ app, offered: match, local, pending }, i) => (
             <li key={app.id} className="space-y-2 py-3">
               <div className="grid items-center gap-2 sm:grid-cols-[1fr_1fr_1.25fr]">
                 <div>
-                  <h3 className="text-title-medium font-semibold">
-                    {i + 1}. {app.name}
-                  </h3>
+                  <h4 className="flex items-center gap-2 text-title-medium font-semibold">
+                    {ordered ? (
+                      <span className="grid size-8 shrink-0 place-items-center rounded-shape-pill bg-secondary-container text-on-secondary-container">
+                        {i + 1}
+                      </span>
+                    ) : (
+                      <Icon name="apps" className="size-5 shrink-0" />
+                    )}
+                    {app.name}
+                  </h4>
                   <p className="text-body-small text-on-surface-variant">
                     Recipe · {app.id} · {app.version}
                   </p>
@@ -189,13 +205,24 @@ export function RecipeReadiness({ recipe, back }: { recipe: CatalogRecipe; back:
                 ))}
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 text-body-small">
-                <p className={pending.length ? 'font-semibold' : 'text-on-surface-variant'}>
-                  {!app.dependencies.length
-                    ? 'No dependencies declared'
-                    : pending.length
-                      ? 'Check installed dependencies first: ' + pending.join(', ')
-                      : 'Installed dependency versions match: ' + app.dependencies.join(', ')}
-                </p>
+                <div className="min-w-0 flex-1 basis-64 space-y-1">
+                  {app.dependencies.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1">
+                      <span className="text-label-medium">Depends on</span>
+                      {app.dependencies.map((id) => (
+                        <StatusChip key={id} tone={pending.includes(id) ? 'warning' : 'info'}>
+                          {id} · {pending.includes(id) ? 'Check first' : 'Version matches'}
+                        </StatusChip>
+                      ))}
+                    </div>
+                  )}
+                  {app.requirements.length > 0 && (
+                    <p className="text-on-surface-variant">
+                      <span className="text-label-medium">Requires · </span>
+                      {app.requirements.join(' · ')}
+                    </p>
+                  )}
+                </div>
                 {match.kind === 'exact' && match.entry.digest && (
                   <PillButton
                     tone={exact === 1 ? 'primary' : 'neutral'}
@@ -208,12 +235,6 @@ export function RecipeReadiness({ recipe, back }: { recipe: CatalogRecipe; back:
                   </PillButton>
                 )}
               </div>
-              {app.requirements.length > 0 && (
-                <p className="text-body-small text-on-surface-variant">
-                  <span className="text-label-medium">Requires · </span>
-                  {app.requirements.join(' · ')}
-                </p>
-              )}
             </li>
           ))}
         </ol>
