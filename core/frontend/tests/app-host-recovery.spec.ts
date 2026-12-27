@@ -1,23 +1,23 @@
 import { readFile } from 'node:fs/promises'
 
-import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 import { parse } from 'yaml'
 
-import { assertShellGeometry, preparePage } from './helpers'
+import { captureRecovery } from './app-host-recovery-evidence'
+import { preparePage } from './helpers'
 
 const asset = '**/app-assets/containers/*/frontend/index.js*'
 const script = (name = 'usecloud-containers-v0-3-0') => ({
   contentType: 'text/javascript',
   body: `customElements.define('${name}',class extends HTMLElement{
- connectedCallback(){this.textContent='Opened '+this.host.route+' '+this.host.permissions.join(',')}
+ connectedCallback(){this.style.overflowWrap='anywhere';this.textContent='Opened '+this.host.route+' '+this.host.permissions.join(',')}
  disconnectedCallback(){document.body.dataset.detached='yes'}
  })`,
 })
 test.beforeEach(async ({ page }, info) => {
   await preparePage(page, info.title)
 })
-for (const mode of ['dark', 'light']) {
+for (const mode of ['dark', 'light', 'dark 200% text', 'light 200% text']) {
   test('Retry failed asset and isolate a failed component in ' + mode, async ({ page }, info) => {
     const requests: string[] = []
     page.on('request', (r) => {
@@ -25,9 +25,14 @@ for (const mode of ['dark', 'light']) {
     })
     let loads = 0
     let deny = false
+    let release!: () => void
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
     let reads = 0
-    await page.route('**/api/v1/apps', (route) => {
+    await page.route('**/api/v1/apps', async (route) => {
       reads++
+      if (deny) await held
       return deny ? route.fulfill({ status: 403, json: {} }) : route.fallback()
     })
     await page.route(asset, (route) => {
@@ -35,30 +40,33 @@ for (const mode of ['dark', 'light']) {
       return route.fulfill(loads === 1 ? { status: 503, body: 'unavailable' } : script())
     })
     await page.goto('/apps/containers/entry?tab=one')
+    if (mode.endsWith('200% text')) {
+      await page.addStyleTag({ content: 'html {font-size:200%}' })
+    }
     const retry = page.getByRole('button', { name: 'Retry', exact: true })
     await expect(page.getByRole('alert')).toContainText('Application failed to load')
     await retry.focus()
-    await assertShellGeometry(page)
-    await page.screenshot({ path: info.outputPath('failed.png') })
-    const axe = await new AxeBuilder({ page })
-      .include('[data-app-window]')
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-      .analyze()
-    expect(axe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual(
-      [],
-    )
+    await captureRecovery(page, info, 'failed')
     const before = reads
     deny = true
     await page.keyboard.press('Enter')
+    await expect(page.getByText('Checking access and installation…')).toBeVisible()
+    await expect(retry).toBeDisabled()
+    await expect(retry).toBeFocused()
+    expect(loads).toBe(1)
+    await captureRecovery(page, info, 'checking')
+    release()
     await expect(page.getByText(/Could not confirm access/)).toBeVisible({ timeout: 15000 })
     await expect(retry).toBeFocused()
     expect(loads).toBe(1)
     expect(reads).toBeGreaterThan(before)
+    await captureRecovery(page, info, 'denied')
     deny = false
     await retry.press('Space')
     const opened = page.getByText('Opened /entry?tab=one docker.read,docker.manage')
     await expect(opened).toBeVisible()
     await expect(page.getByRole('main')).toBeFocused()
+    await captureRecovery(page, info, 'recovered')
     await opened.dispatchEvent('usecloud:app-error')
     await expect(page.getByRole('alert')).toContainText('failed to render')
     await expect(page.locator('body')).toHaveAttribute('data-detached', 'yes')

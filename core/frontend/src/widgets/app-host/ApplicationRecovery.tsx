@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 
 import { useApplicationRegistry } from '@/entities/application'
@@ -36,6 +36,12 @@ export function ApplicationRecovery({
   }, [])
   const pending = useRef(false)
   const [state, setState] = useState<'idle' | 'checking' | 'failed' | 'missing' | 'changed'>('idle')
+  const status = useRef<HTMLParagraphElement>(null)
+  useLayoutEffect(() => {
+    if (state !== 'idle' && button.current === document.activeElement) {
+      status.current?.scrollIntoView?.({ block: 'nearest' })
+    }
+  }, [state])
   async function retry() {
     if (pending.current) return
     pending.current = true
@@ -124,7 +130,7 @@ export function ApplicationRecovery({
         )}
         <PillButton onClick={() => navigate('/')}>Return Home</PillButton>
       </div>
-      <p role="status" className="text-body-medium">
+      <p ref={status} role="status" className="text-body-medium">
         {state === 'checking'
           ? 'Checking access and installation…'
           : state === 'failed'
