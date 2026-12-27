@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+
 import { logLines } from './log-lines'
 
 it('distinguishes empty, blank and unterminated output and keeps the original text', () => {

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 
 import { logTail, useContainerLogs } from '@/entities/container'
 import { ErrorState, LoadingState, PillButton, RetryAction, TerminalPanel } from '@/shared/ui'
@@ -9,6 +9,12 @@ import { ReadingStatus } from './ReadingStatus'
 export function ContainerLogsView({ id }: { id: string }) {
   const query = useContainerLogs(id)
   const heading = useRef<HTMLHeadingElement>(null)
+  const reading = useCallback((node: HTMLDivElement | null) => {
+    if (!node) return
+    return () => {
+      if (node.matches(':focus-within')) heading.current?.focus()
+    }
+  }, [])
   const [filter, setFilter] = useState('')
   const input = useRef<HTMLInputElement>(null)
   const data = query.data
@@ -38,7 +44,7 @@ export function ContainerLogsView({ id }: { id: string }) {
           />
         )
       ) : (
-        <>
+        <div ref={reading} className="space-y-3">
           <ReadingStatus label="logs" query={query} />
           <p className="text-body-small text-on-surface-variant">
             Requested the last {logTail} lines · 1 MiB limit. Older output may be missing.
@@ -92,7 +98,7 @@ export function ContainerLogsView({ id }: { id: string }) {
             </TerminalPanel>
           )}
           <CopyLines revision={query.dataUpdatedAt} text={lines.text} current={current} />
-        </>
+        </div>
       )}
     </section>
   )
@@ -108,16 +114,19 @@ function CopyLines({
   revision: number
 }) {
   const [result, setResult] = useState<{ text: string; revision: number; message: string }>()
+  const request = useRef(0)
   const message = result?.revision === revision && result.text === text ? result.message : ''
   const setMessage = (value: string) => setResult({ text, revision, message: value })
   const canCopy = current && !!text
   async function copy() {
     if (!canCopy) return
+    const attempt = ++request.current
     try {
       await navigator.clipboard.writeText(text)
-      setMessage('Shown lines copied.')
+      if (attempt === request.current) setMessage('Shown lines copied.')
     } catch {
-      setMessage('Clipboard unavailable. Select the shown lines and copy manually.')
+      if (attempt === request.current)
+        setMessage('Clipboard unavailable. Select the shown lines and copy manually.')
     }
   }
   return (

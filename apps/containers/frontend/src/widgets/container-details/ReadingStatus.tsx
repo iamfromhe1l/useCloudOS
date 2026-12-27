@@ -23,9 +23,13 @@ export function ReadingStatus({
             ? 'Refresh failed. Showing saved ' + label
             : query.isFetching
               ? 'Refreshing ' + label + '…'
-              : label}
+              : label === 'logs'
+                ? 'Logs read'
+                : label}
         {' · '}
-        <time dateTime={time.toISOString()}>{time.toLocaleTimeString()}</time>
+        <time dateTime={time.toISOString()}>
+          {label === 'logs' ? time.toLocaleString() : time.toLocaleTimeString()}
+        </time>
       </span>
       <PillButton
         tone="quiet"
