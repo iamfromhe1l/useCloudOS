@@ -1,6 +1,6 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { PillButton, TonalSurface } from '@usecloud/ui'
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 
 import type { FamilyFolderList } from '@/shared/api/family'
 
@@ -28,6 +28,12 @@ export function SharedByMe({
   useEffect(() => {
     title.current?.focus()
   }, [folderId])
+  const refreshRef = useCallback((node: HTMLButtonElement | null) => {
+    if (!node) return
+    return () => {
+      if (node.matches(':focus')) title.current?.focus()
+    }
+  }, [])
   const ready = folders.isSuccess && folders.fetchStatus === 'idle'
   const report = useQuery({
     queryKey: ['family', 'outgoing', folders.dataUpdatedAt],
@@ -58,6 +64,7 @@ export function SharedByMe({
         </PillButton>
         {(!folderId || failed || paused) && (
           <PillButton
+            ref={refreshRef}
             disabled={busy}
             onClick={() => {
               void folders.refetch()

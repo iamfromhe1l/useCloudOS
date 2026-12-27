@@ -18,6 +18,7 @@ test('Owner reviews outgoing access, refreshes incomplete reads and explicitly r
   ]
   let active = ['one', 'two']
   let fail = false
+  let foldersUnavailable = false
   const reads: string[] = [],
     writes: string[] = [],
     unexpected: string[] = []
@@ -41,6 +42,7 @@ test('Owner reviews outgoing access, refreshes incomplete reads and explicitly r
     }
     switch (url.pathname.split('/').at(-1)) {
       case 'folders':
+        if (foldersUnavailable) return r.fulfill({ status: 503 })
         return r.fulfill({
           json: {
             myFolders: mine,
@@ -106,6 +108,25 @@ test('Owner reviews outgoing access, refreshes incomplete reads and explicitly r
   await expect(review).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(view.getByRole('heading', { name: 'Weekend plans' })).toBeFocused()
+  const revalidate = () => page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
+  foldersUnavailable = true
+  await revalidate()
+  await expect(view.getByRole('alert')).toContainText('unavailable')
+  foldersUnavailable = false
+  await refresh.press('Enter')
+  await expect(refresh).toHaveCount(0)
+  await expect(view.getByRole('heading', { name: 'Weekend plans' })).toBeFocused()
+  foldersUnavailable = true
+  await revalidate()
+  await expect(refresh).toBeVisible()
+  const back = button('Back to shared by me')
+  await refresh.press('Shift+Tab')
+  await expect(back).toBeFocused()
+  foldersUnavailable = false
+  await revalidate()
+  await expect(refresh).toHaveCount(0)
+  await expect(back).toBeFocused()
+  expect(writes).toEqual([])
   await button('Remove access for Alex').click()
   await expect(button('Cancel')).toBeFocused()
   expect(writes).toEqual([])
