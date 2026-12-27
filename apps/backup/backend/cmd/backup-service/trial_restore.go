@@ -5,17 +5,42 @@ package main
 import (
 	"archive/tar"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"io"
 	"path"
 	"strings"
 )
 
+var errContentMismatch = errors.New("restored content does not match the backup checksum")
+
+// A nil digest denotes a legacy restore point. Never backfill from a restore.
+// Reuse the trial's full read, or read the staged bytes once before download.
+func checkStagedContent(ctx context.Context, source io.Reader, size int64, folder, trial bool, expected *string) (trialRestoreResult, error) {
+	digest := sha256.New()
+	if expected != nil {
+		source = io.TeeReader(source, digest)
+	}
+	result, err := verifyTrialRestore(ctx, source, size, folder && trial)
+	if err != nil {
+		return trialRestoreResult{}, err
+	}
+	if expected != nil {
+		if hex.EncodeToString(digest.Sum(nil)) != *expected {
+			return trialRestoreResult{}, errContentMismatch
+		}
+		result.ContentVerified = true
+	}
+	return result, ctx.Err()
+}
+
 type trialRestoreResult struct {
-	Bytes  int64 `json:"bytes"`
-	Folder bool  `json:"folder"`
-	Files  int   `json:"files"`
-	Dirs   int   `json:"directories"`
+	ContentVerified bool  `json:"contentVerified"`
+	Bytes           int64 `json:"bytes"`
+	Folder          bool  `json:"folder"`
+	Files           int   `json:"files"`
+	Dirs            int   `json:"directories"`
 }
 
 type trialArchiveReader struct {

@@ -118,7 +118,8 @@ func TestBackupAndRestoreOnSmallFilesystems(t *testing.T) {
 	if _, err := s.backup(ctx, "medium", "file", repository, false); !errors.Is(err, errRepositorySpace) {
 		t.Fatalf("separate repository budget returned %v", err)
 	}
-	point, err := s.backup(ctx, "small", "file", repository, false)
+	receipt, err := s.backup(ctx, "small", "file", repository, false)
+	point := receipt.ID
 	if err != nil {
 		t.Fatal(err)
 	}

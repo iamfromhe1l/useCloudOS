@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 
 import { type PlanList, request } from '@/shared/api'
 
-import { trialOutcome } from './BackupTrialRestore'
+import { trialEvidence, trialOutcome } from './BackupTrialRestore'
 import styles from './Workspace.module.css'
 
 function LocalTime({ value }: { value: string }) {
@@ -69,8 +69,10 @@ export function RestoreReadiness({ openPlan }: { openPlan: (id: string) => void 
               <dd>
                 {plan.latestTrial ? (
                   <>
-                    {trialOutcome[plan.latestTrial.status]} ·{' '}
-                    <LocalTime value={plan.latestTrial.time} />
+                    {plan.latestTrial.status === 'succeeded'
+                      ? trialEvidence(plan.latestTrial.result)
+                      : trialOutcome[plan.latestTrial.status]}{' '}
+                    · <LocalTime value={plan.latestTrial.time} />
                     {plan.latestTrial.snapshot !== plan.latestBackup?.snapshot && (
                       <p>Different version from the latest backup.</p>
                     )}
