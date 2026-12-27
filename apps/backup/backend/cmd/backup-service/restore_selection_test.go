@@ -155,3 +155,22 @@ func TestSelectionValidation(t *testing.T) {
 		})
 	}
 }
+
+func TestSelectionSimpleFold(t *testing.T) {
+	for _, tc := range []struct {
+		first, second string
+		allowed       bool
+	}{
+		{"K.txt", "K.txt", false},
+		{"K.txt", "Kxtxt", true},
+		{"ſ", "S", false},
+		{"ß", "SS", true},
+		{"a[1]", "A[1]", false},
+		{"a[1]", "a1", true},
+	} {
+		q := url.Values{"plan": {"p"}, "snapshot": {"s"}, "file": {"."}, "pick": {tc.first, tc.second}}
+		if validSelection(q) != tc.allowed {
+			t.Errorf("unexpected comparison: %q and %q", tc.first, tc.second)
+		}
+	}
+}

@@ -140,6 +140,9 @@ try {
                 url.searchParams.get('folder') === 'scans'
                   ? [
                       { name: 'front & back.jpg', directory: false, size: 1500 },
+                      { name: 'K.txt', directory: false, size: 1 },
+                      { name: 'K.txt', directory: false, size: 1 },
+                      { name: 'Kxtxt', directory: false, size: 1 },
                       { name: 'large.jpg', directory: false, size: 8388608 },
                     ]
                   : [
@@ -566,6 +569,24 @@ try {
       await select.selectOption('snap-other')
       await expect(notes).not.toBeChecked()
       await expect(archive).toHaveCount(0)
+      const contents = page.getByRole('heading', { name: 'Snapshot contents' })
+      await notes.press('Space')
+      await page.getByText('Selected: 1 · 12 bytes').press('Enter')
+      await page.getByRole('button', { name: 'Remove notes.txt' }).press('Enter')
+      await expect(contents).toBeFocused()
+      await expect(archive).toHaveCount(0)
+      await page.getByRole('button', { name: 'scans', exact: true }).press('Enter')
+      const checkbox = (name) => page.getByRole('checkbox', { name, exact: true })
+      await checkbox('K.txt').press('Space')
+      await checkbox('K.txt').press('Space')
+      await expect(checkbox('K.txt')).not.toBeChecked()
+      await expect(page.getByRole('alert')).toContainText('conflicting names')
+      await checkbox('Kxtxt').press('Space')
+      await expect(checkbox('Kxtxt')).toBeChecked()
+      await page.getByRole('button', { name: 'Clear selection' }).press('Enter')
+      await expect(contents).toBeFocused()
+      await expect(archive).toHaveCount(0)
+      assert.equal(downloads.length, 1)
       assert.deepEqual(unexpected, [], 'unexpected requests were made')
       console.log(layout, theme, 'PASS')
       await context.close()

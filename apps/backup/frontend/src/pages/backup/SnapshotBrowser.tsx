@@ -1,5 +1,5 @@
 import { Button, Icon, Skeleton } from '@usecloud/ui'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { planRoute, request } from '@/shared/api'
 
@@ -7,6 +7,7 @@ type SnapshotEntry = { name: string; directory: boolean; size: number }
 type SnapshotPage = { entries: SnapshotEntry[]; next?: string }
 
 export function SnapshotBrowser({ planId, snapshot }: { planId: string; snapshot: string }) {
+  const heading = useRef<HTMLHeadingElement>(null)
   const [files, setFiles] = useState(new Map<string, number>())
   const [selectionError, setSelectionError] = useState('')
   const [folder, setFolder] = useState('')
@@ -63,18 +64,19 @@ export function SnapshotBrowser({ planId, snapshot }: { planId: string; snapshot
         )
         return
       }
-      if (
-        Array.from(next.keys()).some((name) => name.toUpperCase() === path.toUpperCase()) ||
-        /\p{Cc}/u.test(path)
-      ) {
-        setSelectionError(
-          'Download files with conflicting names or control characters individually.',
-        )
-        return
-      }
       next.set(path, size)
       if (selectionQuery(next).length > 8192) {
         setSelectionError('The selected paths are too long. Choose fewer files.')
+        return
+      }
+      // Match Go strings.EqualFold: Unicode simple folding, no locale,
+      // normalization or multi-character expansions. Treat names as literals.
+      const literal = path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      const equivalent = new RegExp('^' + literal + '$', 'iu')
+      if (/\p{Cc}/u.test(path) || Array.from(files.keys()).some((name) => equivalent.test(name))) {
+        setSelectionError(
+          'Download files with conflicting names or control characters individually.',
+        )
         return
       }
     }
@@ -85,7 +87,9 @@ export function SnapshotBrowser({ planId, snapshot }: { planId: string; snapshot
   const segments = folder ? folder.split('/') : []
   return (
     <section className="grid min-w-0 gap-3" aria-label="Snapshot contents">
-      <h3 className="text-base font-medium">Snapshot contents</h3>
+      <h3 ref={heading} tabIndex={-1} className="text-base font-medium">
+        Snapshot contents
+      </h3>
       <p className="text-sm text-on-surface-variant">
         Select up to 32 files (8 MiB total) across folders for one TAR download.
       </p>
@@ -102,9 +106,15 @@ export function SnapshotBrowser({ planId, snapshot }: { planId: string; snapshot
             </summary>
             <ul>
               {Array.from(files, ([path, size]) => (
-                <li key={path} className="flex items-center justify-between gap-2">
-                  <span className="min-w-0 break-all">{path}</span>
-                  <Button aria-label={`Remove ${path}`} onClick={() => toggle(path, size)}>
+                <li key={path} className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="min-w-0 grow basis-20 break-all">{path}</span>
+                  <Button
+                    aria-label={`Remove ${path}`}
+                    onClick={() => {
+                      toggle(path, size)
+                      heading.current?.focus()
+                    }}
+                  >
                     Remove
                   </Button>
                 </li>
@@ -120,6 +130,7 @@ export function SnapshotBrowser({ planId, snapshot }: { planId: string; snapshot
             </a>
             <Button
               onClick={() => {
+                heading.current?.focus()
                 setFiles(new Map())
                 setSelectionError('')
               }}
@@ -170,7 +181,7 @@ export function SnapshotBrowser({ planId, snapshot }: { planId: string; snapshot
           {page.entries.map((entry) => {
             const fullPath = folder ? folder + '/' + entry.name : entry.name
             return (
-              <li key={entry.name} className="flex min-h-12 items-center gap-3 py-1.5">
+              <li key={entry.name} className="flex min-h-12 flex-wrap items-center gap-3 py-1.5">
                 {entry.directory && <Icon name="folder" className="size-5 shrink-0" />}
                 {entry.directory ? (
                   <button
@@ -182,7 +193,7 @@ export function SnapshotBrowser({ planId, snapshot }: { planId: string; snapshot
                   </button>
                 ) : (
                   <>
-                    <label className="flex min-h-11 min-w-0 grow cursor-pointer items-center gap-2">
+                    <label className="flex min-h-11 min-w-0 grow basis-24 cursor-pointer items-center gap-2">
                       <input
                         type="checkbox"
                         className="size-5 shrink-0 accent-primary"
