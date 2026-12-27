@@ -36,8 +36,8 @@ func recordRegistration(ctx context.Context, tx pgx.Tx, app registry.Application
 	if app.Manifest.Metadata.ID != a.AppID || app.Digest != a.Digest {
 		return errors.New("installation does not match reservation")
 	}
-	tag, err := tx.Exec(ctx, `UPDATE install_attempts SET registered_at=now()
- WHERE attempt=$1 AND actor=$2 AND subject=$3 AND app_id=$4 AND digest=$5 AND registered_at IS NULL`, a.Attempt, a.Actor, a.Subject, a.AppID, a.Digest)
+	tag, err := tx.Exec(ctx, `UPDATE install_attempts SET result='registered'
+ WHERE attempt=$1 AND actor=$2 AND subject=$3 AND app_id=$4 AND digest=$5 AND result='unknown'`, a.Attempt, a.Actor, a.Subject, a.AppID, a.Digest)
 	if err != nil {
 		return err
 	}
@@ -47,8 +47,20 @@ func recordRegistration(ctx context.Context, tx pgx.Tx, app registry.Application
 	return nil
 }
 
-func (d *Database) InstallRegistered(ctx context.Context, a InstallAttempt) (bool, error) {
-	var registered bool
-	err := d.Pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM install_attempts WHERE attempt=$1 AND actor=$2 AND subject=$3 AND app_id=$4 AND digest=$5 AND registered_at IS NOT NULL)`, a.Attempt, a.Actor, a.Subject, a.AppID, a.Digest).Scan(&registered)
-	return registered, err
+// RejectInstall may only close a reservation that never committed. In
+// particular a later failure saving runtime status must not undo registration.
+func (d *Database) RejectInstall(ctx context.Context, a InstallAttempt) error {
+	_, err := d.Pool.Exec(ctx, `UPDATE install_attempts SET result='rejected'
+ WHERE attempt=$1 AND actor=$2 AND subject=$3 AND app_id=$4 AND digest=$5 AND result='unknown'`, a.Attempt, a.Actor, a.Subject, a.AppID, a.Digest)
+	return err
+}
+
+func (d *Database) InstallResult(ctx context.Context, a InstallAttempt) (string, error) {
+	var result string
+	err := d.Pool.QueryRow(ctx, `SELECT result FROM install_attempts
+ WHERE attempt=$1 AND actor=$2 AND subject=$3 AND app_id=$4 AND digest=$5`, a.Attempt, a.Actor, a.Subject, a.AppID, a.Digest).Scan(&result)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "unknown", nil
+	}
+	return result, err
 }

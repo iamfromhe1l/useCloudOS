@@ -20,14 +20,14 @@ func TestInstallReceipt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	check := func(key InstallAttempt, want bool) {
+	check := func(key InstallAttempt, want string) {
 		t.Helper()
-		got, err := d.InstallRegistered(ctx, key)
+		got, err := d.InstallResult(ctx, key)
 		if err != nil || got != want {
 			t.Fatalf("registered=%v, err=%v", got, err)
 		}
 	}
-	check(a, false)
+	check(a, "unknown")
 	if _, err = d.ReserveInstall(ctx, a); err == nil {
 		t.Fatal("duplicate accepted")
 	}
@@ -38,7 +38,7 @@ func TestInstallReceipt(t *testing.T) {
 	if list, err := d.List(ctx); err != nil || len(list) != 0 {
 		t.Fatal("partial transaction")
 	}
-	check(a, false)
+	check(a, "unknown")
 	app.Digest = a.Digest
 	if err = d.Save(reserved, app); err != nil {
 		t.Fatal(err)
@@ -56,20 +56,37 @@ func TestInstallReceipt(t *testing.T) {
 	}
 	defer reopened.Pool.Close()
 	d = reopened
-	check(a, true)
+	if err = d.RejectInstall(ctx, a); err != nil {
+		t.Fatal(err)
+	}
+	check(a, "registered")
+	refused := a
+	refused.Attempt = "12345678-1234-4abc-8abc-123456789abd"
+	pending, err := d.ReserveInstall(ctx, refused)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = d.RejectInstall(ctx, refused); err != nil {
+		t.Fatal(err)
+	}
+	app.Status = "installed"
+	if d.Save(pending, app) == nil {
+		t.Fatal("closed reservation committed")
+	}
+	check(refused, "rejected")
 	other := a
 	other.Actor = "different"
-	check(other, false)
+	check(other, "unknown")
 	other = a
 	other.Subject = "new"
-	check(other, false)
+	check(other, "unknown")
 	other = a
 	other.AppID = "different"
-	check(other, false)
+	check(other, "unknown")
 	other = a
 	other.Attempt = "12345678-1234-4abc-8abc-123456789abf"
-	check(other, false)
+	check(other, "unknown")
 	other = a
 	other.Digest = strings.Repeat("b", 64)
-	check(other, false)
+	check(other, "unknown")
 }

@@ -1,9 +1,11 @@
 package platform
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
 	"regexp"
+	"time"
 
 	"usecloudos/backend/internal/apppackage"
 	"usecloudos/backend/internal/auth"
@@ -32,14 +34,10 @@ func (h HTTP) installAttempt(w http.ResponseWriter, r *http.Request) {
 		gateway.Error(w, 400, "INVALID_INSTALL_ATTEMPT", "Invalid installation reference")
 		return
 	}
-	registered, err := h.Database.InstallRegistered(r.Context(), a)
+	result, err := h.Database.InstallResult(r.Context(), a)
 	if err != nil {
 		gateway.Error(w, 503, "INSTALL_HISTORY_UNAVAILABLE", "Installation record unavailable")
 		return
-	}
-	result := "unknown"
-	if registered {
-		result = "registered"
 	}
 	JSON(w, 200, map[string]string{"result": result})
 }
@@ -48,12 +46,14 @@ func (h HTTP) completeInstall(w http.ResponseWriter, r *http.Request, p *apppack
 	q := r.URL.Query()
 	consent := q.Get("confirm") == "1"
 	ctx := r.Context()
+	var reservation *database.InstallAttempt
 	if q.Has("attempt") {
 		a, valid := installIdentity(r, p.Manifest.Metadata.ID, q.Get("attempt"))
 		if !valid || len(q["attempt"]) != 1 || a.Digest != p.Digest || !consent {
 			gateway.Error(w, 400, "INVALID_INSTALL_ATTEMPT", "Review the package before confirming")
 			return
 		}
+		reservation = &a
 		var err error
 		ctx, err = h.Database.ReserveInstall(ctx, a)
 		if err != nil {
@@ -63,6 +63,13 @@ func (h HTTP) completeInstall(w http.ResponseWriter, r *http.Request, p *apppack
 	}
 	app, err := h.Manager.Install(ctx, p, consent)
 	if err != nil {
+		if reservation != nil {
+			final, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+			defer cancel()
+			if e := h.Database.RejectInstall(final, *reservation); e != nil {
+				slog.Error("Install result unavailable")
+			}
+		}
 		slog.ErrorContext(r.Context(), "Application install failed", "error", err)
 		gateway.Error(w, 409, "INSTALL_FAILED", "Application install failed. Check package trust, duplicates and platform logs.")
 		return
