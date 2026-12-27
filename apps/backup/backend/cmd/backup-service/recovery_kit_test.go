@@ -207,7 +207,7 @@ func TestRecoveryKitRestoresIntactSnapshotInPartiallyUnavailableCopy(t *testing.
 	}
 
 	var out bytes.Buffer
-	writeRecoveryKit(&out, snapshots[0].ID, time.Unix(1, 0), false)
+	writeRecoveryKit(&out, snapshots[0].ID, kitEvidence{saved: time.Unix(1, 0), exported: time.Unix(2, 0)})
 	_, block, found := strings.Cut(out.String(), "```sh\n")
 	block, _, closed := strings.Cut(block, "\n```")
 	if !found || !closed {
