@@ -9,6 +9,7 @@ export function PackageTrigger({
   candidate,
   installed,
   sameVersion,
+  pendingInstall,
   busy,
   inspecting,
   onReview,
@@ -17,13 +18,14 @@ export function PackageTrigger({
   candidate?: PackageMetadata
   installed: boolean
   sameVersion: boolean
+  pendingInstall: boolean
   busy: boolean
   inspecting: boolean
   onReview: (pkg: PackageMetadata, file: null) => void
   onInspect: (file: File) => void
 }) {
   const input = useRef<HTMLInputElement>(null)
-  if (candidate && sameVersion && !hasPendingUpdate(candidate.manifest.metadata.id)) return null
+  if (candidate && sameVersion && !pendingInstall && !hasPendingUpdate(candidate.manifest.metadata.id)) return null
   return (
     <>
       {!candidate && (
@@ -51,7 +53,7 @@ export function PackageTrigger({
           ? 'Verifying…'
           : !candidate
             ? 'Install from .usecloud file'
-            : sameVersion
+            : pendingInstall ? 'Check installation' : sameVersion
               ? 'Check update outcome'
               : installed
                 ? 'Update'
