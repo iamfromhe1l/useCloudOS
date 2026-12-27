@@ -13,6 +13,7 @@ import { CatalogFilters, CatalogResultCount } from './CatalogFilters'
 import { CatalogRows } from './CatalogRows'
 import { CatalogSearch } from './CatalogSearch'
 import { FirstAppGuide } from './FirstAppGuide'
+import { ImportComparison } from './ImportComparison'
 import type { MigrationReview } from './migrationReview'
 import { StoreMigrationView } from './StoreMigrationView'
 import { StoreOptions } from './StoreOptions'
@@ -122,7 +123,10 @@ export function StoreApp() {
         ) : localView === 'profiles' ? (
           <StoreProfileView back={backFromLocalView} plan={plan} setPlan={setPlan} />
         ) : localView === 'github' ? (
-          <PublicRepositoryReview back={backFromLocalView} />
+          <div className="mx-auto max-w-3xl min-w-0 space-y-4">
+            <PublicRepositoryReview back={backFromLocalView} />
+            <ImportComparison catalog={catalogConfirmed ? apps : undefined} />
+          </div>
         ) : localView === 'migration' ? (
           <StoreMigrationView
             back={backFromLocalView}
