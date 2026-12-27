@@ -46,3 +46,28 @@ This is a read-only preview, not full Compose validation, installation or
 execution. No declaration is sent to the application backend or saved.
 See the [preview contract](../../docs/design/compose-preview.md) for supported
 fields, bounds and test evidence.
+
+## Review a returned log sample
+
+Choose **Logs** from the container menu or open its details and switch between
+**Stats** and **Logs**. The log view identifies the requested container and the
+local time of the last successful read. Stats has its own refresh cycle.
+The existing request asks for the last 200 lines. The service limits returned
+output to 1 MiB. A truncation notice follows the service flag. An absent notice
+does not establish a complete history.
+
+**Filter returned lines** matches plain text without case sensitivity on this
+device. Counts refer to text lines, which can differ from Docker records.
+**Copy shown lines** writes just the displayed result to the system clipboard
+after an explicit action. Treat it as sensitive, especially on devices with
+clipboard sync enabled. No filter or log is saved to the route or local storage.
+Switching tabs clears the filter.
+
+A temporary refresh failure labels the earlier reading and prevents copying it
+with the button. A denied or missing resource clears the reading. Use **Refresh
+logs** or **Retry** to read again. Neither action changes the container.
+
+The [synthetic browser captures](review/log-review) use the built app in Core.
+Set USECLOUD_LOG_EVIDENCE to an output directory when running the Containers
+acceptance Playwright configuration with logs.pw.ts. The checks use synthetic
+HTTP responses and a test clipboard. They require no Docker Engine.
