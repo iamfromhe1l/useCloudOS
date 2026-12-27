@@ -121,6 +121,28 @@ archive, including file contents and TAR framing, and checks the entry
 types, paths, directory tree, and archive terminator. It reports bytes
 read and the number of files and directories inside the archive.
 
+For new backups, the service computes SHA-256 while staging the exact
+Restic input (file bytes or the entire TAR stream). It saves the digest
+with the confirmed snapshot in private plan state. Before serving a download,
+browsing a folder or reporting trial success, it checks the restored bytes
+against that record. A mismatch rejects the request (HTTP 422). A recorded
+trial then shows failure without retaining an earlier successful result.
+
+In **Restore** and **Restore readiness**, “SHA-256 matches the original
+backup” confirms the comparison for the tested version only. “SHA-256 not
+checked” means the trial verified readability and size or archive structure
+only. A failed comparison is a failed trial. A lost response leaves the new
+result unconfirmed, with the saved attempt and its date shown separately.
+
+The trial result and its saved history include `contentVerified: true` only
+when that independent comparison passed. Older restore points remain usable:
+a successful trial with `false` or an absent field proves readability and
+the usual size and archive checks only. Reads never establish a missing
+baseline. The digest is not exposed by the state or plan list endpoints.
+This comparison assumes intact local plan state. It complements Restic’s
+repository checks and does not establish off-server recovery or protect
+against simultaneous replacement of the plan state and repository.
+
 The check uses temporary storage on this server. Backup discards the
 staged file without extracting the archive or changing the source or
 repository. The result applies to the current server. The usual browse

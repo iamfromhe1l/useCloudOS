@@ -132,7 +132,8 @@ func TestLegacyRestorePointsAndNewRepositoryIsolation(t *testing.T) {
 			if err := os.WriteFile(legacyPath, []byte("old contents"), 0600); err != nil {
 				t.Fatal(err)
 			}
-			snapshot, err := s.backup(context.Background(), source, kind, nil, false)
+			receipt, err := s.backup(context.Background(), source, kind, nil, false)
+			snapshot := receipt.ID
 			if err != nil {
 				t.Fatal(err)
 			}

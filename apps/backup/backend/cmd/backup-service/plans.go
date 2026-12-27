@@ -115,6 +115,7 @@ func (p *planRegistry) summaries(w http.ResponseWriter) {
 		item := planSummary{ID: id, Name: name, Source: plan.state.Source, Schedule: plan.state.Schedule}
 		for _, candidate := range plan.state.Jobs {
 			if candidate.Kind == "backup" && candidate.Status == "succeeded" && candidate.Snapshot != "" {
+				candidate.ContentSHA256 = nil
 				item.LatestBackup = &candidate
 				break
 			}

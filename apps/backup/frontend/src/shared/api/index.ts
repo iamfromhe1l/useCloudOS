@@ -18,7 +18,13 @@ export type CopyProgress = {
   total?: number
 }
 
-export type TrialResult = { bytes: number; folder: boolean; files: number; directories: number }
+export type TrialResult = {
+  contentVerified?: boolean
+  bytes: number
+  folder: boolean
+  files: number
+  directories: number
+}
 export type TrialAttempt = {
   snapshot: string
   status: 'running' | 'succeeded' | 'failed' | 'interrupted'
@@ -63,6 +69,15 @@ export function planRoute(route: string, plan: string, parameters: Record<string
   return route + '?' + new URLSearchParams({ ...parameters, plan })
 }
 
+export class BackupResponseError extends Error {
+  readonly status: number
+
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
 export async function request<T>(
   route: string,
   body?: Record<string, string | number | boolean>,
@@ -79,7 +94,7 @@ export async function request<T>(
   })
   if (!response.ok) {
     if (response.headers.get('Content-Type')?.startsWith('text/plain')) {
-      throw new Error((await response.text()).trim())
+      throw new BackupResponseError(response.status, (await response.text()).trim())
     }
     throw new Error(
       'Backup is unavailable. Verify the application is running and access is granted.',
