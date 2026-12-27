@@ -1,5 +1,21 @@
 import type { Filesystem } from '@/entities/storage'
+import { formatBytes } from '@/shared/lib'
 import { StatusChip, TonalSurface } from '@/shared/ui'
+
+import { capacityAt } from './storage-capacity'
+
+function MountRow({ row, label }: { row: Filesystem; label: string }) {
+  const capacity = capacityAt(row)
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <dt className="font-semibold">{label}</dt>
+      <dd>{mode(row)}</dd>
+      {capacity && (
+        <dd className="text-on-surface-variant">{formatBytes(capacity.available)} available</dd>
+      )}
+    </div>
+  )
+}
 
 function mode(row: Filesystem) {
   if (row.mount_mode === 'read-only') return <StatusChip tone="warning">Read-only</StatusChip>
@@ -35,29 +51,17 @@ export function StorageMounts({ rows, current }: { rows: Filesystem[]; current: 
               <p>Whether system and data share a mount is unknown.</p>
             ))}
           <dl className="flex flex-wrap gap-x-6 gap-y-2">
-            {data && (
-              <div className="flex flex-wrap items-center gap-2">
-                <dt>Data space</dt>
-                <dd className="font-semibold">{mode(data)}</dd>
-              </div>
-            )}
-            {root && (
-              <div className="flex flex-wrap items-center gap-2">
-                <dt>System space</dt>
-                <dd className="font-semibold">{mode(root)}</dd>
-              </div>
-            )}
+            {data && <MountRow row={data} label="Data space" />}
+            {root && <MountRow row={root} label="System space" />}
           </dl>
           {readOnly && (
             <p className="font-semibold">
-              Files cannot be saved on a read-only mount, even with free space. Check with the
-              server owner before copying.
+              Files cannot be saved on a read-only mount. Ask the server owner for help.
             </p>
           )}
           {readWrite && (
             <p className="text-on-surface-variant">
-              Read-write describes the mount. Your account or app may still lack permission to save
-              files.
+              On read-write mounts, accounts and apps can still lack permission to save files.
             </p>
           )}
         </TonalSurface>
