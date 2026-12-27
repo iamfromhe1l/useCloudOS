@@ -1,4 +1,4 @@
-import { Button, OperationHistoryRow } from '@usecloud/ui'
+import { Button, Icon, OperationHistoryRow, StatusChip } from '@usecloud/ui'
 import { useId, useRef, useState } from 'react'
 
 import type { Job, OperationSummary } from '@/shared/api'
@@ -53,35 +53,40 @@ export function BackupActivity({
   return (
     <section aria-labelledby={heading} className={className + ' grid gap-4'}>
       <div className="space-y-1">
-        <h2 id={heading} className="text-xl font-medium">
+        <h2 id={heading} className="text-headline-small font-semibold">
           Activity
         </h2>
         <p className="text-body-small text-on-surface-variant">
-          Backup and integrity check attempts for this plan. A completed backup does not by itself
-          confirm a tested restore.
+          A completed backup does not by itself confirm a tested restore.
         </p>
       </div>
       {stateUnavailable && (
-        <p role="status" className="text-body-small text-on-surface-variant">
+        <p
+          role="status"
+          className="rounded-shape-medium bg-warning-container p-3 text-sm text-on-warning-container"
+        >
           {jobs.length || latestOperation
-            ? 'Activity could not be refreshed. Showing last known information; the current status is not confirmed.'
+            ? 'Activity could not be refreshed. Showing last known information. Current status unknown.'
             : 'Activity could not be refreshed. No last known history is available yet.'}{' '}
           Backup will check again automatically.
         </p>
       )}
       {!stateUnavailable && !latestOperation && jobs[0]?.status === 'running' && (
-        <p role="status" className="text-body-small text-on-surface-variant">
+        <p
+          role="status"
+          className="rounded-shape-medium bg-warning-container p-3 text-sm text-on-warning-container"
+        >
           The last record says running. This service has not confirmed a current operation.
         </p>
       )}
       {latestOperation && (
         <div role="group" aria-label="Latest reported operation">
-          <LatestOperation operation={latestOperation} />
+          <LatestOperation operation={latestOperation} stale={stateUnavailable} />
         </div>
       )}
       {(jobs.length > 0 || !stateUnavailable) && (
         <div className="space-y-2">
-          <h3 id={history} className="text-title-small">
+          <h3 id={history} className="text-lg font-semibold">
             Recorded history
           </h3>
           {jobs.length === 0 && !stateUnavailable && (
@@ -95,10 +100,13 @@ export function BackupActivity({
               <div
                 role="group"
                 aria-label="Review history"
-                className="flex flex-wrap items-end gap-3"
+                className="flex flex-wrap items-end gap-2 rounded-shape-medium bg-surface-container p-3"
               >
                 {(['kind', 'outcome', 'order'] as const).map((field) => (
-                  <label key={field} className="grid min-w-0 flex-[1_1_11rem] gap-1 text-sm">
+                  <label
+                    key={field}
+                    className="grid min-w-0 flex-[1_1_9rem] gap-1 text-label-medium text-on-surface-variant"
+                  >
                     {{ kind: 'Operation', outcome: 'Outcome', order: 'Order' }[field]}
                     <select
                       ref={field === 'kind' ? firstFilter : undefined}
@@ -168,32 +176,60 @@ export function BackupActivity({
                 </div>
               )}
               {count > 0 && (
-                <ul aria-labelledby={history} className="divide-y divide-outline-variant">
+                <ul aria-labelledby={history} className="grid min-w-0 gap-1">
                   {rows.map(({ job, index, kind, outcome, unconfirmed }) => (
                     <OperationHistoryRow
                       key={index}
+                      className="items-center gap-y-1 rounded-shape-control bg-surface-container px-3 first:rounded-t-shape-large last:rounded-b-shape-large"
                       trailing={
-                        <span className="capitalize">
+                        <StatusChip
+                          className="capitalize"
+                          tone={
+                            unconfirmed || stateUnavailable
+                              ? 'neutral'
+                              : outcome === 'failed'
+                                ? 'error'
+                                : outcome === 'interrupted'
+                                  ? 'warning'
+                                  : outcome === 'running'
+                                    ? 'info'
+                                    : outcome === 'succeeded'
+                                      ? 'success'
+                                      : 'neutral'
+                          }
+                        >
                           {unconfirmed ? 'Last reported: running' : outcome}
-                        </span>
+                        </StatusChip>
                       }
                       detail={
-                        <div className="space-y-1">
-                          <p className="text-body-small text-on-surface-variant">
-                            {stateUnavailable || unconfirmed ? 'Last reported status. ' : ''}
-                            {unconfirmed
-                              ? 'The operation had not finished at the last report.'
-                              : explanation(outcome)}
-                          </p>
-                          {job.error && (
-                            <p className="text-error first-letter:uppercase">{job.error}</p>
+                        <div className="text-body-small text-on-surface-variant">
+                          {stateUnavailable && <span>Last reported status. </span>}
+                          {job.error ? (
+                            <span className="text-error">{job.error}</span>
+                          ) : (
+                            <span>
+                              {unconfirmed
+                                ? 'The operation had not finished at the last report.'
+                                : explanation(outcome)}
+                            </span>
                           )}
                         </div>
                       }
                     >
-                      {kinds[kind]}
-                      {' · '}
-                      <time dateTime={job.time}>{new Date(job.time).toLocaleString()}</time>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <span className="flex items-center gap-2 font-semibold">
+                          <Icon
+                            name={
+                              kind === 'check' ? 'storage' : kind === 'unknown' ? 'info' : 'backup'
+                            }
+                            className="size-5 shrink-0 text-on-surface-variant"
+                          />
+                          {kinds[kind]}
+                        </span>
+                        <time className="text-sm text-on-surface-variant" dateTime={job.time}>
+                          {new Date(job.time).toLocaleString()}
+                        </time>
+                      </div>
                     </OperationHistoryRow>
                   ))}
                 </ul>

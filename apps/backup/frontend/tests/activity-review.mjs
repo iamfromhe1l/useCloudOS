@@ -30,11 +30,25 @@ export async function reviewHistory({ activity, page, list, capture, setUnavaila
   await page.keyboard.press('ArrowDown')
   await expect(rows.first().locator('time')).toHaveAttribute('datetime', '2026-12-03T22:00:00Z')
   await kind.scrollIntoViewIfNeeded()
+  await expect(list.getByText('The operation did not complete successfully.')).toHaveCount(0)
   await capture('filtered')
+  if (page.viewportSize().width === 390) {
+    await page.evaluate(() => {
+      globalThis.document.documentElement.style.fontSize = '200%'
+    })
+    await rows.first().scrollIntoViewIfNeeded()
+    expect(await activity.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+    await capture('zoom')
+    await page.evaluate(() => {
+      globalThis.document.documentElement.style.fontSize = ''
+    })
+  }
   setUnavailable(true)
   await expect(activity.getByText(/Last known history: 4 of 24/)).toBeVisible()
   await expect(order).toBeFocused()
   await expect(latest.getByText('Status unknown')).toBeVisible()
+  await expect(latest.getByText('Last known: Backup')).toBeVisible()
+  await expect(latest.getByText('In progress')).toHaveCount(0)
   setUnavailable(false)
   await expect(latest.getByText('In progress')).toBeVisible()
   await expect(rows).toHaveCount(4)
