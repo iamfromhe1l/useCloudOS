@@ -1,0 +1,113 @@
+import { useQuery, type UseQueryResult } from '@tanstack/react-query'
+import { PillButton, TonalSurface } from '@usecloud/ui'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
+
+import type { FamilyFolderList } from '@/shared/api/family'
+
+import { readOutgoing } from './read-outgoing'
+import type { FamilyFolderSummary } from './types'
+
+export function SharedByMe({
+  folders,
+  folderId,
+  selected,
+  busy,
+  onReview,
+  onBack,
+  children,
+}: {
+  folders: UseQueryResult<FamilyFolderList>
+  folderId?: string
+  selected?: FamilyFolderSummary
+  busy: boolean
+  onReview: (id: string) => void
+  onBack: () => void
+  children: ReactNode
+}) {
+  const title = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    title.current?.focus()
+  }, [folderId])
+  const ready = folders.isSuccess && folders.fetchStatus === 'idle'
+  const report = useQuery({
+    queryKey: ['family', 'outgoing', folders.dataUpdatedAt],
+    queryFn: ({ signal }) => readOutgoing(folders.data!.myFolders, signal),
+    enabled: ready && !folderId,
+    retry: false,
+    gcTime: 0,
+    staleTime: 0,
+    // The parent folder list drives automatic refreshes.
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  })
+  const paused = folders.fetchStatus === 'paused' || (!folderId && report.fetchStatus === 'paused')
+  const failed = folders.isError || (ready && (folderId ? !selected?.canShare : report.isError))
+  const checked = ready && report.isSuccess && report.fetchStatus === 'idle'
+  const [previous, setPrevious] = useState(false)
+  useEffect(() => {
+    if (!folderId && checked) setPrevious(true)
+  }, [folderId, checked])
+  return (
+    <section className="mx-auto max-w-4xl min-w-0 space-y-4" aria-label="Outgoing folder access">
+      <h2 ref={title} tabIndex={-1} className="text-title-large font-semibold wrap-anywhere">
+        {folderId ? (selected?.name ?? 'Review access') : 'Shared by me'}
+      </h2>
+      <div className="flex flex-wrap gap-2">
+        <PillButton tone="quiet" disabled={busy} onClick={onBack}>
+          {folderId ? 'Back to shared by me' : 'Back to My files'}
+        </PillButton>
+        {(!folderId || failed || paused) && (
+          <PillButton
+            disabled={busy}
+            onClick={() => {
+              void folders.refetch()
+            }}
+          >
+            Refresh access
+          </PillButton>
+        )}
+      </div>
+      {paused || failed ? (
+        <p role="alert">
+          {previous ? 'Previous sharing details are out of date. ' : ''}
+          {paused
+            ? 'Reading access is paused.'
+            : 'Current sharing information is unavailable.'}{' '}
+          Refresh access to check again.
+        </p>
+      ) : folderId && ready ? (
+        children
+      ) : !checked || folderId ? (
+        <p role="status">Checking folder access…</p>
+      ) : report.data.length === 0 ? (
+        <p role="status">No personal folders are currently shared with other members.</p>
+      ) : (
+        <>
+          <p className="text-body-small text-on-surface-variant">
+            Active access to folders you own. View allows downloads. Edit also allows adding files
+            and folders.
+          </p>
+          {report.data.map((row) => (
+            <TonalSurface key={row.id} className="space-y-3 p-4">
+              <h3 className="text-title-medium font-semibold wrap-anywhere">{row.name}</h3>
+              <ul className="space-y-2">
+                {row.shares.map((member) => (
+                  <li key={member.id} className="flex flex-wrap justify-between gap-2">
+                    <span className="min-w-0 wrap-anywhere">{member.name}</span>
+                    <strong>{member.access === 'edit' ? 'Edit' : 'View'}</strong>
+                  </li>
+                ))}
+              </ul>
+              <PillButton
+                aria-label={'Review access for ' + row.name}
+                onClick={() => onReview(row.id)}
+              >
+                Review access
+              </PillButton>
+            </TonalSurface>
+          ))}
+        </>
+      )}
+    </section>
+  )
+}
