@@ -8,6 +8,7 @@ import {
 } from '@/features/catalog-recipes'
 import { EmptyState, Icon, PillButton } from '@/shared/ui'
 
+import { RecipeSourceReview } from './RecipeSourceReview'
 import { RecipeReadiness } from './RecipeReadiness'
 
 export function StoreRecipesView({
@@ -72,6 +73,9 @@ export function StoreRecipesView({
             <PillButton ref={reviewRef} onClick={() => setReviewing(true)}>
               Review on this server
             </PillButton>
+          )}
+          {recipe && result && 'recipe' in result && (
+            <RecipeSourceReview key={recipe.id} entry={recipe} />
           )}
           <RecipePreview source={recipe ? recipe.source : null} />
         </>

@@ -6,6 +6,14 @@ export interface LocalRecipe {
   source: unknown
 }
 
+// Reviewed alongside apps/backup/README.md. This is a tool required by
+// Backup, never the source of either first-party application package.
+const restic = {
+  requirement: 'Restic 0.20.0',
+  repository: 'restic/restic',
+  tag: 'v0.20.0',
+} as const
+
 const sharedFiles: CatalogRecipe = {
   schemaVersion: 1,
   title: 'Shared files and recovery',
@@ -25,7 +33,11 @@ const sharedFiles: CatalogRecipe = {
       version: '0.16.0',
       upstream: 'useCloudOS · apps/backup',
       dependencies: [],
-      requirements: ['Shared storage', 'Restic 0.20.0', 'App storage or a configured backup drive'],
+      requirements: [
+        'Shared storage',
+        restic.requirement,
+        'App storage or a configured backup drive',
+      ],
     },
   ],
 }
@@ -35,3 +47,10 @@ const sharedFiles: CatalogRecipe = {
 export const localRecipes: readonly LocalRecipe[] = [
   { id: 'shared-files-recovery', label: sharedFiles.title, source: sharedFiles },
 ]
+
+// Untrusted format-1 strings cannot nominate a network destination.
+export function documentedRequirement(entry: LocalRecipe) {
+  if (entry !== localRecipes[0] || entry.source !== sharedFiles) return
+  const app = sharedFiles.applications.find((item) => item.id === 'backup')
+  if (app?.requirements.includes(restic.requirement)) return { ...restic, application: app.name }
+}

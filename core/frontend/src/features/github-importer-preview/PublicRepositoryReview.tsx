@@ -4,7 +4,7 @@ import { ErrorState, Icon, PillButton, TextField, TonalSurface } from '@/shared/
 
 import { checkRepository, failures, type Review } from './publicRepository'
 
-function Result({ review }: { review: Review }) {
+export function RepositoryResult({ review }: { review: Review }) {
   if (review.kind === 'loading') return <p>Checking public metadata…</p>
   if (review.kind === 'error') {
     const [title, message] = failures[review.reason]
@@ -52,23 +52,21 @@ function Result({ review }: { review: Review }) {
   )
 }
 
-export function PublicRepositoryReview({ back }: { back: () => void }) {
-  const [input, setInput] = useState('')
+export function useRepositoryCheck() {
   const [review, setReview] = useState<Review | null>(null)
   const pending = useRef<AbortController | null>(null)
-  const backRef = useRef<HTMLButtonElement>(null)
-  const form = useRef<HTMLFormElement>(null)
-  useEffect(() => {
-    backRef.current?.focus()
-    return () => pending.current?.abort()
-  }, [])
-  function edit(value: string) {
+  useEffect(
+    () => () => {
+      pending.current?.abort()
+    },
+    [],
+  )
+  function clear() {
     pending.current?.abort()
     pending.current = null
-    setInput(value)
     setReview(null)
   }
-  async function submit() {
+  async function check(input: string) {
     if (pending.current || !input.trim()) return
     const controller = new AbortController()
     pending.current = controller
@@ -78,6 +76,21 @@ export function PublicRepositoryReview({ back }: { back: () => void }) {
       pending.current = null
       setReview(next)
     }
+  }
+  return { review, clear, check }
+}
+
+export function PublicRepositoryReview({ back }: { back: () => void }) {
+  const [input, setInput] = useState('')
+  const { review, clear, check } = useRepositoryCheck()
+  const backRef = useRef<HTMLButtonElement>(null)
+  const form = useRef<HTMLFormElement>(null)
+  useEffect(() => {
+    backRef.current?.focus()
+  }, [])
+  function edit(value: string) {
+    clear()
+    setInput(value)
   }
   return (
     <div className="mx-auto max-w-3xl min-w-0 space-y-4">
@@ -101,7 +114,7 @@ export function PublicRepositoryReview({ back }: { back: () => void }) {
             className="space-y-3"
             onSubmit={(event) => {
               event.preventDefault()
-              void submit()
+              void check(input)
             }}
           >
             <TextField
@@ -142,7 +155,7 @@ export function PublicRepositoryReview({ back }: { back: () => void }) {
           </form>
         </TonalSurface>
         <div aria-live="polite" aria-atomic="true">
-          {review && <Result review={review} />}
+          {review && <RepositoryResult review={review} />}
         </div>
       </section>
     </div>
