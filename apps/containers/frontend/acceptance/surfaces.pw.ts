@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test'
 import { assertBodySurface } from '../../../../core/frontend/tests/body-surface-fixture'
 import { container, preparePage } from '../../../../core/frontend/tests/helpers'
 import { assertOpaqueLegacySurface } from '../../../../core/frontend/tests/legacy-glass-fixture'
-import { cancelStop, checkLogRecovery, confirmStop, createCapture } from './lifecycle'
+import * as lifecycle from './lifecycle'
 import { manifest } from './manifest-fixture'
 
 for (const theme of ['light', 'dark']) {
@@ -43,7 +43,7 @@ for (const theme of ['light', 'dark']) {
         },
       }),
     )
-    const capture = createCapture(page, info.project.name, theme)
+    const capture = lifecycle.createCapture(page, info.project.name, theme)
     await page.goto('/apps/containers')
     await expect(page.getByRole('region', { name: 'Container states' })).toContainText('4 Running')
     await capture('inventory')
@@ -99,7 +99,7 @@ for (const theme of ['light', 'dark']) {
       ).violations.filter((v) => ['critical', 'serious'].includes(v.impact ?? '')),
     ).toEqual([])
     await capture('details')
-    await cancelStop(page, capture)
+    await lifecycle.cancelStop(page, capture)
     if (info.project.name === 'desktop') {
       const neighbor = inventory.getByRole('link', { name: /family-media/ })
       for (let i = 0; i < 30 && !(await neighbor.evaluate((el) => el.matches(':focus'))); i++) {
@@ -175,12 +175,14 @@ for (const theme of ['light', 'dark']) {
     await expect(page.getByRole('tab', { name: 'Stats' })).toBeFocused()
     await expect(page.getByRole('region', { name: 'Container stats' })).toBeVisible()
     await capture('stats')
-    await page.keyboard.press('End')
+    await lifecycle.checkStatsRecovery(page, capture)
+    await page.getByRole('tab', { name: 'Stats' }).press('End')
     await expect(page.getByRole('region', { name: 'Container logs' })).toBeVisible()
-    await checkLogRecovery(page, capture)
-    await confirmStop(page, capture)
+    await lifecycle.checkLogRecovery(page, capture)
+    await lifecycle.confirmStop(page, capture)
     await page.getByRole('link', { name: 'Back to containers' }).click()
     await expect(page.getByRole('region', { name: 'Container states' })).toBeVisible()
+    await expect(page.getByText('Last request accepted: stop.')).toBeVisible()
     const search = page.getByRole('textbox', { name: 'Search containers by name or image' })
     await search.fill('missing')
     await expect(page.getByRole('heading', { name: 'No matches' })).toBeVisible()

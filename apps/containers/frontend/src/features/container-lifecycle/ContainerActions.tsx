@@ -35,8 +35,17 @@ export function ContainerActions({ id, name, state, children, navigationState }:
   const [confirm, setConfirm] = useState<ContainerAction | null>(null)
   const cancel = useRef<HTMLButtonElement>(null)
   const group = useRef<HTMLDivElement>(null)
-  const run = (action: ContainerAction) => {
-    if (action === 'start') mutation.mutate(action)
+  const primaryButton = useRef<HTMLButtonElement>(null)
+  const moreButton = useRef<HTMLButtonElement>(null)
+  const initiator = useRef<HTMLButtonElement | null>(null)
+  function submit(action: ContainerAction) {
+    group.current?.focus()
+    setConfirm(null)
+    mutation.mutate(action)
+  }
+  const run = (action: ContainerAction, trigger = moreButton.current) => {
+    initiator.current = trigger
+    if (action === 'start') submit(action)
     else setConfirm(action)
   }
   useEffect(() => {
@@ -52,7 +61,7 @@ export function ContainerActions({ id, name, state, children, navigationState }:
   }
   function dismiss() {
     setConfirm(null)
-    group.current?.querySelector('button')?.focus()
+    initiator.current?.focus()
   }
   const result = mutation.latest
   const view = (segment = '') =>
@@ -92,14 +101,21 @@ export function ContainerActions({ id, name, state, children, navigationState }:
     )
   }
   const controls = (
-    <div ref={group} className="max-w-full space-y-1 [overflow-wrap:anywhere]">
-      <div className="flex gap-2" role="group" aria-label={'Actions for ' + name}>
+    <div className="max-w-full space-y-1 [overflow-wrap:anywhere]">
+      <div
+        ref={group}
+        tabIndex={-1}
+        className="flex gap-2"
+        role="group"
+        aria-label={'Actions for ' + name}
+      >
         <PillButton
+          ref={primaryButton}
           tone={running ? 'quiet' : 'primary'}
           aria-label={(running ? 'Stop ' : 'Start ') + name}
           disabled={mutation.pending}
           aria-busy={mutation.pending}
-          onClick={() => run(primary)}
+          onClick={() => run(primary, primaryButton.current)}
           icon={
             mutation.pending ? (
               <Spinner />
@@ -113,6 +129,7 @@ export function ContainerActions({ id, name, state, children, navigationState }:
         <DropdownMenu.Root>
           <DropdownMenu.Trigger asChild>
             <PillButton
+              ref={moreButton}
               iconOnly
               tone="quiet"
               disabled={mutation.pending}
@@ -145,10 +162,7 @@ export function ContainerActions({ id, name, state, children, navigationState }:
             <PillButton
               onKeyDown={cancelOnEscape}
               disabled={mutation.pending}
-              onClick={() => {
-                dismiss()
-                mutation.mutate(confirm)
-              }}
+              onClick={() => submit(confirm)}
             >
               Confirm {confirm}
             </PillButton>
