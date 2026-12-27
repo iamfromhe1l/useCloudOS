@@ -1,0 +1,41 @@
+
+Running 3 tests using 1 worker
+
+(node:18676) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+aria-hidden null
+subject [
+  'request One.txt initial',
+  'intercept One.txt initial',
+  'GET session',
+  'first response released',
+  'session response released',
+  'GET session',
+  'GET session',
+  'GET session'
+]
+  ✓  1 [compact] › ../../tmp/m144/core/frontend/tests/files-session-verify.spec.ts:10:3 › stop queued moves during session verification: subject (3.9s)
+aria-hidden null
+role [
+  'request One.txt initial',
+  'intercept One.txt initial',
+  'GET session',
+  'first response released',
+  'session response released',
+  'GET session',
+  'GET session',
+  'GET session',
+  'GET session'
+]
+  ✓  2 [compact] › ../../tmp/m144/core/frontend/tests/files-session-verify.spec.ts:10:3 › stop queued moves during session verification: role (3.8s)
+aria-hidden null
+same [
+  'request One.txt initial',
+  'intercept One.txt initial',
+  'GET session',
+  'first response released',
+  'session response released'
+]
+  ✓  3 [compact] › ../../tmp/m144/core/frontend/tests/files-session-verify.spec.ts:10:3 › stop queued moves during session verification: same (3.1s)
+
+  3 passed (12.2s)
