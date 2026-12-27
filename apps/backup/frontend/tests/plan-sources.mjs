@@ -74,7 +74,21 @@ export async function reviewSources(page, runAxe, screenshots, layout, theme) {
   await expect(
     page.getByRole('region', { name: 'Other', exact: true }).getByText(/Related source/),
   ).toHaveCount(0)
+  await expect(group.getByText('Last successful backup')).toBeVisible()
+  await expect(group.getByText('Latest trial restore')).toBeVisible()
+  await expect(group.getByText('Next scheduled backup')).toBeVisible()
   await capture('compare')
+  if (layout === 'compact') {
+    await page.evaluate(() => {
+      globalThis.document.documentElement.style.fontSize = '200%'
+    })
+    await expect(group.getByText('Path below this one')).toBeVisible()
+    expect(await group.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+    await capture('compare-zoom')
+    await page.evaluate(() => {
+      globalThis.document.documentElement.style.fontSize = ''
+    })
+  }
   assert.ok(reads.every((id) => id === 'a'))
   const second = page.getByRole('button', { name: 'Open Pictures · b', exact: true })
   catalogFailed = true
@@ -103,6 +117,7 @@ export async function reviewSources(page, runAxe, screenshots, layout, theme) {
   await expect(local).toHaveCount(0)
   await expect(page.getByText(/does not prove a successful backup/)).toBeVisible()
   assert.equal(reads.at(-1), 'b')
+  await review.evaluate((el) => el.scrollIntoView({ block: 'center' }))
   await capture('repository')
   missing = true
   await expect(page.getByText(/Last known configuration/)).toBeVisible()

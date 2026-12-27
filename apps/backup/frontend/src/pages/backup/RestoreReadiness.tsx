@@ -1,4 +1,4 @@
-import { Button, Skeleton } from '@usecloud/ui'
+import { Button, Skeleton, StatusChip } from '@usecloud/ui'
 import { useEffect, useState } from 'react'
 
 import { type PlanList, request } from '@/shared/api'
@@ -47,9 +47,8 @@ export function RestoreReadiness({
   return (
     <section className="grid gap-4" aria-label="Restore readiness">
       <h2 className="text-xl font-medium">Restore readiness</h2>
-      <p>
-        Trial results apply to the tested version on this server. Compare Shared paths here. Open a
-        plan to review its repository.
+      <p className="text-sm text-on-surface-variant">
+        Trials apply to the tested version on this server. Open a plan for repository details.
       </p>
       {error && (
         <p role="alert" className="text-error">
@@ -64,7 +63,10 @@ export function RestoreReadiness({
           aria-label={planLabel(plan, catalog.plans)}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="min-w-0 font-medium break-all">{planLabel(plan, catalog.plans)}</h3>
+            {error && <StatusChip tone="warning">Last known</StatusChip>}
+            <h3 className="min-w-0 text-lg font-semibold [overflow-wrap:anywhere]">
+              {planLabel(plan, catalog.plans)}
+            </h3>
             <Button
               tone="neutral"
               disabled={Boolean(error)}
@@ -75,24 +77,43 @@ export function RestoreReadiness({
             </Button>
           </div>
           <SourceComparison plan={plan} plans={catalog.plans} stale={Boolean(error)} />
-          <dl className={styles.facts}>
-            <div>
-              <dt className="font-medium">Last successful backup</dt>
-              <dd>
+          <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-2 [overflow-wrap:anywhere]">
+            <div className="rounded-shape-medium bg-surface p-3">
+              <dt className="mb-2 text-label-medium text-on-surface-variant">
+                Last successful backup
+              </dt>
+              <dd className="grid justify-items-start gap-2 font-medium">
                 {plan.latestBackup ? <LocalTime value={plan.latestBackup.time} /> : 'None yet'}
               </dd>
             </div>
-            <div>
-              <dt className="font-medium">Latest trial restore</dt>
-              <dd>
+            <div className="rounded-shape-medium bg-surface p-3">
+              <dt className="mb-2 text-label-medium text-on-surface-variant">
+                Latest trial restore
+              </dt>
+              <dd className="grid justify-items-start gap-2 font-medium">
                 {plan.latestTrial ? (
                   <>
-                    {plan.latestTrial.status === 'succeeded'
-                      ? trialEvidence(plan.latestTrial.result)
-                      : trialOutcome[plan.latestTrial.status]}{' '}
-                    · <LocalTime value={plan.latestTrial.time} />
+                    <StatusChip
+                      tone={
+                        error
+                          ? 'neutral'
+                          : plan.latestTrial.status === 'failed' ||
+                              plan.latestTrial.status === 'interrupted'
+                            ? 'error'
+                            : plan.latestTrial.status === 'running'
+                              ? 'info'
+                              : 'neutral'
+                      }
+                    >
+                      {plan.latestTrial.status === 'succeeded'
+                        ? trialEvidence(plan.latestTrial.result)
+                        : trialOutcome[plan.latestTrial.status]}
+                    </StatusChip>
+                    <LocalTime value={plan.latestTrial.time} />
                     {plan.latestTrial.snapshot !== plan.latestBackup?.snapshot && (
-                      <p>Different version from the latest backup.</p>
+                      <StatusChip tone="warning">
+                        Different version from the latest backup.
+                      </StatusChip>
                     )}
                   </>
                 ) : (
@@ -100,9 +121,11 @@ export function RestoreReadiness({
                 )}
               </dd>
             </div>
-            <div>
-              <dt className="font-medium">Next scheduled backup</dt>
-              <dd>
+            <div className="rounded-shape-medium bg-surface p-3">
+              <dt className="mb-2 text-label-medium text-on-surface-variant">
+                Next scheduled backup
+              </dt>
+              <dd className="grid justify-items-start gap-2 font-medium">
                 {plan.schedule?.paused ? (
                   'Paused'
                 ) : plan.schedule ? (

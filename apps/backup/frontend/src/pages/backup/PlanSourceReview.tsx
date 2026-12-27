@@ -1,3 +1,5 @@
+import { Icon, StatusChip } from '@usecloud/ui'
+
 import type { BackupState, PlanSummary } from '@/shared/api'
 
 import { pathRelation, planLabel, repositoryLabel, sharedPath } from './planSources'
@@ -20,9 +22,10 @@ export function SourceComparison({
       })
   return (
     <div className="grid min-w-0 gap-1 text-sm">
-      <p>
+      <p className="flex flex-wrap items-center gap-2 text-on-surface-variant">
+        <Icon name="folder" className="size-5 shrink-0" />
         {stale ? 'Last known Shared source' : 'Shared source'} ·{' '}
-        <bdi className="font-mono break-all whitespace-pre-wrap">
+        <bdi className="min-w-0 font-mono break-all whitespace-pre-wrap text-on-surface">
           {comparable ? plan.source : 'Path unavailable for comparison'}
         </bdi>
       </p>
@@ -33,14 +36,21 @@ export function SourceComparison({
           </summary>
           <ul className="grid gap-2">
             {related.map(({ other, relation }) => (
-              <li key={other.id}>
-                <span className="font-medium">{relation}</span> ·{' '}
+              <li
+                key={other.id}
+                className="flex min-w-0 flex-wrap items-center gap-2 rounded-shape-medium bg-surface-container-high p-2 [overflow-wrap:anywhere]"
+              >
+                <StatusChip tone={relation === 'Same path' ? 'warning' : 'info'}>
+                  {relation}
+                </StatusChip>
                 <bdi>{planLabel(other, plans)}</bdi>
-                <bdi className="block font-mono break-all whitespace-pre-wrap">{other.source}</bdi>
+                <bdi className="min-w-0 font-mono break-all whitespace-pre-wrap text-on-surface">
+                  {other.source}
+                </bdi>
               </li>
             ))}
           </ul>
-          <p className="mt-2">
+          <p className="mt-2 text-on-surface-variant">
             Only saved paths are compared. This does not verify which files were copied.
           </p>
         </details>
@@ -52,14 +62,19 @@ export function SourceComparison({
 export function SourceReview({ state, stale }: { state: BackupState; stale: boolean }) {
   const destination = repositoryLabel(state.destination, state.mediaConfigured)
   return (
-    <details className="min-w-0 text-sm">
+    <details className="min-w-0 text-sm [overflow-wrap:anywhere]">
       <summary className="cursor-pointer py-3 font-medium text-primary">
         Review source and repository
       </summary>
-      {stale && <p>Last known configuration. Current settings could not be confirmed.</p>}
-      <dl className="grid gap-2">
-        <div>
-          <dt className="font-medium">
+      {stale && (
+        <p className="mb-2 font-semibold">
+          Last known configuration. Current settings could not be confirmed.
+        </p>
+      )}
+      <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-2">
+        <div className="grid content-start gap-1 rounded-shape-medium bg-surface-container p-3">
+          <dt className="flex items-center gap-2 font-semibold">
+            <Icon name="folder" className="size-5 shrink-0" />
             Shared source ·{' '}
             {state.sourceKind === 'directory'
               ? 'Folder'
@@ -68,13 +83,16 @@ export function SourceReview({ state, stale }: { state: BackupState; stale: bool
                 : 'Type unknown'}
           </dt>
           <dd>
-            <bdi className="font-mono break-all whitespace-pre-wrap">
+            <bdi className="min-w-0 font-mono break-all whitespace-pre-wrap text-on-surface">
               {sharedPath(state.source) ? state.source : 'Path unavailable for comparison'}
             </bdi>
           </dd>
         </div>
-        <div>
-          <dt className="font-medium">Repository location · {destination}</dt>
+        <div className="grid content-start gap-1 rounded-shape-medium bg-surface-container p-3">
+          <dt className="flex items-center gap-2 font-semibold">
+            <Icon name="storage" className="size-5 shrink-0" />
+            Repository location · {destination}
+          </dt>
           <dd>
             {state.destination === 'media'
               ? state.mediaConfigured === false
@@ -88,7 +106,7 @@ export function SourceReview({ state, stale }: { state: BackupState; stale: bool
           </dd>
         </div>
       </dl>
-      <p className="mt-2">
+      <p className="mt-2 text-on-surface-variant">
         A saved plan does not prove a successful backup or that the repository is on a separate
         physical disk.
       </p>
