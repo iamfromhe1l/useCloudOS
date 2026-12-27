@@ -159,6 +159,10 @@ test('ordinary nested browsing and search recovery', async ({
   await page.keyboard.press('Tab')
   await expect(page.getByRole('region', { name: 'Files content' })).toBeFocused()
   await page.keyboard.press('Tab')
+  if (info.project.name.startsWith('compact')) {
+    await expect(page.getByText('Favorites · this session')).toBeFocused()
+    await page.keyboard.press('Tab')
+  }
   await expect(gridFolder).toBeFocused()
   await capture('grid')
   await page.keyboard.press('Enter')

@@ -3,7 +3,7 @@ export function UploadOutcome({ complete }: { complete: boolean }) {
     <p className="text-body-medium text-on-surface-variant">
       {complete
         ? 'Upload complete. Close to return to the folder.'
-        : 'Some files were not confirmed uploaded. Close and check the folder, then choose only the missing files with Upload files to try again.'}
+        : 'Some files were not confirmed uploaded. Check the destination to review retries. Close and check the folder manually if needed. Closing clears this selection.'}
     </p>
   )
 }
