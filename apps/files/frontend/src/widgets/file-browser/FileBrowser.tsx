@@ -12,11 +12,41 @@ import { FileSelectionBar } from './FileSelectionBar'
 import { FileStorageLocations } from './FileStorageLocations'
 import { FileViewMenu } from './FileViewMenu'
 import { FolderEmptyState, FolderLoadingState, type StorageState } from './FolderEmptyState'
-import { FolderPagination } from './FolderPagination'
-import { formatStorageCapacity, storageCapacity } from './storage-capacity'
+import { FolderFooter } from './FolderFooter'
+import { canPinInbox, SessionInbox } from './SessionInbox'
+import { storageCapacity } from './storage-capacity'
 import { useFolderNavigation } from './use-folder-navigation'
+import { useFolderView } from './use-folder-view'
 
 export function FileBrowser({ portal }: { portal: HTMLElement }) {
+  const canRead = usePermission('storage.shared.read')
+  if (!canRead)
+    return (
+      <ErrorState message="Shared storage permission is required. Ask an administrator to review Files permissions." />
+    )
+  return <SharedBrowser portal={portal} />
+}
+
+function SharedBrowser({ portal }: { portal: HTMLElement }) {
+  const {
+    sort,
+    hidden,
+    setSort,
+    setHidden,
+    offset,
+    setOffset,
+    draft,
+    setDraft,
+    search,
+    submitSearch,
+    clearSearch,
+    searchInput,
+    selection,
+    setSelection,
+    toggleEntry,
+    resetFolderView,
+  } = useFolderView()
+  const [inbox, setInbox] = useState('')
   const {
     path,
     canGoBack,
@@ -27,66 +57,21 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
     up,
     locationRef,
   } = useFolderNavigation(resetFolderView)
-  const [sort, setSort] = useState('name')
   const [layout, setLayout] = useState<'list' | 'grid'>('list')
-  const [hidden, setHidden] = useState(false)
-  const [offset, setOffset] = useState(0)
-  const [draft, setDraft] = useState('')
-  const [search, setSearch] = useState('')
-  const [selection, setSelection] = useState<Set<string> | null>(null)
   const dropTarget = useRef<HTMLDivElement>(null)
   const selectionToggle = useRef<HTMLButtonElement>(null)
-  const searchInput = useRef<HTMLInputElement>(null)
   const root = useStorageRoot()
-  const entries = useEntries(path, sort, hidden, offset, search)
-  const canRead = usePermission('storage.shared.read')
+  const entries = useEntries(path, sort, hidden, offset, search, !!inbox && path === inbox)
   const canWrite = usePermission('storage.shared.write')
   const capacity = storageCapacity(root.data, root.isError)
   const writable = canWrite && !!root.data?.writable
   // Unknown storage (root pending or failed) must not be described as read-only.
   const storageState: StorageState =
-    root.isError || !root.data
-      ? 'unknown'
-      : root.data.writable && canWrite
-        ? 'writable'
-        : 'read-only'
-  function resetFolderView() {
-    setOffset(0)
-    setDraft('')
-    setSearch('')
-    setSelection(null)
-  }
-  function submitSearch(query: string) {
-    if (query === search && offset === 0) {
-      void entries.refetch()
-    }
-    setSearch(query)
-    setOffset(0)
-    setSelection(null)
-  }
-  function clearSearch() {
-    setDraft('')
-    submitSearch('')
-    searchInput.current?.focus()
-  }
-  if (!canRead)
-    return (
-      <ErrorState message="Shared storage permission is required. Ask an administrator to review Files permissions." />
-    )
+    root.isError || !root.data ? 'unknown' : writable ? 'writable' : 'read-only'
   const total = entries.data?.total ?? 0
   const visible = entries.data?.entries ?? []
   const selectionDisabled = entries.isPlaceholderData || entries.isError
   const selected = selection ? visible.filter((entry) => selection.has(entry.path)) : []
-  function toggleEntry(path: string) {
-    if (selectionDisabled) return
-    setSelection((current) => {
-      if (!current) return current
-      const next = new Set(current)
-      if (next.has(path)) next.delete(path)
-      else next.add(path)
-      return next
-    })
-  }
   return (
     <FileList
       context={JSON.stringify([path, search, sort, hidden, offset])}
@@ -95,7 +80,13 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
       layout={layout}
       selection={
         selection
-          ? { paths: selection, onToggle: toggleEntry, disabled: selectionDisabled }
+          ? {
+              paths: selection,
+              onToggle: (path) => {
+                if (!selectionDisabled) toggleEntry(path)
+              },
+              disabled: selectionDisabled,
+            }
           : undefined
       }
       entries={visible}
@@ -124,8 +115,8 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
               draft,
               activeQuery: search,
               onDraftChange: setDraft,
-              onSearch: submitSearch,
-              onClear: clearSearch,
+              onSearch: (query) => submitSearch(query, entries.refetch),
+              onClear: () => clearSearch(entries.refetch),
               inputRef: searchInput,
             }}
           />
@@ -154,20 +145,17 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
               Select items
             </PillButton>
             <FileViewMenu
+              pinInbox={
+                !inbox && canPinInbox(path, search, offset, root, entries)
+                  ? () => setInbox(path)
+                  : undefined
+              }
               layout={layout}
               setLayout={setLayout}
               sort={sort}
-              setSort={(value) => {
-                setSort(value)
-                setOffset(0)
-                setSelection(null)
-              }}
+              setSort={setSort}
               hidden={hidden}
-              setHidden={(value) => {
-                setHidden(value)
-                setOffset(0)
-                setSelection(null)
-              }}
+              setHidden={setHidden}
             />
           </ActionGroup>
         </header>
@@ -176,6 +164,7 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
         <>
           {selection && (
             <FileSelectionBar
+              inbox={inbox}
               portal={portal}
               selected={selected}
               visible={visible}
@@ -187,35 +176,47 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
               onClear={() => setSelection(new Set())}
               onExit={() => {
                 setSelection(null)
+                // Dialog close autofocus runs later. Keep a newer navigation or inbox focus.
+                if (locationRef.current?.matches(':focus')) return
                 if (!visible.length || selectionDisabled) searchInput.current?.focus()
                 else selectionToggle.current?.focus()
               }}
             />
           )}
-          <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-outline-variant pt-2 text-body-small text-on-surface-variant">
-            <p role="status">
-              {entries.isPending || entries.isError
-                ? search
-                  ? 'Search this folder'
-                  : 'Shared storage'
-                : search
-                  ? `${total} ${total === 1 ? 'match' : 'matches'}`
-                  : `${total} ${total === 1 ? 'item' : 'items'}`}
-              {' · ' + formatStorageCapacity(capacity)}
-            </p>
-            <FolderPagination
-              offset={offset}
-              total={total}
-              busy={entries.isFetching}
-              onChange={(next) => {
-                setOffset(next)
-                setSelection(null)
-              }}
-            />
-          </footer>
+          <FolderFooter
+            total={total}
+            search={search}
+            unavailable={entries.isPending || entries.isError}
+            capacity={capacity}
+            offset={offset}
+            busy={entries.isFetching}
+            onChange={(next) => {
+              setOffset(next)
+              setSelection(null)
+            }}
+          />
         </>
       }
     >
+      {inbox && (
+        <SessionInbox
+          path={inbox}
+          current={inbox === path}
+          filtered={!!search || !!draft || !!offset}
+          review={() => {
+            if (inbox !== path) navigateFromEntry(inbox)
+            else {
+              resetFolderView()
+              locationRef.current?.focus()
+              if (!search && !offset) void entries.refetch()
+            }
+          }}
+          clear={() => {
+            setInbox('')
+            locationRef.current?.focus()
+          }}
+        />
+      )}
       {(entries.isPlaceholderData || (entries.isError && visible.length > 0)) && (
         <p role="status" className="py-2 text-body-small text-on-surface-variant">
           Showing last known entries; the current folder contents are not confirmed.
@@ -241,7 +242,7 @@ export function FileBrowser({ portal }: { portal: HTMLElement }) {
             search={search}
             storageState={storageState}
             onRetry={() => void root.refetch()}
-            onClearSearch={clearSearch}
+            onClearSearch={() => clearSearch(entries.refetch)}
           />
         </div>
       )}
