@@ -105,3 +105,24 @@ func TestScheduleClockRecoveryBeforeDue(t *testing.T) {
 		t.Fatal("lost persistence warning")
 	}
 }
+
+func TestScheduleSaveFailureSurvivesClockCorrection(t *testing.T) {
+	s := newFixture(t)
+	original := s.data
+	first := &backupSchedule{Cadence: "daily", Next: scheduleTestTime}
+	s.state = state{Source: "notes", Schedule: first}
+	registry := planRegistry{legacy: s}
+	s.data = original + "/missing"
+	due := scheduleTestTime.Add(24 * time.Hour)
+	for _, now := range []time.Time{due, time.Date(9999, 12, 31, 23, 0, 0, 0, time.UTC), scheduleTestTime.Add(-time.Minute)} {
+		registry.tickSchedules(now)
+		if s.scheduleError != scheduleSaveError || s.state.Schedule != first || len(s.state.Jobs) != 0 {
+			t.Fatalf("at %v: lost persistence warning or advanced state: %q", now, s.scheduleError)
+		}
+	}
+	s.data = original
+	registry.tickSchedules(due)
+	if s.scheduleError != "" || len(s.state.Jobs) != 1 || s.state.Jobs[0].Status != "skipped" {
+		t.Fatal("successful save should clear the warning and persist one skip")
+	}
+}

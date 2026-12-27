@@ -123,12 +123,16 @@ func (s *service) tickSchedule(now time.Time) {
 
 	interval := cadenceDuration(current.Cadence)
 	if interval == 0 || !validScheduleTime(current.Next) || !validScheduleTime(now) {
-		s.scheduleError = scheduleTimeError
+		if s.scheduleError == "" {
+			s.scheduleError = scheduleTimeError
+		}
 		return
 	}
 	deadline := nextBoundary(current.Next, now, interval)
 	if !validScheduleTime(deadline) {
-		s.scheduleError = scheduleTimeError
+		if s.scheduleError == "" {
+			s.scheduleError = scheduleTimeError
+		}
 		return
 	}
 	if !now.Before(current.Next.Add(interval)) {
