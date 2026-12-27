@@ -3,9 +3,11 @@
 package gateway
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -171,6 +173,32 @@ func TestFilesCopyAndSearchThroughGateway(t *testing.T) {
 		if err := repository.Save(context.Background(), application); err != nil {
 			t.Fatal(err)
 		}
+		t.Run("archive with "+grant, func(t *testing.T) {
+			body, _ := json.Marshal(map[string]any{"files": []any{map[string]any{"path": "original.txt", "size": len(original)}}})
+			res := do("POST", "/api/apps/files/archive", body)
+			if grant != "storage.shared.read" {
+				if res.Code != 403 {
+					t.Fatalf("archive missing read: %d", res.Code)
+				}
+				return
+			}
+			if res.Code != 200 || res.Header().Get("Content-Type") != "application/zip" || res.Header().Get("X-Archive-CRC32") == "" || res.Header().Get("Content-Length") == "" {
+				t.Fatalf("archive status %d headers %v", res.Code, res.Header())
+			}
+			z, err := zip.NewReader(bytes.NewReader(res.Body.Bytes()), int64(res.Body.Len()))
+			if err != nil || len(z.File) != 1 || z.File[0].Name != "original.txt" {
+				t.Fatal("wrong ZIP")
+			}
+			file, err := z.File[0].Open()
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer file.Close()
+			data, err := io.ReadAll(file)
+			if err != nil || !bytes.Equal(data, original) {
+				t.Fatal("archive changed bytes")
+			}
+		})
 		t.Run("search with "+grant, func(t *testing.T) {
 			recorder := do("GET", "/api/apps/files/entries?q=COPIED&limit=1", nil)
 			if grant == "storage.shared.write" {

@@ -17,6 +17,7 @@ not a second socket convention). No TCP port and no Files-specific Core routes.
 | POST /directories {path}                                    | create folder                                      |
 | PUT /content?path=relative                                  | raw streaming upload                               |
 | GET /content?path=relative                                  | attachment download                                |
+| POST /archive {files: [{path,size}]}                        | read-only Shared ZIP attachment                    |
 | POST /move {source,target}                                  | atomic no-overwrite rename/move                    |
 | POST /copy {source,folder}                                  | copy to another Shared folder, keeping the name    |
 | POST /copy {source,name}                                    | copy one regular file in its current directory     |
@@ -152,10 +153,23 @@ Copy file creates a new file in the same folder and never replaces an existing
 entry. The original is unchanged. Read and write access are required. The
 configured upload size limit and transfer concurrency also apply to copies.
 
-Download ZIP combines up to ten selected regular files (32 MiB total) into
-one uncompressed archive, prepared locally in the browser. It works with
-read-only access. Unsafe or colliding archive names are rejected and a failed,
-changed-size or cancelled transfer never produces a partial archive.
+**Download ZIP** combines up to ten selected regular Shared files (32 MiB
+total) into one uncompressed archive. The default prepares it in the browser.
+Choose **Prepare on the server in one request** to send only the selected
+Shared paths and expected byte counts to Files. Both modes use read access.
+After preparation, choose **Save ZIP** to download. Cancellation, an unavailable
+route or an incomplete response never triggers a fallback or automatic download.
+On an older service, clear the checkbox to prepare in the browser.
+
+The manifest registers POST /archive under `storage.shared.read`. Its bounded
+64 KiB JSON body keeps the selection out of the URL. The server allows one
+archive at a time, stages it in memory (32 MiB plus 8 KiB for ZIP records),
+and never creates files in Shared. It opens regular files beneath the existing
+Shared root, rejects unsafe or colliding flat names (including Unicode NFC and
+case-fold collisions), checks size and modification time during each read and
+finishes the ZIP before sending headers. This is a live read, not a consistent
+snapshot across files. The client checks length and archive CRC-32 for transfer
+errors. CRC-32 does not establish authenticity.
 
 Duplicate files reviews and copies up to ten selected regular files in the current
 folder, with a 100 MiB combined selection limit and the existing per-file limit.
