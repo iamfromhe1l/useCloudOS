@@ -58,14 +58,19 @@ function OperatorPlan({
                 <InfoRow label="Pending restart" value="Unknown" />
               </dl>
               <p className="text-body-small">
-                A future successful installation requires an explicit Core restart. All future steps
-                are blocked:
+                All steps are blocked. A successful installation would require a manual Core
+                restart.
               </p>
-              <ol className="list-decimal space-y-1 pl-5 text-body-small">
-                {plan.steps.map((step) => (
-                  <li key={step.id}>{step.description}</li>
-                ))}
-              </ol>
+              <details>
+                <summary className="min-h-11 cursor-pointer content-center text-label-large text-primary">
+                  Review blocked steps
+                </summary>
+                <ol className="list-decimal space-y-1 pl-5 text-body-small">
+                  {plan.steps.map((step) => (
+                    <li key={step.id}>{step.description}</li>
+                  ))}
+                </ol>
+              </details>
             </div>
           )}
         </>
