@@ -1,11 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { type PropsWithChildren, useState } from 'react'
+import { type ReactNode, useState } from 'react'
 
 import { request } from '@/shared/api'
 import { ErrorState, Icon, PillButton, Spinner, TextField } from '@/shared/ui'
 
 import { ConnectionGate } from './ConnectionGate'
-export function SessionGate({ children }: PropsWithChildren) {
+export function SessionGate({ children }: { children: (connected: boolean) => ReactNode }) {
   return <ConnectionGate signIn={<SignIn />}>{children}</ConnectionGate>
 }
 function SignIn() {

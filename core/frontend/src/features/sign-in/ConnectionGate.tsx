@@ -1,13 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  type PropsWithChildren,
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react'
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 
 import { ApiError, request } from '@/shared/api'
 import { Icon, LoadingState, PillButton } from '@/shared/ui'
@@ -27,7 +20,13 @@ const dependent = {
   predicate: (q: { queryKey: readonly unknown[] }) => q.queryKey[0] !== 'session',
 }
 
-export function ConnectionGate({ children, signIn }: PropsWithChildren<{ signIn: ReactNode }>) {
+export function ConnectionGate({
+  children,
+  signIn,
+}: {
+  signIn: ReactNode
+  children: (connected: boolean) => ReactNode
+}) {
   const client = useQueryClient()
   const session = useQuery({
     queryKey: ['session'],
@@ -69,7 +68,7 @@ export function ConnectionGate({ children, signIn }: PropsWithChildren<{ signIn:
   }, [])
   const reconnect = useCallback(async () => {
     const current = ++attempt.current
-    setState('checking')
+    flushSync(() => setState('checking'))
     const timer = setTimeout(() => {
       if (current !== attempt.current) return
       attempt.current++
@@ -102,11 +101,11 @@ export function ConnectionGate({ children, signIn }: PropsWithChildren<{ signIn:
   useEffect(() => {
     function offline() {
       attempt.current++
-      setState('offline')
+      flushSync(() => setState('offline'))
     }
     window.addEventListener('offline', offline)
     window.addEventListener('online', reconnect)
-    if (!navigator.onLine) offline()
+    if (!navigator.onLine) setState('offline')
     return () => {
       invalidateAttempt()
       window.removeEventListener('offline', offline)
@@ -120,9 +119,8 @@ export function ConnectionGate({ children, signIn }: PropsWithChildren<{ signIn:
   useLayoutEffect(() => {
     const element = dialog.current
     if (!element) return
-    if (!blocked) {
-      if (element.open) element.close()
-    } else if (!element.open) element.showModal()
+    if (!element.open) element.showModal()
+    return () => element.close()
   }, [blocked])
   if (reset) return null
   return (
@@ -130,33 +128,35 @@ export function ConnectionGate({ children, signIn }: PropsWithChildren<{ signIn:
       {signedOut ? (
         signIn
       ) : subject ? (
-        children
+        children(!blocked)
       ) : session.isPending ? (
         <LoadingState message="Connecting to useCloudOS..." />
       ) : null}
-      <dialog
-        ref={dialog}
-        aria-labelledby="connection-title"
-        onCancel={(event) => event.preventDefault()}
-        className="fixed inset-0 m-auto w-[min(24rem,90vw)] rounded-shape-panel bg-surface-container p-6 text-on-surface backdrop:bg-surface"
-      >
-        <Icon name="cloud" className="size-8" />
-        <p id="connection-title" role="status" className="my-3 text-title-large">
-          {failed
-            ? 'Connection unavailable'
-            : state === 'offline'
-              ? 'You’re offline'
-              : 'Checking your connection…'}
-        </p>
-        <p className="mb-4 text-body-medium">
-          {failed
-            ? 'Check your connection and try again.'
-            : state === 'offline'
-              ? 'Reconnect to your network. This screen will close after we check your connection.'
-              : 'Waiting for your cloud to respond.'}
-        </p>
-        {failed && <PillButton onClick={reconnect}>Retry connection</PillButton>}
-      </dialog>
+      {blocked && (
+        <dialog
+          ref={dialog}
+          aria-labelledby="connection-title"
+          onCancel={(event) => event.preventDefault()}
+          className="fixed inset-0 m-auto w-[min(24rem,90vw)] rounded-shape-panel bg-surface-container p-6 text-on-surface backdrop:bg-surface"
+        >
+          <Icon name="cloud" className="size-8" />
+          <p id="connection-title" role="status" className="my-3 text-title-large">
+            {failed
+              ? 'Connection unavailable'
+              : state === 'offline'
+                ? 'You’re offline'
+                : 'Checking your connection…'}
+          </p>
+          <p className="mb-4 text-body-medium">
+            {failed
+              ? 'Check your connection and try again.'
+              : state === 'offline'
+                ? 'Reconnect to your network. This screen will close after we check your connection.'
+                : 'Waiting for your cloud to respond.'}
+          </p>
+          {failed && <PillButton onClick={reconnect}>Retry connection</PillButton>}
+        </dialog>
+      )}
     </>
   )
 }

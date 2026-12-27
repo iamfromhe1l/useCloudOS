@@ -214,3 +214,42 @@ for (const endpoint of ['session', 'system/info']) {
     await expect(page).toHaveURL(/settings\?section=system$/)
   })
 }
+
+test('disconnect tears down the installed runtime until identity is confirmed', async ({
+  page,
+}) => {
+  await preparePage(page, 'dark')
+  await page.route('**/app-assets/containers/0.3.0/frontend/index.js*', (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: `customElements.define('usecloud-containers-v0-3-0',class extends HTMLElement {
+      connectedCallback(){ this.textContent = this.host.route }
+      disconnectedCallback(){ this.dataset.stopped = 'yes' }
+    })`,
+    }),
+  )
+  await page.goto('/apps/containers/example?tab=logs')
+  const runtime = page.locator('usecloud-containers-v0-3-0')
+  await expect(runtime).toHaveText('/example?tab=logs')
+  const previous = await runtime.elementHandle()
+  let release!: () => void
+  const pending = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/api/v1/session', async (route) => {
+    await pending
+    await route.fallback()
+  })
+  const session = page.waitForRequest('**/api/v1/session')
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event('offline'))
+    window.dispatchEvent(new Event('online'))
+  })
+  await session
+  await expect(page.getByRole('dialog', { name: 'Checking your connection…' })).toBeVisible()
+  expect(await previous.evaluate((el) => el.getAttribute('data-stopped'))).toBe('yes')
+  await expect(runtime).toHaveCount(0)
+  release()
+  await expect(runtime).toHaveText('/example?tab=logs')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
