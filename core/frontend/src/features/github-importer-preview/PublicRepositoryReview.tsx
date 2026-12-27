@@ -90,7 +90,11 @@ export function PublicRepositoryReview({ back }: { back: () => void }) {
         All applications
       </PillButton>
       <section aria-label="GitHub repository review" className="space-y-3">
-        <h2 className="text-title-large font-semibold">Review GitHub repository</h2>
+        <h2 className="text-title-large font-semibold">Local import plan</h2>
+        <p className="text-body-medium">
+          Check a public repository or compare a Compose image or recipe below. Each source is
+          independent. Leaving clears the plan.
+        </p>
         <TonalSurface>
           <form
             ref={form}
@@ -112,7 +116,8 @@ export function PublicRepositoryReview({ back }: { back: () => void }) {
             />
             <p id="github-disclosure" className="text-body-small text-on-surface-variant">
               Check GitHub sends owner/repository from this server to api.github.com without a
-              GitHub token. Enter public names only. No files will be downloaded.
+              GitHub token. Paste a public GitHub root link or owner/repository. No files will be
+              downloaded.
             </p>
             <div className="flex flex-wrap gap-2">
               <PillButton
