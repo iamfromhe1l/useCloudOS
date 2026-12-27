@@ -1,0 +1,44 @@
+[WebServer] (node:13876) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:13889) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 3 tests using 1 worker
+
+(node:13913) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+aria-hidden null
+subject [
+  'request One.txt initial',
+  'intercept One.txt initial',
+  'GET session',
+  'first response released',
+  'session response released',
+  'GET session',
+  'GET session',
+  'GET session'
+]
+  ✓  1 [compact] › tests/files-session-verify.spec.ts:10:3 › stop queued moves during session verification: subject (3.4s)
+aria-hidden null
+role [
+  'request One.txt initial',
+  'intercept One.txt initial',
+  'GET session',
+  'first response released',
+  'session response released',
+  'GET session',
+  'GET session',
+  'GET session'
+]
+  ✓  2 [compact] › tests/files-session-verify.spec.ts:10:3 › stop queued moves during session verification: role (2.6s)
+aria-hidden null
+same [
+  'request One.txt initial',
+  'intercept One.txt initial',
+  'GET session',
+  'first response released',
+  'session response released'
+]
+  ✓  3 [compact] › tests/files-session-verify.spec.ts:10:3 › stop queued moves during session verification: same (2.5s)
+
+  3 passed (12.2s)
