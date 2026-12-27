@@ -4,6 +4,7 @@ import { useRef, useState } from 'react'
 import type { FileEntry } from '@/entities/file-entry'
 import { CopySelection } from '@/features/copy-selection'
 import { DownloadSelection } from '@/features/download-selection'
+import { MoveSelection } from '@/features/move-selection'
 
 import { useStickySelection } from './use-sticky-selection'
 
@@ -105,6 +106,13 @@ export function FileSelectionBar({
           selected={selected}
           disabled={disabled}
           showSelectionHint={!writable}
+        />
+        <MoveSelection
+          portal={portal}
+          selected={selected}
+          writable={writable}
+          disabled={disabled}
+          onFinish={onExit}
         />
         {writable && (
           <CopySelection
