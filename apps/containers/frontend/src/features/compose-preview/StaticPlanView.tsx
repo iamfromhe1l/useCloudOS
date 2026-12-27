@@ -1,5 +1,6 @@
 import { StatusChip } from '@/shared/ui'
 
+import { PortCheck } from './PortCheck'
 import type { StaticPlan } from './staticPlan'
 
 export function StaticPlanView({ plan }: { plan: StaticPlan }) {
@@ -18,6 +19,7 @@ export function StaticPlanView({ plan }: { plan: StaticPlan }) {
         Checked locally against a limited static subset. No host availability, image access,
         deployment compatibility or permission checks were performed. Nothing will be installed.
       </p>
+      <PortCheck plan={plan} />
       {plan.dependencyOrder === null && (
         <p className="text-body-medium">
           Dependency order unavailable. Review the excluded declarations below.

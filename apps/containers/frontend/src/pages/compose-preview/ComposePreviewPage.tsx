@@ -1,10 +1,12 @@
+import { usePermission } from '@usecloud/app-sdk/react'
 import { Link, useLocation } from 'react-router-dom'
 
-import { ComposePreviewForm } from '@/features/compose-preview'
+import { ComposePreviewForm, PortReadAccess } from '@/features/compose-preview'
 import { Icon } from '@/shared/ui'
 import { AppContent } from '@/shared/ui/AppContent'
 
 export function ComposePreviewPage() {
+  const canRead = usePermission('docker.read')
   const { search } = useLocation()
   return (
     <AppContent
@@ -20,7 +22,9 @@ export function ComposePreviewPage() {
         </Link>
       }
     >
-      <ComposePreviewForm />
+      <PortReadAccess.Provider value={canRead}>
+        <ComposePreviewForm />
+      </PortReadAccess.Provider>
     </AppContent>
   )
 }
