@@ -6,6 +6,7 @@ export function ReadingStatus({
 }: {
   label: string
   query: {
+    isPaused: boolean
     isFetching: boolean
     isError: boolean
     dataUpdatedAt: number
@@ -16,19 +17,21 @@ export function ReadingStatus({
   return (
     <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-body-small">
       <span role="status" className={query.isError ? 'text-error' : 'text-on-surface-variant'}>
-        {query.isError
-          ? 'Refresh failed. Showing saved ' + label
-          : query.isFetching
-            ? 'Refreshing ' + label + '…'
-            : label}
+        {query.isPaused
+          ? 'Offline. Showing saved ' + label
+          : query.isError
+            ? 'Refresh failed. Showing saved ' + label
+            : query.isFetching
+              ? 'Refreshing ' + label + '…'
+              : label}
         {' · '}
         <time dateTime={time.toISOString()}>{time.toLocaleTimeString()}</time>
       </span>
       <PillButton
         tone="quiet"
-        aria-disabled={query.isFetching}
+        aria-disabled={query.isFetching || query.isPaused}
         onClick={() => {
-          if (!query.isFetching) void query.refetch()
+          if (!query.isFetching && !query.isPaused) void query.refetch()
         }}
       >
         Refresh {label}
