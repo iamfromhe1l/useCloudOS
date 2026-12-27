@@ -10,6 +10,7 @@ import { QueryRetry } from '@/widgets/desktop'
 
 import { HomeAttention } from './HomeAttention'
 import styles from './HomeOverview.module.css'
+import { HouseholdArchive } from './HouseholdArchive'
 
 export function HomeOverview() {
   const heading = useRef<HTMLHeadingElement>(null)
@@ -31,6 +32,7 @@ export function HomeOverview() {
       app.route &&
       ((app.id === 'files' && filesReady) || app.id === 'backup'),
   )
+  const filesShortcut = shortcuts.find((app) => app.id === 'files')
   const server = useSystemInfo()
   const storage = useFilesystems()
   const disk = storage.data?.filesystems.find((item) => item.mount_point === '/data')
@@ -225,6 +227,12 @@ export function HomeOverview() {
             ))}
           </ActionGroup>
         </nav>
+      )}
+      {filesShortcut?.route && (
+        <HouseholdArchive
+          route={filesShortcut.route}
+          permissions={files?.effectivePermissions ?? files?.grants}
+        />
       )}
     </section>
   )
