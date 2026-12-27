@@ -42,7 +42,7 @@ export function DiagnosticSummary({ text }: { text: string }) {
         Core diagnostic summary
       </summary>
       <p className="text-body-small">Review before sharing. Copying sends nothing to support.</p>
-      <pre className="my-3 text-body-small [overflow-wrap:anywhere] whitespace-pre-wrap">
+      <pre className="my-3 rounded-shape-medium bg-surface-container p-3 font-mono text-body-small [overflow-wrap:anywhere] whitespace-pre-wrap">
         {text}
       </pre>
       <CopySummary text={text} />

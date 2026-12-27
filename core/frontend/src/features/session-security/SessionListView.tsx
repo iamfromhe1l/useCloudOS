@@ -11,13 +11,24 @@ function SessionRow({ row, checked }: { row: SessionList['others'][number]; chec
         ) : (
           <span className="text-label-large">Other session</span>
         )}
-        <span>{timing(row, checked)}</span>
+        <span className="text-label-large font-semibold">{timing(row, checked)}</span>
       </div>
-      <p>Last seen {new Date(row.seen).toLocaleString()}</p>
-      <p>
-        Created {new Date(row.created).toLocaleString()} · Expires{' '}
-        {new Date(row.expires).toLocaleString()}
-      </p>
+      <dl className="flex flex-wrap gap-x-5 gap-y-2 pt-1">
+        <div>
+          <dt className="text-on-surface-variant">Listed expiry</dt>
+          <dd className="text-body-medium font-semibold">
+            {new Date(row.expires).toLocaleString()}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-on-surface-variant">Last seen</dt>
+          <dd>{new Date(row.seen).toLocaleString()}</dd>
+        </div>
+        <div>
+          <dt className="text-on-surface-variant">Created</dt>
+          <dd>{new Date(row.created).toLocaleString()}</dd>
+        </div>
+      </dl>
     </li>
   )
 }

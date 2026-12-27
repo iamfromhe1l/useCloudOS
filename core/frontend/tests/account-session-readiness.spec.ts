@@ -87,6 +87,7 @@ for (const theme of ['dark', 'light']) {
     const rows = area.getByRole('listitem')
     await expect(rows).toHaveCount(3)
     await expect(rows.first()).toContainText('Current session')
+    await expect(rows.first().getByText('Listed expiry')).toBeVisible()
     await expect(rows.nth(1)).toContainText('Past inactivity limit')
     await expect(rows.nth(2)).toContainText('Past listed expiry')
     await area.evaluate((el) => el.scrollIntoView({ block: 'start' }))
@@ -110,7 +111,11 @@ for (const theme of ['dark', 'light']) {
     await expect(area.getByText(/list is incomplete/)).toBeVisible()
     await expect(revoke).toBeDisabled()
     mode = 'calendar'
+    // Both partial responses show the same alert. Wait for the second read itself.
+    const calendar = page.waitForResponse((response) => response.url().endsWith('/api/v1/sessions'))
     await refresh.press('Enter')
+    await calendar
+    await expect(refresh).toBeEnabled()
     await expect(area.getByText(/list is incomplete/)).toBeVisible()
     await expect(rows).toHaveCount(2)
     await expect(revoke).toBeDisabled()
