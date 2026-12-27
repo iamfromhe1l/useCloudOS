@@ -41,6 +41,11 @@ describe('ContainersPage', () => {
 
     const stopButton = await screen.findByRole('button', { name: 'Stop jellyfin' })
     await user.click(stopButton)
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(stopButton).toHaveFocus()
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
+    await user.click(stopButton)
+    await user.click(screen.getByRole('button', { name: 'Confirm stop' }))
     expect(await screen.findByRole('button', { name: 'Stop jellyfin' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'More actions for jellyfin' })).toBeDisabled()
 

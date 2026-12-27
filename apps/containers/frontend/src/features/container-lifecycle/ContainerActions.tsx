@@ -6,7 +6,7 @@ import {
   menuItemClass,
   menuSeparatorClass,
 } from '@usecloud/ui/overlays'
-import { type ReactElement, type ReactNode } from 'react'
+import { type ReactElement, type ReactNode, useState, useRef, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import type { ContainerAction } from '@/entities/container'
@@ -25,7 +25,23 @@ export function ContainerActions({ id, name, state, children, navigationState }:
   const navigate = useNavigate()
   const running = state === 'running'
   const primary = running ? 'stop' : 'start'
-  const run = (action: ContainerAction) => mutation.mutate(action)
+  const [confirm, setConfirm] = useState<ContainerAction | null>(null)
+  const cancel = useRef<HTMLButtonElement>(null)
+  const group = useRef<HTMLDivElement>(null)
+  const run = (action: ContainerAction) => {
+    if (action === 'start') mutation.mutate(action)
+    else setConfirm(action)
+  }
+  useEffect(() => {
+    if (!confirm) return
+    const frame = requestAnimationFrame(() => cancel.current?.focus())
+    return () => cancelAnimationFrame(frame)
+  }, [confirm])
+  function dismiss() {
+    setConfirm(null)
+    group.current?.querySelector('button')?.focus()
+  }
+  const result = mutation.latest
   const view = (segment = '') =>
     navigate(
       '/containers/' + encodeURIComponent(id) + segment,
@@ -47,14 +63,14 @@ export function ContainerActions({ id, name, state, children, navigationState }:
         <Menu.Separator className={menuSeparatorClass} />
         <Menu.Item
           className={menuItemClass}
-          disabled={mutation.isPending}
+          disabled={mutation.pending}
           onSelect={() => run('restart')}
         >
           Restart
         </Menu.Item>
         <Menu.Item
           className={menuItemClass + (running ? ' text-error' : '')}
-          disabled={mutation.isPending}
+          disabled={mutation.pending}
           onSelect={() => run(primary)}
         >
           {running ? 'Stop' : 'Start'}
@@ -63,30 +79,30 @@ export function ContainerActions({ id, name, state, children, navigationState }:
     )
   }
   const controls = (
-    <div className="space-y-1">
+    <div ref={group} className="max-w-full space-y-1 [overflow-wrap:anywhere]">
       <div className="flex gap-2" role="group" aria-label={'Actions for ' + name}>
         <PillButton
           tone={running ? 'quiet' : 'primary'}
           aria-label={(running ? 'Stop ' : 'Start ') + name}
-          disabled={mutation.isPending}
-          aria-busy={mutation.isPending}
+          disabled={mutation.pending}
+          aria-busy={mutation.pending}
           onClick={() => run(primary)}
           icon={
-            mutation.isPending ? (
+            mutation.pending ? (
               <Spinner />
             ) : (
               <Icon name={running ? 'stop' : 'playArrow'} className="size-4" />
             )
           }
         >
-          {mutation.isPending ? 'Applying…' : running ? 'Stop' : 'Start'}
+          {mutation.pending ? 'Applying…' : running ? 'Stop' : 'Start'}
         </PillButton>
         <DropdownMenu.Root>
           <DropdownMenu.Trigger asChild>
             <PillButton
               iconOnly
               tone="quiet"
-              disabled={mutation.isPending}
+              disabled={mutation.pending}
               aria-label={'More actions for ' + name}
             >
               <Icon name="moreHoriz" className="size-5" />
@@ -95,9 +111,50 @@ export function ContainerActions({ id, name, state, children, navigationState }:
           <MenuContent align="end">{items(false)}</MenuContent>
         </DropdownMenu.Root>
       </div>
-      {mutation.isError && (
+      {confirm && (
+        <div
+          role="group"
+          aria-label={'Confirm ' + confirm}
+          className="max-w-64 rounded-shape-panel bg-surface-container-high p-3 text-body-small"
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              event.stopPropagation()
+              dismiss()
+            }
+          }}
+        >
+          <p>
+            {confirm === 'stop' ? 'Stop' : 'Restart'} {name}?
+          </p>
+          <p>
+            {confirm === 'stop'
+              ? 'This service will be unavailable until started again.'
+              : 'People using this service may be disconnected.'}
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <PillButton ref={cancel} tone="quiet" onClick={dismiss}>
+              Cancel
+            </PillButton>
+            <PillButton
+              disabled={mutation.pending}
+              onClick={() => {
+                dismiss()
+                mutation.mutate(confirm)
+              }}
+            >
+              Confirm {confirm}
+            </PillButton>
+          </div>
+        </div>
+      )}
+      {!confirm && result?.status === 'success' && (
+        <p role="status" className="text-body-small">
+          Last request accepted: {String(result.variables)}.
+        </p>
+      )}
+      {!confirm && result?.status === 'error' && (
         <p role="alert" className="text-body-small text-error">
-          {mutation.error.message}
+          {result.error?.message ?? 'Request failed.'}
         </p>
       )}
     </div>
