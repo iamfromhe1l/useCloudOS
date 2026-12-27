@@ -69,7 +69,10 @@ def validated_header(source, architecture):
     mode = os.fstat(source.fileno()).st_mode
     if not stat.S_ISREG(mode) or not mode & 0o111:
         fail("binary must be a regular executable file")
-    header = source.read(64)
+    return validate_elf_header(source.read(64), architecture)
+
+
+def validate_elf_header(header, architecture):
     if len(header) != 64 or header[:7] != b"\x7fELF\x02\x01\x01":
         fail("binary must be little-endian ELF64")
     kind, machine, version = struct.unpack_from("<HHI", header, 16)

@@ -65,7 +65,7 @@ Any exclusion makes the plan incomplete. The status "Subset checks passed"
 means only that every provided declaration matches this limited subset. It
 does not establish actual host port availability, image accessibility,
 existing resources, startup ordering, runtime compatibility, permissions or
-readiness to deploy. Unsupported fields (including depends_on, environment,
+readiness to deploy. Unsupported fields (including environment,
 secrets, build and execution options) are ignored, with no value expansion
 or lookup. No plan is applied or transmitted.
 
@@ -74,6 +74,37 @@ read-only behavior still apply. The existing Compose frontend CI runs the
 synthetic journey for the added ready/incomplete states.
 
 See [static plan browser evidence](evidence/compose-static-plan/README.md).
+
+## Local service dependencies
+
+In **Containers → Compose preview**, paste this example and choose **Preview**.
+
+```yaml
+services:
+  gallery:
+    image: example/gallery:1
+    depends_on: [worker, database]
+  worker:
+    image: example/worker:1
+    depends_on: [database]
+  database:
+    image: example/db:1
+```
+
+The static plan shows database, worker, then gallery. Each row lists only
+direct dependencies. This is one possible order, with source order used
+to break ties. It cannot predict actual startup or readiness. A plan
+without any dependency declarations has no order panel.
+
+Only short lists of 1–32 literal service names are supported. Use plain
+or quoted text with exact case. Mapping syntax (including conditions),
+aliases, interpolation, repeated entries, missing services, ambiguous
+names, self-references and cycles cannot produce a partial order.
+Any other exclusion from the static plan also hides all edges and the
+order. The existing parser rejects duplicate YAML keys. Editing the
+source removes the prior result immediately.
+
+[Chromium evidence and local checks](../../apps/containers/review/dependencies/README.md)
 
 ## Immich v3.4.2 installation preflight
 
