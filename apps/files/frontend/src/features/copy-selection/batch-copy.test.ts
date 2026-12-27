@@ -2,6 +2,7 @@ import { ApiError } from '@usecloud/app-sdk'
 import { expect, it, vi } from 'vitest'
 
 import { type FileEntry } from '@/entities/file-entry'
+import { api } from '@/shared/api'
 
 import { planCopy, runCopyBatch } from './batch-copy'
 import { allocateCopyNames } from './copy-names'
@@ -69,4 +70,23 @@ it('does not start another transfer after the current one if stopped', async () 
   await runCopyBatch(targets, new AbortController().signal, () => stop, report, request)
   expect(request).toHaveBeenCalledTimes(1)
   expect(report.mock.calls).toEqual([[0, 'copied']])
+})
+
+it('does not submit after access changes during the final read', async () => {
+  const root = vi.spyOn(api, 'request').mockResolvedValue({ writable: true })
+  const write = vi.fn()
+  const stop = vi.fn().mockReturnValueOnce(false).mockReturnValue(true)
+  try {
+    await runCopyBatch(
+      targets.map((t) => ({ ...t, folder: 'Archive' })),
+      new AbortController().signal,
+      stop,
+      vi.fn(),
+      write,
+    )
+    expect(root).toHaveBeenCalledOnce()
+    expect(write).not.toHaveBeenCalled()
+  } finally {
+    root.mockRestore()
+  }
 })
