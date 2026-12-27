@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, type Locator, test } from '@playwright/test'
 
+import { expectCopyFeedback } from './diagnostic-feedback'
 import { preparePage } from './helpers'
 
 test('Core guidance reflows at doubled text without losing controls', async ({ page }) => {
@@ -38,12 +39,19 @@ test('Core guidance reflows at doubled text without losing controls', async ({ p
   )
   await page.goto('/settings?section=users')
   await check(page.getByRole('list', { name: 'Sessions at last check' }))
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => undefined } })
+  })
   await page.goto('/settings?section=about')
   await page.getByRole('tab', { name: 'Device info' }).click()
   await page.getByRole('switch', { name: 'Developer mode' }).press('Space')
   await page.getByRole('tab', { name: 'About' }).click()
   await page.getByText('Core diagnostic summary', { exact: true }).press('Enter')
   await check(page.getByRole('region', { name: 'Core update status' }).locator('pre'))
+  await page.addStyleTag({ content: 'html { font-size: 200% }' })
+  const copy = page.getByRole('button', { name: 'Copy diagnostic summary' })
+  await copy.press('Enter')
+  await expectCopyFeedback(copy, page.getByText('Summary copied.'))
   const { violations } = await new AxeBuilder({ page }).analyze()
   expect(violations.filter((v) => v.impact === 'critical' || v.impact === 'serious')).toEqual([])
 })

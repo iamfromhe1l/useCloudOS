@@ -53,14 +53,17 @@ export function DiagnosticSummary({ text }: { text: string }) {
 function CopySummary({ text }: { text: string }) {
   const [feedback, setFeedback] = useState<{ text: string; message: string }>()
   const button = useRef<HTMLButtonElement>(null)
+  const result = useRef<HTMLDivElement>(null)
   const attempt = useRef(0)
   // Invalidate pending clipboard completions without replacing the focused button.
   useLayoutEffect(() => {
     attempt.current++
     setFeedback(undefined)
-    if (button.current === document.activeElement)
-      button.current?.scrollIntoView({ block: 'nearest' })
   }, [text])
+  useLayoutEffect(() => {
+    if (button.current === document.activeElement)
+      result.current?.scrollIntoView({ block: 'nearest' })
+  }, [text, feedback])
   const available = typeof navigator.clipboard?.writeText === 'function'
   async function copy() {
     const id = ++attempt.current
@@ -76,7 +79,7 @@ function CopySummary({ text }: { text: string }) {
     }
   }
   return (
-    <>
+    <div ref={result} className="space-y-1">
       <PillButton ref={button} disabled={!available} onClick={() => void copy()}>
         Copy diagnostic summary
       </PillButton>
@@ -87,6 +90,6 @@ function CopySummary({ text }: { text: string }) {
             : null
           : 'Clipboard unavailable. Select the summary above to copy it manually.'}
       </p>
-    </>
+    </div>
   )
 }

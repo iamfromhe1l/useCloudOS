@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, type Locator, type Page, test } from '@playwright/test'
 
+import { expectCopyFeedback } from './diagnostic-feedback'
 import { assertShellGeometry, preparePage } from './helpers'
 
 const build = {
@@ -233,7 +234,7 @@ test('administrator previews and copies only confirmed Core diagnostics', async 
   await capture('focus-after-response')
   await page.keyboard.press('Enter')
   await expect(page.locator('body')).toHaveAttribute('data-summary', text)
-  await expect(page.getByText('Summary copied.')).toBeVisible()
+  await expectCopyFeedback(copy, page.getByText('Summary copied.'))
   expect(reads).toBe(1)
   await capture('confirmed')
   const { violations } = await new AxeBuilder({ page }).include('[data-app-window]').analyze()
@@ -250,7 +251,7 @@ test('administrator previews and copies only confirmed Core diagnostics', async 
   if (!(await preview.isVisible())) await disclosure.press('Enter')
   await expect(preview).toBeVisible()
   await copy.press('Space')
-  await expect(page.getByText(/Copy blocked/)).toBeVisible()
+  await expectCopyFeedback(copy, page.getByText(/Copy blocked/))
   await expect(page.locator('body')).toHaveAttribute('data-summary', text)
   expect(reads).toBe(2)
   await capture('stale-denied')
