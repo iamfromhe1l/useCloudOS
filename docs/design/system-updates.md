@@ -88,6 +88,41 @@ python3 scripts/core-deb-layout-check.py --root /tmp/example-core-fixture
 The check does not follow symlinks or read file contents. It does not declare
 a live host safe for installation or authorize taking over a development unit.
 
+## Inspect a finished Core archive offline
+
+Use Linux with Python 3 and the existing dpkg-deb tool. Supply the SHA-256
+of the **binary**, obtained independently from the expected build. Do not
+derive the expected value from the archive being checked.
+
+```sh
+python3 scripts/core-deb-inspect.py "$DEB" --version "$VERSION" \
+  --architecture amd64 --binary-sha256 "$EXPECTED_CORE_SHA256"
+```
+
+The default profile requires exactly the inspection package. For a disposable
+service fixture append `--fixture-service`. If built with a manifest, also
+append `--fixture-build-commit "$EXPECTED_COMMIT"` (40 lower-case hex digits).
+The manifest is required when requested and forbidden otherwise. The verifier
+checks the exact control record, ELF64 architecture, binary digest, static
+unit and declared manifest version/commit. A successful JSON report has
+`signature_checked: false` and a null manifest commit if none was expected.
+A mismatch exits nonzero. There is no signature verification, proof of the
+binary's embedded version or commit, installation approval or runtime check.
+
+The command snapshots a regular file (up to 130 MiB) in temporary storage,
+checks the three-member Debian envelope and uses dpkg-deb only to decode
+the control and filesystem TAR streams. Each pass is limited to 60 seconds
+and 512 MiB address space per process. Allow temporary storage for the
+snapshot and one decoded stream (1 MiB control or 129 MiB data). The binary
+limit is 128 MiB. Only exact short paths, owners, modes, regular files and
+required directories from staging are accepted. No extraction, maintainer
+scripts, links, operator configuration or extra files are allowed. Archive
+contents are never executed. This intentionally narrow profile does not
+validate arbitrary Debian packages.
+
+Run `python3 scripts/core-deb-inspect-test.py` for offline synthetic cases.
+The separate layout checker still handles conflicts in a target tree.
+
 ## Verified package fixture
 
 Use `scripts/core-deb-stage.py --fixture-service` only inside a dedicated
