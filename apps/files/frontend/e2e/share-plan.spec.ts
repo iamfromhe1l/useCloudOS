@@ -133,16 +133,40 @@ test('plan SMB for a checked Shared folder without changing anything', async ({
   mode = 'ok'
   await check.press('Enter')
   await expect(dialog.getByText('Read confirmed')).toBeVisible()
+  const focusSummary = async () => {
+    await expect(check).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Shift+Tab')
+    await expect(dialog.locator('summary')).toBeFocused()
+  }
+  await focusSummary()
   await page.clock.fastForward(61000)
   await expect(dialog.getByText('Check expired')).toBeVisible()
   await expect(dialog.locator('code,pre')).toHaveCount(0)
+  await expect(check).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(dialog.getByText('Read confirmed')).toBeVisible()
+  await focusSummary()
+  await page.keyboard.press('Enter')
+  await expect(dialog.locator('pre')).toBeVisible()
+  await page.evaluate(() => window.dispatchEvent(new Event('offline')))
+  await expect(dialog.getByText('Offline')).toBeVisible()
+  await expect(check).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(dialog.getByText('Read confirmed')).toBeVisible()
+  await focusSummary()
+  await page.keyboard.press('Shift+Tab')
+  await expect(field).toBeFocused()
+  await page.clock.fastForward(61000)
+  await expect(dialog.getByText('Check expired')).toBeVisible()
+  await expect(field).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(view).toBeFocused()
   mode = 'hold'
   await page.keyboard.press('Enter')
   await menu.press('Enter')
   await expect(dialog.getByText('Checking…')).toBeVisible()
-  await expect.poll(() => calls.length).toBe(7)
+  await expect.poll(() => calls.length).toBe(9)
   await page.locator('usecloud-files-v0-7-0').evaluate((el) => {
     const app = el as ApplicationElement
     app.host = { ...app.host, permissions: ['storage.shared.read'] }
@@ -152,7 +176,7 @@ test('plan SMB for a checked Shared folder without changing anything', async ({
   await view.press('Enter')
   await expect(page.getByRole('menuitemcheckbox')).toBeVisible()
   await expect(menu).toHaveCount(0)
-  expect(calls).toEqual(Array(7).fill('GET Projects'))
+  expect(calls).toEqual(Array(9).fill('GET Projects'))
   expect(requests.every((r) => r.method === 'GET' && /\/(root|entries)$/.test(r.pathname))).toBe(
     true,
   )

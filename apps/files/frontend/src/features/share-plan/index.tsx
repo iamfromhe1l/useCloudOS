@@ -1,6 +1,6 @@
 import { Icon, PillButton, StatusChip, TextField } from '@usecloud/ui'
 import { Dialog } from '@usecloud/ui/overlays'
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 
 import { project, suggest } from './plan'
 import { useFolderCheck } from './use-folder-check'
@@ -17,6 +17,13 @@ export function SharePlan({
   restore: () => void
 }) {
   const panel = useRef<HTMLDivElement>(null)
+  const checkButton = useRef<HTMLButtonElement>(null)
+  const disclosure = useCallback(
+    (node: HTMLDetailsElement | null) => () => {
+      if (node?.matches(':focus-within')) checkButton.current?.focus()
+    },
+    [],
+  )
   const [name, setName] = useState(() => suggest(path))
   const { state, recheck } = useFolderCheck(path)
   const plan = project(name)
@@ -98,7 +105,7 @@ export function SharePlan({
                     ))}
                   </div>
                 </section>
-                <details>
+                <details ref={disclosure}>
                   <summary className="min-h-11 cursor-pointer py-3 text-label-large text-primary">
                     Samba settings · preview
                   </summary>
@@ -123,6 +130,7 @@ export function SharePlan({
               <PillButton tone="quiet">Close</PillButton>
             </Dialog.Close>
             <PillButton
+              ref={checkButton}
               tone="primary"
               aria-disabled={state === 'Checking…'}
               onClick={() => {
