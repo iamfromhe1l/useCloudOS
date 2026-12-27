@@ -26,6 +26,7 @@ for (const theme of ['light', 'dark'] as const) {
       const unexpected = await fixture(page, baseURL, theme)
       let sam = false
       let failChange = false
+      let unchanged = false
       let failRead = false
       let holdRead: Promise<void> | undefined
       const operations: string[] = []
@@ -57,7 +58,7 @@ for (const theme of ['light', 'dark'] as const) {
             status: 503,
             json: { error: { message: 'Synthetic change unavailable' } },
           })
-        sam = method === 'PUT'
+        if (!unchanged) sam = method === 'PUT'
         return route.fulfill({ status: 204 })
       })
       await page.goto('/settings')
@@ -88,6 +89,7 @@ for (const theme of ['light', 'dark'] as const) {
       const exclude = region.getByRole('button', { name: 'Exclude Sam Example' })
       await expect(enroll).toBeVisible()
       await expect(region.getByText(/Enrollment does not share/)).toBeVisible()
+      await expect(region.getByText('1 of 2 listed accounts in the family')).toBeVisible()
       await capture('confirmed')
       await page.keyboard.press('Tab')
       await expect(region.getByRole('button', { name: 'Exclude River Example' })).toBeFocused()
@@ -121,6 +123,9 @@ for (const theme of ['light', 'dark'] as const) {
         'PUT ' + familyPath + '/core-account-sam',
         'GET ' + familyPath,
       ])
+      await expect(region.getByRole('status')).toContainText('Sam Example is now a family member.')
+      await expect(region.getByText('2 of 2 listed accounts in the family')).toBeVisible()
+      await capture('enrolled')
       failChange = true
       await exclude.click()
       await region.getByRole('button', { name: 'Confirm exclusion' }).click()
@@ -133,6 +138,22 @@ for (const theme of ['light', 'dark'] as const) {
       await exclude.click()
       await region.getByRole('button', { name: 'Confirm exclusion' }).click()
       await expect(enroll).toBeVisible()
+      await expect(region.getByRole('status')).toContainText(
+        'Sam Example is no longer a family member.',
+      )
+      await capture('excluded')
+      unchanged = true
+      await enroll.click()
+      await confirm.click()
+      await expect(region.getByRole('alert')).toContainText('Membership change not confirmed')
+      await expect(region.getByText(/is now a family member/)).toHaveCount(0)
+      const writes = operations.filter((op) => !op.startsWith('GET'))
+      sam = true
+      await region.getByRole('button', { name: 'Refresh list' }).click()
+      await expect(exclude).toBeVisible()
+      await expect(region.getByText(/is now a family member/)).toHaveCount(0)
+      expect(operations.filter((op) => !op.startsWith('GET'))).toEqual(writes)
+      sam = false
       await back.click()
       await expect(entry).toBeFocused()
       failRead = true
@@ -179,5 +200,43 @@ test('unconfirmed and ordinary session does not request family administration', 
   await page.getByRole('link', { name: 'Back to Account & trust' }).click()
   await expect(page.getByRole('link', { name: 'Manage family' })).toHaveCount(0)
   expect(familyReads).toBe(0)
+  expect(unexpected).toEqual([])
+})
+
+test('membership refresh only restores focus from disappearing confirmation controls', async ({
+  page,
+  baseURL,
+}) => {
+  const unexpected = await fixture(page, baseURL, 'dark')
+  const methods: string[] = []
+  await page.route('**/api/v1/family/members**', (route) => {
+    methods.push(route.request().method())
+    return route.fulfill({
+      json: { accounts: [{ id: 'core-account-sam', name: 'Sam Example', member: true }] },
+    })
+  })
+  await page.goto('/settings?section=users&view=family')
+  const region = page.getByRole('region', { name: 'Family settings' })
+  const exclude = region.getByRole('button', { name: 'Exclude Sam Example' })
+  const back = page.getByRole('link', { name: 'Back to Account & trust' })
+  for (const outside of [false, true]) {
+    await exclude.click()
+    await expect(region.getByRole('button', { name: 'Cancel' })).toBeFocused()
+    if (outside) {
+      await page.keyboard.press('Shift+Tab')
+      await page.keyboard.press('Shift+Tab')
+      await expect(back).toBeFocused()
+    } else {
+      await page.keyboard.press('Tab')
+      await expect(region.getByRole('button', { name: 'Confirm exclusion' })).toBeFocused()
+    }
+    await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
+    await expect(region.getByRole('button', { name: 'Cancel' })).toHaveCount(0)
+    await expect(exclude).toBeVisible()
+    await expect(
+      outside ? back : region.getByRole('heading', { name: 'Family', exact: true }),
+    ).toBeFocused()
+  }
+  expect(methods).toEqual(['GET', 'GET', 'GET'])
   expect(unexpected).toEqual([])
 })

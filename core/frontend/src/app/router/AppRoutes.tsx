@@ -19,12 +19,12 @@ const NotFoundPage = lazy(() =>
   import('@/pages/not-found').then((module) => ({ default: module.NotFoundPage })),
 )
 
-export function AppRoutes() {
+export function AppRoutes({ connected }: { connected: boolean }) {
   return (
     <Suspense fallback={<LoadingState message="Loading page..." />}>
       <Routes>
         <Route path="/" element={<DashboardPage />} />
-        <Route path="/apps/:appId/*" element={<ApplicationPage />} />
+        <Route path="/apps/:appId/*" element={connected ? <ApplicationPage /> : null} />
         <Route path="/store" element={<StorePage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="*" element={<NotFoundPage />} />
