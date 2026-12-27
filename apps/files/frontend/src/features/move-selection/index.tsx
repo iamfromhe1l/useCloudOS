@@ -61,29 +61,44 @@ export function MoveSelection({
     setStopping(false)
     setPhase('running')
     setResults(items.map(() => 'pending'))
-    await moveBatch(
-      items,
-      folder,
-      controller.signal,
-      (index, value) => setResults((old) => old.map((v, i) => (i === index ? value : v))),
-      () => {
-        // HostContext is assigned before the SDK schedules React's render.
-        // Check the live element again after the asynchronous root read.
-        const tree = portal.getRootNode()
-        if (stop.current || !portal.isConnected || !(tree instanceof ShadowRoot)) return true
-        const current = (tree.host as ApplicationElement).host
-        return (
-          current.applicationId !== host.applicationId ||
-          current.route !== host.route ||
-          !current.permissions.includes('storage.shared.read') ||
-          !current.permissions.includes('storage.shared.write')
-        )
-      },
-    )
+    // A reconnect may belong to another session. Never resume this batch.
+    const connection = new AbortController()
+    const interrupt = () => connection.abort()
+    window.addEventListener('offline', interrupt)
+    window.addEventListener('online', interrupt)
+    try {
+      if (!navigator.onLine) interrupt()
+      await moveBatch(
+        items,
+        folder,
+        controller.signal,
+        (index, value) => setResults((old) => old.map((v, i) => (i === index ? value : v))),
+        () => {
+          // HostContext is assigned before the SDK schedules React's render.
+          // Check the live element again after the asynchronous root read.
+          const tree = portal.getRootNode()
+          if (stop.current || !portal.isConnected || !(tree instanceof ShadowRoot)) return true
+          const current = (tree.host as ApplicationElement).host
+          return (
+            current.applicationId !== host.applicationId ||
+            current.route !== host.route ||
+            !current.permissions.includes('storage.shared.read') ||
+            !current.permissions.includes('storage.shared.write')
+          )
+        },
+        connection.signal,
+      )
+    } finally {
+      window.removeEventListener('offline', interrupt)
+      window.removeEventListener('online', interrupt)
+    }
     if (controller.signal.aborted) return
     running.current = null
     setPhase('done')
-    void client.invalidateQueries({ queryKey: fileKeys.all })
+    void client.invalidateQueries({
+      queryKey: fileKeys.all,
+      refetchType: connection.signal.aborted ? 'none' : 'active',
+    })
   }
   if (!writable && !items.length) return null
   return (

@@ -82,3 +82,22 @@ it('does not report or continue a late reply after teardown', async () => {
   expect(request.mock.calls.map(([path]) => path)).toEqual(['/root', '/move'])
   expect(report).not.toHaveBeenCalled()
 })
+
+it.each(['root', 'post'])('never resumes after a connection change during %s', async (stage) => {
+  const connection = new AbortController()
+  const request = vi.spyOn(api, 'request').mockImplementation(async (path) => {
+    if (path === '/root') {
+      if (stage === 'root') connection.abort()
+      return { writable: true }
+    }
+    connection.abort()
+    // A late successful response cannot validate the previous session.
+    return undefined
+  })
+  const report = vi.fn()
+  await moveBatch(items, '', new AbortController().signal, report, () => false, connection.signal)
+  expect(request.mock.calls.map(([path]) => path)).toEqual(
+    stage === 'root' ? ['/root'] : ['/root', '/move'],
+  )
+  expect(report.mock.calls).toEqual(stage === 'root' ? [] : [[0, 'unknown']])
+})

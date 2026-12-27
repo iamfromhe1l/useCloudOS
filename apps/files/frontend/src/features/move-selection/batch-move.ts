@@ -41,15 +41,17 @@ export async function moveBatch(
   signal: AbortSignal,
   report: (index: number, result: Outcome) => void,
   shouldStop: () => boolean = () => false,
+  connection?: AbortSignal,
 ) {
   if (!allowed(items, folder)) return
+  const lifetime = connection ? AbortSignal.any([signal, connection]) : signal
   for (const [index, item] of items.entries()) {
-    if (signal.aborted || shouldStop()) return
+    if (lifetime.aborted || shouldStop()) return
     let submitted = false
     try {
-      const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(30000)])
+      const requestSignal = AbortSignal.any([lifetime, AbortSignal.timeout(30000)])
       const root = await api.request<StorageRoot>('/root', { signal: requestSignal })
-      if (signal.aborted || shouldStop()) return
+      if (lifetime.aborted || shouldStop()) return
       if (root.writable !== true) {
         report(index, 'blocked')
         return
@@ -65,13 +67,17 @@ export async function moveBatch(
         }),
       })
       if (signal.aborted) return
-      if (result !== undefined) {
+      if (connection?.aborted || result !== undefined) {
         report(index, 'unknown')
         return
       }
       report(index, 'moved')
     } catch (error) {
       if (signal.aborted) return
+      if (connection?.aborted) {
+        if (submitted) report(index, 'unknown')
+        return
+      }
       if (
         submitted &&
         error instanceof ApiError &&
