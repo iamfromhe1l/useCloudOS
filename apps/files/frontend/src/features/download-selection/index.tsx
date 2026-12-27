@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { type FileEntry, formatBytes } from '@/entities/file-entry'
 
 import { prepareSelectionZip, selectionZipPlan } from './prepare-selection'
+import { prepareServerArchive } from './server-archive'
 
 export function DownloadSelection({
   portal,
@@ -20,6 +21,7 @@ export function DownloadSelection({
   const plan = selectionZipPlan(selected)
   const [files, setFiles] = useState<readonly FileEntry[]>([])
   const [prepared, setPrepared] = useState<Blob>()
+  const [server, setServer] = useState(false)
   const [completed, setCompleted] = useState(0)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
@@ -47,6 +49,7 @@ export function DownloadSelection({
   function changeOpen(open: boolean) {
     if (open && (disabled || plan.error || !selected.length)) return
     clear()
+    setServer(false)
     setFiles(open ? selected : [])
     setPrepared(undefined)
     setCompleted(0)
@@ -68,9 +71,11 @@ export function DownloadSelection({
       if (active.current === request) setError('Preparing the ZIP timed out.')
     }, 60_000)
     try {
-      const zip = await prepareSelectionZip(files, request.signal, (count) => {
-        if (active.current === request) setCompleted(count)
-      })
+      const zip = server
+        ? await prepareServerArchive(files, request.signal)
+        : await prepareSelectionZip(files, request.signal, (count) => {
+            if (active.current === request) setCompleted(count)
+          })
       if (active.current === request && !request.signal.aborted) setPrepared(zip)
     } catch (reason) {
       if (active.current === request && !request.signal.aborted) {
@@ -126,8 +131,8 @@ export function DownloadSelection({
           <Dialog.Title className="text-title-large">Download selection as ZIP</Dialog.Title>
           <Dialog.Description className="text-body-medium text-on-surface-variant">
             {files.length} {files.length === 1 ? 'file' : 'files'} ·{' '}
-            {formatBytes(selectionZipPlan(files).total)}. The archive is prepared in this browser
-            without modifying your files.
+            {formatBytes(selectionZipPlan(files).total)}. Prepare a ZIP without changing the
+            originals.
           </Dialog.Description>
           <ul
             aria-label="Files in archive"
@@ -139,6 +144,21 @@ export function DownloadSelection({
               </li>
             ))}
           </ul>
+          {!prepared && (
+            <label className="flex min-h-11 items-center gap-2 text-body-medium">
+              <input
+                type="checkbox"
+                checked={server}
+                disabled={pending}
+                onChange={(event) => {
+                  setServer(event.target.checked)
+                  setError('')
+                  setCancelled(false)
+                }}
+              />
+              Prepare on the server in one request
+            </label>
+          )}
           {error && <ErrorState title="No archive created" message={error} />}
           {(pending || prepared || cancelled) && (
             <p role="status" className="text-body-small">
@@ -146,7 +166,9 @@ export function DownloadSelection({
                 ? 'ZIP ready to save.'
                 : cancelled
                   ? 'Preparation cancelled.'
-                  : completed + ' of ' + files.length + ' files read'}
+                  : server
+                    ? 'Preparing ZIP on the server…'
+                    : completed + ' of ' + files.length + ' files read'}
             </p>
           )}
           <div className="flex flex-wrap justify-end gap-2">
