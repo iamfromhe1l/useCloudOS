@@ -6,7 +6,14 @@ import {
   menuItemClass,
   menuSeparatorClass,
 } from '@usecloud/ui/overlays'
-import { type ReactElement, type ReactNode, useState, useRef, useEffect } from 'react'
+import {
+  type KeyboardEvent,
+  type ReactElement,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import type { ContainerAction } from '@/entities/container'
@@ -37,6 +44,12 @@ export function ContainerActions({ id, name, state, children, navigationState }:
     const frame = requestAnimationFrame(() => cancel.current?.focus())
     return () => cancelAnimationFrame(frame)
   }, [confirm])
+  function cancelOnEscape(event: KeyboardEvent<HTMLButtonElement>) {
+    if (event.key === 'Escape') {
+      event.stopPropagation()
+      dismiss()
+    }
+  }
   function dismiss() {
     setConfirm(null)
     group.current?.querySelector('button')?.focus()
@@ -116,12 +129,6 @@ export function ContainerActions({ id, name, state, children, navigationState }:
           role="group"
           aria-label={'Confirm ' + confirm}
           className="max-w-64 rounded-shape-panel bg-surface-container-high p-3 text-body-small"
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') {
-              event.stopPropagation()
-              dismiss()
-            }
-          }}
         >
           <p>
             {confirm === 'stop' ? 'Stop' : 'Restart'} {name}?
@@ -132,10 +139,11 @@ export function ContainerActions({ id, name, state, children, navigationState }:
               : 'People using this service may be disconnected.'}
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
-            <PillButton ref={cancel} tone="quiet" onClick={dismiss}>
+            <PillButton ref={cancel} onKeyDown={cancelOnEscape} tone="quiet" onClick={dismiss}>
               Cancel
             </PillButton>
             <PillButton
+              onKeyDown={cancelOnEscape}
               disabled={mutation.pending}
               onClick={() => {
                 dismiss()
