@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"golang.org/x/sys/unix"
 )
@@ -182,5 +183,55 @@ func TestCopyToSharedFolder(t *testing.T) {
 	s.Writable = false
 	if err := s.CopyTo(ctx, "Inbox/report.txt", "Archive"); !errors.Is(err, os.ErrPermission) {
 		t.Fatal(err)
+	}
+}
+
+type copyDeadlineRecorder struct {
+	*httptest.ResponseRecorder
+	deadline time.Time
+}
+
+func (r *copyDeadlineRecorder) SetReadDeadline(d time.Time) error { r.deadline = d; return nil }
+
+func TestDeniedCopyDrainsOnlyBoundedEnvelope(t *testing.T) {
+	s, root := service(t)
+	if err := s.Upload("original.txt", strings.NewReader("sample")); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Mkdir("Archive"); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name, body string
+		drain      bool
+	}{
+		{"current folder", `{"source":"original.txt","name":"copy.txt"}`, true},
+		{"another folder", `{"source":"original.txt","folder":"Archive"}`, true},
+		{"over limit", strings.Repeat(" ", copyBodyLimit+1), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			body := strings.NewReader(tc.body)
+			req := httptest.NewRequest(http.MethodPost, "/copy", body)
+			req.Header.Set("X-Usecloud-User", "test-owner")
+			req.Header.Set("X-Usecloud-Permissions", "storage.shared.write")
+			out := &copyDeadlineRecorder{ResponseRecorder: httptest.NewRecorder()}
+			start := time.Now()
+			s.Handler().ServeHTTP(out, req)
+			if out.Code != http.StatusForbidden {
+				t.Fatalf("status %d, want 403", out.Code)
+			}
+			if tc.drain {
+				if body.Len() != 0 || out.deadline.Before(start) || out.deadline.After(time.Now().Add(time.Second)) {
+					t.Fatal("expected a bounded drain before denying the copy")
+				}
+			} else if body.Len() != len(tc.body) || !out.deadline.IsZero() {
+				t.Fatal("read oversized denied request")
+			}
+			for _, dst := range []string{"copy.txt", "Archive/original.txt"} {
+				if _, err := os.Stat(filepath.Join(root, dst)); !os.IsNotExist(err) {
+					t.Fatalf("unexpected destination: %v", err)
+				}
+			}
+		})
 	}
 }
