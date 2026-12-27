@@ -8,8 +8,8 @@ import {
 } from '@/features/catalog-recipes'
 import { EmptyState, Icon, PillButton } from '@/shared/ui'
 
-import { RecipeSourceReview } from './RecipeSourceReview'
 import { RecipeReadiness } from './RecipeReadiness'
+import { RecipeSourceReview } from './RecipeSourceReview'
 
 export function StoreRecipesView({
   back,

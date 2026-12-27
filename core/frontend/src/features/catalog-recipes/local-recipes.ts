@@ -50,7 +50,7 @@ export const localRecipes: readonly LocalRecipe[] = [
 
 // Untrusted format-1 strings cannot nominate a network destination.
 export function documentedRequirement(entry: LocalRecipe) {
-  if (entry !== localRecipes[0] || entry.source !== sharedFiles) return
+  if (entry.source !== sharedFiles) return
   const app = sharedFiles.applications.find((item) => item.id === 'backup')
   if (app?.requirements.includes(restic.requirement)) return { ...restic, application: app.name }
 }

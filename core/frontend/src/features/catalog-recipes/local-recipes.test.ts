@@ -1,9 +1,10 @@
 import { readFile } from 'node:fs/promises'
+import { URL as NodeURL } from 'node:url'
 
 import { describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
 
-import { localRecipes } from './local-recipes'
+import { documentedRequirement, localRecipes } from './local-recipes'
 import { validateRecipe } from './recipe'
 
 describe('curated local recipes', () => {
@@ -24,4 +25,19 @@ describe('curated local recipes', () => {
       expect(app.dependencies).toEqual([])
     }
   })
+})
+
+it('keeps the separate tool reference in sync with Backup documentation, never with supplied strings', async () => {
+  const recipe = localRecipes[0]!
+  const source = documentedRequirement(recipe)!
+  expect(source.application).toBe('Backup')
+  expect(source.requirement).toBe('Restic ' + source.tag.slice(1))
+  const readme = await readFile(
+    new NodeURL('../../../../../apps/backup/README.md', import.meta.url),
+    'utf8',
+  )
+  expect(readme).toContain(
+    'https://github.com/' + source.repository + '/releases/tag/' + source.tag + ')',
+  )
+  expect(documentedRequirement(structuredClone(recipe))).toBeUndefined()
 })

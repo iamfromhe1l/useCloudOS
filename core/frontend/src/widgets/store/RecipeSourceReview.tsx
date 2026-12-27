@@ -104,7 +104,9 @@ function SourceComparison({
           >
             Check GitHub
           </PillButton>
-          {review?.kind === 'loading' && <PillButton onClick={clear}>Cancel check</PillButton>}
+          <PillButton aria-disabled={!review || undefined} onClick={clear}>
+            {review?.kind === 'loading' ? 'Cancel check' : 'Clear result'}
+          </PillButton>
         </div>
       </TonalSurface>
       <div aria-live="polite" aria-atomic="true" className="space-y-2 text-body-medium">

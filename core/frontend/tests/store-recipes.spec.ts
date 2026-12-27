@@ -7,6 +7,7 @@ import { parse } from 'yaml'
 
 import { assertShellGeometry, preparePage } from './helpers'
 import { recipeFixture } from './store-recipe-fixture'
+import { registerRecipeSourceTests } from './store-recipe-source.cases'
 
 async function localOnly(page: Page, baseURL: string | undefined) {
   const unexpected: string[] = []
@@ -199,3 +200,5 @@ for (const theme of ['light', 'dark']) {
     },
   )
 }
+
+registerRecipeSourceTests()
