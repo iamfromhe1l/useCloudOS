@@ -8,6 +8,7 @@ export default defineConfig({
     'family-space/family-space.spec.ts',
     'family-space/family-content.spec.ts',
     'family-space/family-sharing-confirmation.spec.ts',
+    'family-space/family-shared-by-me.spec.ts',
   ],
   use: {
     ...base.use,
