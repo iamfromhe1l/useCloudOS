@@ -22,6 +22,12 @@ import (
 )
 
 func TestJellyfinCandidateHTTP(t *testing.T) {
+	for _, accept := range []string{"application/json", `application/json; profile="jellyfin-build-v1"`} {
+		t.Run(accept, func(t *testing.T) { testJellyfinHTTP(t, accept) })
+	}
+}
+
+func testJellyfinHTTP(t *testing.T, accept string) {
 	dsn := os.Getenv("USECLOUD_TEST_DATABASE_URL")
 	if dsn == "" {
 		t.Skip("requires disposable PostgreSQL")
@@ -81,6 +87,7 @@ func TestJellyfinCandidateHTTP(t *testing.T) {
 		t.Helper()
 		req := httptest.NewRequest(method, origin+path, strings.NewReader(body))
 		req.Header.Set("Origin", origin)
+		req.Header.Set("Accept", accept)
 		req.Header.Set("X-Usecloud-Role", "admin")
 		if cookie != nil {
 			req.AddCookie(cookie)
@@ -91,7 +98,7 @@ func TestJellyfinCandidateHTTP(t *testing.T) {
 			t.Fatalf("%s %s got %d want %d", method, path, rec.Code, want)
 		}
 		out := rec.Body.String()
-		if want != 200 && strings.Contains(out, "ghcr.io") {
+		if want != 200 && (strings.Contains(out, "ghcr.io") || strings.Contains(out, "projectBuild")) {
 			t.Fatal("metadata leak")
 		}
 		if want == 200 && rec.Header().Get("Cache-Control") != "no-store" {
@@ -117,6 +124,26 @@ func TestJellyfinCandidateHTTP(t *testing.T) {
 		"metadata": metadata, "digest": "metadata-match-only", "provenance": "unproven", "snapshotRevision": "6ec0152edcc4abab40d8bd8997f9e7797fe01d29", "committedAt": "2026-12-28T13:32:57Z",
 		"package": nil, "approval": "none", "installation": "blocked", "placement": "unknown", "runtime": "unknown", "backup": "unknown", "network": "unknown",
 		"proposed": map[string]any{"/config": "retained", "/cache": "separate", "/media": "read-only", "lan": "default-off"},
+	}
+	if accept != "application/json" {
+		pins := upstreamlock.JellyfinBuildSources()
+		want["projectBuild"] = map[string]any{
+			"candidate": pins.Candidate, "platform": pins.Platform, "server": pins.Server, "web": pins.Web, "packaging": pins.Packaging, "dockerfile": pins.Dockerfile,
+			"status": "HOLD", "publisher": nil, "outputDigest": nil, "package": nil, "installation": "blocked", "provenance": "unproven",
+			"blockers": []any{"WebBase", "ServerBase", "RuntimeBase", "Node", "NPM", "Dotnet", "FFmpeg", "Recipe", "Toolchain", "NPMLock", "NPMClosure", "NuGetClosure", "APTSnapshot", "APTClosure", "AdditionalDownloads", "independentLock"},
+		}
+		accept = "application/json; profile=unsupported"
+		if get(200) == raw {
+			t.Fatal("unexpected profile upgrade")
+		}
+		accept = jellyfinBuildProfile
+		handler = a.Protect(h.jellyfinEvidence(func() (upstreamlock.JellyfinMetadata, bool) {
+			m, ok := upstreamlock.JellyfinSnapshot()
+			m.Platform = "linux/arm64"
+			return m, ok
+		}))
+		get(503)
+		handler = h.Bind(http.NotFoundHandler())
 	}
 	if !reflect.DeepEqual(result, want) {
 		t.Fatal("unexpected public contract")

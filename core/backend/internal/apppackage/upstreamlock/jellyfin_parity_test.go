@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -76,7 +77,8 @@ func TestJellyfinPlannerParity(t *testing.T) {
 			rendered := pair[1]
 			switch tc.name {
 			case "sources":
-				if len(pair[0].Blockers) != 16 || !held(rendered) {
+				preview, ok := JellyfinProjectSnapshot()
+				if !ok || !slices.Equal(preview.Blockers, pair[0].Blockers) || len(pair[0].Blockers) != 16 || !held(rendered) {
 					t.Fatal("incomplete source lock")
 				}
 			case "fixture":
