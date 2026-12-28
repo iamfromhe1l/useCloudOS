@@ -438,3 +438,22 @@
   color: var(--uc-on-surface);
   background: var(--uc-surface);
 }
+
+.overview:has(> [data-household-archive][open]) .shortcuts [data-shortcut='files'],
+.overview:has(> [data-household-archive][open]) .shortcuts:has([data-shortcut='files']:only-child) {
+  display: none;
+}
+.archiveSteps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.5rem;
+}
+.archiveSteps li {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  padding: 0.75rem;
+  border-radius: var(--shape-medium);
+  background: var(--uc-surface-container);
+  overflow-wrap: anywhere;
+}

@@ -10,6 +10,7 @@ import { QueryRetry } from '@/widgets/desktop'
 
 import { HomeAttention } from './HomeAttention'
 import styles from './HomeOverview.module.css'
+import { HouseholdArchive } from './HouseholdArchive'
 
 export function HomeOverview() {
   const heading = useRef<HTMLHeadingElement>(null)
@@ -18,14 +19,22 @@ export function HomeOverview() {
   const files = registry.data?.applications.find((app) => app.manifest.metadata.id === 'files')
   const filesReady = confirmed && files?.status === 'running'
   const retryFocus = useRef<HTMLButtonElement | null>(null)
+  const archiveSummary = useRef<HTMLElement>(null)
   const filesLink = useRef<HTMLAnchorElement>(null)
   useLayoutEffect(() => {
     const previous = retryFocus.current
     if (!filesReady || !previous || previous.isConnected) return
     retryFocus.current = null
-    if (document.activeElement === document.body) filesLink.current?.focus()
+    if (document.activeElement !== document.body) return
+    const summary = archiveSummary.current
+    if (summary?.closest('details')?.open) summary.focus()
+    else filesLink.current?.focus()
   }, [filesReady])
-  const shortcuts = useApplications().filter(
+  const applications = useApplications()
+  const filesShortcut = applications.find(
+    (app) => app.id === 'files' && app.installed?.status === 'running',
+  )
+  const shortcuts = applications.filter(
     (app) =>
       app.installed?.status === 'running' &&
       app.route &&
@@ -193,12 +202,20 @@ export function HomeOverview() {
           />
         </ExpressiveSurface>
       )}
+      <HouseholdArchive
+        fallback={heading}
+        summary={archiveSummary}
+        confirmed={confirmed}
+        route={filesShortcut?.route}
+        permissions={files?.effectivePermissions ?? files?.grants}
+      />
       {shortcuts.length > 0 && (
         <nav aria-label="App shortcuts" className={styles.shortcuts}>
           <ActionGroup aria-label="Quick actions" className={styles.actionGroup}>
             {shortcuts.map((app) => (
               <Link
                 key={app.id}
+                data-shortcut={app.id}
                 to={app.route!}
                 ref={app.id === 'files' ? filesLink : undefined}
                 aria-label={app.id === 'files' ? 'Browse files' : 'Open Backup'}

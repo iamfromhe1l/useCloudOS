@@ -121,6 +121,31 @@ compact and desktop projects and USECLOUD_STORE_RECIPES_EVIDENCE set to an
 output directory. The test uses both themes, keyboard navigation and axe.
 Dependency chains are covered by synthetic unit tests only.
 
+## Compare a documented requirement
+
+Open Store → Recipes → Shared files and recovery → **Review Restic 0.20.0
+source**. The [Backup README](../../apps/backup/README.md) identifies a
+separate required tool. Its repository and exact release label are curated
+alongside the bundled recipe. Neither first-party application has a public
+release mapping in recipe format 1. No network target is derived from a
+display label, supplied recipe, application version or input field.
+
+Type an owner/repository and a tag from the proposed source. The local
+comparison ignores repository name case and compares the entire tag exactly,
+including the leading v. Missing labels remain unknown. A different tag is
+still different even if GitHub returns the expected repository.
+
+Only when the name matches can an administrator explicitly choose **Check
+GitHub**. The existing [public metadata check](github-importer-preview.md)
+receives the fixed documented name. Nothing submits automatically. Editing
+either field, cancelling, or closing the review discards the result. The
+metadata describes the repository at the time of the check. The response
+does not cover releases, paths, license, signatures, publisher trust,
+installed tools or readiness. No binary or file is requested.
+
+[Browser evidence](evidence/recipe-source-review/) uses synthetic responses.
+The scenarios run through store-recipes.spec.ts in the existing Store suite.
+
 ## Future integration handoff
 
 Further integration must decide how curator approvals and versioned package
@@ -128,8 +153,8 @@ identities are bound to existing signed-package trust, compatibility and
 registry state; unknown
 availability must stay explicit. The preview cannot be forwarded to an
 installer or turned into automatic permission grants. Recipes remain independent
-of the application search/filter, and GitHub importer, Containers and
-About/System integration is out of scope.
+of application search and filters. No input is handed off to Containers,
+About or System.
 
 See the [browser matrix](evidence/catalog-recipes/README.md) for provenance
 and reproduction.

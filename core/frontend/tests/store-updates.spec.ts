@@ -6,6 +6,9 @@ import { expect, test } from '@playwright/test'
 import { parse } from 'yaml'
 
 import { preparePage } from './helpers'
+import { registerUpdateReview } from './store-update-review.cases'
+
+registerUpdateReview()
 
 function gate() {
   let resolve!: () => void

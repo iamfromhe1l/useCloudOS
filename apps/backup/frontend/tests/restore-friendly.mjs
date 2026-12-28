@@ -7,6 +7,8 @@ import { readdir } from 'node:fs/promises'
 import AxeBuilder from '@axe-core/playwright'
 import { chromium, expect } from '@playwright/test'
 
+import { restoreCopy } from './restore-copy.mjs'
+
 const app = 'apps/backup/frontend'
 const fixture = 'http://backup.test'
 const dist = new Set(await readdir(app + '/dist'))
@@ -262,6 +264,8 @@ try {
       await select.selectOption('snap-old')
       await expect(page.getByText('This version has not been tested.')).toBeVisible()
       await expect(handoff).toHaveCount(0)
+      const help = page.getByText('Optional check · How it works')
+      await help.press('Enter')
       await expect(
         page.getByText(
           'A trial restore is an optional check. Downloading a copy does not require one.',
@@ -274,15 +278,15 @@ try {
       await expect(page.getByRole('link', { name: 'Download folder archive' })).toBeVisible()
       const recoveryKit = page.getByRole('region', { name: 'Recovery kit' })
       await expect(
-        recoveryKit.getByText(
-          'exports recovery instructions for the selected date, not your files',
-        ),
+        recoveryKit.getByText('Selected date · Instructions only, no files or password.'),
       ).toBeVisible()
-      await expect(recoveryKit.getByText('stored separately from this guide')).toBeVisible()
+      await expect(recoveryKit.getByText('Keep separately from this guide')).toBeVisible()
       await expect(
         recoveryKit.getByText('Keep a complete copy of the backup repository outside this NAS.'),
       ).toBeVisible()
       await expect(recoveryKit.getByText('Recovery password', { exact: true })).toBeVisible()
+      await expect(recoveryKit.getByText('External recovery not verified')).toBeVisible()
+      await recoveryKit.getByText('What the guide cannot verify').press('Enter')
       await expect(recoveryKit.getByText('It does not export the repository.')).toBeVisible()
       const instructions = recoveryKit.getByRole('link', { name: 'Download recovery instructions' })
       await expect(instructions).toBeVisible()
@@ -338,6 +342,7 @@ try {
         '/api/apps/backup/recovery-kit?snapshot=snap-old&plan=fixture-plan',
       )
 
+      await help.press('Enter')
       await expect(
         page.getByText(
           'A trial restore is an optional check. Downloading a copy does not require one.',
@@ -586,6 +591,8 @@ try {
       await page.getByRole('button', { name: 'Clear selection' }).press('Enter')
       await expect(contents).toBeFocused()
       await expect(archive).toHaveCount(0)
+      assert.equal(downloads.length, 1)
+      await restoreCopy(page, fixture, sections, runAxe, screenshots, layout, theme)
       assert.equal(downloads.length, 1)
       assert.deepEqual(unexpected, [], 'unexpected requests were made')
       console.log(layout, theme, 'PASS')

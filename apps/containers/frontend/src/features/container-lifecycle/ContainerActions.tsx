@@ -157,9 +157,13 @@ export function ContainerActions({ id, name, state, children, navigationState }:
         <div
           role="group"
           aria-label={'Confirm ' + confirm}
-          className="max-w-64 rounded-shape-panel bg-surface-container-high p-3 text-body-small"
+          className="max-w-80 space-y-2 rounded-shape-panel bg-surface-container-high p-3 text-body-small"
         >
-          <p>
+          <p className="flex items-center gap-2 text-title-medium font-semibold">
+            <Icon
+              name={confirm === 'stop' ? 'stop' : 'restartAlt'}
+              className="size-6 shrink-0 text-error"
+            />
             {confirm === 'stop' ? 'Stop' : 'Restart'} {name}?
           </p>
           <p>
@@ -167,11 +171,12 @@ export function ContainerActions({ id, name, state, children, navigationState }:
               ? 'This service will be unavailable until started again.'
               : 'People using this service may be disconnected.'}
           </p>
-          <div className="mt-2 flex flex-wrap gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
             <PillButton ref={cancel} onKeyDown={cancelOnEscape} tone="quiet" onClick={dismiss}>
               Cancel
             </PillButton>
             <PillButton
+              tone="danger"
               onKeyDown={cancelOnEscape}
               disabled={mutation.pending}
               onClick={() => submit(confirm)}
@@ -182,7 +187,8 @@ export function ContainerActions({ id, name, state, children, navigationState }:
         </div>
       )}
       {!confirm && result?.status === 'success' && (
-        <p role="status" className="text-body-small">
+        <p role="status" className="flex items-center gap-2 text-body-small">
+          <Icon name="info" className="size-5 shrink-0" />
           Last request accepted: {String(result.variables)}.
         </p>
       )}

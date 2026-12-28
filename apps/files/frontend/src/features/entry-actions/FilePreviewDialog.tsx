@@ -1,61 +1,104 @@
-import { ErrorState, PillButton, Spinner } from '@usecloud/ui'
+import { PillButton } from '@usecloud/ui'
 import { Dialog } from '@usecloud/ui/overlays'
 import { useEffect, useRef, useState } from 'react'
 
-import { type PreviewImageFormat, readTextPreview, TextPreviewError } from '@/shared/api'
+import { type PreviewImageFormat, readImagePreview, readTextPreview } from '@/shared/api'
 import { parseCsvPreview } from '@/shared/api/csv-preview'
+import { PreviewError } from '@/shared/api/preview-bytes'
 
-import { ImagePreviewContents } from './ImagePreviewContents'
+import { PreviewNotice } from './PreviewNotice'
 
+type Kind = 'text' | PreviewImageFormat
 type PreviewState =
   | { type: 'loading' }
-  | { type: 'error'; message: string }
+  | { type: 'error'; error: PreviewError }
+  | { type: 'image'; url: string }
   | { type: 'text'; text: string; rows: string[][] | null }
 
-function PreviewContents({ path, csv }: { path: string; csv: boolean }) {
+function PreviewContents({
+  path,
+  name,
+  kind,
+  size,
+  focusClose,
+}: {
+  path: string
+  name: string
+  kind: Kind
+  size: number
+  focusClose: () => void
+}) {
   const [state, setState] = useState<PreviewState>({ type: 'loading' })
+  const [attempt, retry] = useState(0)
   const [plainText, setPlainText] = useState(false)
   useEffect(() => {
     const controller = new AbortController()
+    const { signal } = controller
+    let url: string | undefined
     const timer = window.setTimeout(() => {
       controller.abort()
-      setState({
-        type: 'error',
-        message: 'Loading timed out. Close and reopen the preview to try again.',
-      })
-    }, 10_000)
-    void readTextPreview(path, controller.signal)
-      .then(
-        (text) => {
-          if (!controller.signal.aborted)
-            setState({ type: 'text', text, rows: csv ? parseCsvPreview(text) : null })
-        },
-        (error: unknown) => {
-          if (!controller.signal.aborted) {
+      setState({ type: 'error', error: new PreviewError('timeout') })
+    }, 10000)
+    async function load() {
+      try {
+        if (kind === 'text') {
+          const text = await readTextPreview(path, signal, size)
+          if (!signal.aborted)
             setState({
-              type: 'error',
-              message:
-                error instanceof TextPreviewError
-                  ? error.message + '.'
-                  : 'The text preview could not be loaded.',
+              type: 'text',
+              text,
+              rows: name.toLowerCase().endsWith('.csv') ? parseCsvPreview(text) : null,
             })
-          }
-        },
-      )
-      .finally(() => window.clearTimeout(timer))
+        } else {
+          const image = await readImagePreview(path, kind, signal, size)
+          if (signal.aborted) return
+          url = URL.createObjectURL(image)
+          setState({ type: 'image', url })
+        }
+      } catch (error) {
+        if (!signal.aborted)
+          setState({
+            type: 'error',
+            error: error instanceof PreviewError ? error : new PreviewError('interrupted'),
+          })
+      } finally {
+        window.clearTimeout(timer)
+      }
+    }
+    void load()
     return () => {
       window.clearTimeout(timer)
       controller.abort()
+      if (url) URL.revokeObjectURL(url)
     }
-  }, [path, csv])
-  if (state.type === 'loading')
+  }, [path, name, kind, size, attempt])
+  if (state.type === 'loading' || state.type === 'error')
     return (
-      <p role="status" className="flex items-center gap-2 text-body-small">
-        <Spinner />
-        Loading preview…
-      </p>
+      <PreviewNotice
+        state={state}
+        kind={kind}
+        path={path}
+        onRetry={() => {
+          focusClose()
+          setState({ type: 'loading' })
+          retry((value) => value + 1)
+        }}
+      />
     )
-  if (state.type === 'error') return <ErrorState message={state.message} />
+  if (state.type === 'image')
+    return (
+      <div className="grid min-h-0 min-w-0 place-items-center overflow-hidden rounded-shape-overlay-inner bg-surface-container-low p-3">
+        <img
+          src={state.url}
+          alt={name}
+          className="max-h-[55dvh] max-w-full object-contain"
+          onError={() => {
+            URL.revokeObjectURL(state.url)
+            setState({ type: 'error', error: new PreviewError('image') })
+          }}
+        />
+      </div>
+    )
   if (state.text === '') return <p className="text-body-medium">This file is empty.</p>
   const rows = plainText ? null : state.rows
   /* eslint-disable jsx-a11y/no-noninteractive-tabindex -- A named scroll region must be keyboard focusable. */
@@ -116,6 +159,8 @@ export function FilePreviewDialog({
   path,
   name,
   kind,
+  size,
+  modifiedAt,
   returnFocus,
 }: {
   open: boolean
@@ -123,7 +168,9 @@ export function FilePreviewDialog({
   portal: HTMLElement
   path: string
   name: string
-  kind: 'text' | PreviewImageFormat
+  kind: Kind
+  size: number
+  modifiedAt: string
   returnFocus: () => void
 }) {
   const closeButton = useRef<HTMLButtonElement>(null)
@@ -165,12 +212,16 @@ export function FilePreviewDialog({
               </PillButton>
             </Dialog.Close>
           </header>
-          {open &&
-            (kind !== 'text' ? (
-              <ImagePreviewContents key={path} path={path} name={name} format={kind} />
-            ) : (
-              <PreviewContents key={path} path={path} csv={name.toLowerCase().endsWith('.csv')} />
-            ))}
+          {open && (
+            <PreviewContents
+              key={JSON.stringify([path, kind, size, modifiedAt])}
+              path={path}
+              name={name}
+              kind={kind}
+              size={size}
+              focusClose={() => closeButton.current?.focus()}
+            />
+          )}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

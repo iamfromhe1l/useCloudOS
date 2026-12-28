@@ -70,3 +70,30 @@ it('rejects invalid UTF-8, control bytes and non-success responses', async () =>
   await expect(readTextPreview('denied.txt', signal())).rejects.toThrow('not available')
   expect(denied.cancel).toHaveBeenCalled()
 })
+
+it('rejects changed or incomplete reads, including missing bodies, before presenting text', async () => {
+  response([bytes('new')])
+  await expect(readTextPreview('changed.txt', signal(), 4)).rejects.toMatchObject({
+    reason: 'changed',
+  })
+  response([bytes('new')], { 'content-length': '4' })
+  await expect(readTextPreview('partial.txt', signal(), 4)).rejects.toMatchObject({
+    reason: 'interrupted',
+  })
+  vi.stubGlobal('fetch', async () => new Response(null))
+  await expect(readTextPreview('missing.txt', signal(), 0)).rejects.toMatchObject({
+    reason: 'interrupted',
+  })
+  response([bytes('Hello')], { 'content-length': '25', 'content-encoding': 'gzip' })
+  expect(await readTextPreview('compressed.txt', signal(), 5)).toBe('Hello')
+})
+
+it('never offers another read for a denied or missing file', async () => {
+  for (const status of [401, 403, 404, 410]) {
+    const failed = response([bytes('private')], {}, status)
+    await expect(readTextPreview('note.txt', signal(), 7)).rejects.toMatchObject({
+      reason: 'unavailable',
+    })
+    expect(failed.cancel).toHaveBeenCalledOnce()
+  }
+})
