@@ -1,0 +1,26 @@
+{
+  "release": "v3.6.3",
+  "revision": "53e5bf00b0c128b4b97abf112851c0448d22293c",
+  "platform": "linux/amd64",
+  "assets": {
+    "release.json": "sha256:1ca7e0cccd1d5a42bba29561e7c91b0e3135c3a3da5debda50e0f84ab3d65bbe",
+    "docker-compose.postgres.yml": "sha256:85206b8ae6cd74db70998de6479b4c1f7b50c077772a1af2c026c9ecb35b689c"
+  },
+  "images": {
+    "webserver": {
+      "repository": "ghcr.io/paperless-ngx/paperless-ngx",
+      "tag": "3.6.3",
+      "index": "sha256:51992fd0d2b070a52c55b389025ee13d80991f05828f3c07b360e15d6a58b517"
+    },
+    "broker": {
+      "repository": "docker.io/valkey/valkey",
+      "tag": "9.2.2-alpine",
+      "index": "sha256:63acba13b60aa26caba528dd1db935fc635607daf043cd49f76162187059784c"
+    },
+    "db": {
+      "repository": "docker.io/library/postgres",
+      "tag": "18.7",
+      "index": "sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc"
+    }
+  }
+}
