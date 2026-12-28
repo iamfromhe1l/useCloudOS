@@ -26,7 +26,7 @@ export function GroupPreflight({
   return (
     <section
       aria-label={name + ' requirements'}
-      className="min-w-0 space-y-3 rounded-shape-panel border border-outline-variant bg-surface-container p-4 text-body-small [overflow-wrap:anywhere]"
+      className="min-w-0 space-y-3 rounded-shape-panel border border-outline-variant bg-surface-container p-4 text-body-small [overflow-wrap:anywhere] max-[320px]:px-1"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-title-medium font-semibold">
@@ -132,14 +132,14 @@ export function GroupPreflight({
         </p>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-title-medium">Unresolved requirements</h4>
+        <h4 className="text-title-medium max-[320px]:text-label-large">Unresolved requirements</h4>
         <StatusChip tone="warning">{issues.length} unresolved</StatusChip>
       </div>
       <dl className="grid gap-1">
         {issues.map(({ field, reason }) => (
           <div
             key={field}
-            className="grid gap-1 rounded-shape-medium bg-surface-container-high p-3"
+            className="grid gap-1 rounded-shape-medium bg-surface-container-high p-3 max-[320px]:px-1"
           >
             <dt className="text-label-large text-primary">{field}</dt>
             <dd className="text-on-surface-variant">{reason}</dd>

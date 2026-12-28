@@ -121,6 +121,33 @@ export function registerImmichPreflight(accessible: (page: Page) => Promise<void
       await page.evaluate(() => window.dispatchEvent(new Event('finish-comparison')))
       await expect(report).toBeVisible()
       await expect(clear).toBeFocused()
+      if (info.project.name === 'compact') {
+        // Equivalent CSS width to a 390px phone at 200% browser zoom.
+        const viewport = page.viewportSize()!
+        await page.setViewportSize({ width: 195, height: 422 })
+        await page.evaluate(() => document.fonts.ready)
+        await expect(report.locator('dt')).toHaveCount(4)
+        await expect(report.locator('dd')).toHaveCount(4)
+        const splitWords = await report.evaluate((node) => {
+          const words: string[] = []
+          const range = document.createRange()
+          for (const element of node.querySelectorAll('h4, dt, dd, .status-chip')) {
+            const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+            while (walker.nextNode()) {
+              const text = walker.currentNode
+              for (const match of (text.textContent ?? '').matchAll(/[a-z]+/gi)) {
+                range.setStart(text, match.index)
+                range.setEnd(text, match.index + match[0].length)
+                if (new Set(Array.from(range.getClientRects(), (rect) => rect.top)).size > 1)
+                  words.push(match[0])
+              }
+            }
+          }
+          return words
+        })
+        expect(splitWords).toEqual([])
+        await page.setViewportSize(viewport)
+      }
       const source = page.getByRole('textbox', { name: 'Compose YAML' })
       await source.fill((await source.inputValue()).replace('3.4.2', '3.4.3'))
       await expect(report).toHaveCount(0)
