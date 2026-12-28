@@ -24,11 +24,18 @@ OPT_IN = {
 
 def check_go(events):
     passed, complete, errors = set(), set(), set()
+    required_terminals = REQUIRED | {(package, None) for package, _ in REQUIRED}
+    seen = set()
     for event in events:
         package = event.get("Package", "").removeprefix("usecloudos/backend/")
-        name = event.get("Test")
+        name = event.get("Test") or None
         key = (package, name)
         action = event["Action"]
+        # Package events omit Test. Keep full subtest names and ignore nonterminal events.
+        if key in required_terminals and action in ("pass", "skip", "fail"):
+            if key in seen:
+                raise ValueError(f"Repeated terminal result: {package} {name or '(package)'}")
+            seen.add(key)
         if action in ("fail", "build-fail"):
             errors.add(f"Failed: {package} {name or ''}")
         elif action == "skip":
@@ -62,14 +69,19 @@ def check_manifest(report, cases):
         "shares configured OCI admission vectors with Core and the standalone schema",
         "validates independent Containers and Hello manifests",
     }
+    seen = set()
     count = 0
     for suite in report["testResults"]:
         for result in suite["assertionResults"]:
             if result["status"] != "passed":
                 raise ValueError("Unconfirmed manifest assertion")
-            required.discard(result["title"])
+            title = result["title"]
+            if title in required:
+                if title in seen:
+                    raise ValueError("Repeated required manifest assertion")
+                seen.add(title)
             count += 1
-    if required or report["success"] is not True or count != report["numTotalTests"]:
+    if seen != required or report["success"] is not True or count != report["numTotalTests"]:
         raise ValueError("Incomplete manifest results")
     print(f"{count} manifest tests passed with {len(cases)} shared vectors")
 

@@ -54,3 +54,40 @@ class ContractEvidence(unittest.TestCase):
         self.report["numTotalTests"] = 1
         with self.assertRaises(ValueError):
             contracts.check_manifest(self.report, self.cases)
+
+    def test_duplicate_go_test_pass(self):
+        with self.assertRaisesRegex(ValueError, "Repeated terminal"):
+            contracts.check_go([self.go[0], *self.go])
+
+    def test_duplicate_package_completion(self):
+        with self.assertRaisesRegex(ValueError, "Repeated terminal"):
+            contracts.check_go(self.go + [self.go[-1]])
+
+    def test_contradictory_go_results_in_either_order(self):
+        for event in [self.go[0], self.go[-1]]:
+            for action in ("skip", "fail"):
+                other = dict(event, Action=action)
+                for events in [[other, *self.go], [*self.go, other]]:
+                    with self.subTest(action=action, test=event.get("Test")), redirect_stdout(io.StringIO()):
+                        with self.assertRaises(ValueError):
+                            contracts.check_go(events)
+
+    def test_go_subtests_and_output_have_distinct_identities(self):
+        parent = self.go[0]
+        child = dict(parent, Test=parent["Test"] + "/nested")
+        events = [dict(parent, Action="run"), dict(child, Action="run"),
+                  dict(child, Action="pause"), dict(child, Action="cont"),
+                  dict(child, Action="output"), dict(child, Action="output"), child]
+        with redirect_stdout(io.StringIO()):
+            contracts.check_go(events + self.go)
+        with self.assertRaises(ValueError):
+            contracts.check_go(events + self.go[1:])
+
+    def test_duplicate_manifest_assertion_even_with_consistent_count(self):
+        self.report["numTotalTests"] += 1
+        for status in ("passed", "failed", "pending"):
+            extra = dict(self.assertions[0], status=status)
+            self.report["testResults"] = [dict(assertionResults=self.assertions),
+                                          dict(assertionResults=[extra])]
+            with self.subTest(status=status), self.assertRaises(ValueError):
+                contracts.check_manifest(self.report, self.cases)
