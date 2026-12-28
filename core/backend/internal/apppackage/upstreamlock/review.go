@@ -26,9 +26,12 @@ var (
 	// ErrDependencyOnly is still HOLD. A separately tagged dependency matched
 	// its descriptors but provided no source and revision evidence.
 	ErrDependencyOnly = errors.New("dependency descriptors only: source unproven")
-	badLock           = errors.New("missing or inconsistent release evidence")
-	badIndex          = errors.New("invalid index or ambiguous platform")
-	badLeaf           = errors.New("invalid platform manifest or pin")
+	// ErrDigestOnly is HOLD. Docker Schema 2 binds the selected manifest
+	// bytes but cannot bind them to the expected source and revision.
+	ErrDigestOnly = errors.New("Docker descriptors matched: source unproven")
+	badLock       = errors.New("missing or inconsistent release evidence")
+	badIndex      = errors.New("invalid index or ambiguous platform")
+	badLeaf       = errors.New("invalid platform manifest or pin")
 )
 
 // Expected must come from independent review, never from the bytes under test.
@@ -132,8 +135,11 @@ func Review(w Expected, lock, index, leaf []byte) error {
 	}
 	var m imageManifest
 	if len(leaf) != selected.Size || sum(leaf) != selected.Digest || w.Pin != img.Repository+"@"+selected.Digest ||
-		!decode(leaf, &m) || !m.valid(w, img.Repository) {
+		!decode(leaf, &m) || !m.valid(w, img.Repository, selected.MediaType) {
 		return badLeaf
+	}
+	if selected.MediaType == dockerImage {
+		return ErrDigestOnly
 	}
 	if w.Tag != w.Release {
 		return ErrDependencyOnly
