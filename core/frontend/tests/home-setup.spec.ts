@@ -175,3 +175,75 @@ test('Backup shortcut removal restores focus only if it was still focused', asyn
     await expect(target).toBeFocused()
   }
 })
+
+for (const theme of ['dark', 'light']) {
+  test('Read-only data mount keeps browsing available in ' + theme, async ({ page }, info) => {
+    const state = await fixture(page, theme)
+    state.apps = [app('files'), app('backup')]
+    await page.route('**/api/v1/storage/filesystems', (route) =>
+      route.fulfill({
+        json: {
+          filesystems: [
+            {
+              mount_point: '/data',
+              total_bytes: 100e9,
+              available_bytes: 30e9,
+              used_bytes: 70e9,
+              mount_mode: 'read-only',
+            },
+          ],
+        },
+      }),
+    )
+    await page.goto('/')
+    await expect(page.getByRole('meter')).toBeVisible()
+    const summary = page.getByText('Household archive', { exact: true })
+    await summary.press('Enter')
+    await page.keyboard.press('Tab')
+    const archive = page.locator('[data-household-archive]')
+    const link = archive.getByRole('link')
+    await expect(link).toBeFocused()
+    await archive.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await shot(page, info, 'archive-' + theme)
+    await expect(archive.getByText(/Upload files|create one/)).toHaveCount(0)
+    await expect(link).toHaveAccessibleName('Open Files to browse')
+    await expect(link).toHaveAttribute('href', '/apps/files')
+    await expect(page.getByText('/data is read-only')).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Review storage' })).toHaveAttribute(
+      'href',
+      '/settings?section=storage',
+    )
+    await page.evaluate(() => (document.documentElement.style.fontSize = '200%'))
+    await link.scrollIntoViewIfNeeded()
+    await expect(link).toBeFocused()
+    await shot(page, info, 'root200-' + theme)
+  })
+}
+
+test('A stale read-only report keeps the focused browse link without claiming a current restriction', async ({
+  page,
+}) => {
+  const state = await fixture(page, 'dark')
+  state.apps = [app('files'), app('backup')]
+  let failed = false
+  await page.route('**/api/v1/storage/filesystems', (route) =>
+    failed
+      ? route.fulfill({ status: 503 })
+      : route.fulfill({
+          json: { filesystems: [{ mount_point: '/data', mount_mode: 'read-only' }] },
+        }),
+  )
+  await page.goto('/')
+  await expect(page.getByText('/data is read-only')).toBeVisible()
+  await page.getByText('Household archive', { exact: true }).press('Enter')
+  await page.keyboard.press('Tab')
+  const browse = page.getByRole('link', { name: 'Open Files to browse' })
+  await expect(browse).toBeFocused()
+  failed = true
+  await page.clock.setFixedTime(new Date((await page.evaluate(() => Date.now())) + 6000))
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
+  await expect(page.getByText('Storage unavailable', { exact: true })).toBeVisible()
+  await expect(page.getByText('/data is read-only')).toHaveCount(0)
+  await expect(page.getByText(/mount mode is unconfirmed/)).toBeVisible()
+  await expect(browse).toBeFocused()
+})

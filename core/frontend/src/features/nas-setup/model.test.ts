@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { InstalledApplication } from '@/entities/application'
 import type { Filesystem } from '@/entities/storage'
 
-import { appState, setupNeeded, storageHint } from './model'
+import { appState, dataMountWarning, setupNeeded, storageHint } from './model'
 
 const installed = (id: string, status = 'running') =>
   ({
@@ -35,6 +35,11 @@ describe('setup guidance', () => {
   })
   it('never upgrades a cached mount or claims write access', () => {
     const disk = { mount_point: '/data', available_bytes: 7, mount_mode: 'read-only' } as Filesystem
+    expect(dataMountWarning(disk, true)).toBe('read-only')
+    expect(dataMountWarning(disk, false)).toBe('unconfirmed')
+    expect(dataMountWarning({ ...disk, mount_point: '/data/shared' }, true)).toBeUndefined()
+    expect(dataMountWarning({ ...disk, mount_mode: 'unknown' }, true)).toBeUndefined()
+    expect(dataMountWarning(undefined, true)).toBeUndefined()
     expect(storageHint(disk, false, true).hint).toBe('Capacity unconfirmed')
     expect(storageHint(disk, true, true).hint).toMatch(/Read-only/)
     expect(storageHint(undefined, true, false).priority).toBe(true)

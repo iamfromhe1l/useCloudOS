@@ -5,7 +5,7 @@ import type { InstalledApplication } from '@/entities/application'
 import { Icon, type IconName, TonalSurface } from '@/shared/ui'
 
 import { type AppState, appState } from './model'
-export { setupNeeded, storageHint } from './model'
+export { dataMountWarning, setupNeeded, storageHint } from './model'
 
 const manage = '/settings?section=apps'
 const storageRoute = '/settings?section=storage'

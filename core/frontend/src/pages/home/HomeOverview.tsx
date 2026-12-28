@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 import { AppIcon, useApplicationRegistry, useApplications } from '@/entities/application'
 import { useFilesystems } from '@/entities/storage'
 import { useSystemInfo } from '@/entities/system'
-import { NasSetup, setupNeeded, storageHint } from '@/features/nas-setup'
+import { dataMountWarning, NasSetup, setupNeeded, storageHint } from '@/features/nas-setup'
 import { request } from '@/shared/api'
 import { formatBytes, useConfirmedRead } from '@/shared/lib'
 import { ActionGroup, buttonClassName, ExpressiveSurface, Icon } from '@/shared/ui'
@@ -45,10 +45,7 @@ export function HomeOverview() {
     if (!previous || previous.isConnected) return
     retryFocus.current = null
     if (document.activeElement !== document.body) return
-    if (!filesReady) {
-      heading.current?.focus()
-      return
-    }
+    if (!filesReady) return heading.current?.focus()
     const summary = archiveSummary.current
     if (summary?.closest('details')?.open) summary.focus()
     else filesLink.current?.focus()
@@ -67,6 +64,7 @@ export function HomeOverview() {
   const storage = useFilesystems()
   const storageCurrent = useConfirmedRead(storage)
   const disk = storage.data?.filesystems.find((item) => item.mount_point === '/data')
+  const mountWarning = dataMountWarning(disk, storageCurrent)
   const valid =
     disk &&
     Number.isFinite(disk.available_bytes) &&
@@ -193,6 +191,7 @@ export function HomeOverview() {
         )}
       </div>
       <HomeAttention
+        readOnly={mountWarning === 'read-only' && !showSetup}
         fallback={heading}
         availableFraction={
           valid && storage.isSuccess && storage.fetchStatus === 'idle'
@@ -202,6 +201,7 @@ export function HomeOverview() {
       />
       {!showSetup && !filesReady && <FilesPrompt {...prompt} />}
       <HouseholdArchive
+        mountWarning={mountWarning}
         fallback={heading}
         summary={archiveSummary}
         confirmed={confirmed}

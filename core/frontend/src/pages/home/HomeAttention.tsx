@@ -10,9 +10,11 @@ import { buttonClassName, Icon, TonalSurface } from '@/shared/ui'
 const lowSpaceFraction = 0.1
 
 export function HomeAttention({
+  readOnly,
   availableFraction,
   fallback,
 }: {
+  readOnly: boolean
   availableFraction?: number
   fallback: RefObject<HTMLHeadingElement | null>
 }) {
@@ -40,7 +42,7 @@ export function HomeAttention({
     focusedAction.current = null
     if (document.activeElement === document.body) fallback.current?.focus()
   })
-  if (!lowSpace && !failedApps) return null
+  if (!readOnly && !lowSpace && !failedApps) return null
 
   return (
     <TonalSurface
@@ -59,13 +61,18 @@ export function HomeAttention({
         What needs attention
       </h3>
       <ul className="space-y-2">
-        {lowSpace && (
+        {(readOnly || lowSpace) && (
           <li className="flex flex-wrap items-center justify-between gap-3 rounded-shape-medium bg-surface-container-high p-3">
             <div className="min-w-0">
-              <p className="font-semibold text-warning">Data storage is running low</p>
-              <p className="text-body-small">
-                10% or less is available. Review your available space.
-              </p>
+              {readOnly && <p className="font-semibold text-warning">/data is read-only</p>}
+              {lowSpace && (
+                <>
+                  <p className="font-semibold text-warning">Data storage is running low</p>
+                  <p className="text-body-small">
+                    10% or less is available. Review your available space.
+                  </p>
+                </>
+              )}
             </div>
             <Link
               to="/settings?section=storage"
