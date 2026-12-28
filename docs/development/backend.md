@@ -96,3 +96,21 @@ numbers, incomplete enumeration or unavailable mount evidence suppress attributi
 These are observations across separate reads, not an atomic topology snapshot.
 No raw devices, filesystem content, serial, UUID, SMART, temperature, RAID or
 privileged management operations are accessed.
+
+The optional inventory field `root_mount_relation` describes the fixed system
+and data directories during this reading. Linux samples directory metadata
+with statx before and after enumeration, without following the final symlink,
+triggering a terminal automount or forcing synchronization. Both samples must
+agree with the bounded mount table on covering mount ID and device number.
+Missing directories, unsupported flags, ambiguous mounts or disagreement give
+`unknown`. The only other values are `same` and `different`. Neither number
+is returned. An inherited mount can be shared without a direct /data entry.
+
+Settings compares only a complete, current inventory. It never joins it to
+a separately cached capacity reading. Distinct mounts may resolve to the same
+device or partitions of one reported parent. A partition needs an observed
+parent to compare disks. Virtual mappings stop at the visible layer. Older
+providers without the field give no placement conclusion. App data paths
+are configurable and Backup selects a destination per plan. Neither is
+reported by this interface. No hardware independence or backup guarantee
+can be derived from these observations.

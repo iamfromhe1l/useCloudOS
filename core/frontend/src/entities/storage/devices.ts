@@ -2,6 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 
 import { ApiError, request } from '@/shared/api'
 
+import type { Filesystem } from './types'
+
 export interface StorageDevice {
   name: string
   kind: 'disk' | 'partition' | 'virtual' | 'unknown'
@@ -15,7 +17,8 @@ export interface StorageDevice {
   data_mount?: boolean
 }
 
-interface Inventory {
+export interface Inventory {
+  root_mount_relation?: Filesystem['root_mount_relation']
   partial: boolean
   truncated: boolean
   devices: StorageDevice[]
