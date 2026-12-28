@@ -54,6 +54,11 @@ func TestEntryCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := plans.handler()
+	request := func(route string) *http.Request {
+		req := httptest.NewRequest("GET", "/restore?"+route, nil)
+		req.Header.Set("X-Usecloud-Permissions", "background.run,storage.shared.read")
+		return req
+	}
 	plan := createTestPlan(t, h, `{"source":"source","sourceKind":"directory"}`)
 	id := waitForSnapshot(t, h, plan)
 	write(src, []byte("now"))
@@ -78,7 +83,8 @@ func TestEntryCopy(t *testing.T) {
 	q := url.Values{"plan": {plan}, "snapshot": {id}, "source": {"source"}, "revision": {state()}, "copy": {"entry"}, "file": {"."}, "entry": {"sub/b & c"}, "size": {"6"}}
 	read := func(route string, code int, want []byte) {
 		t.Helper()
-		r := serveBackup(h, "GET", "/restore?"+route, "")
+		r := httptest.NewRecorder()
+		h.ServeHTTP(r, request(route))
 		sum := r.Header().Get("X-Usecloud-Copy-SHA256")
 		if r.Code != code {
 			t.Fatalf("got %d want %d", r.Code, code)
@@ -94,23 +100,56 @@ func TestEntryCopy(t *testing.T) {
 		}
 	}
 	read(q.Encode(), 200, saved)
+	t.Run("gateway", func(t *testing.T) {
+		write(s.engine, []byte(strings.Replace(contentFixture, "set -eu", "set -eu\necho \"$6\" >> \"$HOME/gateway-calls\"", 1)))
+		defer write(s.engine, []byte(contentFixture))
+		testEntryGateway(t, h, plan)
+		calls, err := os.ReadFile(filepath.Join(p.data, "gateway-calls"))
+		if err != nil || string(calls) != "ls\ndump\n" {
+			t.Fatal("expected staging only for the positive control")
+		}
+	})
 	stale := &entryCopyRecorder{httptest.NewRecorder(), func() {
 		p.mu.Lock()
 		p.retentionEpoch = ""
 		p.mu.Unlock()
 	}}
-	h.ServeHTTP(stale, httptest.NewRequest("GET", "/restore?"+q.Encode(), nil))
+	h.ServeHTTP(stale, request(q.Encode()))
 	if stale.Code != 409 || stale.Result().Header.Get("X-Usecloud-Copy-SHA256") != "" || bytes.Contains(stale.Body.Bytes(), saved) {
 		t.Fatal("stale response published")
 	}
 	q.Set("revision", state())
-	req := httptest.NewRequest("GET", "/restore?"+q.Encode(), nil)
-	req.Header.Set("Range", "bytes=0-1")
-	w := httptest.NewRecorder()
-	h.ServeHTTP(w, req)
-	if w.Code != 400 {
-		t.Fatal("partial copy accepted")
+	// The injected grant and unconditional request are checked before even
+	// invoking the fixture's metadata lookup.
+	marker := filepath.Join(p.data, "called")
+	write(s.engine, []byte(strings.Replace(contentFixture, "set -eu", "set -eu\n: > \"$HOME/called\"", 1)))
+	reject := func(t *testing.T, r *http.Request, code int) {
+		t.Helper()
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		hdr := w.Result().Header
+		if w.Code != code || hdr.Get("X-Usecloud-Copy-SHA256") != "" || hdr.Get("Content-Disposition") != "" || bytes.Contains(w.Body.Bytes(), saved) {
+			t.Errorf("unexpected status or copy evidence: %d", w.Code)
+		}
+		if _, err := os.Stat(marker); !os.IsNotExist(err) {
+			t.Error("reached staging")
+		}
 	}
+	for _, grants := range [][]string{nil, {"background.run"}, {"storage.shared.read.more,background.run"}, {"background.run", "storage.shared.read"}} {
+		r := request(q.Encode())
+		r.Header["X-Usecloud-Permissions"] = grants
+		reject(t, r, 403)
+	}
+	for header, value := range map[string]string{"If-None-Match": "*", "If-Match": `"other"`, "If-Modified-Since": "Wed, 21 Oct 2015 07:28:00 GMT", "If-Unmodified-Since": "Wed, 21 Oct 2015 07:28:00 GMT", "If-Range": `"other"`, "Range": "bytes=0-1"} {
+		t.Run(header, func(t *testing.T) {
+			for _, values := range [][]string{{value}, {""}, {"", value}, {"malformed"}} {
+				r := request(q.Encode())
+				r.Header[header] = values
+				reject(t, r, 400)
+			}
+		})
+	}
+	write(s.engine, []byte(contentFixture))
 	if validSnapshotPath(q.Get("file")) {
 		t.Fatal("legacy download fallback")
 	}

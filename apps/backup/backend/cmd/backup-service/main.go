@@ -574,6 +574,13 @@ func (s *service) restore(w http.ResponseWriter, r *http.Request) {
 		}
 		copySource = query.Get("source")
 		if query.Get("copy") == "entry" {
+			// /restore requires background.run. A cached /state revision
+			// cannot substitute for the gateway's current Shared read grant.
+			grants := r.Header.Values("X-Usecloud-Permissions")
+			if len(grants) != 1 || !slices.Contains(strings.Split(grants[0], ","), "storage.shared.read") {
+				http.Error(w, "Shared read permission required.", http.StatusForbidden)
+				return
+			}
 			entryQuery = query
 			selected = query.Get("entry")
 		}

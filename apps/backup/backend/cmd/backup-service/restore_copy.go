@@ -30,7 +30,17 @@ func (s *service) validCopyRequest(r *http.Request, q url.Values) bool {
 	if r.Method != http.MethodGet || len(r.Header.Values("Range")) != 0 || q.Get("plan") != id {
 		return false
 	}
-	return len(q) == 4 && q.Get("copy") == "1" || len(r.URL.RawQuery) <= maxSelectionQuery && validEntryCopy(q)
+	if len(q) == 4 && q.Get("copy") == "1" {
+		return true
+	}
+	// ServeContent can convert a verified response to 304 or 412. Reject
+	// header presence, including empty or repeated values, before staging.
+	for _, name := range []string{"If-Match", "If-None-Match", "If-Modified-Since", "If-Unmodified-Since", "If-Range"} {
+		if len(r.Header.Values(name)) != 0 {
+			return false
+		}
+	}
+	return len(r.URL.RawQuery) <= maxSelectionQuery && validEntryCopy(q)
 }
 
 // Only after the ordinary snapshot-time comparison passes. Keep the stored
