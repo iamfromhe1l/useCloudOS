@@ -157,8 +157,11 @@ try {
   const panel = page.locator('[data-entry-details]')
   const act = (name) => panel.getByRole('button', { name, exact: true }).press('Enter')
   async function measure(folder, count) {
-    await button('Actions for ' + folder).press('Enter')
-    await page.getByRole('menuitem', { name: 'Details', exact: true }).press('Enter')
+    const name = 'Actions for ' + folder
+    const menu = page.getByRole('menu', { name, exact: true })
+    await button(name).press('Enter')
+    await menu.getByRole('menuitem', { name: 'Details', exact: true }).press('Enter')
+    await expect(menu).toHaveCount(0)
     await expect(panel.getByRole('button', { name: 'Calculate size' })).toBeVisible()
     assert.equal(measurements.length, count)
     await act('Calculate size')
