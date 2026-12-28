@@ -1,6 +1,6 @@
 import { PillButton } from '@usecloud/ui'
 import { Dialog } from '@usecloud/ui/overlays'
-import { useRef } from 'react'
+import { type ReactNode, useRef } from 'react'
 
 import type { FileEntry } from '@/entities/file-entry'
 
@@ -9,6 +9,7 @@ import { FileDetailsMetadata } from './FileDetailsMetadata'
 interface Props {
   entry: FileEntry
   open: boolean
+  usage?: ReactNode
   stale?: boolean
   onClose: () => void
   portal: HTMLElement
@@ -24,6 +25,7 @@ export function FileDetailsDialog({
   onClose,
   portal,
   returnFocus,
+  usage,
   stale = false,
 }: Props) {
   const closeButton = useRef<HTMLButtonElement>(null)
@@ -69,7 +71,7 @@ export function FileDetailsDialog({
               Last known details; current metadata is not confirmed.
             </p>
           )}
-          <FileDetailsMetadata entry={entry} />
+          <FileDetailsMetadata entry={entry} usage={usage} />
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

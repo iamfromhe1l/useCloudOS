@@ -42,3 +42,17 @@ The PR workflow runs the current service tests and browser contract. It rejects
 missing PASS records and skipped tests. LEGACY_BASE adds a local probe against
 a pre-feature Git revision. That optional probe requires historical source files
 outside the shallow CI checkout.
+
+## Shared folder usage
+
+Files opens Details without scanning. A keyboard action requests Documents
+with read access alone. The bridge checks both top-five lists and logical totals
+(217 bytes visible, 382 including hidden entries). It holds a real reply across
+cancellation and a hidden-files change. A symlink, a deep tree and revoked
+access must never produce partial totals. Inotify watches Documents during each
+request for file opens, reads and mutations. The fixture independently compares
+metadata and content fingerprints after the journey.
+
+The gateway also tests a manifest without the route and a revoked session.
+The busy response and cancellation controls run inside Files with the race
+detector so they do not depend on timing two concurrent browser scans.

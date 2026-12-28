@@ -23,6 +23,7 @@ type Service struct {
 	Writable    bool
 	MaxUpload   int64
 	uploads     chan struct{}
+	usageSlot   chan struct{}
 	archiveSlot chan struct{}
 	mu          sync.RWMutex
 }
@@ -39,7 +40,7 @@ func New(root string, writable bool, max int64) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Service{root: os.NewFile(uintptr(fd), "storage"), Writable: writable, MaxUpload: max, uploads: make(chan struct{}, 2), archiveSlot: make(chan struct{}, 1)}
+	s := &Service{root: os.NewFile(uintptr(fd), "storage"), Writable: writable, MaxUpload: max, uploads: make(chan struct{}, 2), usageSlot: make(chan struct{}, 1), archiveSlot: make(chan struct{}, 1)}
 	probe, err := s.open("", unix.O_RDONLY|unix.O_DIRECTORY, 0)
 	if err != nil {
 		s.Close()
@@ -56,7 +57,11 @@ func (s *Service) open(name string, flags int, mode uint32) (*os.File, error) {
 	if name == "" {
 		name = "."
 	}
-	fd, err := unix.Openat2(int(s.root.Fd()), name, &unix.OpenHow{Flags: uint64(flags | unix.O_CLOEXEC | unix.O_NOFOLLOW | unix.O_NONBLOCK), Mode: uint64(mode), Resolve: unix.RESOLVE_BENEATH | unix.RESOLVE_NO_SYMLINKS | unix.RESOLVE_NO_XDEV})
+	// openat2 rejects O_NONBLOCK with metadata-only O_PATH descriptors.
+	if flags&unix.O_PATH == 0 {
+		flags |= unix.O_NONBLOCK
+	}
+	fd, err := unix.Openat2(int(s.root.Fd()), name, &unix.OpenHow{Flags: uint64(flags | unix.O_CLOEXEC | unix.O_NOFOLLOW), Mode: uint64(mode), Resolve: unix.RESOLVE_BENEATH | unix.RESOLVE_NO_SYMLINKS | unix.RESOLVE_NO_XDEV})
 	if err != nil {
 		return nil, err
 	}

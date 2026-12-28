@@ -1,0 +1,31 @@
+package files
+
+import (
+	"encoding/json"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+// Occupy the one scan slot deterministically, without racing two real walks.
+func TestBridgeUsageBusy(t *testing.T) {
+	s, root := service(t)
+	if err := os.Mkdir(filepath.Join(root, "Documents"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	s.usageSlot <- struct{}{}
+	defer func() { <-s.usageSlot }()
+	req := httptest.NewRequest("GET", "/folder-usage?path=Documents&hidden=0", nil)
+	req.Header.Set("X-Usecloud-User", "tester")
+	req.Header.Set("X-Usecloud-Permissions", "storage.shared.read")
+	w := httptest.NewRecorder()
+	s.Handler().ServeHTTP(w, req)
+	var reply struct {
+		Error  struct{ Code string }
+		Totals json.RawMessage
+	}
+	if w.Code != 429 || json.Unmarshal(w.Body.Bytes(), &reply) != nil || reply.Error.Code != "USAGE_BUSY" || reply.Totals != nil {
+		t.Fatal("expected USAGE_BUSY without totals")
+	}
+}

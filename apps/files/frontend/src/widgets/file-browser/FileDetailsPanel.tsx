@@ -1,5 +1,5 @@
 import { PillButton } from '@usecloud/ui'
-import { useLayoutEffect, useRef } from 'react'
+import { type ReactNode, useLayoutEffect, useRef } from 'react'
 
 import type { FileEntry } from '@/entities/file-entry'
 import { FileDetailsMetadata } from '@/features/entry-actions'
@@ -9,11 +9,13 @@ export function FileDetailsPanel({
   entry,
   close,
   focusRequest,
+  usage,
   stale = false,
 }: {
   entry: FileEntry
   close: () => void
   focusRequest: number
+  usage?: ReactNode
   stale?: boolean
 }) {
   const closeButton = useRef<HTMLButtonElement>(null)
@@ -50,7 +52,7 @@ export function FileDetailsPanel({
           Last known details; current metadata is not confirmed.
         </p>
       )}
-      <FileDetailsMetadata entry={entry} />
+      <FileDetailsMetadata entry={entry} usage={usage} />
     </aside>
   )
 }

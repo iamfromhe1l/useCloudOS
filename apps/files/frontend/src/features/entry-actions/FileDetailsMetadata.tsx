@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+
 import { type FileEntry, FileIcon, formatBytes } from '@/entities/file-entry'
 
 const kindLabels: Record<FileEntry['kind'], string> = {
@@ -8,7 +10,7 @@ const kindLabels: Record<FileEntry['kind'], string> = {
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
-export function FileDetailsMetadata({ entry }: { entry: FileEntry }) {
+export function FileDetailsMetadata({ entry, usage }: { entry: FileEntry; usage?: ReactNode }) {
   const modified = new Date(entry.modifiedAt)
   const modifiedValid = !Number.isNaN(modified.getTime())
   return (
@@ -35,7 +37,13 @@ export function FileDetailsMetadata({ entry }: { entry: FileEntry }) {
       </div>
       <div className="min-w-0 space-y-1 py-3">
         <dt className="text-label-medium text-on-surface-variant">Size</dt>
-        <dd>{entry.kind === 'file' ? formatBytes(entry.size) : 'Not applicable'}</dd>
+        <dd>
+          {entry.kind === 'file'
+            ? formatBytes(entry.size)
+            : entry.kind === 'directory'
+              ? (usage ?? 'Unavailable')
+              : 'Not applicable'}
+        </dd>
       </div>
       <div className="min-w-0 space-y-1 py-3">
         <dt className="text-label-medium text-on-surface-variant">Modified</dt>
