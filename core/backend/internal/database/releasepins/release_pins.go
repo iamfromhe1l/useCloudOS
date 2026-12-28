@@ -1,4 +1,4 @@
-package database
+package releasepins
 
 import (
 	"context"
@@ -11,10 +11,13 @@ import (
 
 	"github.com/Masterminds/semver/v3"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"usecloudos/backend/internal/apppackage"
 	"usecloudos/backend/internal/auth"
 	"usecloudos/backend/internal/manifest"
 )
+
+type Registry struct{ Pool *pgxpool.Pool }
 
 // ReleasePin is an independent administrator expectation, never a catalog
 // DTO, package inspection result or permission. Times use PostgreSQL precision.
@@ -25,12 +28,12 @@ type ReleasePin struct {
 	Expires                                   time.Time
 }
 
-var errReleasePin = errors.New("release approval unavailable")
+var ErrReleasePin = errors.New("release approval unavailable")
 var releaseHash = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 func (ReleasePin) Format(s fmt.State, _ rune)   { fmt.Fprint(s, "[release pin]") }
 func (ReleasePin) MarshalJSON() ([]byte, error) { return []byte("{}"), nil }
-func (*ReleasePin) UnmarshalJSON([]byte) error  { return errReleasePin }
+func (*ReleasePin) UnmarshalJSON([]byte) error  { return ErrReleasePin }
 
 func releaseSelector(app, version string) bool {
 	if !manifest.ValidID(app) || len(version) > 128 {
@@ -40,7 +43,7 @@ func releaseSelector(app, version string) bool {
 	return err == nil && v.String() == version
 }
 
-func (p ReleasePin) valid() bool {
+func (p ReleasePin) Valid() bool {
 	return p.Revision >= 0 && releaseSelector(p.App, p.Version) && releaseHash.MatchString(p.ArchiveSHA256) &&
 		releaseHash.MatchString(p.ContentSHA256) && releaseHash.MatchString(p.SignerKeyID) &&
 		!p.Expires.IsZero() && p.Expires.UTC().Year() <= 9999 && p.Expires.Equal(p.Expires.Truncate(time.Microsecond))
@@ -48,7 +51,7 @@ func (p ReleasePin) valid() bool {
 
 // Calls require a fresh Auth.Protect context. Recheck the account incarnation
 // in the statement too. Session lifetime remains the auth owner's responsibility.
-func (d *Database) releaseAdmin(ctx context.Context) (auth.Principal, bool) {
+func (d *Registry) releaseAdmin(ctx context.Context) (auth.Principal, bool) {
 	if d == nil || d.Pool == nil || ctx == nil || ctx.Err() != nil {
 		return auth.Principal{}, false
 	}
@@ -63,34 +66,34 @@ const pinAdmin = `WITH actor AS (
 
 // ApproveReleasePin records a deliberate decision. Never upsert, infer pins
 // from packages, enroll publishers or re-arm expired or revoked releases.
-func (d *Database) ApproveReleasePin(ctx context.Context, p ReleasePin) error {
+func (d *Registry) ApproveReleasePin(ctx context.Context, p ReleasePin) error {
 	u, ok := d.releaseAdmin(ctx)
-	if !ok || !p.valid() || p.Revision != 0 {
-		return errReleasePin
+	if !ok || !p.Valid() || p.Revision != 0 {
+		return ErrReleasePin
 	}
 	tag, err := d.Pool.Exec(ctx, pinAdmin+`
  INSERT INTO trusted_release_pins(app_id,version,archive_sha256,content_sha256,signer_key_id,expires_at,approved_by)
  SELECT $3,$4,$5,$6,$7,$8,family_subject FROM actor WHERE $8::timestamptz>clock_timestamp()
  ON CONFLICT DO NOTHING`, u.ID, u.FamilySubject, p.App, p.Version, p.ArchiveSHA256, p.ContentSHA256, p.SignerKeyID, p.Expires.UTC())
 	if err != nil || tag.RowsAffected() != 1 {
-		return errReleasePin
+		return ErrReleasePin
 	}
 	return nil
 }
 
 // RevokeReleasePin consumes the exact latest revision even after expiry or
 // loss of publisher trust. A stale request must never revoke a newer decision.
-func (d *Database) RevokeReleasePin(ctx context.Context, p ReleasePin) error {
+func (d *Registry) RevokeReleasePin(ctx context.Context, p ReleasePin) error {
 	return d.appendPinDecision(ctx, p, nil)
 }
 
 // RenewReleasePin extends only the deadline, never the original binding.
 // The expected revision and previous expiry are part of the compare-and-swap.
-func (d *Database) RenewReleasePin(ctx context.Context, p ReleasePin, until time.Time) error {
+func (d *Registry) RenewReleasePin(ctx context.Context, p ReleasePin, until time.Time) error {
 	next := p
 	next.Expires = until.UTC()
-	if !next.valid() || !next.Expires.After(p.Expires) {
-		return errReleasePin
+	if !next.Valid() || !next.Expires.After(p.Expires) {
+		return ErrReleasePin
 	}
 	return d.appendPinDecision(ctx, p, &next.Expires)
 }
@@ -103,14 +106,14 @@ func pinSignerMatches(public, keyID string) bool {
 	return err == nil && len(key) == ed25519.PublicKeySize && base64.StdEncoding.EncodeToString(key) == public && apppackage.Fingerprint(key) == keyID
 }
 
-func (d *Database) appendPinDecision(ctx context.Context, p ReleasePin, until *time.Time) error {
+func (d *Registry) appendPinDecision(ctx context.Context, p ReleasePin, until *time.Time) error {
 	u, ok := d.releaseAdmin(ctx)
-	if !ok || !p.valid() {
-		return errReleasePin
+	if !ok || !p.Valid() {
+		return ErrReleasePin
 	}
 	tx, err := d.Pool.Begin(ctx)
 	if err != nil {
-		return errReleasePin
+		return ErrReleasePin
 	}
 	defer tx.Rollback(ctx)
 	if until != nil {
@@ -118,7 +121,7 @@ func (d *Database) appendPinDecision(ctx context.Context, p ReleasePin, until *t
 		var public string
 		err = tx.QueryRow(ctx, `SELECT k.public_key FROM publisher_keys k WHERE k.key_id=$1 AND `+trustedPinSigner+` FOR SHARE`, p.SignerKeyID).Scan(&public)
 		if err != nil || !pinSignerMatches(public, p.SignerKeyID) {
-			return errReleasePin
+			return ErrReleasePin
 		}
 	}
 	// Two readers of the same head contend for the same unique successor.
@@ -131,7 +134,7 @@ func (d *Database) appendPinDecision(ctx context.Context, p ReleasePin, until *t
  AND ($10::timestamptz IS NULL OR ($10>expires_at AND $10>clock_timestamp()))
  ON CONFLICT DO NOTHING`, u.ID, u.FamilySubject, p.App, p.Version, p.ArchiveSHA256, p.ContentSHA256, p.SignerKeyID, p.Expires.UTC(), p.Revision, until)
 	if err != nil || tag.RowsAffected() != 1 || tx.Commit(ctx) != nil {
-		return errReleasePin
+		return ErrReleasePin
 	}
 	return nil
 }
@@ -139,10 +142,10 @@ func (d *Database) appendPinDecision(ctx context.Context, p ReleasePin, until *t
 // CurrentReleasePin requires a currently trusted, unrevoked signing key.
 // The archive reviewer must still verify the actual signature and compare
 // the full signed publisher identity via ResolveTrust before returning evidence.
-func (d *Database) CurrentReleasePin(ctx context.Context, app, version string) (ReleasePin, error) {
+func (d *Registry) CurrentReleasePin(ctx context.Context, app, version string) (ReleasePin, error) {
 	u, ok := d.releaseAdmin(ctx)
 	if !ok || !releaseSelector(app, version) {
-		return ReleasePin{}, errReleasePin
+		return ReleasePin{}, ErrReleasePin
 	}
 	rows, err := d.Pool.Query(ctx, `
  SELECT p.app_id,p.version,p.archive_sha256,p.content_sha256,p.signer_key_id,p.expires_at,p.revision,k.public_key
@@ -152,7 +155,7 @@ func (d *Database) CurrentReleasePin(ctx context.Context, app, version string) (
  AND `+trustedPinSigner+`
  LIMIT 2`, u.ID, u.FamilySubject, app, version)
 	if err != nil {
-		return ReleasePin{}, errReleasePin
+		return ReleasePin{}, ErrReleasePin
 	}
 	var public string
 	p, err := pgx.CollectExactlyOneRow(rows, func(row pgx.CollectableRow) (ReleasePin, error) {
@@ -160,11 +163,11 @@ func (d *Database) CurrentReleasePin(ctx context.Context, app, version string) (
 		err := row.Scan(&p.App, &p.Version, &p.ArchiveSHA256, &p.ContentSHA256, &p.SignerKeyID, &p.Expires, &p.Revision, &public)
 		return p, err
 	})
-	if err != nil || ctx.Err() != nil || p.App != app || p.Version != version || !p.valid() {
-		return ReleasePin{}, errReleasePin
+	if err != nil || ctx.Err() != nil || p.App != app || p.Version != version || !p.Valid() {
+		return ReleasePin{}, ErrReleasePin
 	}
 	if !pinSignerMatches(public, p.SignerKeyID) {
-		return ReleasePin{}, errReleasePin
+		return ReleasePin{}, ErrReleasePin
 	}
 	p.Expires = p.Expires.UTC()
 	return p, nil
@@ -172,7 +175,7 @@ func (d *Database) CurrentReleasePin(ctx context.Context, app, version string) (
 
 // ReleasePinCurrent rechecks the complete snapshot held for one Store read.
 // Comparing only min(session expiry, pin expiry) can hide a renewal.
-func (d *Database) ReleasePinCurrent(ctx context.Context, snapshot ReleasePin) bool {
+func (d *Registry) ReleasePinCurrent(ctx context.Context, snapshot ReleasePin) bool {
 	current, err := d.CurrentReleasePin(ctx, snapshot.App, snapshot.Version)
 	snapshot.Expires = snapshot.Expires.UTC()
 	return err == nil && current == snapshot

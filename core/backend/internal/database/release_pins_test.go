@@ -15,7 +15,18 @@ import (
 
 	"usecloudos/backend/internal/apppackage"
 	"usecloudos/backend/internal/auth"
+	"usecloudos/backend/internal/database/releasepins"
 )
+
+type ReleasePin = releasepins.ReleasePin
+
+func openPins(ctx context.Context, url string) (*releasepins.Registry, error) {
+	db, err := Open(ctx, url)
+	if err != nil {
+		return nil, err
+	}
+	return &releasepins.Registry{Pool: db.Pool}, nil
+}
 
 // Independent synthetic approval inputs. No package, recipe or signing key.
 func fixturePin() ReleasePin {
@@ -24,7 +35,7 @@ func fixturePin() ReleasePin {
 
 func TestReleasePinContract(t *testing.T) {
 	p := fixturePin()
-	if !p.valid() {
+	if !p.Valid() {
 		t.Fatal("valid fixture refused")
 	}
 	for _, bad := range []func(*ReleasePin){
@@ -41,7 +52,7 @@ func TestReleasePinContract(t *testing.T) {
 	} {
 		x := p
 		bad(&x)
-		if x.valid() {
+		if x.Valid() {
 			t.Fatal("malformed pin accepted")
 		}
 	}
@@ -51,7 +62,7 @@ func TestReleasePinContract(t *testing.T) {
 	}
 }
 
-func pinActor(t *testing.T, d *Database, id, role string) context.Context {
+func pinActor(t *testing.T, d *releasepins.Registry, id, role string) context.Context {
 	t.Helper()
 	ctx := t.Context()
 	token := fmt.Sprintf("%064x", sha256.Sum256([]byte("synthetic-"+id)))
@@ -76,7 +87,7 @@ func pinActor(t *testing.T, d *Database, id, role string) context.Context {
 
 func TestReleasePinPersistence(t *testing.T) {
 	ctx, url := isolatedPostgres(t)
-	d, err := Open(ctx, url)
+	d, err := openPins(ctx, url)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +103,7 @@ func TestReleasePinPersistence(t *testing.T) {
 	}
 	deny := func(actor context.Context, x ReleasePin) {
 		t.Helper()
-		if got, err := d.CurrentReleasePin(actor, x.App, x.Version); err != errReleasePin || got != (ReleasePin{}) {
+		if got, err := d.CurrentReleasePin(actor, x.App, x.Version); err != releasepins.ErrReleasePin || got != (ReleasePin{}) {
 			t.Fatal("unexpected pin")
 		}
 	}
@@ -147,7 +158,7 @@ func TestReleasePinPersistence(t *testing.T) {
 	other.App = "another"
 	other.Version = p.Version
 	deny(admin, other)
-	reopened, err := Open(ctx, url)
+	reopened, err := openPins(ctx, url)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,7 +201,7 @@ func TestReleasePinPersistence(t *testing.T) {
 
 func TestReleasePinConcurrentApproval(t *testing.T) {
 	ctx, url := isolatedPostgres(t)
-	d, err := Open(ctx, url)
+	d, err := openPins(ctx, url)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -230,7 +241,7 @@ func TestReleasePinConcurrentApproval(t *testing.T) {
 
 func TestReleasePinExpiredAndRecycledAccount(t *testing.T) {
 	ctx, url := isolatedPostgres(t)
-	d, err := Open(ctx, url)
+	d, err := openPins(ctx, url)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -289,7 +300,7 @@ func TestReleasePinExpiredAndRecycledAccount(t *testing.T) {
 
 func TestReleasePinRenewalCAS(t *testing.T) {
 	ctx, url := isolatedPostgres(t)
-	d, err := Open(ctx, url)
+	d, err := openPins(ctx, url)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -321,7 +332,7 @@ func TestReleasePinRenewalCAS(t *testing.T) {
 	if err = d.RenewReleasePin(admin, p, until); err != nil {
 		t.Fatal(err)
 	}
-	reopened, err := Open(ctx, url)
+	reopened, err := openPins(ctx, url)
 	if err != nil {
 		t.Fatal(err)
 	}

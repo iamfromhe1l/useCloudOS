@@ -1,6 +1,9 @@
 # Local release approvals
 
-Migration 008 starts empty. The database methods require an authenticated
+Migration 008 starts empty. The server wires `releasepins.Registry{Pool: db.Pool}`
+from `internal/database/releasepins` alongside Auth using the same pool.
+The parent database package owns migrations. Only its integration tests
+import the registry. The registry methods require an authenticated
 admin context from Auth.Protect and check that the same account incarnation
 is still an enabled administrator. No endpoint, background import, signer
 enrollment or install permission is introduced. All decisions are local.
@@ -25,7 +28,7 @@ does not enroll a publisher. Never expose decisions or actor IDs in Store.
 
 ## Future archive-only StoreReviewer integration
 
-1. Under the serialized review boundary, StoreAuthority.Current must recheck
+1. Under the serialized review boundary, StoreAuthority.Current must use Auth.CurrentAdminSession to recheck
    the exact active session and admin role and call CurrentReleasePin before
    and after the read. Retain the first ReleasePin for this request and
    require ReleasePinCurrent on the final check. Renewal must invalidate
