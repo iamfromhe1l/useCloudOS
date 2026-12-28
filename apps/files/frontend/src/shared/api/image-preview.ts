@@ -1,6 +1,6 @@
-import { previewBytes, PreviewError } from './preview-bytes'
 import { validateJPEG } from './jpeg-structure'
 import { validateStaticPNG } from './png-structure'
+import { previewBytes, PreviewError } from './preview-bytes'
 
 export const IMAGE_PREVIEW_LIMIT = 2 * 1024 * 1024
 
