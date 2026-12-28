@@ -7,10 +7,11 @@ import { readdir } from 'node:fs/promises'
 import AxeBuilder from '@axe-core/playwright'
 import { chromium, expect } from '@playwright/test'
 
+import { recoveryReport } from './recovery-report.mjs'
 import { restoreCopy } from './restore-copy.mjs'
 
 const app = 'apps/backup/frontend'
-const fixture = 'http://backup.test'
+const fixture = 'https://backup.test'
 const dist = new Set(await readdir(app + '/dist'))
 const browser = await chromium.launch({ executablePath: process.env.USECLOUD_CHROMIUM })
 
@@ -84,7 +85,6 @@ try {
       let trialResponse
       let trialRequests = 0
       let holdState
-      page.on('download', (download) => downloads.push(download.url()))
       await page.route('**/*', async (route) => {
         const request = route.request()
         const url = new URL(request.url())
@@ -155,7 +155,7 @@ try {
           })
         if (url.pathname === '/api/apps/backup/state' && unavailable)
           return route.fulfill({
-            status: 503,
+            status: unavailable === 403 ? 403 : 503,
             json: { error: { message: 'Fixture state unavailable' } },
           })
         if (url.pathname === '/api/apps/backup/state') {
@@ -182,6 +182,19 @@ try {
 
       const screenshots = process.env.USECLOUD_BACKUP_SCREENSHOTS
       const sections = page.getByRole('navigation', { name: 'Backup sections' })
+
+      jobs = ['a', 'b'].map((id, i) => ({
+        ...confirmed,
+        snapshot: id.repeat(64),
+        time: i ? '2026-10-01T09:00:00Z' : confirmed.time,
+      }))
+      unavailable = false
+      latestOperation = undefined
+      trials = undefined
+      await recoveryReport(page, sections, freezeMotion, runAxe, layout, theme, (value) => {
+        unavailable = value
+      })
+      page.on('download', (download) => downloads.push(download.url()))
 
       // Empty Restore tab: the empty state explains what a restore point is and
       // where to create one, instead of leaving a dead end.

@@ -14,6 +14,7 @@ export function BackupRestore({
   snapshots,
   readOrder,
   stateUnconfirmed,
+  inventoryBlocked,
   repositoryBlockedReason,
   selected,
   setSelected,
@@ -23,6 +24,7 @@ export function BackupRestore({
   state: BackupState
   snapshots: Job[]
   stateUnconfirmed?: boolean
+  inventoryBlocked?: boolean
   readOrder?: TrialReadOrder
   repositoryBlockedReason: string
   selected: string
@@ -30,6 +32,16 @@ export function BackupRestore({
   surface: string
 }) {
   const point = snapshots.find((job) => job.snapshot === selected)
+  const reportDate =
+    !inventoryBlocked &&
+    !stateUnconfirmed &&
+    point?.kind === 'backup' &&
+    point.status === 'succeeded' &&
+    typeof point.time === 'string' &&
+    Number.isFinite(Date.parse(point.time)) &&
+    snapshots.filter((job) => job.snapshot === selected).length === 1
+      ? new Date(point.time).toISOString()
+      : undefined
   const canCopy =
     point &&
     (state.sourceKind === 'file' || state.sourceKind === undefined) &&
@@ -139,6 +151,7 @@ export function BackupRestore({
         snapshot={selected}
         hasSnapshots={snapshots.length > 0}
         repositoryBlocked={Boolean(repositoryBlockedReason)}
+        reportDate={reportDate}
       />
     </section>
   )

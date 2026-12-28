@@ -198,6 +198,7 @@ export function BackupPlan({ planId, reloadPlans, header, pageError }: BackupPla
               state={state}
               readOrder={{ applied: plan?.read ?? 0, started: () => nextRead.current }}
               stateUnconfirmed={stateUnconfirmed}
+              inventoryBlocked={Boolean(pageError)}
               snapshots={snapshots}
               repositoryBlockedReason={repositoryBlockedReason}
               selected={snapshots.some((point) => point.snapshot === selected) ? selected : ''}
