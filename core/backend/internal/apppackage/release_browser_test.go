@@ -162,6 +162,13 @@ func TestStoreArchiveBrowser(t *testing.T) {
 	}
 	scan := bufio.NewScanner(output)
 	const candidate = "/api/v1/store/candidates/jellyfin"
+	const paperPath = "/api/v1/store/candidates/paperless"
+	anonymous := httptest.NewRecorder()
+	handler.ServeHTTP(anonymous, httptest.NewRequest("GET", origin+paperPath, nil).WithContext(run))
+	if anonymous.Code != 401 {
+		t.Fatal("anonymous Paperless evidence")
+	}
+	paperReads := 0
 	const syncPath = "/api/v1/store/candidates/syncthing"
 	checks, reads, syncReads := 0, 0, 0
 	for scan.Scan() {
@@ -170,19 +177,25 @@ func TestStoreArchiveBrowser(t *testing.T) {
 			t.Fatal("invalid browser message")
 		}
 		switch in.Method + " " + in.Path {
-		case "GET " + syncPath, "GET " + candidate, "GET /api/v1/session", "GET /api/v1/apps", "GET /api/v1/catalog", "GET /api/v1/permissions", "GET /api/v1/notifications",
+		case "GET " + paperPath, "GET " + syncPath, "GET " + candidate, "GET /api/v1/session", "GET /api/v1/apps", "GET /api/v1/catalog", "GET /api/v1/permissions", "GET /api/v1/notifications",
 			"GET " + base, "GET " + expired, "GET " + exact, "GET " + exact + "/review/0", "POST " + exact + "/approve", "POST " + exact + "/revoke":
 		default:
 			t.Fatal("unexpected browser request")
 		}
 		w := serve(in.Method, in.Path, in.Body, in.Origin, in.Media, in.Accept)
 		var legacySync string
-		if in.Path == candidate || in.Path == syncPath {
+		if in.Path == candidate || in.Path == syncPath || in.Path == paperPath {
 			var attempt int
 			if in.Body != "" || checks != 0 {
 				t.Fatal("unexpected candidate request")
 			}
-			if in.Path == syncPath {
+			if in.Path == paperPath {
+				if in.Accept != "application/json" {
+					t.Fatal("unexpected Paperless profile")
+				}
+				paperReads++
+				attempt = paperReads
+			} else if in.Path == syncPath {
 				if in.Accept != syncProfile {
 					t.Fatal("unexpected Syncthing profile")
 				}
@@ -254,7 +267,7 @@ func TestStoreArchiveBrowser(t *testing.T) {
 		}
 		send(map[string]any{"status": w.Code, "body": w.Body.String(), "type": w.Header().Get("Content-Type"), "legacySync": legacySync})
 	}
-	if scan.Err() != nil || cmd.Wait() != nil || checks != 2 || reads != 3 || syncReads != 3 {
+	if scan.Err() != nil || cmd.Wait() != nil || checks != 2 || reads != 3 || syncReads != 3 || paperReads != 3 {
 		t.Fatal("browser contract failed")
 	}
 	if serve("GET", base, "", "", "", "").Code != 403 {
@@ -268,8 +281,17 @@ func TestStoreArchiveBrowser(t *testing.T) {
 	if serve("GET", candidate, "", "", "", "").Code != 403 || serve("GET", candidate, "", "", "", buildProfile).Code != 403 {
 		t.Fatal("ordinary user received candidate")
 	}
+	if serve("GET", paperPath, "", "", "", "application/json").Code != 403 {
+		t.Fatal("ordinary user received Paperless evidence")
+	}
+	if _, err := db.Pool.Exec(ctx, "UPDATE sessions SET expires_at=now() WHERE revoked_at IS NULL"); err != nil {
+		t.Fatal("expire session")
+	}
+	if serve("GET", paperPath, "", "", "", "application/json").Code != 401 {
+		t.Fatal("expired Paperless session accepted")
+	}
 	var clean bool
-	if err := db.Pool.QueryRow(ctx, `SELECT NOT EXISTS(SELECT FROM installed_apps) AND NOT EXISTS(SELECT FROM jobs) AND NOT EXISTS(SELECT FROM trusted_release_pins WHERE app_id IN ('jellyfin','syncthing'))`).Scan(&clean); err != nil || !clean {
+	if err := db.Pool.QueryRow(ctx, `SELECT NOT EXISTS(SELECT FROM installed_apps) AND NOT EXISTS(SELECT FROM jobs) AND NOT EXISTS(SELECT FROM trusted_release_pins WHERE app_id IN ('jellyfin','syncthing','paperless')) AND NOT EXISTS(SELECT FROM app_permissions)`).Scan(&clean); err != nil || !clean {
 		t.Fatal("unexpected admission")
 	}
 }
