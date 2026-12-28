@@ -67,7 +67,10 @@ func (h HTTP) bindReleaseReviews(m *http.ServeMux) {
 				}
 			}
 			registry := &pins.Registry{Pool: h.Database.Pool}
-			authorized := func() bool { now, ok := h.Auth.CurrentAdminSession(ctx); return ok && now == session }
+			authorized := func() (time.Time, bool) {
+				current, deadline, ok := h.Auth.CurrentAdminSessionDeadline(ctx)
+				return deadline, ok && current == session
+			}
 			var result any
 			switch route {
 			case listPins, getPin:
@@ -98,7 +101,7 @@ func (h HTTP) bindReleaseReviews(m *http.ServeMux) {
 					return
 				}
 			}
-			if !authorized() {
+			if deadline, ok := authorized(); !ok || !time.Now().Before(deadline) {
 				fail(403)
 				return
 			}

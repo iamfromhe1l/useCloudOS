@@ -28,14 +28,16 @@ type archiveResult struct {
 	expires    time.Time
 }
 
-func (result archiveResult) respond(w http.ResponseWriter, ctx context.Context, authorized func() bool) {
-	if !authorized() {
+func (result archiveResult) respond(w http.ResponseWriter, ctx context.Context, authorized func() (time.Time, bool)) {
+	sessionDeadline, ok := authorized()
+	if !ok {
 		JSON(w, 403, map[string]string{"status": "unconfirmed"})
 		return
 	}
-	// Session confirmation can block past either the pin or archive deadline.
+	// The final query can outlive its session snapshot, pin or archive.
 	// No further I/O between this check and writing the projection.
-	if ctx.Err() != nil || !time.Now().Before(result.expires) {
+	now := time.Now()
+	if ctx.Err() != nil || !now.Before(sessionDeadline) || !now.Before(result.expires) {
 		result.projection = review.ProjectCandidate("", "", nil)
 	}
 	JSON(w, 200, result.projection)
