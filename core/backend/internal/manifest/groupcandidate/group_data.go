@@ -14,61 +14,59 @@ type DataOwners struct {
 	Media, Postgres, ModelCache string
 }
 
-// DataPlan is a value snapshot. Stable identity is (app ID, service ID),
-// independent of version, process state, container ID and data contents.
+// DataPlan is an immutable snapshot. Only the legacy profile populates
+// owners for the existing private network reviewer.
 type DataPlan struct {
 	app, version string
 	owners       DataOwners
+	instance     Instance
+	layout       dataLayout
+	sources      [len(dataLayout{})]AreaID
+	services     [8]string
 }
 
-// PlanData checks the entire declaration again, including storage.app-data.
-// Every persistent service must own exactly one role and no other service
-// may receive an area. This profile requires the media owner to be the UI.
+// PlanData preserves the three-role release profile. Its frontend owns
+// writable originals, not the new read-only media input.
 func (c GroupCandidate) PlanData(owners DataOwners) (DataPlan, error) {
-	if _, err := c.Plan(); err != nil {
-		return DataPlan{}, err
-	}
 	if owners.Media != c.Runtime.Group.FrontendService {
 		return DataPlan{}, errors.New("media requires the frontend service")
 	}
-	pending := map[string]bool{owners.Media: true, owners.Postgres: true, owners.ModelCache: true}
-	if len(pending) != 3 {
+	if owners.Media == owners.Postgres || owners.Media == owners.ModelCache || owners.Postgres == owners.ModelCache {
 		return DataPlan{}, errors.New("data roles require distinct owners")
 	}
-	for _, service := range c.Runtime.Group.Services {
-		if service.PersistentData != pending[service.ID] {
-			return DataPlan{}, errors.New("persistent service and data role mismatch")
-		}
-		delete(pending, service.ID)
+	p, err := c.planData([]DataRequirement{
+		{owners.Media, Data, "/data", ReadWrite},
+		{owners.Postgres, Data, "/var/lib/postgresql/data", ReadWrite},
+		{owners.ModelCache, Cache, "/cache", ReadWrite},
+	})
+	if err != nil {
+		return DataPlan{}, err
 	}
-	if len(pending) != 0 {
-		return DataPlan{}, errors.New("missing data owner")
-	}
-	return DataPlan{app: c.Metadata.ID, version: c.Metadata.Version, owners: owners}, nil
+	p.owners = owners
+	return p, nil
 }
 
-// Target reports a container-side requirement only. It returns no host source.
-// A service without a role (including a dependency) receives no data target.
+// Target is the legacy single-target view only. Never project away access
+// mode or silently pick one of several managed targets.
 func (p DataPlan) Target(service string) (string, bool) {
-	if p.app == "" || service == "" {
+	if p.instance != (Instance{}) || service == "" {
 		return "", false
 	}
-	switch service {
-	case p.owners.Media:
-		return "/data", true
-	case p.owners.Postgres:
-		return "/var/lib/postgresql/data", true
-	case p.owners.ModelCache:
-		return "/cache", true
+	for _, r := range p.layout {
+		if r.Service == service {
+			return r.Target, true
+		}
 	}
 	return "", false
 }
 
-// DataIdentity records the three logical owners at a single app root.
-// It contains no grants and cannot be converted to a mount request.
+// DataIdentity retains the entire mapping across versions. A different
+// installation generation or access mode requires separate review.
 type DataIdentity struct {
-	root   string
-	owners DataOwners
+	root       string
+	generation [16]byte
+	layout     dataLayout
+	sources    [len(dataLayout{})]AreaID
 }
 
 // CheckContinuity compares retained ownership only. A version change alone
@@ -139,6 +137,9 @@ func (p DataPlan) checkPlacement(roots DataRoots, apps []registry.Application, s
 			}
 			continue
 		}
+		if p.instance != (Instance{}) && app.Digest != p.instance.Digest {
+			return DataIdentity{}, errors.New("group package changed")
+		}
 		if found || app.Manifest.Metadata.Version != p.version || app.Manifest.Runtime.Type != GroupCandidateType || app.DataPath != expected {
 			return DataIdentity{}, errors.New("ambiguous or mismatched group identity")
 		}
@@ -152,5 +153,5 @@ func (p DataPlan) checkPlacement(roots DataRoots, apps []registry.Application, s
 	if !found {
 		return DataIdentity{}, errors.New("group registration unavailable")
 	}
-	return DataIdentity{root: expected, owners: p.owners}, nil
+	return DataIdentity{root: expected, generation: p.instance.Generation, layout: p.layout, sources: p.sources}, nil
 }
