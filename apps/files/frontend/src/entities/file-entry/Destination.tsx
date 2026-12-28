@@ -2,7 +2,7 @@ import { PillButton } from '@usecloud/ui'
 import { useRef, useState } from 'react'
 
 import { allowed, parent } from './destination-path'
-import { type FileEntry, useEntries } from './index'
+import { type FileEntry, useEntries } from './queries'
 
 export function Destination({
   action = 'move',
