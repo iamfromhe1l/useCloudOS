@@ -5,15 +5,14 @@ import { RestoreCopy } from '@/features/restore-copy'
 import { planRoute, request } from '@/shared/api'
 
 import {
+  type BrowserProps,
   type PickedFile,
-  type SnapshotCopy,
   SnapshotEntries,
   type SnapshotEntry,
 } from './SnapshotEntries'
 type SnapshotPage = { entries: SnapshotEntry[]; next?: string }
 
-type BrowserProps = { planId: string; snapshot: string; copy?: SnapshotCopy }
-export function SnapshotBrowser({ planId, snapshot, copy }: BrowserProps) {
+export function SnapshotBrowser({ planId, snapshot, copy, compare }: BrowserProps) {
   const [picked, setPicked] = useState<PickedFile>()
   const returnTo = useRef<HTMLButtonElement | null>(null)
   useLayoutEffect(() => {
@@ -216,6 +215,7 @@ export function SnapshotBrowser({ planId, snapshot, copy }: BrowserProps) {
             <SnapshotEntries
               planId={planId}
               snapshot={snapshot}
+              comparison={compare && !picked ? { ...compare, after, next: page.next } : undefined}
               entries={page.entries}
               folder={folder}
               files={files}
