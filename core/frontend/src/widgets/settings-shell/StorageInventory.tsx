@@ -4,6 +4,7 @@ import { type StorageDevice, useStorageDevices } from '@/entities/storage'
 import { formatBytes } from '@/shared/lib'
 import { Icon, PillButton, StatusChip } from '@/shared/ui'
 
+import { DeviceLinks } from './DeviceLinks'
 import { StoragePlacement } from './StoragePlacement'
 
 const kinds = {
@@ -127,6 +128,7 @@ function Reading({ adminId }: { adminId: string }) {
           {primaryRows.map(row)}
         </ul>
       )}
+      {data && devices.length > 0 && <DeviceLinks reading={data} stale={stale} />}
       {!!virtual.length && (
         <details>
           <summary className="cursor-pointer py-3 text-label-large">

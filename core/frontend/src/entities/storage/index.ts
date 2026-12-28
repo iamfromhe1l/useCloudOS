@@ -11,3 +11,4 @@ export const useFilesystems = () =>
   })
 export { type Inventory, type StorageDevice, useStorageDevices } from './devices'
 export { placement } from './placement'
+export { deviceLinks } from './topology'

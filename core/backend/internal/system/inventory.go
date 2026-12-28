@@ -6,10 +6,11 @@ import (
 )
 
 type Inventory struct {
-	RootMountRelation RootMountRelation `json:"root_mount_relation,omitempty"`
-	Devices           []BlockDevice     `json:"devices"`
-	Partial           bool              `json:"partial"`
-	Truncated         bool              `json:"truncated"`
+	Backing           map[string][]string `json:"backing,omitempty"`
+	RootMountRelation RootMountRelation   `json:"root_mount_relation,omitempty"`
+	Devices           []BlockDevice       `json:"devices"`
+	Partial           bool                `json:"partial"`
+	Truncated         bool                `json:"truncated"`
 }
 
 // Numbers identify mounts only inside a single observation. No stable identifier
