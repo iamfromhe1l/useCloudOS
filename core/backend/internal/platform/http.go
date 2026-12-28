@@ -14,6 +14,7 @@ import (
 
 	"usecloudos/backend/internal/appmanager"
 	"usecloudos/backend/internal/apppackage"
+	"usecloudos/backend/internal/apppackage/upstreamlock"
 	"usecloudos/backend/internal/auth"
 	"usecloudos/backend/internal/database"
 	"usecloudos/backend/internal/gateway"
@@ -62,6 +63,7 @@ func (h HTTP) bind(system http.Handler, github http.RoundTripper) http.Handler {
 	protected.HandleFunc("DELETE /api/v1/apps/{id}", h.uninstall)
 	protected.HandleFunc("GET /api/v1/catalog", h.catalog)
 	h.bindReleaseReviews(protected)
+	protected.Handle(jellyfinPath, h.jellyfinEvidence(upstreamlock.JellyfinSnapshot))
 	protected.Handle("POST /api/v1/catalog/github/preview", githubPreview(github))
 	protected.HandleFunc("POST /api/v1/catalog/{id}/install", h.catalogInstall)
 	protected.HandleFunc("POST /api/v1/catalog/{id}/update", h.catalogInstall)
