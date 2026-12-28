@@ -5,6 +5,8 @@ import { mockApi, openFiles } from './files-fixtures'
 const test = base.extend({
   page: async ({ viewport, baseURL }, runPage) => {
     const ctx = await chromium.launchPersistentContext('', {
+      // The default headless shell lacks chrome://settings and cannot set browser zoom.
+      channel: 'chromium',
       executablePath: process.env.USECLOUD_CHROMIUM,
       headless: true,
       viewport,
