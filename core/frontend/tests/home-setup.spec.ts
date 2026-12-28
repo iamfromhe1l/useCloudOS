@@ -1,55 +1,7 @@
-import { readFileSync } from 'node:fs'
+import { expect, test } from '@playwright/test'
 
-import AxeBuilder from '@axe-core/playwright'
-import { expect, type Page, test, type TestInfo } from '@playwright/test'
-import { parse } from 'yaml'
+import { app, fixture, shot } from './home-setup-fixture'
 
-import { assertShellGeometry, preparePage } from './helpers'
-
-const app = (id: string, status = 'running') => {
-  const manifest = parse(
-    readFileSync(
-      new URL('../../../apps/' + id + '/manifest/manifest.yaml', import.meta.url),
-      'utf8',
-    ),
-  )
-  return { manifest, status, grants: manifest.permissions, trust: 'verified', digest: 'fixture' }
-}
-const systemApplications = ['home', 'settings', 'store'].map((id) => ({
-  id,
-  name: id[0]!.toUpperCase() + id.slice(1),
-  route: id === 'home' ? '/' : '/' + id,
-  icon: id === 'store' ? 'apps' : id,
-  desktop: id !== 'home',
-  dock: true,
-  colorRole: 'primary',
-}))
-async function fixture(page: Page, theme: string) {
-  await preparePage(page, theme)
-  const state = {
-    apps: [] as ReturnType<typeof app>[],
-    failed: false,
-    hold: undefined as Promise<void> | undefined,
-  }
-  await page.route('**/api/v1/apps', async (route) => {
-    await state.hold
-    return state.failed
-      ? route.fulfill({ status: 503, body: 'unavailable' })
-      : route.fulfill({ json: { systemApplications, applications: state.apps } })
-  })
-  return state
-}
-async function shot(page: Page, info: TestInfo, name: string) {
-  await page.evaluate(() => document.fonts.ready)
-  await page.mouse.move(0, 0)
-  await assertShellGeometry(page)
-  expect(
-    (await new AxeBuilder({ page }).analyze()).violations.filter(
-      (v) => v.impact === 'serious' || v.impact === 'critical',
-    ),
-  ).toEqual([])
-  await page.screenshot({ path: info.outputPath(name + '.png'), animations: 'disabled' })
-}
 for (const theme of ['dark', 'light']) {
   test('NAS Home ' + theme, async ({ page }, info) => {
     const state = await fixture(page, theme)
