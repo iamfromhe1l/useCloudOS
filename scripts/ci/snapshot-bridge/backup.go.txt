@@ -1,0 +1,90 @@
+package main
+
+import (
+	"fmt"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestSnapshotServer(t *testing.T) {
+	s := newFixture(t)
+	s.root = os.Getenv("BRIDGE_ROOT")
+	s.engine = filepath.Join(s.data, "fixture")
+	must := func(err error) {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(os.WriteFile(s.engine, []byte(contentFixture), 0700))
+	nested := filepath.Join(s.root, "Album", "nested")
+	must(os.MkdirAll(nested, 0700))
+	write := func(path, value string) { must(os.WriteFile(filepath.Join(s.root, path), []byte(value), 0600)) }
+	write("Album/nested/report.bin", "then\x00\xff")
+	write("Album/other", "not selected")
+	write("solo", "then\x00\xff")
+	plans, err := loadPlans(s)
+	must(err)
+	h := plans.handler()
+	dir := createTestPlan(t, h, `{"source":"Album","sourceKind":"directory"}`)
+	single := createTestPlan(t, h, `{"source":"solo","sourceKind":"file"}`)
+	a := waitForSnapshot(t, h, dir)
+	b := waitForSnapshot(t, h, single)
+	write("Album/nested/report.bin", "now")
+	write("solo", "now")
+	sock, err := net.Listen("unix", os.Getenv("BRIDGE_SOCKET"))
+	must(err)
+	defer sock.Close()
+	server := http.Server{Handler: h}
+	go server.Serve(sock)
+	defer server.Close()
+	fmt.Println(dir, a, single, b)
+	var command string
+	if _, err := fmt.Scanln(&command); err != nil || command != "rotate" {
+		t.Fatal("missing stale probe")
+	}
+	current := plans.plans[dir]
+	current.mu.Lock()
+	current.retentionEpoch += "changed"
+	current.mu.Unlock()
+	fmt.Println("rotated")
+	if _, err := fmt.Scanln(&command); err != nil || command != "corrupt" {
+		t.Fatal("missing corruption probe")
+	}
+	must(os.WriteFile(filepath.Join(plans.plans[dir].data, "payload"), []byte("broken"), 0600))
+	fmt.Println("corrupted")
+	fmt.Scanln(&command)
+}
+
+// Run only when explicitly supplied with the pre-feature checkout.
+func TestOldEntryRequest(t *testing.T) {
+	s := newFixture(t)
+	s.engine = filepath.Join(s.data, "fixture")
+	if err := os.WriteFile(s.engine, []byte(contentFixture), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(s.root, "Album/nested"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(s.root, "Album/nested/report.bin"), []byte("before"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	plans, err := loadPlans(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := plans.handler()
+	dir := createTestPlan(t, h, `{"source":"Album","sourceKind":"directory"}`)
+	snap := waitForSnapshot(t, h, dir)
+	base := "?plan=" + dir + "&snapshot=" + snap
+	if serveBackup(h, "GET", "/restore"+base+"&file=nested%2Freport.bin", "").Body.String() != "before" {
+		t.Fatal("legacy fixture unavailable")
+	}
+	w := serveBackup(h, "GET", "/restore"+base+"&source=Album&copy=entry&file=.&entry=nested%2Freport.bin&size=6&revision="+strings.Repeat("a", 64), "")
+	if w.Code != 400 || w.Header().Get("X-Usecloud-Copy-SHA256") != "" || strings.Contains(w.Body.String(), "before") {
+		t.Fatal("legacy fallback", w.Code)
+	}
+}

@@ -1,0 +1,100 @@
+name: Backup snapshot bridge
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/snapshot-bridge.yml'
+      - 'scripts/ci/snapshot-bridge/**'
+      - 'apps/backup/backend/**'
+      - 'apps/files/backend/**'
+      - 'apps/backup/manifest/manifest.yaml'
+      - 'apps/files/manifest/manifest.yaml'
+      - 'apps/backup/frontend/src/features/restore-copy/**'
+      - 'apps/backup/frontend/src/pages/backup/BackupRestore.tsx'
+      - 'apps/backup/frontend/src/pages/backup/SnapshotBrowser.tsx'
+      - 'apps/backup/frontend/src/shared/api/**'
+      - 'apps/backup/frontend/tests/restore-copy.mjs'
+      - 'core/backend/migrations/**'
+      - 'core/backend/internal/gateway/**'
+      - 'core/backend/internal/auth/**'
+      - 'core/backend/internal/database/**'
+      - 'core/backend/internal/manifest/**'
+      - 'core/backend/internal/registry/**'
+      - 'core/backend/internal/registrytest/**'
+      - 'go.work'
+      - 'go.work.sum'
+      - 'core/backend/go.mod'
+      - 'core/backend/go.sum'
+      - 'apps/containers/backend/go.mod'
+      - 'apps/containers/backend/go.sum'
+      - 'apps/backup/frontend/src/pages/backup/SnapshotEntries.tsx'
+      - 'apps/backup/frontend/src/pages/backup/index.tsx'
+      - 'apps/backup/frontend/src/pages/backup/BackupPlan.tsx'
+      - 'apps/files/frontend/src/widgets/file-browser/**'
+      - 'apps/files/frontend/src/pages/files/**'
+      - 'apps/files/frontend/src/shared/api/**'
+      - 'apps/backup/frontend/acceptance/nested-*.ts'
+      - '.npmrc'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'apps/backup/frontend/package.json'
+      - 'apps/backup/frontend/tsconfig.json'
+      - 'apps/backup/frontend/vite.config.ts'
+      - 'apps/backup/frontend/src/main.tsx'
+      - 'apps/files/frontend/package.json'
+      - 'apps/files/frontend/tsconfig.json'
+      - 'apps/files/frontend/vite.config.ts'
+      - 'apps/files/frontend/src/main.tsx'
+      - 'packages/tooling/package.json'
+      - 'packages/tooling/index.js'
+      - 'packages/tooling/index.d.ts'
+      - 'packages/tooling/bin/build.mjs'
+      - 'packages/theme/styles/**'
+      - 'packages/ui/vite.config.ts'
+      - 'packages/manifest/schema/app-v1.json'
+      - 'packages/theme/package.json'
+      - 'packages/theme/tsconfig.json'
+      - 'packages/theme/src/**'
+      - 'packages/manifest/package.json'
+      - 'packages/manifest/tsconfig.json'
+      - 'packages/manifest/src/**'
+      - 'packages/app-sdk/package.json'
+      - 'packages/app-sdk/tsconfig.json'
+      - 'packages/app-sdk/src/**'
+      - 'packages/ui/package.json'
+      - 'packages/ui/tsconfig.json'
+      - 'packages/ui/src/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: snapshot-bridge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  snapshot:
+    if: github.event.repository.private == false && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build:shared
+      - run: npm run build -w @usecloud/backup
+      - run: npm run build -w @usecloud/files
+      - run: ./node_modules/.bin/playwright install chromium
+      - name: Verify protected snapshot copies with private PostgreSQL and Unix sockets
+        run: bash scripts/ci/snapshot-bridge/run.sh
