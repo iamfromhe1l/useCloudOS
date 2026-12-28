@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"hash/crc32"
 	"io"
 	"net"
 	"net/http"
@@ -16,6 +17,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
@@ -211,6 +213,19 @@ func TestFilesCopyAndSearchThroughGateway(t *testing.T) {
 		if err := repository.Save(context.Background(), application); err != nil {
 			t.Fatal(err)
 		}
+		t.Run("folder archive with "+grant, func(t *testing.T) {
+			res := do("POST", "/api/apps/files/archive", []byte(`{"folder":{"path":"Archive","hidden":false}}`))
+			h := res.Header()
+			if grant != "storage.shared.read" {
+				if res.Code != 403 || h.Get("X-Archive-CRC32") != "" || h.Get("X-Archive-Files") != "" {
+					t.Fatalf("revoked archive: %d %v", res.Code, h)
+				}
+				return
+			}
+			if res.Code != 200 || h.Get("X-Archive-Files") != "1" || h.Get("X-Archive-Folders") != "0" || h.Get("X-Archive-Bytes") != strconv.Itoa(len(original)) || h.Get("Content-Length") != strconv.Itoa(res.Body.Len()) || h.Get("X-Archive-CRC32") != fmt.Sprint(crc32.ChecksumIEEE(res.Body.Bytes())) {
+				t.Fatalf("folder archive: %d %v", res.Code, h)
+			}
+		})
 		t.Run("archive with "+grant, func(t *testing.T) {
 			body, _ := json.Marshal(map[string]any{"files": []any{map[string]any{"path": "original.txt", "size": len(original)}}})
 			res := do("POST", "/api/apps/files/archive", body)
