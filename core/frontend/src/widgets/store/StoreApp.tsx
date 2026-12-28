@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from 'react'
 import { AppWindow, useApplicationRegistry, useCatalog } from '@/entities/application'
 import { PublicRepositoryReview } from '@/features/github-importer-preview'
 import { InstallApp } from '@/features/install-app'
-import { ReleaseReview } from '@/features/release-review'
 import { useConfirmedRead } from '@/shared/lib'
 import { AppLayout, EmptyState, ErrorState, PillButton, Skeleton } from '@/shared/ui'
 
@@ -19,7 +18,7 @@ import type { MigrationReview } from './migrationReview'
 import { StoreMigrationView } from './StoreMigrationView'
 import { StoreOptions } from './StoreOptions'
 import { type SetupPlan, StoreProfileView } from './StoreProfileView'
-import { StoreRecipesView } from './StoreRecipesView'
+import { StoreRecipes } from './StoreRecipesView'
 import { useCatalogDetailNavigation } from './use-catalog-detail-navigation'
 import { useRetrySearchFocus } from './use-retry-search-focus'
 
@@ -119,7 +118,7 @@ export function StoreApp() {
         }
       >
         {localView === 'recipes' ? (
-          <StoreRecipesView archiveReview={<ReleaseReview />} back={backFromLocalView} />
+          <StoreRecipes back={backFromLocalView} />
         ) : localView === 'profiles' ? (
           <StoreProfileView back={backFromLocalView} plan={plan} setPlan={setPlan} />
         ) : localView === 'github' ? (

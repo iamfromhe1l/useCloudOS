@@ -1,7 +1,11 @@
+import { lazy, Suspense, useState } from 'react'
+
 import { upstreamProjects } from '@/features/catalog-recipes'
 import { Icon, StatusChip } from '@/shared/ui'
 
-export function UpstreamProjects() {
+const JellyfinReview = lazy(() => import('@/features/jellyfin-review'))
+export function UpstreamProjects({ candidateReview }: { candidateReview?: boolean | undefined }) {
+  const [expanded, setExpanded] = useState(false)
   return (
     <section aria-label="Upstream projects" className="space-y-3 wrap-anywhere">
       <div className="flex flex-wrap items-center gap-2">
@@ -9,13 +13,19 @@ export function UpstreamProjects() {
         <StatusChip tone="warning">Not ready to install</StatusChip>
       </div>
       <p className="text-body-small text-on-surface-variant">
-        Local release notes only. These projects have no pinned image set or app web access here.
+        Local release notes. No apps are installed from this list.
       </p>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,21rem),1fr))] items-start gap-2">
         {upstreamProjects.map((project) => {
           const source = 'https://github.com/' + project.repository
           return (
-            <details key={source} className="group rounded-shape-row bg-surface-container-high">
+            <details
+              key={source}
+              onToggle={
+                project.name === 'Jellyfin' ? (e) => setExpanded(e.currentTarget.open) : undefined
+              }
+              className="group rounded-shape-row bg-surface-container-high"
+            >
               <summary className="flex cursor-pointer list-none items-center gap-3 rounded-shape-row p-3 hover:bg-surface-container-highest focus-visible:outline-2 focus-visible:outline-primary">
                 <span className="grid size-10 shrink-0 place-items-center rounded-shape-pill bg-secondary-container text-on-secondary-container [@media(max-width:300px)]:hidden">
                   <Icon name={project.icon} className="size-6" />
@@ -36,6 +46,11 @@ export function UpstreamProjects() {
               </summary>
               <div className="space-y-2 px-3 pb-3 text-body-small">
                 <p className="font-semibold text-on-surface">{project.blocker}</p>
+                {candidateReview && expanded && project.name === 'Jellyfin' && (
+                  <Suspense fallback={<span role="status">Loading…</span>}>
+                    <JellyfinReview />
+                  </Suspense>
+                )}
                 <dl className="space-y-2 text-on-surface-variant">
                   {[
                     ['Storage', project.storage],

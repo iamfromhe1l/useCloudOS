@@ -6,6 +6,7 @@ import { expect, type Page, test } from '@playwright/test'
 import { parse } from 'yaml'
 
 import { assertShellGeometry, preparePage } from './helpers'
+import { registerJellyfin } from './store-jellyfin.cases'
 import { recipeFixture } from './store-recipe-fixture'
 import { registerRecipeSourceTests } from './store-recipe-source.cases'
 import { registerReleaseTests } from './store-release.cases'
@@ -249,3 +250,4 @@ for (const theme of ['light', 'dark']) {
 }
 registerReleaseTests()
 registerPollTests()
+registerJellyfin()

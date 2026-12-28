@@ -6,18 +6,25 @@ import {
   RecipePreview,
   validateRecipe,
 } from '@/features/catalog-recipes'
+import { ReleaseReview } from '@/features/release-review'
 import { EmptyState, Icon, PillButton, StatusChip } from '@/shared/ui'
 
 import { RecipeReadiness } from './RecipeReadiness'
 import { RecipeSourceReview } from './RecipeSourceReview'
 import { UpstreamProjects } from './UpstreamProjects'
 
+export function StoreRecipes({ back }: { back: () => void }) {
+  return <StoreRecipesView back={back} archiveReview={<ReleaseReview />} candidateReview />
+}
+
 export function StoreRecipesView({
   back,
   recipes = localRecipes,
   archiveReview,
+  candidateReview,
 }: {
   back: () => void
+  candidateReview?: boolean
   archiveReview?: ReactNode
   recipes?: readonly LocalRecipe[]
 }) {
@@ -93,7 +100,7 @@ export function StoreRecipesView({
           ) : (
             <>
               <p className="text-body-small text-on-surface-variant">No recipe selected</p>
-              <UpstreamProjects />
+              <UpstreamProjects candidateReview={candidateReview} />
               {archiveReview}
             </>
           )}
