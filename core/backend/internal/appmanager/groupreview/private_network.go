@@ -17,6 +17,7 @@ type NetworkID struct{ marker *byte }
 type PrivateProfile struct{ state *privateState }
 type privateState struct {
 	ingress          Ingress
+	managed          *Lifecycle
 	order            g.GroupPlan
 	id               NetworkID
 	revision         string
@@ -156,7 +157,15 @@ func (p PrivateProfile) review(ctx context.Context, x *AppExchange, clock func()
 		return result
 	}
 	d := s.ingress.group
-	live := d.inspectMembers(v.Inspection, nil)
+	var live map[string]g.ServiceObservation
+	if l := s.managed; l != nil {
+		if x == nil || v.Inspection.Sample != nil || !l.ingressMembers() {
+			return Unverified
+		}
+		live = d.inspect(v.Inspection, l.containers, true)
+	} else {
+		live = d.inspectMembers(v.Inspection, nil)
+	}
 	if live == nil || v.Inspection.Roots.AppData != d.manager.DataRoot {
 		return Unverified
 	}
@@ -202,7 +211,12 @@ func (p PrivateProfile) review(ctx context.Context, x *AppExchange, clock func()
 		for id, m := range live {
 			members[g.Member{Instance: d.instance, Service: id}] = m
 		}
-		route, err := s.ingress.network.ReviewHTTPS(v.Site, x.TLS, members, v.Inspection.Roots, rows, d.retained, check)
+		var route g.LocalRoute
+		if s.managed != nil {
+			route, err = s.ingress.network.ReviewManagedHTTPS(v.Site, x.TLS, members, v.Inspection.ServiceData, v.Inspection.Roots, rows, d.retained, check)
+		} else {
+			route, err = s.ingress.network.ReviewHTTPS(v.Site, x.TLS, members, v.Inspection.Roots, rows, d.retained, check)
+		}
 		if err != nil || route != x.Target {
 			return Unverified
 		}
@@ -210,7 +224,7 @@ func (p PrivateProfile) review(ctx context.Context, x *AppExchange, clock func()
 	if end := clock(); end.Before(now) || !end.Before(v.Expires) {
 		return Stale
 	}
-	if ctx.Err() != nil || s.stopped.Load() || x != nil && s.revoked.Load() {
+	if ctx.Err() != nil || s.stopped.Load() || x != nil && s.revoked.Load() || s.managed != nil && !s.managed.ingressMembers() {
 		return Unverified
 	}
 	return OfflineMatch

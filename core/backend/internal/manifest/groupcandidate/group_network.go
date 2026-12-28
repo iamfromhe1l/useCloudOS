@@ -28,6 +28,7 @@ type PrivateServices struct {
 }
 
 type NetworkPlan struct {
+	frontend     string
 	instance     Instance
 	data         DataPlan
 	order        GroupPlan
@@ -51,7 +52,7 @@ func (c GroupCandidate) PlanNetwork(i Instance, owners DataOwners, private Priva
 	if len(ports) != 3 || len(order.Start) != 4 {
 		return NetworkPlan{}, errors.New("expected three distinct private services")
 	}
-	p := NetworkPlan{instance: i, data: data, order: order, ports: ports}
+	p := NetworkPlan{frontend: owners.Media, instance: i, data: data, order: order, ports: ports}
 	for _, s := range c.Runtime.Group.Services {
 		if s.ID == owners.Media {
 			p.frontendPort = uint16(*s.InternalPort)
@@ -65,7 +66,7 @@ func (c GroupCandidate) PlanNetwork(i Instance, owners DataOwners, private Priva
 // AllowsTCP models new connections, not replies. Both identities must be
 // resolved by the platform from the actual workload, never from DNS alone.
 func (p NetworkPlan) AllowsTCP(from, to Member, port uint16) bool {
-	return port != 0 && from.Instance == p.instance && to.Instance == p.instance && from.Service == p.data.owners.Media && p.ports[to.Service] == port
+	return port != 0 && from.Instance == p.instance && to.Instance == p.instance && from.Service == p.frontend && p.ports[to.Service] == port
 }
 
 // Hostname is a proposed local DNS label, not a DNS registration.
@@ -107,6 +108,13 @@ type DirectTLS struct {
 // The platform supplies groupreview.Publisher for the verified archive.
 // Never cache a positive result. Any missing evidence withdraws the route.
 func (p NetworkPlan) ReviewHTTPS(site LocalHTTPS, conn DirectTLS, observed map[Member]ServiceObservation, roots DataRoots, rows []registry.Application, retained DataIdentity, checkPublisher func(registry.Application) error) (LocalRoute, error) {
+	if p.data.instance != (Instance{}) {
+		return LocalRoute{}, errors.New("managed area evidence required")
+	}
+	return p.reviewHTTPS(site, conn, observed, roots, rows, retained, checkPublisher)
+}
+
+func (p NetworkPlan) reviewHTTPS(site LocalHTTPS, conn DirectTLS, observed map[Member]ServiceObservation, roots DataRoots, rows []registry.Application, retained DataIdentity, checkPublisher func(registry.Application) error) (LocalRoute, error) {
 	deny := func(reason string) (LocalRoute, error) { return LocalRoute{}, errors.New(reason) }
 	if p.frontendPort == 0 || site.Instance != p.instance || !site.Enabled || !site.DedicatedListener || !site.CertificateVerified || !site.IsolationVerified || !site.PlacementVerified || !site.AdminEnrolled {
 		return deny("local HTTPS disabled or unverified")
@@ -157,7 +165,7 @@ func (p NetworkPlan) ReviewHTTPS(site LocalHTTPS, conn DirectTLS, observed map[M
 		if checkPublisher == nil || checkPublisher(row) != nil {
 			return deny("publisher trust not confirmed")
 		}
-		return LocalRoute{Member{p.instance, p.data.owners.Media}, p.frontendPort}, nil
+		return LocalRoute{Member{p.instance, p.frontend}, p.frontendPort}, nil
 	}
 	return deny("missing registration")
 }
