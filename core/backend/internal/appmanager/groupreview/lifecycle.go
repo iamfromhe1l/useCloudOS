@@ -1,0 +1,193 @@
+package groupreview
+
+import (
+	"context"
+	"errors"
+
+	"usecloudos/backend/internal/appmanager"
+	"usecloudos/backend/internal/apppackage"
+	g "usecloudos/backend/internal/manifest/groupcandidate"
+	"usecloudos/backend/internal/registry"
+)
+
+// Lifecycle is an offline review of a single verified distribution. No
+// method returns a runtime, host path, credentials or install permission.
+type Lifecycle struct {
+	manager    *appmanager.Manager
+	instance   g.Instance
+	signature  apppackage.Signature
+	data       g.DataPlan
+	retained   g.DataIdentity
+	order      g.GroupPlan
+	images     map[string]string
+	containers map[string]string // observed IDs within one attempt, never permissions
+	attempt    *g.Attempt
+	intent     g.Intent
+}
+
+// Begin parses only the immutable signed declaration. The platform supplies
+// the installation generation, reviewed mapping and retained identity.
+// These are internal inputs, never fields supplied by a manifest or client.
+// An attempt belongs to a single serialized caller. It is not persisted.
+func Begin(m *appmanager.Manager, release apppackage.GroupEvidence, instance g.Instance, owners g.DataOwners, retained g.DataIdentity, intent g.Intent) (*Lifecycle, error) {
+	raw, digest, sig := release.Declaration()
+	if digest == "" || digest != instance.Digest {
+		return nil, errors.New("group archive mismatch")
+	}
+	c, err := g.ParseGroupCandidate(raw)
+	if err != nil {
+		return nil, err
+	}
+	data, err := c.PlanData(owners)
+	if err != nil {
+		return nil, err
+	}
+	if m == nil || m.Repository == nil || !data.MatchesInstance(instance) || retained == (g.DataIdentity{}) {
+		return nil, errors.New("invalid group review identity")
+	}
+	order, err := c.Plan()
+	if err != nil {
+		return nil, err
+	}
+	attempt, err := c.Begin(intent)
+	if err != nil {
+		return nil, err
+	}
+	images := map[string]string{}
+	for _, s := range c.Runtime.Group.Services {
+		images[s.ID] = s.Image
+	}
+	return &Lifecycle{
+		manager: m, instance: instance, signature: sig,
+		data: data, retained: retained, order: order,
+		images: images, attempt: attempt, intent: intent,
+	}, nil
+}
+
+// MemberState is normalized inspection evidence. The platform must prove
+// ownership, exact mount set and isolation before populating it. A missing
+// observation is not absence. Absent members carry no configuration.
+type MemberState struct {
+	g.ServiceObservation
+	ContainerID, Image, NetworkMode, RestartPolicy string
+	// Non-nil (including empty) means all actual volumes were accounted for.
+	Volumes []Volume
+}
+
+// Volume is a logical ownership comparison, not a mount specification.
+type Volume struct {
+	Owner  g.Member
+	Target string
+}
+
+// Inspection is supplied afresh by the platform, including its current
+// installation generation independently of labels on surviving containers.
+type Inspection struct {
+	Current g.Instance
+	Roots   g.DataRoots
+	Members map[g.Member]MemberState
+}
+
+// Status is read-only. It neither spends readiness budget nor confirms a
+// pending action. Withdraw positive status immediately on loss of evidence.
+func (l *Lifecycle) Status(ctx context.Context, view Inspection) g.GroupObservation {
+	live := l.snapshot(ctx, view, true)
+	if live == nil {
+		return g.GroupObservation{State: "unknown"}
+	}
+	return l.order.Observe(live)
+}
+
+// Advance proposes one step only. An invalid snapshot permanently closes
+// this attempt. A later explicit stop/remove can still be reviewed after
+// revocation, but only for the original registration and exact members.
+func (l *Lifecycle) Advance(ctx context.Context, view Inspection) g.Step {
+	if l == nil || l.attempt == nil {
+		return g.Step{Action: "blocked"}
+	}
+	live := l.snapshot(ctx, view, l.intent == g.StartGroup)
+	if live != nil {
+		l.containers = make(map[string]string, len(live))
+		for member, s := range view.Members {
+			l.containers[member.Service] = s.ContainerID
+		}
+	}
+	return l.attempt.Advance(live)
+}
+
+func (l *Lifecycle) snapshot(ctx context.Context, view Inspection, requireTrust bool) map[string]g.ServiceObservation {
+	roots, members := view.Roots, view.Members
+	if l == nil || l.instance != view.Current || l.manager == nil || l.manager.Repository == nil || ctx.Err() != nil || len(members) != len(l.images) {
+		return nil
+	}
+	live := make(map[string]g.ServiceObservation, len(members))
+	seen := map[string]bool{}
+	for id, image := range l.images {
+		member := g.Member{Instance: l.instance, Service: id}
+		s, ok := members[member]
+		if !ok {
+			return nil
+		}
+		live[id] = s.ServiceObservation
+		if s.Execution == g.ExecutionAbsent {
+			if s.ContainerID != "" || s.Image != "" || s.NetworkMode != "" || s.RestartPolicy != "" || s.Volumes != nil {
+				return nil
+			}
+			continue
+		}
+		if s.ContainerID == "" || seen[s.ContainerID] {
+			return nil
+		}
+		seen[s.ContainerID] = true
+		if prior := l.containers[id]; prior != "" && s.ContainerID != prior {
+			return nil
+		}
+		if s.Image != image || s.NetworkMode != "none" || s.RestartPolicy != "no" || s.Volumes == nil {
+			return nil
+		}
+		if target, persistent := l.data.Target(id); persistent {
+			if len(s.Volumes) != 1 || s.Volumes[0] != (Volume{Owner: member, Target: target}) {
+				return nil
+			}
+		} else if len(s.Volumes) != 0 {
+			return nil
+		}
+	}
+	rows, err := l.manager.Repository.List(ctx)
+	if err != nil || ctx.Err() != nil {
+		return nil
+	}
+	if roots.AppData != l.manager.DataRoot {
+		return nil
+	}
+	if requireTrust {
+		current, err := l.data.CheckPlacement(roots, rows)
+		if err != nil || l.retained.CheckContinuity(current) != nil {
+			return nil
+		}
+	} else if l.data.CheckRetained(roots, rows, l.retained) != nil {
+		return nil
+	}
+	var found bool
+	for _, row := range rows {
+		if row.Manifest.Metadata.ID != l.instance.App {
+			continue
+		}
+		if found || !l.matches(row) {
+			return nil
+		}
+		if requireTrust && Publisher(ctx, l.manager, l.instance.Digest, l.signature)(row) != nil {
+			return nil
+		}
+		found = true
+	}
+	if !found || ctx.Err() != nil {
+		return nil
+	}
+	return live
+}
+
+func (l *Lifecycle) matches(row registry.Application) bool {
+	return row.Manifest.Metadata.Version == l.instance.Version && row.Manifest.Runtime.Type == g.GroupCandidateType &&
+		row.Digest == l.instance.Digest && row.ContentDigest == l.signature.Digest && row.PublisherKey == l.signature.KeyID && row.PublisherName == l.signature.PublisherName
+}

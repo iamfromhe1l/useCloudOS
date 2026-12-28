@@ -58,10 +58,11 @@ export const locations = [
 export type Location = (typeof locations)[number]
 
 export function releaseRequirements(profile: ReleaseProfile, target: Target, location: Location) {
+  const matches = target.toLowerCase().replace(' ', '/') === profile.plan.platform
   const platform =
     target === 'Unknown'
       ? `Target unknown. The reviewed images require ${profile.plan.platform}.`
-      : target.toLowerCase().replace(' ', '/') === profile.plan.platform
+      : matches
         ? 'Architecture matches your selection. ' + profile.hardware
         : `Incompatible with the ${profile.plan.platform} images. Choose a plan for the target platform.`
   const storage = {
@@ -71,5 +72,11 @@ export function releaseRequirements(profile: ReleaseProfile, target: Target, loc
     'Network share': 'Unsupported database storage. Use a local volume.',
     'Separate local volume': profile.database,
   }[location]
-  return { platform, storage, issues: profile.issues }
+  return {
+    platform,
+    storage,
+    issues: profile.issues,
+    architectureConflict: target !== 'Unknown' && !matches,
+    storageConflict: location === 'Shared with media' || location === 'Network share',
+  }
 }

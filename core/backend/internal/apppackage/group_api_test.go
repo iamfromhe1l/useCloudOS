@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"usecloudos/backend/internal/appmanager"
+	"usecloudos/backend/internal/appmanager/groupreview"
 	"usecloudos/backend/internal/apppackage"
 	"usecloudos/backend/internal/auth"
 	"usecloudos/backend/internal/database"
@@ -31,22 +32,29 @@ import (
 type groupRuntime struct {
 	id, version, digest string
 	plan                g.GroupPlan
+	candidate           g.GroupCandidate
 	observed            map[string]g.ServiceObservation
 	failStart           string
 	steps               []string
 	calls               int
+	// Only the network review fixture has a retained placement and trust owner.
+	review  func(g.Intent) *groupreview.Lifecycle
+	inspect func() groupreview.Inspection
 }
 
 func (f *groupRuntime) matches(a registry.Application) bool {
 	return a.Manifest.Metadata.ID == f.id && a.Manifest.Metadata.Version == f.version && a.Digest == f.digest
 }
 
-func (f *groupRuntime) Status(_ context.Context, a registry.Application) string {
+func (f *groupRuntime) Status(ctx context.Context, a registry.Application) string {
 	f.calls++
 	if !f.matches(a) {
 		return "unknown"
 	}
 	state := f.plan.Observe(f.observed).State
+	if f.review != nil {
+		state = f.review(g.StartGroup).Status(ctx, f.inspect()).State
+	}
 	if state == "ready" {
 		return "running"
 	}
@@ -70,11 +78,22 @@ func (f *groupRuntime) apply(ctx context.Context, a registry.Application, intent
 	if !f.matches(a) {
 		return errors.New("unbound fixture")
 	}
+	var next func() g.Step
+	if f.review != nil {
+		review := f.review(intent)
+		next = func() g.Step { return review.Advance(ctx, f.inspect()) }
+	} else {
+		attempt, err := f.candidate.Begin(intent)
+		if err != nil {
+			return err
+		}
+		next = func() g.Step { return attempt.Advance(f.observed) }
+	}
 	for range len(f.plan.Start) + 1 {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		step := f.plan.Next(intent, f.observed)
+		step := next()
 		switch step.Action {
 		case "done":
 			return nil
@@ -102,7 +121,7 @@ func TestSignedGroupCoreLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := candidate.Metadata.ID
-	runtime := &groupRuntime{id: id, version: candidate.Metadata.Version, digest: digest, plan: plan, observed: map[string]g.ServiceObservation{}}
+	runtime := &groupRuntime{candidate: candidate, id: id, version: candidate.Metadata.Version, digest: digest, plan: plan, observed: map[string]g.ServiceObservation{}}
 	for _, service := range plan.Start {
 		runtime.observed[service] = g.ServiceObservation{Execution: g.ExecutionStopped}
 	}
