@@ -1,8 +1,9 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 
-import { Icon, PillButton, StatusChip } from '@/shared/ui'
+import { Icon, PillButton } from '@/shared/ui'
 
 import { check, denied, list, lookup, record } from './api'
+import { Approval } from './Approval'
 import { DecisionForm } from './DecisionForm'
 import { type Action, type Entry, type Target } from './model'
 import { Selector } from './Selector'
@@ -16,6 +17,8 @@ type Screen =
 export default function Review({ checking }: { checking: boolean }) {
   const [screen, set] = useState<Screen>({ kind: 'busy' })
   const anchor = useRef<HTMLHeadingElement>(null)
+  // Scoped to the current admin dialog. Never retain POST bodies for recovery.
+  const pending = useRef<Target | null>(null)
   const active = useRef<AbortController | null>(null)
   const run = useCallback((load: (signal: AbortSignal) => Promise<Screen>, target?: Target) => {
     if (active.current) return
@@ -25,30 +28,39 @@ export default function Review({ checking }: { checking: boolean }) {
     function finish(next: Screen) {
       if (active.current !== job) return
       active.current = null
+      if (next.kind !== 'error' || next.denied) pending.current = null
       set(next)
     }
     void load(job.signal).then(finish, (error) =>
-      finish({ kind: 'error', target, denied: denied(error) }),
+      finish({ kind: 'error', target: denied(error) ? undefined : target, denied: denied(error) }),
     )
   }, [])
   const browse = useCallback(() => {
     run(async (signal) => ({ kind: 'list', ...(await list(signal)) }))
   }, [run])
-  function choose(target: Target) {
-    run(async (signal) => ({ kind: 'detail', target, pin: await lookup(target, signal) }), target)
-  }
+  const choose = useCallback(
+    (target: Target) => {
+      const note = pending.current ? 'Decision unconfirmed. Review the current record.' : undefined
+      run(
+        async (signal) => ({ kind: 'detail', target, pin: await lookup(target, signal), note }),
+        target,
+      )
+    },
+    [run],
+  )
   // Session polling must invalidate results, but an unsubmitted approval
   // contains only independent input. Keep it in the DOM for this admin only.
   const drafting = screen.kind === 'detail' && screen.action === 'approve'
   const sessionCheck = checking && !drafting
   useLayoutEffect(() => {
     if (sessionCheck) set({ kind: 'busy' })
+    else if (pending.current) choose(pending.current)
     else browse()
     return () => {
       active.current?.abort()
       active.current = null
     }
-  }, [browse, sessionCheck])
+  }, [browse, choose, sessionCheck])
   useLayoutEffect(() => {
     const node = anchor.current
     if (
@@ -111,15 +123,16 @@ export default function Review({ checking }: { checking: boolean }) {
           }
           submit={(body) => {
             const { action, target } = screen
-            if (action)
-              run(
-                async (signal) => ({
-                  kind: 'detail',
-                  target,
-                  ...(await record(target, action, body, signal)),
-                }),
+            if (!action) return
+            pending.current = target
+            run(
+              async (signal) => ({
+                kind: 'detail',
                 target,
-              )
+                ...(await record(target, action, body, signal)),
+              }),
+              target,
+            )
           }}
         />
       )}
@@ -147,17 +160,7 @@ function Detail({
   const { pin, note, match, action } = screen
   return (
     <>
-      <div className="space-y-2 rounded-shape-panel bg-surface-container-high p-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <StatusChip tone={pin?.status === 'recorded' ? 'info' : 'warning'}>
-            {pin?.status ?? 'No decision'}
-          </StatusChip>
-          {pin && <span>Revision {pin.revision}</span>}
-        </div>
-        {pin?.expires && <p>Expires {pin.expires}</p>}
-        {pin?.status === 'revoked' && <p>Permanent. This version cannot be approved again.</p>}
-        {note && <p role="status">{note}</p>}
-      </div>
+      <Approval pin={pin} note={note} />
       {action ? (
         <fieldset disabled={checking} className="min-w-0">
           {checking && <p role="status">Checking session…</p>}
@@ -174,9 +177,7 @@ function Detail({
                   ? 'Signature matched offline'
                   : 'Signature unknown'}
             </p>
-            <p className="text-on-surface-variant">
-              Running status, network access and backups are unknown.
-            </p>
+            <p className="text-on-surface-variant">Runtime, network and backups unknown.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {!pin && (
@@ -205,7 +206,7 @@ function Detail({
           </div>
           <div className="flex flex-wrap gap-2">
             <PillButton tone="quiet" onClick={back}>
-              All releases
+              Back
             </PillButton>
             <PillButton tone="quiet" onClick={refresh}>
               Refresh

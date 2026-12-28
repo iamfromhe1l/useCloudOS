@@ -9,6 +9,7 @@ import { assertShellGeometry, preparePage } from './helpers'
 import { recipeFixture } from './store-recipe-fixture'
 import { registerRecipeSourceTests } from './store-recipe-source.cases'
 import { registerReleaseTests } from './store-release.cases'
+import { registerPollTests } from './store-release-poll.cases'
 import { checkUpstream } from './store-upstream.cases'
 
 async function localOnly(page: Page, baseURL: string | undefined) {
@@ -247,3 +248,4 @@ for (const theme of ['light', 'dark']) {
   })
 }
 registerReleaseTests()
+registerPollTests()

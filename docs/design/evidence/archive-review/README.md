@@ -17,3 +17,18 @@ projects and grep 'Local release check|Release decisions|Release review'.
 Local launch used /usr/bin/chromium and loopback port 5307. Browser HTTP
 responses are synthetic. The application uses the Store release routes directly.
 No native verification, signature generation, real installation or baseline update.
+
+## Session refresh regression
+
+On c61a1c3ca69d6bade07205fb956ccf2377d7a426, holding the revoke POST and
+refreshing the session returned to the partial list on both viewports.
+The regression in store-release-poll.cases.ts holds either that POST or
+the following read. A confirmed same-admin poll must request the exact
+version once and keep the interrupted decision unconfirmed. A different
+admin or removal of admin access must discard the target. Each case
+observes only one revoke POST.
+
+The updated result uses a UTC date and a separate signature status.
+Technical details expose the original expiry and revision without rounding
+the strings sent to the API. SHA256SUMS covers all 18 PNGs. The original
+before files remain unchanged. Include 'Release poll' in the grep above.
