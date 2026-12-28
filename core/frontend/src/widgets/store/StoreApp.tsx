@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AppWindow, useApplicationRegistry, useCatalog } from '@/entities/application'
 import { PublicRepositoryReview } from '@/features/github-importer-preview'
 import { InstallApp } from '@/features/install-app'
+import { ReleaseReview } from '@/features/release-review'
 import { useConfirmedRead } from '@/shared/lib'
 import { AppLayout, EmptyState, ErrorState, PillButton, Skeleton } from '@/shared/ui'
 
@@ -56,8 +57,7 @@ export function StoreApp() {
   const showStatus = showResults && !catalog.isError && !(installedOnly && registry.isError)
   const firstApp = useConfirmedRead(registry) && registry.data?.applications.length === 0
   const catalogConfirmed = useConfirmedRead(catalog)
-  const introduceApps =
-    firstApp && catalogConfirmed && !filtered && !installedOnly && visibleCount > 0
+  const guide = firstApp && catalogConfirmed && !filtered && !installedOnly && visibleCount > 0
   const detail = apps.find((a) => a.manifest.metadata.id === selected)
   useEffect(() => {
     const previous = restoreLocalFocus.current
@@ -119,7 +119,7 @@ export function StoreApp() {
         }
       >
         {localView === 'recipes' ? (
-          <StoreRecipesView back={backFromLocalView} />
+          <StoreRecipesView archiveReview={<ReleaseReview />} back={backFromLocalView} />
         ) : localView === 'profiles' ? (
           <StoreProfileView back={backFromLocalView} plan={plan} setPlan={setPlan} />
         ) : localView === 'github' ? (
@@ -193,7 +193,7 @@ export function StoreApp() {
                 }
               />
             )}
-            {introduceApps && <FirstAppGuide />}
+            {guide && <FirstAppGuide />}
             {showResults && featured && (
               <CatalogCard
                 candidate={featured}

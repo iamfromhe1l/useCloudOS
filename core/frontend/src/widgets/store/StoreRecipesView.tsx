@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 
 import {
   type LocalRecipe,
@@ -15,8 +15,10 @@ import { UpstreamProjects } from './UpstreamProjects'
 export function StoreRecipesView({
   back,
   recipes = localRecipes,
+  archiveReview,
 }: {
   back: () => void
+  archiveReview?: ReactNode
   recipes?: readonly LocalRecipe[]
 }) {
   const [selected, setSelected] = useState<string | null>(null)
@@ -92,6 +94,7 @@ export function StoreRecipesView({
             <>
               <p className="text-body-small text-on-surface-variant">No recipe selected</p>
               <UpstreamProjects />
+              {archiveReview}
             </>
           )}
         </>
