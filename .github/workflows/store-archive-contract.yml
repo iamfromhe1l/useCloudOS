@@ -16,6 +16,7 @@ on:
       - 'core/frontend/src/widgets/store/UpstreamProjects.tsx'
       - 'core/backend/internal/platform/jellyfin.go'
       - 'core/backend/internal/platform/syncthing.go'
+      - 'core/backend/internal/platform/syncthing_review.go'
       - 'core/backend/internal/apppackage/upstreamlock/**'
       - 'core/frontend/src/widgets/store/StoreApp.tsx'
       - 'core/frontend/src/widgets/store/StoreRecipesView.tsx'

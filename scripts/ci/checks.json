@@ -145,7 +145,7 @@
   },
   "store-archive-contract.yml": {
     "job": "archive",
-    "sha256": "747b647ebf35c43c4131f91b13ef41ea60b25c9f4f6714bbe25795c0cdef9538",
+    "sha256": "e05aa7e60a9bef809a81f65369e9d35c5c3471d1a07c7eedb55b137ac5582335",
     "paths": [
       ".github/workflows/store-archive-contract.yml",
       "scripts/ci/store-archive-contract.sh",
@@ -159,6 +159,7 @@
       "core/frontend/src/widgets/store/UpstreamProjects.tsx",
       "core/backend/internal/platform/jellyfin.go",
       "core/backend/internal/platform/syncthing.go",
+      "core/backend/internal/platform/syncthing_review.go",
       "core/backend/internal/apppackage/upstreamlock/**",
       "core/frontend/src/widgets/store/StoreApp.tsx",
       "core/frontend/src/widgets/store/StoreRecipesView.tsx",
