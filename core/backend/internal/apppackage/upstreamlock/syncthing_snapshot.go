@@ -11,7 +11,7 @@ var syncthingFiles embed.FS
 const syncthingDir = "testdata/syncthing-2.2.0/"
 
 // SyncthingMetadata identifies a release and its manifest descriptors only.
-// PredicateDigest identifies an unread blob, not authenticated evidence.
+// PredicateDigest identifies a separate statement, not authenticated evidence.
 type SyncthingMetadata struct {
 	Release, PublishedAt, Source, Revision                                  string
 	Repository, Tag, Platform                                               string

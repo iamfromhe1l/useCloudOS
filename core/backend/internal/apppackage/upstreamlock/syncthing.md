@@ -34,12 +34,44 @@ Each .bytes file preserves the response body. SHA-256 matched Docker-Content-Dig
 The third response contains an inline empty config placeholder and identifies
 the exact leaf as subject. It advertises one in-toto statement with SLSA v1
 predicate, 22237 bytes, sha256:76badc1695c6073ed0571ea254a853bb0106990cfc164a87fee3c20727c4637e.
-This is a descriptor only. No blobs, separate configs or layers were requested.
+The original snapshot checks only this descriptor. The subsequent offline
+review below covers the one referenced statement.
 GHCR referrers and GitHub repository attestations returned HTTP 404 for both
 index and leaf. This does not exclude embedded links or other publications.
 
-A future authorized review must independently check the statement bytes,
-subject, source revision, builder and authenticated signature or equivalent
-trusted evidence. A digest and a predicate label alone cannot establish lineage.
+## Separate statement review
+
+The only blob read was the public statement at
+`https://ghcr.io/v2/syncthing/syncthing/blobs/sha256:76badc1695c6073ed0571ea254a853bb0106990cfc164a87fee3c20727c4637e`.
+Its exact length and hash matched the linked descriptor. The original includes
+GitHub event, actor and runner details. Only a [public field extract](testdata/syncthing-2.2.0/statement-review.json)
+is committed. It preserves all subjects, external parameters, material digests,
+the builder and completeness claims. Only selected internal parameters and
+run metadata remain. The extract is not a substitute for the original.
+
+Pass the original bytes to `ReviewSyncthingStatement(raw)` offline. It first
+requires the exact descriptor chain and independently pinned size and hash.
+Then it compares the projection against the pinned extract. Duplicate keys
+and nesting beyond 16 levels are rejected. This profile permits the nested
+GitHub payload without changing OCI decoding. The existing Store handler
+continues to read descriptors only.
+
+- The in-toto v1 statement names four tags including 2.2.0, all on the
+  selected linux/amd64 leaf. BuildKit root request args explicitly include
+  vcs:source and vcs:revision matching the upstream repository and commit.
+  Image labels alone would not establish either field.
+- The claimed builder matches [run 48036166731, attempt 1](https://github.com/syncthing/syncthing/actions/runs/48036166731/attempts/1).
+  The two recorded dependencies are Alpine and Go. BuildKit explicitly
+  reports incomplete resolved dependencies. The [workflow](https://github.com/syncthing/syncthing/blob/4c7658921531133bfcb7f73679bf4263555d5332/.github/workflows/build-syncthing.yaml#L1055-L1145)
+  prepares binaries outside the Docker build. No complete material chain
+  or reproducibility is established.
+- Publisher signature remains **not verified**. The [release GHCR job](https://github.com/syncthing/syncthing/actions/runs/48036166731/job/147373725764)
+  used workflow_dispatch and skipped push-only Cosign signing. This does
+  not rule out other signatures. No signature, key or image was retrieved.
+
+An exact match returns partial metadata and ErrDigestOnly. A mismatch or
+missing input returns zero evidence and an error. Neither result enables
+installation. Offline tests exercise the public projection and negative raw
+gate. A positive raw replay requires a separately supplied original.
 
 From core/backend run `GOPROXY=off go test -race ./internal/apppackage/upstreamlock -run TestSyncthing`.
