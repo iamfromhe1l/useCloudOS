@@ -13,6 +13,9 @@ cleanup() {
 trap cleanup EXIT
 export TMPDIR=$work
 src=$PWD/scripts/ci/snapshot-bridge
+python3 -IB -m unittest discover -s "$src" -p test_folder_export.py -v 2>&1 | tee "$work/oracle"
+grep -qx 'Ran 6 tests in .*s' "$work/oracle"
+grep -qx 'OK' "$work/oracle"
 bk=apps/backup/backend/cmd/backup-service
 gw=core/backend/internal/gateway
 fs=apps/files/backend/internal/files
@@ -42,6 +45,11 @@ for app in files backup; do git show "HEAD:apps/$app/manifest/manifest.yaml" > "
 export BRIDGE_BIN=$work
 go test -race -overlay "$work/overlay.json" -count=1 -timeout 90s -v -run '^TestSnapshotGateway$' "./$gw" | tee "$work/gateway"
 require_pass "$work/gateway" TestSnapshotGateway
+grep -Fq 'Protected folder exports: 13 requests, 3 verified downloads' "$work/gateway"
+for fault in symlink fifo reserved collision; do
+  grep -Fxq "Rejected ZIP metadata: $fault" "$work/gateway"
+done
+grep -Fq 'Protected folder export verified' "$work/gateway"
 if [[ -n ${LEGACY_BASE:-} ]]; then
   git archive "$LEGACY_BASE" apps/backup/backend | tar -x -C "$work"
   # Build the original package from a temporary copy, preserving its module context.

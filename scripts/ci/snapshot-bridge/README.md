@@ -56,3 +56,17 @@ metadata and content fingerprints after the journey.
 The gateway also tests a manifest without the route and a revoked session.
 The busy response and cancellation controls run inside Files with the race
 detector so they do not depend on timing two concurrent browser scans.
+
+## Shared folder ZIP
+
+Python 3's standard ZIP reader compares Chromium downloads with a synthetic
+tree and the original gateway response. The response CRC, length and counters
+are checked separately from the SHA-256 comparison between wire and download.
+The fixture checks the selected root, empty directories, same-named Unicode
+entries with different bytes, hidden items and excluded upload temporaries.
+
+The browser opens Details using the selected folder's menu. Only Prepare ZIP
+may request an archive. Only Save ZIP may download it. The bridge delays or
+corrupts actual replies for negative cases, revokes host access before Save,
+and separately denies a request at the gateway. The service also handles a
+legacy flat request. The source fingerprint must remain unchanged.

@@ -67,6 +67,8 @@ on:
       - 'apps/files/frontend/src/features/entry-actions/**'
       - 'apps/files/frontend/e2e/folder-usage.spec.ts'
       - 'apps/files/frontend/e2e/folder-usage-zoom.spec.ts'
+      - 'apps/files/frontend/src/features/download-selection/**'
+      - 'apps/files/frontend/e2e/folder-export.spec.ts'
 
 permissions:
   contents: read

@@ -124,7 +124,7 @@
   },
   "snapshot-bridge.yml": {
     "job": "snapshot",
-    "sha256": "7b2579d1a4993eb68582126052846652ac2fa00dde309a8ff5f0ee06da992cc9",
+    "sha256": "7e3e1102d753e0ef135a14d9e41e4ca81fc4ac2aafd5c52acae75cd55cde62c5",
     "paths": [
       ".github/workflows/snapshot-bridge.yml",
       "scripts/ci/snapshot-bridge/**",
@@ -189,7 +189,9 @@
       "packages/ui/src/**",
       "apps/files/frontend/src/features/entry-actions/**",
       "apps/files/frontend/e2e/folder-usage.spec.ts",
-      "apps/files/frontend/e2e/folder-usage-zoom.spec.ts"
+      "apps/files/frontend/e2e/folder-usage-zoom.spec.ts",
+      "apps/files/frontend/src/features/download-selection/**",
+      "apps/files/frontend/e2e/folder-export.spec.ts"
     ]
   },
   "storage-frontend.yml": {

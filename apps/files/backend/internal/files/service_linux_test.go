@@ -161,4 +161,5 @@ func TestNestedMountIsNotTraversed(t *testing.T) {
 	if _, _, err := s.List("mounted", "name", false, 0, 10); err != unix.EXDEV {
 		t.Fatalf("nested mount traversed: %v", err)
 	}
+	requestFolder(t, s, t.Context(), `{"folder":{"path":"mounted","hidden":false}}`, readShared, 403)
 }

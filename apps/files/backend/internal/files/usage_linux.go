@@ -116,16 +116,17 @@ type usageScan struct {
 	usageTotals
 }
 type usageStamp struct {
-	name     string
-	dev, ino uint64
-	size     int64
-	changed  unix.Timespec
+	name              string
+	dev, ino          uint64
+	size              int64
+	changed, modified unix.Timespec
+	directory         bool
 }
 
 func stamp(f *os.File, name string) (usageStamp, error) {
 	var st unix.Stat_t
 	err := unix.Fstat(int(f.Fd()), &st)
-	return usageStamp{name, st.Dev, st.Ino, st.Size, st.Ctim}, err
+	return usageStamp{name, st.Dev, st.Ino, st.Size, st.Ctim, st.Mtim, st.Mode&unix.S_IFMT == unix.S_IFDIR}, err
 }
 
 // Reopen from Shared, including directories, to detect replacements and

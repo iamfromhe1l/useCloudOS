@@ -6,7 +6,8 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"hash/crc32"
 	"io"
 	"net/http"
@@ -33,6 +34,14 @@ type archiveItem struct {
 
 var reservedName = regexp.MustCompile(`(?i)^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])$`)
 
+func archiveNameKey(name string) (string, error) {
+	stem, _, _ := strings.Cut(name, ".")
+	if strings.ContainsRune(name, utf8.RuneError) || strings.ContainsAny(name, "<>:\"|?*") || strings.ContainsFunc(name, unicode.IsControl) || strings.TrimRight(name, ". ") != name || reservedName.MatchString(strings.TrimSpace(stem)) {
+		return "", ErrPath
+	}
+	return cases.Fold().String(norm.NFC.String(name)), nil
+}
+
 func archiveSize(items []archiveItem) (int64, error) {
 	if len(items) == 0 || len(items) > 10 {
 		return 0, ErrPath
@@ -44,9 +53,8 @@ func archiveSize(items []archiveItem) (int64, error) {
 			return 0, ErrPath
 		}
 		name := path.Base(item.Path)
-		stem, _, _ := strings.Cut(name, ".")
-		key := cases.Fold().String(norm.NFC.String(name))
-		if names[key] || strings.ContainsAny(name, "<>:\"|?*") || strings.ContainsFunc(name, unicode.IsControl) || strings.TrimRight(name, ". ") != name || reservedName.MatchString(strings.TrimSpace(stem)) {
+		key, err := archiveNameKey(name)
+		if err != nil || names[key] {
 			return 0, ErrPath
 		}
 		names[key] = true
@@ -92,12 +100,26 @@ func (s *Service) archive(w http.ResponseWriter, r *http.Request) {
 	_ = control.SetReadDeadline(deadline)
 	ctx, cancel := context.WithDeadline(r.Context(), deadline)
 	defer cancel()
-	var input struct {
-		Files []archiveItem `json:"files"`
+	var envelope map[string]jsontext.Value
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, archiveRequestLimit))
+	if err != nil || json.Unmarshal(body, &envelope) != nil || len(envelope) != 1 {
+		failure(w, ErrPath)
+		return
 	}
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, archiveRequestLimit))
-	decoder.DisallowUnknownFields()
-	if decoder.Decode(&input) != nil || decoder.Decode(new(any)) != io.EOF {
+	if raw, ok := envelope["folder"]; ok {
+		var folder struct {
+			Path   string `json:"path"`
+			Hidden *bool  `json:"hidden"`
+		}
+		if r.URL.RawQuery != "" || json.Unmarshal(raw, &folder, json.RejectUnknownMembers(true)) != nil || folder.Hidden == nil || ValidatePath(folder.Path, false) != nil || (!*folder.Hidden && strings.Contains("/"+folder.Path, "/.")) {
+			failure(w, ErrPath)
+			return
+		}
+		s.folderArchive(ctx, w, folder.Path, *folder.Hidden)
+		return
+	}
+	var files []archiveItem
+	if json.Unmarshal(envelope["files"], &files, json.RejectUnknownMembers(true)) != nil {
 		failure(w, ErrPath)
 		return
 	}
@@ -105,7 +127,7 @@ func (s *Service) archive(w http.ResponseWriter, r *http.Request) {
 		failure(w, err)
 		return
 	}
-	total, err := archiveSize(input.Files)
+	total, err := archiveSize(files)
 	if err != nil {
 		failure(w, err)
 		return
@@ -122,7 +144,7 @@ func (s *Service) archive(w http.ResponseWriter, r *http.Request) {
 	var out bytes.Buffer
 	out.Grow(int(total) + 8192)
 	writer := zip.NewWriter(&out)
-	for _, item := range input.Files {
+	for _, item := range files {
 		if err := s.addMember(ctx, writer, item); err != nil {
 			failure(w, err)
 			return
@@ -132,15 +154,24 @@ func (s *Service) archive(w http.ResponseWriter, r *http.Request) {
 		failure(w, err)
 		return
 	}
+	sendArchive(ctx, w, &out, "files-selection.zip", nil)
+}
+
+func sendArchive(ctx context.Context, w http.ResponseWriter, out *bytes.Buffer, filename string, totals *usageTotals) {
 	checksum := crc32.ChecksumIEEE(out.Bytes())
 	if err := ctx.Err(); err != nil {
 		failure(w, err)
 		return
 	}
-	_ = control.SetWriteDeadline(time.Now().Add(25 * time.Second))
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(25 * time.Second))
 	h := w.Header()
+	if totals != nil {
+		h.Set("X-Archive-Files", strconv.Itoa(totals.Files))
+		h.Set("X-Archive-Folders", strconv.Itoa(totals.Folders))
+		h.Set("X-Archive-Bytes", strconv.FormatInt(totals.Bytes, 10))
+	}
 	h.Set("Content-Type", "application/zip")
-	h.Set("Content-Disposition", `attachment; filename="files-selection.zip"`)
+	h.Set("Content-Disposition", `attachment; filename="`+filename+`"`)
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Content-Security-Policy", "sandbox; default-src 'none'")
 	h.Set("Content-Length", strconv.Itoa(out.Len()))
