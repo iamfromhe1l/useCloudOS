@@ -182,6 +182,40 @@ class EntryPoint(unittest.TestCase):
                                      "docs/new file.md"))
             self.assertEqual(output, json.dumps(expected, sort_keys=True, indent=2) + "\n")
             self.assertIn(output, (root / "summary").read_text())
+            # Reproduce the workflow's shallow sparse checkout, including
+            # a topic behind main, deleted paths and an unrelated ref.
+            git("config", "uploadpack.allowFilter", "true")
+            git("tag", "unrelated", base)
+            with TemporaryDirectory() as checkout:
+                def local(*args):
+                    return subprocess.check_output(["git", *args], cwd=checkout, env=env, text=True).strip()
+
+                local("init", "-q")
+                local("remote", "add", "origin", root.as_uri())
+                local("config", "remote.origin.promisor", "true")
+                local("config", "remote.origin.partialclonefilter", "blob:none")
+                merge = expected["merge"]
+                local("fetch", "-q", "--no-tags", "--depth=1", "--filter=blob:none", "origin", merge)
+                local("sparse-checkout", "set", "--no-cone", "/.github/workflows/", "/scripts/ci/")
+                local("checkout", "-q", "--detach", merge)
+                self.assertFalse((Path(checkout) / "docs/new file.md").exists())
+                self.assertNotEqual(subprocess.run(cmd, cwd=checkout, env=env, capture_output=True).returncode, 0)
+                workflow = (plan.ROOT / ".github/workflows/pr-plan.yml").read_text()
+                step = workflow.split("Complete only the event merge ancestry\n        run: |\n")[1].split("\n      - name:")[0]
+                def complete(sha):
+                    return subprocess.run(["bash", "-ec", step], cwd=checkout, capture_output=True,
+                                          env=dict(env, GITHUB_SHA=sha))
+
+                self.assertNotEqual(complete(head).returncode, 0)
+                self.assertEqual(local("rev-parse", "--is-shallow-repository"), "true")
+                done = complete(merge)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertEqual(local("for-each-ref"), "")
+                env = dict(env, GIT_ALLOW_PROTOCOL="")
+                self.assertEqual(subprocess.check_output(cmd, cwd=checkout, env=env, text=True), output)
+                swapped = cmd[:-4] + ["--base", head, "--head", base]
+                self.assertNotEqual(subprocess.run(swapped, cwd=checkout, env=env, capture_output=True).returncode, 0)
+
             evidence = root / "results.json"
             rows = [dict(**{k: expected[k] for k in IDENTITY}, event="pull_request", check=key,
                          status="completed", conclusion="success", attempt=1, run_id=i, job_id=i+10)
