@@ -41,6 +41,31 @@ ownership without regranting access. A replacement registration, changed
 placement or foreign member blocks cleanup. No data purge, migration, automatic
 rollback or recovery is provided.
 
+## Offline LAN origin review
+
+`PlanIngress` shares the signed deployment binding and the existing private
+network plan. Each `Review` takes a synthetic direct server request, an
+independent clock and a fresh platform observation. The default is off.
+The explicit selection must match the registry revision, LAN, listener and
+exact frontend identity. A new registry revision invalidates that selection.
+The platform must supply the actual Core origin and socket evidence, sample
+after review starts and bound validity by the earliest evidence expiry.
+Group inspection, retained storage, registry grants and publisher trust are
+checked on each request. A match cannot be reused as authorization.
+
+Only an anonymous HTTP/1.1 GET or HEAD at the literal HTTPS root is modeled.
+The sole optional header is one Accept value (text/html or */*). Cookies,
+Core credentials, forwarding headers, bodies and other targets are rejected.
+The result contains no address or request to forward. This is a probe contract,
+not a browser session. The restricted runtime still requires network mode
+`none` and production group admission remains blocked.
+
+Live use requires separate decisions on durable consent and generation,
+trusted LAN boundaries and firewall enforcement, dedicated DNS and server
+certificate ownership, cookie isolation, upstream login, paths, uploads,
+WebSockets and revocation of active streams. These tests establish none of
+those host or application properties.
+
 ## Verification
 
 From core/backend with cached dependencies:
