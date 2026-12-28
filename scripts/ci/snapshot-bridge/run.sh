@@ -45,7 +45,10 @@ for app in files backup; do git show "HEAD:apps/$app/manifest/manifest.yaml" > "
 export BRIDGE_BIN=$work
 go test -race -overlay "$work/overlay.json" -count=1 -timeout 90s -v -run '^TestSnapshotGateway$' "./$gw" | tee "$work/gateway"
 require_pass "$work/gateway" TestSnapshotGateway
-grep -Fq 'Protected folder exports: 9 requests, 3 verified downloads' "$work/gateway"
+grep -Fq 'Protected folder exports: 13 requests, 3 verified downloads' "$work/gateway"
+for fault in symlink fifo reserved collision; do
+  grep -Fxq "Rejected ZIP metadata: $fault" "$work/gateway"
+done
 grep -Fq 'Protected folder export verified' "$work/gateway"
 if [[ -n ${LEGACY_BASE:-} ]]; then
   git archive "$LEGACY_BASE" apps/backup/backend | tar -x -C "$work"

@@ -325,7 +325,7 @@ func TestSnapshotGateway(t *testing.T) {
 		case "POST /api/apps/files/archive":
 			exports++
 			r.Header.Set("Content-Type", "application/json")
-			if exports == 9 {
+			if exports == 13 {
 				must(repo.Save(ctx, deniedArchive))
 			}
 		case "GET /api/apps/files/folder-usage":
@@ -398,7 +398,7 @@ func TestSnapshotGateway(t *testing.T) {
 	}
 	must(scan.Err())
 	must(browser.Wait())
-	if exports != 9 || oracle("check", "", nil) != before {
+	if exports != 13 || oracle("check", "", nil) != before {
 		t.Fatal("missing browser exports or changed source")
 	}
 	t.Log("Protected folder export verified")
