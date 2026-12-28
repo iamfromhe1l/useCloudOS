@@ -10,6 +10,7 @@ import { EmptyState, Icon, PillButton, StatusChip } from '@/shared/ui'
 
 import { RecipeReadiness } from './RecipeReadiness'
 import { RecipeSourceReview } from './RecipeSourceReview'
+import { UpstreamProjects } from './UpstreamProjects'
 
 export function StoreRecipesView({
   back,
@@ -85,7 +86,14 @@ export function StoreRecipesView({
           {recipe && result && 'recipe' in result && (
             <RecipeSourceReview key={recipe.id} entry={recipe} />
           )}
-          <RecipePreview source={recipe ? recipe.source : null} />
+          {recipe ? (
+            <RecipePreview source={recipe.source} />
+          ) : (
+            <>
+              <p className="text-body-small text-on-surface-variant">No recipe selected</p>
+              <UpstreamProjects />
+            </>
+          )}
         </>
       )}
     </div>
