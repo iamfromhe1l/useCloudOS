@@ -5,8 +5,13 @@ import {
   menuItemClass,
   menuSeparatorClass,
 } from '@usecloud/ui/overlays'
+import { useRef, useState } from 'react'
+
+import { SharePlan, validFolder } from '@/features/share-plan'
 
 export function FileViewMenu({
+  planFolder,
+  portal,
   pinInbox,
   layout,
   setLayout,
@@ -15,6 +20,8 @@ export function FileViewMenu({
   hidden,
   setHidden,
 }: {
+  planFolder?: string
+  portal: HTMLElement
   pinInbox?: () => void
   layout: 'list' | 'grid'
   setLayout: (value: 'list' | 'grid') => void
@@ -23,14 +30,31 @@ export function FileViewMenu({
   hidden: boolean
   setHidden: (value: boolean) => void
 }) {
+  const trigger = useRef<HTMLButtonElement>(null)
+  const [planning, setPlanning] = useState<string>()
+  const opening = useRef(false)
+  if (planning && planning !== planFolder) setPlanning(undefined)
   return (
     <Menu.Root>
       <Menu.Trigger asChild>
-        <PillButton tone="neutral" shape="pill" icon={<Icon name="tune" className="size-5" />}>
+        <PillButton
+          ref={trigger}
+          tone="neutral"
+          shape="pill"
+          icon={<Icon name="tune" className="size-5" />}
+        >
           View
         </PillButton>
       </Menu.Trigger>
-      <MenuContent align="end">
+      <MenuContent
+        align="end"
+        onCloseAutoFocus={(e) => {
+          if (opening.current) {
+            e.preventDefault()
+            opening.current = false
+          }
+        }}
+      >
         <Menu.Label className="px-3 py-2 text-label-medium text-on-surface-variant">
           Layout
         </Menu.Label>
@@ -82,7 +106,26 @@ export function FileViewMenu({
             </Menu.Item>
           </>
         )}
+        {planFolder && validFolder(planFolder) && (
+          <Menu.Item
+            className={menuItemClass}
+            onSelect={() => {
+              opening.current = true
+              setPlanning(planFolder)
+            }}
+          >
+            Plan network share…
+          </Menu.Item>
+        )}
       </MenuContent>
+      {planning && planning === planFolder && (
+        <SharePlan
+          path={planning}
+          portal={portal}
+          close={() => setPlanning(undefined)}
+          restore={() => trigger.current?.focus()}
+        />
+      )}
     </Menu.Root>
   )
 }

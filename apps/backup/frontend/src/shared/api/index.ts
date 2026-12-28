@@ -39,6 +39,7 @@ export type OperationSummary = {
 }
 
 export type BackupState = {
+  copySnapshots?: string[]
   name?: string
   source: string
   sourceKind?: 'file' | 'directory'

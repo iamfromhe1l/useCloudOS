@@ -71,3 +71,46 @@ per line and at most 16,384 entries. A malformed or truncated table cannot
 supply partial results. A failed capacity read retains FILESYSTEMS_UNAVAILABLE.
 No device names, identifiers, options, mount sources or resolved alias paths
 are added to responses. No disk probes or write tests are performed.
+
+### Administrator device inventory
+
+`GET /api/v1/storage/devices` uses the platform session and requires an administrator.
+There is no path or device parameter. Responses are non-cacheable. A missing
+provider or unreadable class directory yields 503. A successful response contains
+`devices`, `partial` and `truncated`. An empty list is conclusive only for this
+observation when both flags are false. No app grant or filesystem counter changes.
+
+Linux reads at most 129 entries of /sys/class/block, reports at most 128, and
+reads at most 257 bytes per fixed attribute under a confined /sys root. Kernel
+names and model text are display hints. Size is the 512-byte sector count
+converted to bytes only within the browser's safe integer range. Omitted
+size, transport, model and removable flag are unknown, never a default of zero
+or false. A disk is a whole device outside known virtual classes, not proof of
+physical hardware. Partitions reference only observed parents.
+
+Direct mount matches use major/minor from bounded /proc/self/mountinfo, with
+optional flags only for exact, unambiguous / and /data mount points. A mixed
+mode reflects distinct observed mount modes. A missing direct match does not
+rule out indirect storage, a subvolume or another namespace. Duplicate device
+numbers, incomplete enumeration or unavailable mount evidence suppress attribution.
+These are observations across separate reads, not an atomic topology snapshot.
+No raw devices, filesystem content, serial, UUID, SMART, temperature, RAID or
+privileged management operations are accessed.
+
+The optional inventory field `root_mount_relation` describes the fixed system
+and data directories during this reading. Linux samples directory metadata
+with statx before and after enumeration, without following the final symlink,
+triggering a terminal automount or forcing synchronization. Both samples must
+agree with the bounded mount table on covering mount ID and device number.
+Missing directories, unsupported flags, ambiguous mounts or disagreement give
+`unknown`. The only other values are `same` and `different`. Neither number
+is returned. An inherited mount can be shared without a direct /data entry.
+
+Settings compares only a complete, current inventory. It never joins it to
+a separately cached capacity reading. Distinct mounts may resolve to the same
+device or partitions of one reported parent. A partition needs an observed
+parent to compare disks. Virtual mappings stop at the visible layer. Older
+providers without the field give no placement conclusion. App data paths
+are configurable and Backup selects a destination per plan. Neither is
+reported by this interface. No hardware independence or backup guarantee
+can be derived from these observations.

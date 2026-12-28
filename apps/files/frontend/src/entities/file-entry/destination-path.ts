@@ -1,4 +1,4 @@
-import type { FileEntry } from './index'
+import type { FileEntry } from './queries'
 export function parent(path: string) {
   return path.slice(0, Math.max(0, path.lastIndexOf('/')))
 }

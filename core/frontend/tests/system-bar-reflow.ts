@@ -58,6 +58,63 @@ async function tabTo(page: Page, locator: Locator) {
 // exercised in the desktop project, even when CI selects only compact/desktop.
 export function registerSystemBarReflowTests() {
   for (const theme of ['light', 'dark']) {
+    test('Compact shell at 195 CSS pixels ' + theme, async ({ page }, info) => {
+      test.skip(info.project.name !== 'compact')
+      // Effective viewport from a 390×844 Chromium window at 200% page zoom.
+      await page.setViewportSize({ width: 195, height: 422 })
+      await preparePage(page, theme)
+      await page.goto('/')
+      const bar = page.getByRole('banner', { name: 'System bar' })
+      const center = bar.getByRole('button', { name: 'Open control center' })
+      const apps = compactLauncher(page)
+      await expect(apps).toBeEnabled()
+      await page.evaluate(() => document.fonts.ready)
+      await assertBarFits(bar)
+      const fits = (el: Element) => el.scrollWidth <= el.clientWidth
+      expect(await page.locator('html').evaluate(fits)).toBe(true)
+      const clock = await bar.locator('time').boundingBox()
+      const target = await apps.boundingBox()
+      expect(target!.y + target!.height).toBeLessThanOrEqual(clock!.y)
+      await tabTo(page, apps)
+      await page.keyboard.press('Enter')
+      await expect(page.getByRole('menu', { name: 'Applications' })).toBeInViewport()
+      await page.keyboard.press('Escape')
+      await expect(apps).toBeFocused()
+      await tabTo(page, center)
+      await page.keyboard.press('Enter')
+      const dialog = page.getByRole('dialog', { name: 'Control Center' })
+      const settings = dialog.getByRole('button', { name: /Settings Personalize/ })
+      await expect(settings).toBeVisible()
+      expect(await dialog.evaluate(fits)).toBe(true)
+      await tabTo(page, settings)
+      await expect(settings).toBeInViewport({ ratio: 1 })
+      const axe = await new AxeBuilder({ page }).analyze()
+      expect(
+        axe.violations.filter((v) => ['critical', 'serious'].includes(v.impact ?? '')),
+      ).toEqual([])
+      await page.keyboard.press('Enter')
+      await expect(page.getByRole('heading', { name: 'Desktop wallpaper' })).toBeVisible()
+      await expect(page.getByRole('tablist', { name: 'Settings sections' })).toBeVisible()
+      expect(
+        await page
+          .locator('[data-app-window]')
+          .evaluate(
+            (el) =>
+              [el, ...el.querySelectorAll('*')].filter(
+                (n) =>
+                  getComputedStyle(n).overflowX === 'auto' &&
+                  n.getAttribute('role') !== 'tablist' &&
+                  n.scrollWidth > n.clientWidth,
+              ).length,
+          ),
+      ).toBe(0)
+      await tabTo(page, bar.getByRole('link', { name: 'Open Home' }))
+      await page.keyboard.press('Enter')
+      await expect(page).toHaveURL(/\/$/)
+    })
+  }
+
+  for (const theme of ['light', 'dark']) {
     for (const profile of ['compact', 'medium', 'desktop']) {
       test('SystemBar enlarged text reflow ' + profile + ' ' + theme, async ({ page }, info) => {
         test.skip(info.project.name !== (profile === 'compact' ? 'compact' : 'desktop'))

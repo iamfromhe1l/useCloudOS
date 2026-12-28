@@ -32,10 +32,9 @@ export async function readDestination(path: string, signal: AbortSignal): Promis
     return { message: 'Incomplete folder listing. Check the folder manually before trying again.' }
   const root = await api.request<StorageRoot>('/root', { signal, cache: 'no-store' })
   if (root.writable !== true || !Number.isSafeInteger(root.maxUploadBytes))
-    return { message: 'Writing is unavailable. Check access before trying again.', names }
+    return { message: 'Writing is unavailable. Matching names do not verify file contents.', names }
   return {
-    message:
-      'Folder checked. Matching names do not verify file contents. Retrying checks again and never replaces a file.',
+    message: 'Matching names do not verify file contents. Retry checks again.',
     names,
     limit: root.maxUploadBytes,
   }

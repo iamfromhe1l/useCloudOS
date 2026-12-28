@@ -6,6 +6,8 @@ import { BackupRecentActivity } from './BackupRecentActivity'
 import { repositoryCheckOutcome } from './BackupRepositorySettings'
 import { parseBackupTime } from './backupTime'
 import { PlanFact } from './PlanFact'
+import { SourceReview } from './PlanSourceReview'
+import { repositoryLabel } from './planSources'
 import styles from './Workspace.module.css'
 
 // A read failure must not present a stale last-known state as current, so the
@@ -204,14 +206,16 @@ export function BackupOverview({
       <dl className={styles.planFacts} aria-label="Plan details">
         <PlanFact
           icon="folder"
-          label={last ? 'Backed up from' : 'Source'}
+          label={stateUnavailable ? 'Last known source' : last ? 'Backed up from' : 'Source'}
           value={state.source}
           mono
         />
         <PlanFact
           icon="hardDrive"
-          label={last ? 'Backed up to' : 'Destination'}
-          value={state.destination === 'media' ? 'Configured backup drive' : 'App storage'}
+          label={
+            stateUnavailable ? 'Last known destination' : last ? 'Backed up to' : 'Destination'
+          }
+          value={repositoryLabel(state.destination, state.mediaConfigured)}
         />
         <PlanFact
           icon="refresh"
@@ -231,6 +235,7 @@ export function BackupOverview({
         <PlanFact icon="info" label="Repository integrity" value={integrityValue} />
       </dl>
 
+      <SourceReview state={state} stale={stateUnavailable} />
       <BackupRecentActivity
         state={state}
         last={last}

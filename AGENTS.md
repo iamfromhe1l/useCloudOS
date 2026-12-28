@@ -66,13 +66,25 @@ must not import higher/peer slices. Keep pages thin and JSX readable.
 
 ## Frozen design contract
 
-Before ANY frontend UI change, read docs/design/*, beginning with README.md.
-Design System 2.0 is the authoritative Material You OS identity. Never invent a
-new visual language for each app. Visual UI work requires real browser screenshot
-review in dark/light and responsive layouts; passing tests alone is insufficient.
-Use the audit → implement → capture → review → fix loop, with evidence recorded
-for major redesigns. Static titles are not actions; object menus need touch and
-keyboard alternatives, and background refresh must preserve valid content.
+Before any frontend UI change, read `docs/design/*`, starting with the
+[Design System 3.0 (DS3) contract](docs/design/README.md). Core and official apps
+share one Material You / Material 3 Expressive visual language.
+
+Follow the [required feature design gate](docs/design/quality-bar.md#required-feature-design-gate)
+from the first implementation. Make the task clear to a household user. Use the
+[semantic type scale](docs/design/typography.md) with 19px view titles, 16px
+section titles, 15px body at 1.5 line height and 13px secondary text. Use mono
+only for technical values. Use short labels, grouped values and visible status.
+Avoid walls of text. Give each task one primary action and disclose secondary details on
+demand. Keep permissions, destinations, warnings, errors and uncertainty visible.
+
+Audit, implement, capture, review and fix. Record real before/after
+Chromium captures in dark and light at desktop and
+compact sizes. Verify keyboard focus, axe and 200% reflow. An independent
+reviewer must record DESIGN PASS before integration. CI alone is insufficient.
+
+Static titles are not actions. Provide touch and keyboard alternatives for object menus.
+Preserve valid content during background refresh.
 useCloudOS is a personal cloud operating environment, not a web dashboard.
 Reuse the canonical SystemBar, desktop grid/widgets, application registry,
 AppWindow, Dock, Control Center and Settings controls.

@@ -123,7 +123,7 @@ export function UploadFile({
           update(index, 'uploaded', 'Uploaded')
         } catch (reason) {
           if (reason instanceof DOMException && reason.name === 'AbortError') {
-            update(index, 'unknown', 'Cancelled in browser. Outcome unknown.')
+            update(index, 'unknown', 'Cancelled in browser')
             break
           }
           transferFailed = true
@@ -134,11 +134,7 @@ export function UploadFile({
             update(index, 'error', reason.message)
             if (reason.status === 409 || reason.status === 413) continue
           } else {
-            update(
-              index,
-              'unknown',
-              'Upload outcome could not be confirmed. Check the folder before trying again.',
-            )
+            update(index, 'unknown', 'Upload outcome could not be confirmed.')
           }
           break
         } finally {
@@ -222,7 +218,12 @@ export function UploadFile({
               progress={progress}
               running={running}
             />
-            <div className="flex shrink-0 justify-end">
+            <div className="flex shrink-0 items-center justify-end gap-2">
+              {!running && uploadedCount < reports.length && (
+                <p className="min-w-0 flex-1 text-body-small wrap-anywhere text-on-surface-variant">
+                  Closing clears this selection.
+                </p>
+              )}
               {running ? (
                 <PillButton
                   ref={close}
