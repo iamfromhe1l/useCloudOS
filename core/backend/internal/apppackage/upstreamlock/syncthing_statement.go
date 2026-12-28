@@ -11,6 +11,7 @@ import (
 )
 
 const statementSize = 22237
+const extractDigest = "sha256:5532991dabe68c60c5668fa3f51094ec3e0fd5dcda75b9c4a1bf2fff4cad2889"
 const statementDigest = "sha256:76badc1695c6073ed0571ea254a853bb0106990cfc164a87fee3c20727c4637e"
 
 // Only reviewed public fields. Never embed actor, event or runner metadata.
@@ -73,7 +74,7 @@ func objectAt(o map[string]any, path ...string) map[string]any {
 // The caller already checked the digest over every byte, including those fields.
 func compareSyncthingStatement(m SyncthingMetadata, raw []byte) (SyncthingStatementReview, error) {
 	var none SyncthingStatementReview
-	if sum(statementFields) != "sha256:5532991dabe68c60c5668fa3f51094ec3e0fd5dcda75b9c4a1bf2fff4cad2889" {
+	if sum(statementFields) != extractDigest {
 		return none, badStatement
 	}
 	ref, doc := statementObject(statementFields), statementObject(raw)
@@ -93,6 +94,12 @@ func compareSyncthingStatement(m SyncthingMetadata, raw []byte) (SyncthingStatem
 	if !reflect.DeepEqual(ref, doc) {
 		return none, badStatement
 	}
+	return syncthingClaims(m, doc)
+}
+
+// syncthingClaims requires an already pinned projection.
+func syncthingClaims(m SyncthingMetadata, doc map[string]any) (SyncthingStatementReview, error) {
+	var none SyncthingStatementReview
 	bd := objectAt(doc, "predicate", "buildDefinition")
 	vcs := objectAt(bd, "externalParameters", "request", "root", "request", "args")
 	internal := objectAt(bd, "internalParameters")
