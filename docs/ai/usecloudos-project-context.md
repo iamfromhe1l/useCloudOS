@@ -21,6 +21,27 @@ The project intentionally uses a single Git monorepo.
 
 ## Product direction
 
+**Approved direction: NAS-first and upstream-first.** Start with dependable
+local storage and recovery. Integrate maintained upstream products through
+independent apps and explicit Store lifecycle controls. Keep their original
+interfaces and sign-in boundaries. Avoid rebuilding existing products in Core
+or copying another platform's implementation or assets.
+
+Delivery waves, in priority order (direction, not a shipping claim):
+
+1. NAS foundation: storage placement, capacity, identity and diagnostics.
+2. SMB and Family: explicit membership, scoped shares and revocation.
+3. Backup and recovery: separate copy outcomes from tested restoration.
+4. OCI foundation: pinned artifacts, bounded configuration, isolated storage
+   and observable lifecycle under existing grants.
+5. Upstream ecosystem: evaluate official products such as Immich and Jellyfin
+   individually for packaging, licensing, data migration and safe operation.
+6. Later: remote access, clients, AI and VM capabilities.
+
+Ship an installable Debian layer first. An ISO needs a separate decision.
+The roadmap approves no proposed security exception, new permission, public
+ingress, publisher trust, automatic sign-in or release. Review those separately.
+
 A fresh useCloudOS installation should contain a small platform Core and OS
 shell, not every product feature.
 
@@ -46,7 +67,7 @@ Product capabilities that can be independently installed belong in apps:
 - Containers;
 - Files;
 - Backup;
-- Photos;
+- optional upstream photo archive (Immich, integration deferred);
 - future first-party applications;
 - third-party/container applications.
 
@@ -342,17 +363,24 @@ it belongs in an appropriate public workspace package.
 
 ## Frozen visual direction
 
-Design System 2.0 is the current authoritative design contract. Material You
-Expressive + desktop OS interaction + end-4 inspired modular shell composition
+[Design System 3.0](../design/README.md) is authoritative for Core and official
+apps. Follow the [required feature design gate](../design/quality-bar.md#required-feature-design-gate)
+for every UI feature. DS2 screenshots and prior audits are historical evidence.
 
-- calm personal cloud simplicity. Read docs/design/README.md and audit-v2.md.
-  Core owns outer chrome; apps own content. Static titles are not buttons. Object
-  menus use shared Radix behavior with touch alternatives. Skeleton is initial-only;
-  background queries preserve existing content. UI changes require real-browser
-  dark/light responsive review; major redesigns require three serious QA rounds.
+Use Material You / Material 3 Expressive hierarchy for household tasks. Prefer
+short labels, grouped values and clear states over walls of instructions. Keep
+one primary action, disclose secondary details and keep warnings, permissions,
+destinations and uncertainty visible. Attach real before/after Chromium
+captures at desktop and compact sizes in both themes. Check keyboard focus,
+axe and 200% reflow. Require independent DESIGN PASS before integration.
+Major redesigns require three browser review rounds.
 
-UI/theme packages are 0.2.0; host contract remains v1. Files and Containers have
-independent 0.2.0 frontend releases. Files remains a private domain, not Core.
+Core owns outer chrome and apps own content. Static titles are not buttons.
+Object menus use shared Radix behavior with keyboard and touch alternatives.
+Use skeletons only for initial loading. Preserve content on background refresh.
+
+The host contract remains v1. Check package manifests for current versions.
+Files remains a private domain, not Core.
 Security/Files foundation now implements Argon2id sessions, real Ed25519 signatures,
 publisher trust and root-safe streaming Files. See docs/security for residual risks.
 Do not treat historical roadmap/measurements below as the current implementation.
@@ -369,7 +397,7 @@ Visual identity:
 - end-4 / illogical-impulse inspired desktop-shell density;
 - Material 3 / Material You semantic tonal system;
 - wallpaper-backed desktop;
-- top edge-to-edge OS System Bar;
+- floating SystemBar inside the viewport safe edges;
 - desktop widgets;
 - desktop application icons;
 - compact bottom Dock;
@@ -401,7 +429,7 @@ in IndexedDB rather than large base64 in localStorage.
 
 ### Typography
 
-Use the centralized semantic typography scale. Roboto Flex is the UI typeface;
+Use the [centralized semantic typography scale](../design/typography.md). Roboto Flex is the UI typeface;
 JetBrains Mono is for technical values/logs/IDs.
 
 Dynamic strings such as hostnames, images, kernel versions and app names must

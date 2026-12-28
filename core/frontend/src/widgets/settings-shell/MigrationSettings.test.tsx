@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { applicationKeys } from '@/entities/application'
+import { ApiError } from '@/shared/api'
 
 import { MigrationSettings } from './MigrationSettings'
 
@@ -117,4 +118,77 @@ it('reports partial export only while the registry read is confirmed', async () 
   expect(download).toHaveAttribute('aria-disabled', 'true')
   expect(screen.getByText('Example 0', { exact: true })).toBeVisible()
   expect(fetch).not.toHaveBeenCalled()
+})
+
+it('clears evidence on pause and hides cached names on denial, even during retries', async () => {
+  const { client, fetch } = renderInventory()
+  const data = {
+    applications: [
+      {
+        manifest: {
+          metadata: { id: 'journal', name: 'Journal', version: '1.0.0' },
+          runtime: { type: 'container' },
+          permissions: ['storage.app-data'],
+        },
+        status: 'running',
+        grants: [],
+        publisherRevoked: true,
+      },
+    ],
+    systemApplications: [],
+  }
+  act(() => client.setQueryData(applicationKeys.all, data))
+  expect(await screen.findByText('App data declared')).toBeVisible()
+  expect(screen.getByText('Publisher revoked')).toBeVisible()
+  const query = client.getQueryCache().find({ queryKey: applicationKeys.all })!
+  act(() => query.setState({ fetchStatus: 'paused' }))
+  expect(await screen.findByText(/Storage details unavailable/)).toBeVisible()
+  screen.getByRole('button', { name: 'All' }).focus()
+  expect(screen.queryByText('Container')).toBeNull()
+  act(() =>
+    query.setState({
+      fetchStatus: 'fetching',
+      fetchFailureReason: new ApiError('secret', 403, 'DENIED'),
+    }),
+  )
+  expect(await screen.findByText(/Registry access denied/)).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Download application inventory' })).toHaveFocus()
+  expect(screen.queryByText('Journal')).toBeNull()
+  expect(screen.queryByText('secret')).toBeNull()
+  expect(screen.getByRole('button', { name: 'Download application inventory' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  )
+  expect(fetch).not.toHaveBeenCalled()
+})
+
+it('never attributes duplicate IDs, malformed metadata or missing declarations to stored bytes', async () => {
+  const { client } = renderInventory()
+  const app = {
+    manifest: {
+      metadata: { id: 'one', name: 'One', version: '1.0.0' },
+      runtime: { type: 'container' },
+      permissions: ['storage.app-data'],
+    },
+  }
+  act(() =>
+    client.setQueryData(applicationKeys.all, {
+      applications: [
+        app,
+        app,
+        {
+          manifest: {
+            metadata: { id: 'two' },
+            permissions: [null],
+            runtime: { type: 'private-value' },
+          },
+        },
+      ],
+    }),
+  )
+  expect(await screen.findByText(/This export is partial/)).toBeVisible()
+  expect(screen.getAllByText('Runtime unknown')).toHaveLength(2)
+  expect(screen.getAllByText('Declaration unknown')).toHaveLength(2)
+  expect(screen.queryByText('App data declared')).toBeNull()
+  expect(screen.queryByText('private-value')).toBeNull()
 })

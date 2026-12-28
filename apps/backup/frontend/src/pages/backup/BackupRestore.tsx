@@ -1,5 +1,7 @@
+import { buttonClassName } from '@usecloud/ui'
 import { useRef } from 'react'
 
+import { RestoreCopy } from '@/features/restore-copy'
 import { type BackupState, type Job, planRoute } from '@/shared/api'
 
 import { BackupRecoveryKit } from './BackupRecoveryKit'
@@ -27,6 +29,12 @@ export function BackupRestore({
   setSelected: (value: string) => void
   surface: string
 }) {
+  const point = snapshots.find((job) => job.snapshot === selected)
+  const canCopy =
+    point &&
+    (state.sourceKind === 'file' || state.sourceKind === undefined) &&
+    Array.isArray(state.copySnapshots) &&
+    state.copySnapshots.includes(selected)
   const recoveryKit = useRef<HTMLElement>(null)
 
   return (
@@ -73,14 +81,29 @@ export function BackupRestore({
             <p role="status">{repositoryBlockedReason}</p>
           ) : (
             <>
-              <p>
-                Download a copy of <strong className="break-all">{state.source}</strong> from the
-                selected date. The source stays in place.
-              </p>
+              {!canCopy && (
+                <p>
+                  Download a copy of <strong className="break-all">{state.source}</strong> from the
+                  selected date. The source stays in place.
+                </p>
+              )}
               {state.sourceKind === 'directory' && (
-                <SnapshotBrowser key={selected} planId={planId} snapshot={selected} />
+                <SnapshotBrowser
+                  key={JSON.stringify([planId, selected])}
+                  planId={planId}
+                  snapshot={selected}
+                />
               )}
             </>
+          )}
+          {canCopy && (
+            <RestoreCopy
+              key={JSON.stringify([planId, selected, state.source])}
+              point={{ plan: planId, snapshot: selected, source: state.source }}
+              name={state.name || state.source}
+              time={point.time}
+              blocked={!!repositoryBlockedReason || !!stateUnconfirmed}
+            />
           )}
           <BackupTrialRestore
             key={selected}
@@ -97,7 +120,10 @@ export function BackupRestore({
           />
           {!repositoryBlockedReason && (
             <a
-              className="w-fit rounded-shape-control bg-[var(--uc-primary)] px-4 py-2 text-[var(--uc-on-primary)]"
+              className={buttonClassName({
+                tone: canCopy ? 'neutral' : 'primary',
+                className: 'w-fit',
+              })}
               href={'/api/apps/backup/' + planRoute('restore', planId, { snapshot: selected })}
             >
               {state.sourceKind === 'directory'
