@@ -142,6 +142,9 @@ func (d *Database) Save(ctx context.Context, a registry.Application) error {
 			return err
 		}
 	}
+	if err = recordRegistration(ctx, tx, a); err != nil {
+		return err
+	}
 	return tx.Commit(ctx)
 }
 func (d *Database) Delete(ctx context.Context, id string) error {

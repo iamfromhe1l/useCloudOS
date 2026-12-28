@@ -19,6 +19,7 @@ import { PackageReview } from './PackageReview'
 import { PackageTrigger, restorePackageFocus } from './PackageTrigger'
 import { checkAttempt, clearUpdate, hasPendingUpdate, startUpdate } from './update-attempt'
 import { describeUpdateFailure } from './update-outcome'
+import { useFirstInstall } from './use-first-install'
 
 export function InstallApp({ candidate }: { candidate?: PackageMetadata }) {
   const root = useRef<HTMLDivElement>(null)
@@ -28,6 +29,7 @@ export function InstallApp({ candidate }: { candidate?: PackageMetadata }) {
   const [inspecting, setInspecting] = useState(false)
   const mutation = useAppMutation()
   const client = useQueryClient()
+  const first = useFirstInstall(mutation, selected)
   const [checking, setChecking] = useState(false)
   const [failure, setFailure] = useState<ReturnType<typeof describeUpdateFailure>>()
   const [success, setSuccess] = useState<string>()
@@ -89,8 +91,10 @@ export function InstallApp({ candidate }: { candidate?: PackageMetadata }) {
     const installed = registry.data?.applications.find(
       (app) => app.manifest.metadata.id === pkg.manifest.metadata.id,
     )
-    setPrevious(installed)
+    setPrevious(undefined)
+    if (first.review(pkg.manifest.metadata.id)) return
     if (installed) {
+      setPrevious(installed)
       setChecking(true)
       try {
         setPrevious(await verifyUpdateState(pkg.manifest.metadata.id))
@@ -118,24 +122,10 @@ export function InstallApp({ candidate }: { candidate?: PackageMetadata }) {
     if (!selected || busy) return
     const id = selected.manifest.metadata.id
     if (!updating) {
-      mutation.mutate(
-        {
-          path: file
-            ? '/api/v1/apps/install?confirm=1'
-            : '/api/v1/catalog/' +
-              id +
-              '/install?confirm=1&digest=' +
-              encodeURIComponent(selected.digest),
-          method: 'POST',
-          body: file ?? undefined,
-        },
-        {
-          onSuccess: () => {
-            setSelected(null)
-            setFile(null)
-          },
-        },
-      )
+      if (!unresolved && (await first.submit(selected, file))) {
+        setSelected(null)
+        setFile(null)
+      }
       return
     }
     setChecking(true)
@@ -204,9 +194,10 @@ export function InstallApp({ candidate }: { candidate?: PackageMetadata }) {
     <div className="relative" ref={root}>
       <PackageTrigger
         candidate={candidate}
+        pendingInstall={!!candidate && first.pending(candidate.manifest.metadata.id)}
         installed={Boolean(installedCandidate)}
         sameVersion={sameVersion}
-        busy={busy}
+        busy={busy || first.preparing}
         inspecting={inspecting}
         onInspect={inspect}
         onReview={review}
@@ -227,25 +218,35 @@ export function InstallApp({ candidate }: { candidate?: PackageMetadata }) {
           <Dialog.Overlay className="fixed inset-0 z-40 bg-scrim/60" />
           <Dialog.Content
             onCloseAutoFocus={(event) =>
-              restorePackageFocus(root.current, !!success || mutation.isSuccess, event)
+              restorePackageFocus(
+                root.current,
+                first.confirmed || !!success || mutation.isSuccess,
+                event,
+              )
             }
             className="fixed top-1/2 left-1/2 z-50 max-h-[80dvh] w-[min(90vw,560px)] -translate-x-1/2 -translate-y-1/2 space-y-4 overflow-auto rounded-shape-overlay border border-outline-variant bg-surface-container-high p-4 text-on-surface sm:p-6"
           >
             <Dialog.Title className="text-title-large font-semibold">
-              {updating ? 'Update' : 'Install'} {selected?.manifest.metadata.name}
+              {first.receipt ? 'Installation check' : updating ? 'Update' : 'Install'}{' '}
+              {selected?.manifest.metadata.name}
             </Dialog.Title>
-            {selected && <PackageReview selected={selected} previous={previous} local={!!file} />}
-            <PackageActions
-              busy={busy}
-              pending={mutation.isPending}
-              updating={updating}
-              success={success}
-              changed={changed}
-              failure={failure}
-              installError={!updating ? mutation.error?.message : undefined}
-              submit={submit}
-              reconcile={unresolved ? reconcile : undefined}
-            />
+            {(!updating && first.content) || (
+              <>
+                {selected && (
+                  <PackageReview selected={selected} previous={previous} local={!!file} />
+                )}
+                <PackageActions
+                  busy={busy}
+                  pending={mutation.isPending}
+                  updating={updating}
+                  success={success}
+                  changed={changed}
+                  failure={failure}
+                  submit={submit}
+                  reconcile={unresolved ? reconcile : undefined}
+                />
+              </>
+            )}
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>

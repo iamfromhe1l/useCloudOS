@@ -16,7 +16,12 @@ function key(id: string) {
 }
 
 export function hasPendingUpdate(id: string) {
-  return sessionStorage.getItem(key(id)) !== null
+  try {
+    return sessionStorage.getItem(key(id)) !== null
+  } catch {
+    // A blocked storage read cannot establish absence of an earlier submission.
+    return true
+  }
 }
 
 export function startUpdate(id: string, targetDigest: string, previousSnapshot: string) {
