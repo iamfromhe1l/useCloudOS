@@ -5,6 +5,7 @@ import { RestoreCopy } from '@/features/restore-copy'
 import { type BackupState, type Job, planRoute } from '@/shared/api'
 
 import { BackupRecoveryKit } from './BackupRecoveryKit'
+import { parseBackupTime } from './backupTime'
 import { BackupTrialRestore, type TrialReadOrder } from './BackupTrialRestore'
 import { SnapshotBrowser } from './SnapshotBrowser'
 
@@ -14,6 +15,7 @@ export function BackupRestore({
   snapshots,
   readOrder,
   stateUnconfirmed,
+  inventoryBlocked,
   repositoryBlockedReason,
   selected,
   setSelected,
@@ -23,6 +25,7 @@ export function BackupRestore({
   state: BackupState
   snapshots: Job[]
   stateUnconfirmed?: boolean
+  inventoryBlocked?: boolean
   readOrder?: TrialReadOrder
   repositoryBlockedReason: string
   selected: string
@@ -30,6 +33,14 @@ export function BackupRestore({
   surface: string
 }) {
   const point = snapshots.find((job) => job.snapshot === selected)
+  const reportDate =
+    !inventoryBlocked &&
+    !stateUnconfirmed &&
+    point?.kind === 'backup' &&
+    point.status === 'succeeded' &&
+    snapshots.filter((job) => job.snapshot === selected).length === 1
+      ? parseBackupTime(point.time)?.toISOString()
+      : undefined
   const canCopy =
     point &&
     (state.sourceKind === 'file' || state.sourceKind === undefined) &&
@@ -139,6 +150,7 @@ export function BackupRestore({
         snapshot={selected}
         hasSnapshots={snapshots.length > 0}
         repositoryBlocked={Boolean(repositoryBlockedReason)}
+        reportDate={reportDate}
       />
     </section>
   )
