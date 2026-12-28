@@ -28,8 +28,8 @@ type sample struct {
 	fields        int
 }
 
-func sequence(root *os.Root, dir string) uint64 {
-	raw, e := attr(root, dir+"/diskseq")
+func sequence(ctx context.Context, root sysfsReader, dir string) uint64 {
+	raw, e := attr(ctx, root, dir+"/diskseq")
 	seq, err := strconv.ParseUint(raw, 10, 64)
 	if e != nil || err != nil || strconv.FormatUint(seq, 10) != raw {
 		return 0
@@ -39,19 +39,19 @@ func sequence(root *os.Root, dir string) uint64 {
 
 // Linux block/stat fields 3 and 7 count 512-byte sectors. Read one
 // bounded attribute per observation. Never combine different device rows.
-func sampleStat(root *os.Root, k deviceKey, now func() time.Time) sample {
+func sampleStat(ctx context.Context, root sysfsReader, k deviceKey, now func() time.Time) sample {
 	parent := k.dir
 	if k.observed.Kind == "partition" {
 		parent = path.Dir(parent)
 	}
-	seq := sequence(root, parent)
+	seq := sequence(ctx, root, parent)
 	if seq == 0 {
 		return sample{}
 	}
 	start := now()
-	raw, e := attr(root, k.dir+"/stat")
+	raw, e := attr(ctx, root, k.dir+"/stat")
 	at := now()
-	if e != nil || at.Sub(start) < 0 || at.Sub(start) > 50*time.Millisecond || sequence(root, parent) != seq || strings.ContainsAny(raw, "\n\r") {
+	if e != nil || at.Sub(start) < 0 || at.Sub(start) > 50*time.Millisecond || sequence(ctx, root, parent) != seq || strings.ContainsAny(raw, "\n\r") {
 		return sample{}
 	}
 	fields := strings.Fields(raw)
@@ -90,11 +90,11 @@ func rates(a, b sample) *Rate {
 	return &Rate{interval.Milliseconds(), perSecond(r), perSecond(w)}
 }
 
-func measure(ctx context.Context, root *os.Root, now func() time.Time, pause func(context.Context, time.Duration) error) (Activity, error) {
+func measure(ctx context.Context, root sysfsReader, now func() time.Time, pause func(context.Context, time.Duration) error) (Activity, error) {
 	if ctx.Err() != nil {
 		return Activity{}, ctx.Err()
 	}
-	entries, ok := boundedEntries(root, "class/block", maxDevices)
+	entries, ok := boundedEntries(ctx, root, "class/block", maxDevices)
 	if !ok {
 		return Activity{}, errUnavailable
 	}
@@ -107,7 +107,7 @@ func measure(ctx context.Context, root *os.Root, now func() time.Time, pause fun
 			return Activity{}, errUnavailable
 		}
 		info, e := root.Stat("class/block/" + n)
-		d, num, dir, valid := observe(root, n)
+		d, num, dir, valid := observe(ctx, root, n)
 		if e != nil || !valid || numbers[num] {
 			return Activity{}, errUnavailable
 		}
@@ -134,18 +134,18 @@ func measure(ctx context.Context, root *os.Root, now func() time.Time, pause fun
 		if ctx.Err() != nil {
 			return Activity{}, ctx.Err()
 		}
-		first[n] = sampleStat(root, keys[n], now)
+		first[n] = sampleStat(ctx, root, keys[n], now)
 	}
-	if !sameDevices(root, keys) || pause(ctx, time.Second) != nil || ctx.Err() != nil || !sameDevices(root, keys) {
+	if !sameDevices(ctx, root, keys) || pause(ctx, time.Second) != nil || ctx.Err() != nil || !sameDevices(ctx, root, keys) {
 		return Activity{}, errUnavailable
 	}
 	for _, n := range names {
 		if ctx.Err() != nil {
 			return Activity{}, ctx.Err()
 		}
-		result.Devices = append(result.Devices, ActivityRow{n, rates(first[n], sampleStat(root, keys[n], now))})
+		result.Devices = append(result.Devices, ActivityRow{n, rates(first[n], sampleStat(ctx, root, keys[n], now))})
 	}
-	if !sameDevices(root, keys) || ctx.Err() != nil {
+	if !sameDevices(ctx, root, keys) || ctx.Err() != nil {
 		return Activity{}, errUnavailable
 	}
 	return result, nil
