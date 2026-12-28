@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path"
+	"strconv"
 	"strings"
 
 	"golang.org/x/sys/unix"
@@ -77,7 +78,7 @@ func (s *Service) buildFolder(ctx context.Context, name string, hidden bool) (*b
 	default:
 		return nil, nil, errUnsafe
 	}
-	return encodeFolder(ctx, &scan)
+	return encodeFolder(ctx, &scan, reopenPinned)
 }
 
 // Count the local and central headers, UTF-8 names, Store data descriptors
@@ -116,7 +117,9 @@ func folderNames(scan *usageScan) ([]string, int64, error) {
 	return names, scan.Bytes + overhead, nil
 }
 
-func encodeFolder(ctx context.Context, scan *usageScan) (*bytes.Buffer, *usageTotals, error) {
+type memberOpener func(context.Context, *os.File) (*os.File, error)
+
+func encodeFolder(ctx context.Context, scan *usageScan, reopen memberOpener) (*bytes.Buffer, *usageTotals, error) {
 	names, size, err := folderNames(scan)
 	if err != nil {
 		return nil, nil, err
@@ -132,7 +135,7 @@ func encodeFolder(ctx context.Context, scan *usageScan) (*bytes.Buffer, *usageTo
 			return nil, nil, err
 		}
 		if !item.directory {
-			if err := scan.svc.copyMember(ctx, item, member); err != nil {
+			if err := scan.svc.copyMember(ctx, item, member, reopen); err != nil {
 				return nil, nil, err
 			}
 		}
@@ -149,21 +152,20 @@ func encodeFolder(ctx context.Context, scan *usageScan) (*bytes.Buffer, *usageTo
 	return out, &scan.usageTotals, nil
 }
 
-func (s *Service) copyMember(ctx context.Context, item usageStamp, w io.Writer) error {
+func (s *Service) copyMember(ctx context.Context, item usageStamp, w io.Writer, reopen memberOpener) error {
 	// Recheck with O_PATH before opening for content, then verify the actual
 	// readable descriptor before copying even one byte.
 	probe, err := s.open(item.name, unix.O_PATH, 0)
 	if err != nil {
 		return errChanged
 	}
-	valid := matchesMember(probe, item)
-	probe.Close()
-	if !valid {
+	defer probe.Close()
+	if !matchesMember(probe, item) {
 		return errChanged
 	}
-	f, err := s.Download(item.name)
+	f, err := reopen(ctx, probe)
 	if err != nil {
-		return errChanged
+		return errUnsafe
 	}
 	defer f.Close()
 	if !matchesMember(f, item) {
@@ -179,4 +181,54 @@ func (s *Service) copyMember(ctx context.Context, item usageStamp, w io.Writer) 
 func matchesMember(f *os.File, item usageStamp) bool {
 	current, err := stamp(f, item.name)
 	return err == nil && current == item
+}
+
+// Only a numeric descriptor owned by this process may be followed. Anchor
+// self/fd under a real procfs root and reject overmounts along the way.
+// Control keeps the descriptor live even against concurrent Close.
+func reopenPinned(ctx context.Context, probe *os.File) (*os.File, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	root, err := unix.Open("/proc", unix.O_PATH|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return nil, errUnsafe
+	}
+	defer unix.Close(root)
+	return reopenAtProc(ctx, root, probe)
+}
+
+func reopenAtProc(ctx context.Context, root int, probe *os.File) (*os.File, error) {
+	var fs unix.Statfs_t
+	var st unix.Stat_t
+	if unix.Fstatfs(root, &fs) != nil || fs.Type != unix.PROC_SUPER_MAGIC || unix.Fstat(root, &st) != nil || st.Ino != 1 {
+		return nil, errUnsafe
+	}
+	dir, err := unix.Openat2(root, "self/fd", &unix.OpenHow{
+		Flags:   unix.O_PATH | unix.O_DIRECTORY | unix.O_CLOEXEC,
+		Resolve: unix.RESOLVE_BENEATH | unix.RESOLVE_NO_XDEV | unix.RESOLVE_NO_MAGICLINKS,
+	})
+	if err != nil {
+		return nil, errUnsafe
+	}
+	defer unix.Close(dir)
+	raw, err := probe.SyscallConn()
+	if err != nil {
+		return nil, errUnsafe
+	}
+	var result *os.File
+	err = raw.Control(func(fd uintptr) {
+		if unix.Fstat(int(fd), &st) != nil || st.Mode&unix.S_IFMT != unix.S_IFREG || ctx.Err() != nil {
+			return
+		}
+		// This last procfs magic link is intentional. Never retry by pathname.
+		n, e := unix.Openat(dir, strconv.FormatUint(uint64(fd), 10), unix.O_RDONLY|unix.O_CLOEXEC|unix.O_NONBLOCK|unix.O_NOCTTY, 0)
+		if e == nil {
+			result = os.NewFile(uintptr(n), "archive member")
+		}
+	})
+	if err != nil || result == nil {
+		return nil, errUnsafe
+	}
+	return result, nil
 }

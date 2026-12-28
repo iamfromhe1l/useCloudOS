@@ -268,8 +268,110 @@ func TestFolderArchiveRevalidatesTree(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if out, totals, err := encodeFolder(t.Context(), &scan); err != errChanged || out != nil || totals != nil {
+			if out, totals, err := encodeFolder(t.Context(), &scan, reopenPinned); err != errChanged || out != nil || totals != nil {
 				t.Fatalf("accepted change %v", err)
+			}
+		})
+	}
+}
+
+// Replace the source after the O_PATH identity check. Watching the
+// replacement catches even a transient open followed by a stat rejection.
+func TestFolderArchivePinnedReopen(t *testing.T) {
+	for _, kind := range []string{"regular", "fifo", "symlink", "no procfs", "cancel"} {
+		t.Run(kind, func(t *testing.T) {
+			s, dir := folderFixture(t)
+			name := dir + "/item"
+			if err := os.WriteFile(name, []byte("original"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			d, err := s.open("parent/set", unix.O_RDONLY|unix.O_DIRECTORY, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			scan := usageScan{svc: s, left: 10, pathBudget: 1024}
+			if reason := scan.walk(t.Context(), d, "parent/set", 0); reason != "" {
+				t.Fatal(reason)
+			}
+			d.Close()
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			var held *os.File
+			reopen := func(ctx context.Context, probe *os.File) (*os.File, error) {
+				held = probe
+				switch kind {
+				case "cancel":
+					cancel()
+					return reopenPinned(ctx, probe)
+				case "no procfs":
+					return reopenAtProc(ctx, int(s.root.Fd()), probe)
+				}
+				if err := os.Rename(name, dir+"/old"); err != nil {
+					t.Fatal(err)
+				}
+				switch kind {
+				case "regular":
+					err = os.WriteFile(name, []byte("replaced"), 0600)
+				case "fifo":
+					err = unix.Mkfifo(name, 0600)
+				case "symlink":
+					target := dir + "/target"
+					if err := os.WriteFile(target, []byte("replaced"), 0600); err != nil {
+						t.Fatal(err)
+					}
+					err = os.Symlink(target, name)
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				watch, err := unix.InotifyInit1(unix.IN_NONBLOCK | unix.IN_CLOEXEC)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer unix.Close(watch)
+				if _, err := unix.InotifyAddWatch(watch, name, unix.IN_OPEN|unix.IN_ACCESS); err != nil {
+					t.Fatal(err)
+				}
+				f, err := reopenPinned(ctx, probe)
+				if err != nil {
+					t.Fatal(err)
+				}
+				before, err := probe.Stat()
+				if err != nil {
+					t.Fatal(err)
+				}
+				after, err := f.Stat()
+				if err != nil || !os.SameFile(before, after) {
+					t.Fatal("wrong inode reopened", err)
+				}
+				buf := make([]byte, 4096)
+				if n, err := unix.Read(watch, buf); err != unix.EAGAIN || n > 0 {
+					t.Fatalf("replacement opened: %d %v", n, err)
+				}
+				return f, nil
+			}
+			out, totals, err := encodeFolder(ctx, &scan, reopen)
+			want := errChanged
+			if kind == "no procfs" || kind == "cancel" {
+				want = errUnsafe
+			}
+			if held == nil || err != want || out != nil || totals != nil {
+				t.Fatalf("incomplete archive escaped: %v", err)
+			}
+			if _, err := held.Stat(); err == nil {
+				t.Fatal("probe leaked")
+			}
+			// A stale os.File must never address a recycled numeric descriptor.
+			if err := os.WriteFile(dir+"/recycled", []byte("other"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			replacement, err := s.open("parent/set/recycled", unix.O_PATH, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer replacement.Close()
+			if f, err := reopenPinned(t.Context(), held); err == nil || f != nil {
+				t.Fatal("closed descriptor accepted")
 			}
 		})
 	}
