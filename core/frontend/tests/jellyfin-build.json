@@ -1,0 +1,32 @@
+{
+  "candidate": "jellyfin-project-12.4-amd64-v1",
+  "platform": "linux/amd64",
+  "server": "83d0d0e7f76e23e2e085c8ff67d28b772d35967d",
+  "web": "0a580ce8df89282dfd120b6d5efb8e106da23bd5",
+  "packaging": "12a5fb713de032ee311b5ec9c2639293aa329665",
+  "dockerfile": "sha256:b56d241c6380884b66132e05e7b0931060312c42088614caee01bc1cc8ed0c25",
+  "status": "HOLD",
+  "blockers": [
+    "WebBase",
+    "ServerBase",
+    "RuntimeBase",
+    "Node",
+    "NPM",
+    "Dotnet",
+    "FFmpeg",
+    "Recipe",
+    "Toolchain",
+    "NPMLock",
+    "NPMClosure",
+    "NuGetClosure",
+    "APTSnapshot",
+    "APTClosure",
+    "AdditionalDownloads",
+    "independentLock"
+  ],
+  "publisher": null,
+  "outputDigest": null,
+  "package": null,
+  "provenance": "unproven",
+  "installation": "blocked"
+}

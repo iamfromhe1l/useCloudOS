@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page, test } from '@playwright/test'
 
 import { preparePage } from './helpers'
+import projectBuild from './jellyfin-build.json' with { type: 'json' }
 import snapshot from './jellyfin-response.json' with { type: 'json' }
 import { recipeFixture } from './store-recipe-fixture'
 
@@ -13,7 +14,7 @@ export async function openJellyfin(page: Page, theme: string, role = 'admin') {
     id: 'synthetic',
     role,
     status: 200,
-    body: snapshot,
+    body: { ...snapshot, projectBuild } as typeof snapshot & { projectBuild?: typeof projectBuild },
     hold: undefined as Promise<void> | undefined,
   }
   const requests: string[] = []
@@ -22,6 +23,11 @@ export async function openJellyfin(page: Page, theme: string, role = 'admin') {
   )
   await page.route('**/api/v1/store/candidates/**', async (r) => {
     const req = r.request()
+    expect(
+      (await req.headersArray())
+        .filter((h) => h.name.toLowerCase() === 'accept')
+        .map((h) => h.value),
+    ).toEqual(['application/json; profile="jellyfin-build-v1"'])
     requests.push(
       req.method() +
         ' ' +
@@ -56,8 +62,7 @@ export async function openJellyfin(page: Page, theme: string, role = 'admin') {
 }
 export async function expectSetupGrid(dialog: ReturnType<Page['locator']>, columns: number) {
   const positions = await dialog
-    .locator('dl')
-    .first()
+    .locator('dl[aria-label="Proposed setup"]')
     .locator(':scope > div')
     .evaluateAll((items) =>
       items.map((item) => [item.getBoundingClientRect().x, item.getBoundingClientRect().y]),
@@ -98,17 +103,35 @@ export function registerJellyfin() {
       ).toHaveCount(0)
       await expect(dialog.getByText(/Playback untested/)).toBeVisible()
       await expectSetupGrid(dialog, 2)
+      await expect(dialog.getByText('On hold · 16 blockers')).toBeVisible()
+      await expect(dialog.getByText('No publisher, output digest or package.')).toBeVisible()
+      const groups = dialog.getByRole('region', { name: 'Project build' }).getByRole('listitem')
+      await expect(groups).toHaveText([
+        /Base images\s*3/,
+        /Build tools\s*6/,
+        /Dependencies\s*6/,
+        /Independent lock\s*1/,
+      ])
       await capture('checked')
-      await dialog.locator('summary').press('Enter')
+      const build = dialog.getByText('Build sources', { exact: true })
+      await build.press('Enter')
+      await expect(dialog.getByText(projectBuild.web)).toBeVisible()
+      await build.evaluate((e) => e.scrollIntoView({ block: 'start' }))
+      await capture('sources')
+      await build.press('Enter')
+      await dialog.getByText('Technical details', { exact: true }).press('Enter')
       await dialog.getByText(snapshot.snapshotRevision).scrollIntoViewIfNeeded()
       await expect(dialog.getByText(snapshot.metadata.manifestDigest)).toBeVisible()
       await capture('technical')
-      await dialog.locator('summary').press('Enter')
+      await dialog.getByText('Technical details', { exact: true }).press('Enter')
       await page.evaluate(() => {
         document.documentElement.style.fontSize = '200%'
       })
       await dialog.evaluate((e) => (e.scrollTop = 0))
       await expectSetupGrid(dialog, info.project.name === 'compact' ? 1 : 2)
+      await dialog
+        .getByText('Project build', { exact: true })
+        .evaluate((e) => e.scrollIntoView({ block: 'start' }))
       await capture('root200')
       await page.evaluate(() => {
         document.documentElement.style.fontSize = ''
@@ -117,6 +140,7 @@ export function registerJellyfin() {
       await dialog.getByRole('button', { name: 'Check again' }).press('Enter')
       await expect(dialog.getByRole('alert')).toBeVisible()
       await expect(dialog.getByText('Metadata match only')).toHaveCount(0)
+      await expect(dialog.getByText('Project build')).toHaveCount(0)
       await capture('error')
       await expect(dialog.getByRole('heading', { name: 'Jellyfin', exact: true })).toBeVisible()
       state.status = 200
@@ -128,6 +152,23 @@ export function registerJellyfin() {
       expect(unexpected).toEqual([])
     })
   }
+  test('Jellyfin legacy snapshot and rejected extension never imply a build', async ({ page }) => {
+    const { state, trigger, dialog, requests } = await openJellyfin(page, 'dark')
+    await trigger.click()
+    await expect(dialog.getByText('On hold · 16 blockers')).toBeVisible()
+    state.body = snapshot
+    await dialog.getByRole('button', { name: 'Check again' }).click()
+    await expect(dialog.getByText('Project build unknown')).toBeVisible()
+    await expect(dialog.getByText('Origin unproven')).toBeVisible()
+    await expect(dialog.getByText('Build sources')).toHaveCount(0)
+    state.body = { ...snapshot, projectBuild: { ...projectBuild, status: 'ready' } }
+    await dialog.getByRole('button', { name: 'Check again' }).click()
+    await expect(dialog.getByRole('alert')).toBeVisible()
+    await expect(dialog.getByText(/Official image|Project build|Metadata match only/)).toHaveCount(
+      0,
+    )
+    expect(requests).toEqual(Array(3).fill('GET ' + path + ' null'))
+  })
   test('Jellyfin refuses forged claims and access denial', async ({ page }) => {
     const { state, trigger, dialog } = await openJellyfin(page, 'light')
     state.body = { ...snapshot, provenance: 'trusted' }
@@ -163,6 +204,7 @@ export function registerJellyfin() {
         await expect.poll(() => requests.length).toBe(2)
         await expect(dialog.getByRole('heading', { name: 'Jellyfin', exact: true })).toBeVisible()
         await expect(dialog.getByText('Origin unproven')).toHaveCount(0)
+        await expect(dialog.getByText('Project build')).toHaveCount(0)
         if (mode === 'changed') state.id = 'other'
         else state.role = 'user'
       }

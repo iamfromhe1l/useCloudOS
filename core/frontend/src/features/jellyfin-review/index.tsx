@@ -5,6 +5,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { request } from '@/shared/api'
 import { PillButton, StatusChip } from '@/shared/ui'
 
+import { ProjectBuild } from './ProjectBuild'
 import { readSnapshot, type Snapshot } from './snapshot'
 
 export default function JellyfinReview() {
@@ -105,6 +106,7 @@ function Evidence({ value }: { value: Snapshot }) {
   return (
     <>
       <div role="status" className="space-y-2 rounded-shape-panel bg-surface-container-high p-3">
+        <h3 className="text-title-medium font-semibold">Official image</h3>
         <div className="flex flex-wrap gap-2">
           <StatusChip tone="info">Metadata match only</StatusChip>
           <StatusChip tone="warning">Origin unproven</StatusChip>
@@ -114,8 +116,12 @@ function Evidence({ value }: { value: Snapshot }) {
           Snapshot committed 28 Dec 2026 UTC. Capture time and current registry state unknown.
         </p>
       </div>
+      <ProjectBuild build={value.projectBuild} />
       <h3 className="text-title-medium font-semibold">Proposed setup</h3>
-      <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,max(9rem,45%)),1fr))] gap-2">
+      <dl
+        aria-label="Proposed setup"
+        className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,max(9rem,45%)),1fr))] gap-2"
+      >
         {[
           ['Media library', 'Read-only'],
           ['Configuration', 'Retained'],
