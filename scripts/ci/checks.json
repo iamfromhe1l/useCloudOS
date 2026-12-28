@@ -106,7 +106,7 @@
   },
   "storage-frontend.yml": {
     "job": "frontend",
-    "sha256": "a765b93e423fdb7854a32b75e9efad19a3b6d69ae92c2f6d93a0503e9abe50d1",
+    "sha256": "c4a39a9a1b1342d09f1365e8f1fcfbc4c1cb11f720066a58e194f21f2a26c7bc",
     "paths": [
       ".github/workflows/storage-frontend.yml",
       "core/frontend/**",
