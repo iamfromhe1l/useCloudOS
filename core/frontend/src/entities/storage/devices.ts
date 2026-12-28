@@ -18,6 +18,7 @@ export interface StorageDevice {
 }
 
 export interface Inventory {
+  backing?: Record<string, string[]>
   root_mount_relation?: Filesystem['root_mount_relation']
   partial: boolean
   truncated: boolean

@@ -29,6 +29,8 @@ const devices = [
     size_bytes: 512 * 1024 ** 3,
   },
   { name: 'loop0', kind: 'virtual', mount: 'unknown' },
+  { name: 'md0', kind: 'virtual', mount: 'not-observed' },
+  { name: 'dm-0', kind: 'virtual', mount: 'not-observed' },
 ]
 
 export function registerInventoryTest(
@@ -69,6 +71,12 @@ export function registerInventoryTest(
                     { ...devices[1], name: 'sda3', data_mount: false, system_mount: true },
                   ]
                 : devices,
+          backing:
+            state === 'ready'
+              ? { sda: [], nvme0n1: [], loop0: [], md0: ['sda1', 'nvme0n1'], 'dm-0': ['md0'] }
+              : state === 'siblings'
+                ? { sda: [] }
+                : undefined,
           root_mount_relation: 'different',
           truncated: false,
           partial: state === 'partial',
@@ -105,6 +113,16 @@ export function registerInventoryTest(
     await expect(comparison).toContainText('sda1 · on sda')
     await expect(comparison).toContainText('Not reported')
     await shot('devices')
+    await region
+      .getByRole('list', { name: 'Disks and partitions' })
+      .evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await capture(page, 'stack', info.project.name, theme)
+    const layers = region.getByRole('region', { name: 'Device layers' })
+    await expect(layers).toContainText('2 stacked')
+    await expect(layers.getByRole('definition').first()).toContainText('sda1')
+    await expect(layers.getByRole('definition').last()).toContainText('md0')
+    await layers.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await capture(page, 'layers', info.project.name, theme)
     await comparison.evaluate((el) => el.scrollIntoView({ block: 'center' }))
     await capture(page, 'placement', info.project.name, theme)
     await page.keyboard.press('Tab')
@@ -118,6 +136,8 @@ export function registerInventoryTest(
     await action('Refresh devices').focus()
     expect(await region.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
     await shot('zoom')
+    await layers.evaluate((el) => el.scrollIntoView({ block: 'start' }))
+    await capture(page, 'layers200', info.project.name, theme)
     await comparison.evaluate((el) => el.scrollIntoView({ block: 'start' }))
     await capture(page, 'placement-text200', info.project.name, theme)
     const first = region.getByText('Home SSD')
@@ -133,6 +153,8 @@ export function registerInventoryTest(
     await expect(region.getByRole('alert')).toContainText('Refresh failed')
     await expect(comparison).toContainText('Placement unknown')
     await expect(comparison).not.toContainText('nvme0n1')
+    await expect(layers).toContainText('Unknown')
+    await expect(layers.getByRole('definition')).toHaveCount(0)
     await shot('stale')
     state = 'empty'
     await action('Retry devices').press('Enter')
@@ -141,14 +163,17 @@ export function registerInventoryTest(
     await action('Refresh devices').press('Enter')
     await expect(comparison).toContainText('Same parent disk')
     await expect(comparison).not.toContainText('nvme0n1')
+    await expect(layers).toContainText('No stacks observed')
     await shot('siblings')
     state = 'partial'
     await action('Refresh devices').press('Enter')
     await expect(region.getByText('Partial reading')).toBeVisible()
+    await expect(layers).toContainText('Unknown')
     await expect(comparison).toContainText('Placement unknown')
     state = 'denied'
     await action('Refresh devices').press('Enter')
     await expect(region.getByRole('alert')).toHaveText('Device access denied.')
+    await expect(layers).toHaveCount(0)
     await expect(comparison).toHaveCount(0)
     await expect(region.getByText('Home SSD')).toHaveCount(0)
     state = 'error'
@@ -159,6 +184,7 @@ export function registerInventoryTest(
     release()
     await expect(region.getByText('Reading devices…')).toHaveCount(0)
     await expect(region.getByRole('alert')).toHaveText('Device access denied.')
+    await expect(layers).toHaveCount(0)
     await expect(comparison).toHaveCount(0)
     await expect(region.getByText('Home SSD')).toHaveCount(0)
     await expect(region.getByText('Last known')).toHaveCount(0)
