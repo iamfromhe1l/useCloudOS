@@ -32,9 +32,12 @@ jobs:
           timeout -k 5s 120s git fetch --no-tags --no-recurse-submodules --refmap= --filter=blob:none --unshallow origin "$GITHUB_SHA"
           test "$(git rev-parse --is-shallow-repository)" = false
       - name: Test path and evidence contracts
+        env:
+          GIT_ALLOW_PROTOCOL: file # Only local synthetic Git fixtures
         run: python3 -IB -m unittest discover -s scripts/ci -p 'test_*.py'
       - name: Plan only · external results unverified
         env:
+          GIT_ALLOW_PROTOCOL: "" # No lazy promisor downloads during planning
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}

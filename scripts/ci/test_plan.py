@@ -211,6 +211,7 @@ class EntryPoint(unittest.TestCase):
                 done = complete(merge)
                 self.assertEqual(done.returncode, 0, done.stderr)
                 self.assertEqual(local("for-each-ref"), "")
+                env = dict(env, GIT_ALLOW_PROTOCOL="")
                 self.assertEqual(subprocess.check_output(cmd, cwd=checkout, env=env, text=True), output)
                 swapped = cmd[:-4] + ["--base", head, "--head", base]
                 self.assertNotEqual(subprocess.run(swapped, cwd=checkout, env=env, capture_output=True).returncode, 0)
