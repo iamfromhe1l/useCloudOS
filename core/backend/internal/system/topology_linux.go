@@ -40,7 +40,7 @@ func readBacking(ctx context.Context, root *os.Root, devices []BlockDevice, keys
 			if info, e := root.Lstat(dir); e != nil || !info.IsDir() {
 				return nil
 			}
-			entries, ok := boundedEntries(root, dir, remaining)
+			entries, ok := boundedEntries(ctx, root, dir, remaining)
 			if !ok {
 				return nil
 			}
@@ -71,7 +71,7 @@ func readBacking(ctx context.Context, root *os.Root, devices []BlockDevice, keys
 			backing[d.Name] = names
 			graph[d.Name] = names
 		}
-		if !acyclic(graph) || !sameDevices(root, keys) {
+		if !acyclic(graph) || !sameDevices(ctx, root, keys) {
 			return nil
 		}
 		if pass == 1 && !reflect.DeepEqual(first, backing) {
@@ -82,23 +82,32 @@ func readBacking(ctx context.Context, root *os.Root, devices []BlockDevice, keys
 	return first
 }
 
-func boundedEntries(root *os.Root, dir string, limit int) ([]os.DirEntry, bool) {
+func boundedEntries(ctx context.Context, root sysfsReader, dir string, limit int) ([]os.DirEntry, bool) {
+	if ctx.Err() != nil {
+		return nil, false
+	}
 	f, e := root.Open(dir)
 	if e != nil {
 		return nil, false
 	}
 	defer f.Close()
+	if ctx.Err() != nil {
+		return nil, false
+	}
 	entries, e := f.ReadDir(limit + 1)
 	return entries, len(entries) <= limit && (e == nil || errors.Is(e, io.EOF))
 }
 
-func sameDevices(root *os.Root, keys map[string]deviceKey) bool {
-	entries, ok := boundedEntries(root, "class/block", len(keys))
-	if !ok || len(entries) != len(keys) {
+func sameDevices(ctx context.Context, root sysfsReader, keys map[string]deviceKey) bool {
+	entries, ok := boundedEntries(ctx, root, "class/block", len(keys))
+	if ctx.Err() != nil || !ok || len(entries) != len(keys) {
 		return false
 	}
 	seen := map[string]bool{}
 	for _, entry := range entries {
+		if ctx.Err() != nil {
+			return false
+		}
 		n := entry.Name()
 		k, found := keys[n]
 		if !found || seen[n] {
@@ -106,19 +115,19 @@ func sameDevices(root *os.Root, keys map[string]deviceKey) bool {
 		}
 		seen[n] = true
 		info, e := root.Stat("class/block/" + n)
-		if e != nil || !os.SameFile(info, k.info) {
+		if ctx.Err() != nil || e != nil || !os.SameFile(info, k.info) {
 			return false
 		}
 		target, err := root.Lstat(k.dir)
 		if err != nil || !target.IsDir() || !os.SameFile(target, k.info) {
 			return false
 		}
-		d, num, dir, ok := observe(root, n)
+		d, num, dir, ok := observe(ctx, root, n)
 		if !ok || dir != k.dir || num != k.number || !reflect.DeepEqual(d, k.observed) {
 			return false
 		}
 	}
-	return true
+	return ctx.Err() == nil
 }
 
 func acyclic(graph map[string][]string) bool {

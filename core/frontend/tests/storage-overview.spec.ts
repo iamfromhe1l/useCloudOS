@@ -4,6 +4,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page, test } from '@playwright/test'
 
 import { assertShellGeometry, preparePage } from './helpers'
+import { registerActivityTest } from './storage-activity'
 import { registerCapacityTest } from './storage-capacity'
 import { registerInventoryTest } from './storage-inventory'
 import { registerMountTest } from './storage-mounts'
@@ -181,6 +182,7 @@ for (const theme of ['light', 'dark'] as const) {
   })
 
   registerInventoryTest(theme, accessible, capture)
+  registerActivityTest(theme, accessible, capture)
   registerPausedStorageTest(theme, root, data, accessible, capture)
   registerCapacityTest(theme, root, data, accessible, capture)
   registerMountTest(theme, root, data, accessible, capture)

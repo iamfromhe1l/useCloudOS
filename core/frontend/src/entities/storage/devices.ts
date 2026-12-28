@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { ApiError, request } from '@/shared/api'
 
@@ -45,8 +45,10 @@ function validDevice(d: StorageDevice) {
 }
 
 export function useStorageDevices(adminId: string) {
-  return useQuery({
-    queryKey: ['storage', 'devices', adminId],
+  const client = useQueryClient()
+  const queryKey = ['storage', 'devices', adminId]
+  const query = useQuery({
+    queryKey,
     retry: false,
     gcTime: 0,
     refetchOnWindowFocus: false,
@@ -73,4 +75,5 @@ export function useStorageDevices(adminId: string) {
       return { denied: false as const, inventory: data }
     },
   })
+  return { ...query, deny: () => client.setQueryData(queryKey, { denied: true }) }
 }
