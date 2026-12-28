@@ -1,10 +1,11 @@
 import { AppLayout, Button, Skeleton } from '@usecloud/ui'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { type PlanList, type PlanSummary, request } from '@/shared/api'
 
 import { BackupPlan } from './BackupPlan'
 import { BackupSetup } from './BackupSetup'
+import { planLabel } from './planSources'
 import { RestoreReadiness } from './RestoreReadiness'
 import styles from './Workspace.module.css'
 
@@ -27,22 +28,26 @@ export function BackupPage() {
     if (target === 'add') addControl.current?.focus()
   }, [planId, readiness, creating])
 
-  async function loadPlans() {
+  const acceptCatalog = useCallback((next: PlanList) => {
+    setCatalog(next)
+    setPlanId((current) =>
+      next.plans.some((plan) => plan.id === current) ? current : (next.plans[0]?.id ?? ''),
+    )
+    if (!next.plans.length) setReadiness(false)
+  }, [])
+
+  const loadPlans = useCallback(async () => {
     setError('')
     try {
-      const next = await request<PlanList>('state?plans=1')
-      setCatalog(next)
-      setPlanId((current) =>
-        next.plans.some((plan) => plan.id === current) ? current : (next.plans[0]?.id ?? ''),
-      )
+      acceptCatalog(await request<PlanList>('state?plans=1'))
     } catch (failure) {
       setError((failure as Error).message)
     }
-  }
+  }, [acceptCatalog])
 
   useEffect(() => {
     void loadPlans()
-  }, [])
+  }, [loadPlans])
 
   async function savePlan(plan: Record<string, string>) {
     if (!catalog) return
@@ -87,9 +92,7 @@ export function BackupPage() {
         >
           {catalog.plans.map((plan) => (
             <option key={plan.id} value={plan.id}>
-              {catalog.plans.some((other) => other.id !== plan.id && other.name === plan.name)
-                ? `${plan.name} · ${plan.id.slice(0, 6)}`
-                : plan.name}
+              {planLabel(plan, catalog.plans)}
             </option>
           ))}
         </select>
@@ -163,7 +166,10 @@ export function BackupPage() {
       )}
       {readiness && (
         <RestoreReadiness
+          onCatalog={acceptCatalog}
           openPlan={(id) => {
+            restoreHeaderFocus.current = 'plan'
+            setError('')
             setPlanId(id)
             setReadiness(false)
           }}

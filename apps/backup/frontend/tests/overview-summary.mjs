@@ -2,6 +2,8 @@
 import AxeBuilder from '@axe-core/playwright'
 import { chromium, expect } from '@playwright/test'
 
+import { reviewSources } from './plan-sources.mjs'
+
 const app = 'apps/backup/frontend'
 const fixture = 'http://backup.test'
 const browser = await chromium.launch({
@@ -394,6 +396,7 @@ try {
           animations: 'disabled',
         })
 
+      await reviewSources(page, runAxe, screenshots, layout, theme)
       console.log(layout, theme, 'PASS')
       await page.context().close()
     }

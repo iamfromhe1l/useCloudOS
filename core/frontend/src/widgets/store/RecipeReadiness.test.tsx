@@ -50,3 +50,30 @@ it('withdraws the open card when the same version changes digest and restores fo
   expect(screen.getByRole('heading', { name: result.recipe.title })).toHaveFocus()
   expect(screen.queryByRole('button', { name: 'Review Files in Store' })).toBeNull()
 })
+
+it('shows prerequisites before dependents and flags missing installed versions', () => {
+  const result = validateRecipe(localRecipes[0]?.source)
+  if ('error' in result) throw new Error(result.error)
+  const [first, second] = result.recipe.applications
+  if (!first || !second) throw new Error('Missing test entries')
+  const recipe = {
+    ...result.recipe,
+    applications: [{ ...second, dependencies: [first.id] }, first],
+  }
+  const client = new QueryClient({
+    defaultOptions: { queries: { staleTime: Infinity, retry: false } },
+  })
+  client.setQueryData(['platform', 'catalog'], { applications: [], source: 'local' })
+  client.setQueryData(applicationKeys.all, { applications: [], systemApplications: [] })
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <RecipeReadiness recipe={recipe} back={vi.fn()} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  const rows = screen.getAllByRole('listitem')
+  expect(rows[0]).toHaveTextContent(first.name)
+  expect(rows[1]).toHaveTextContent(second.name)
+  expect(rows[1]).toHaveTextContent(first.id + ' · Check first')
+})
