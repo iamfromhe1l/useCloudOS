@@ -1,13 +1,17 @@
+import { useQuery } from '@tanstack/react-query'
 import { useLayoutEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 
 import { AppIcon, useApplicationRegistry, useApplications } from '@/entities/application'
 import { useFilesystems } from '@/entities/storage'
 import { useSystemInfo } from '@/entities/system'
+import { NasSetup, setupNeeded, storageHint } from '@/features/nas-setup'
+import { request } from '@/shared/api'
 import { formatBytes, useConfirmedRead } from '@/shared/lib'
 import { ActionGroup, buttonClassName, ExpressiveSurface, Icon } from '@/shared/ui'
 import { QueryRetry } from '@/widgets/desktop'
 
+import { FilesPrompt } from './FilesPrompt'
 import { HomeAttention } from './HomeAttention'
 import styles from './HomeOverview.module.css'
 import { HouseholdArchive } from './HouseholdArchive'
@@ -16,20 +20,39 @@ export function HomeOverview() {
   const heading = useRef<HTMLHeadingElement>(null)
   const registry = useApplicationRegistry()
   const confirmed = useConfirmedRead(registry)
+  const session = useQuery({
+    queryKey: ['session'],
+    enabled: false,
+    queryFn: () => request<{ id: string; role: string }>('/api/v1/session'),
+  })
+  const admin = session.isSuccess && session.fetchStatus === 'idle' && session.data.role === 'admin'
+  const showSetup = admin && setupNeeded(registry.data?.applications)
   const files = registry.data?.applications.find((app) => app.manifest.metadata.id === 'files')
   const filesReady = confirmed && files?.status === 'running'
   const retryFocus = useRef<HTMLButtonElement | null>(null)
+  const prompt = { registry, confirmed, installed: !!files, retryFocus }
+  const guidanceFocus = useRef<HTMLAnchorElement | null>(null)
+  useLayoutEffect(() => {
+    const previous = guidanceFocus.current
+    if (!previous || previous.isConnected) return
+    guidanceFocus.current = null
+    if (document.activeElement === document.body) heading.current?.focus()
+  })
   const archiveSummary = useRef<HTMLElement>(null)
   const filesLink = useRef<HTMLAnchorElement>(null)
   useLayoutEffect(() => {
     const previous = retryFocus.current
-    if (!filesReady || !previous || previous.isConnected) return
+    if (!previous || previous.isConnected) return
     retryFocus.current = null
     if (document.activeElement !== document.body) return
+    if (!filesReady) {
+      heading.current?.focus()
+      return
+    }
     const summary = archiveSummary.current
     if (summary?.closest('details')?.open) summary.focus()
     else filesLink.current?.focus()
-  }, [filesReady])
+  })
   const applications = useApplications()
   const filesShortcut = applications.find(
     (app) => app.id === 'files' && app.installed?.status === 'running',
@@ -38,10 +61,11 @@ export function HomeOverview() {
     (app) =>
       app.installed?.status === 'running' &&
       app.route &&
-      ((app.id === 'files' && filesReady) || app.id === 'backup'),
+      ((app.id === 'files' && filesReady) || (app.id === 'backup' && confirmed)),
   )
   const server = useSystemInfo()
   const storage = useFilesystems()
+  const storageCurrent = useConfirmedRead(storage)
   const disk = storage.data?.filesystems.find((item) => item.mount_point === '/data')
   const valid =
     disk &&
@@ -83,6 +107,15 @@ export function HomeOverview() {
           />
         </div>
       </ExpressiveSurface>
+      {showSetup && registry.data && (
+        <NasSetup
+          apps={registry.data.applications}
+          current={confirmed}
+          focus={guidanceFocus}
+          storage={storageHint(disk, storageCurrent, !!valid)}
+          feedback={!filesReady && <FilesPrompt {...prompt} insideSetup />}
+        />
+      )}
       <div className={styles.cards}>
         <ExpressiveSurface shape="hero" tone="neutral" className={styles.storageCard}>
           <div>
@@ -167,41 +200,7 @@ export function HomeOverview() {
             : undefined
         }
       />
-      {!filesReady && (
-        <ExpressiveSurface
-          shape="callout"
-          tone="neutral"
-          className="col-span-full space-y-2"
-          onFocusCapture={(event) => {
-            retryFocus.current = event.target instanceof HTMLButtonElement ? event.target : null
-          }}
-          onBlurCapture={() => {
-            retryFocus.current = null
-          }}
-        >
-          <h3>Files</h3>
-          <p role="status">
-            {!confirmed
-              ? registry.isError || registry.isPaused
-                ? 'Files status could not be confirmed.'
-                : 'Checking Files status…'
-              : files
-                ? 'Files is installed but unavailable.'
-                : 'Files is not installed.'}
-          </p>
-          {confirmed && !files && (
-            <Link to="/store" className={buttonClassName({ tone: 'quiet' })}>
-              Find Files in Store
-            </Link>
-          )}
-          <QueryRetry
-            label="Retry Files status"
-            failed={registry.isError || (confirmed && files !== undefined)}
-            fetching={registry.fetchStatus !== 'idle'}
-            retry={() => void registry.refetch()}
-          />
-        </ExpressiveSurface>
-      )}
+      {!showSetup && !filesReady && <FilesPrompt {...prompt} />}
       <HouseholdArchive
         fallback={heading}
         summary={archiveSummary}
@@ -216,6 +215,12 @@ export function HomeOverview() {
               <Link
                 key={app.id}
                 data-shortcut={app.id}
+                onFocus={(event) => {
+                  guidanceFocus.current = event.currentTarget
+                }}
+                onBlur={() => {
+                  guidanceFocus.current = null
+                }}
                 to={app.route!}
                 ref={app.id === 'files' ? filesLink : undefined}
                 aria-label={app.id === 'files' ? 'Browse files' : 'Open Backup'}
