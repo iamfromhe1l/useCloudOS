@@ -439,30 +439,39 @@ func (s *service) prepareRestore(ctx context.Context, snapshot string, archiveOn
 	}
 	defer s.limits.repository.release()
 
-	if record {
+	if trial != nil {
 		attempt := trialAttempt{Snapshot: snapshot, Status: "running", Time: time.Now().UTC()}
-		if saveErr := s.saveTrial(attempt); saveErr != nil {
-			status, err := trialHistoryError(saveErr)
-			return nil, "", status, err
+		if record {
+			if saveErr := s.saveTrial(attempt); saveErr != nil {
+				status, err := trialHistoryError(saveErr)
+				return nil, "", status, err
+			}
 		}
 		defer func() {
-			// Cancellation may arrive after the last read but before recording.
+			// Record the real outcome before deciding whether it can be presented.
 			completed := completedTrial(ctx, attempt, trial, err)
-			if err == nil && completed.Status == "interrupted" {
+			if record {
+				if saveErr := s.saveTrial(completed); saveErr != nil {
+					status, err = trialHistoryError(saveErr)
+				}
+			}
+			if err == nil {
+				s.mu.Lock()
+				project := s.state.trialProjection(time.Now())
+				confirmed := project(completed).Result != nil
+				s.mu.Unlock()
+				if completed.Status == "interrupted" {
+					status, err = http.StatusServiceUnavailable, errors.New("trial restore interrupted")
+				} else if !confirmed {
+					status, err = http.StatusServiceUnavailable, errors.New("trial evidence is inconsistent; check the server clock and try again")
+				}
+			}
+			if err != nil && staged != nil {
 				staged.Close()
 				staged = nil
-				status, err = http.StatusServiceUnavailable, errors.New("trial restore interrupted")
-			}
-			if saveErr := s.saveTrial(completed); saveErr != nil {
-				if staged != nil {
-					staged.Close()
-					staged = nil
-				}
-				status, err = trialHistoryError(saveErr)
 			}
 		}()
 	}
-
 	media, err := s.openRepository(mediaID)
 	if err != nil {
 		return nil, "", http.StatusServiceUnavailable, err
@@ -680,6 +689,13 @@ func (s *service) handler() http.Handler {
 		w.Header().Set("Cache-Control", "no-store")
 		public := s.state
 		public.MediaID = ""
+		if len(public.Trials) > 0 {
+			project := s.state.trialProjection(time.Now())
+			public.Trials = slices.Clone(public.Trials)
+			for i, a := range public.Trials {
+				public.Trials[i] = project(a)
+			}
+		}
 		public.Jobs = slices.Clone(s.state.Jobs)
 		var eligible []string
 		for i := range public.Jobs {

@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"sort"
 	"sync"
+	"time"
 )
 
 const legacyPlanID = "default"
@@ -121,7 +122,9 @@ func (p *planRegistry) summaries(w http.ResponseWriter) {
 			}
 		}
 		if len(plan.state.Trials) > 0 {
-			item.LatestTrial = &plan.state.Trials[0]
+			project := plan.state.trialProjection(time.Now())
+			latest := project(plan.state.Trials[0])
+			item.LatestTrial = &latest
 		}
 		items = append(items, item)
 	}

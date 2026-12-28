@@ -47,7 +47,12 @@ const passedCheck = {
   time: '2026-10-20T09:00:00Z',
 }
 // A trial restore that passed for the confirmed snapshot; trials[0] is the latest.
-const passedTrial = { snapshot: 'snap-old', status: 'succeeded', time: '2026-11-02T09:00:00Z' }
+const passedTrial = {
+  result: { folder: true, bytes: 3072, files: 1, directories: 2 },
+  snapshot: 'snap-old',
+  status: 'succeeded',
+  time: '2026-11-02T09:00:00Z',
+}
 
 // The synthetic state served by the route handler; each scenario reassigns it.
 let jobs = [failedAttempt, confirmed]
