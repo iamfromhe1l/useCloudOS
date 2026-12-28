@@ -16,6 +16,7 @@ export async function openSnapshot(
   page: import('@playwright/test').Page,
   theme: 'light' | 'dark',
   eligible = true,
+  anotherPlan = false,
 ) {
   await preparePage(page, theme)
   await page.route('**/api/v1/apps', (route) =>
@@ -40,6 +41,8 @@ export async function openSnapshot(
     const name = new URL(route.request().url()).pathname.split('/').pop()!
     return route.fulfill({ path: new URL('../dist/' + name, import.meta.url).pathname })
   })
+  const point = { snapshot, revision: 'a'.repeat(64) }
+  const other = { ...plan, id: 'other', name: 'Other documents', source: 'Other' }
   const calls: string[] = []
   await page.route('**/api/apps/**', async (route) => {
     const req = route.request()
@@ -47,10 +50,10 @@ export async function openSnapshot(
     if (req.method() === 'GET' && url.pathname === '/api/apps/backup/state')
       return route.fulfill({
         json: url.searchParams.has('plans')
-          ? { plans: [plan], mediaConfigured: true }
+          ? { plans: anotherPlan ? [plan, other] : [plan], mediaConfigured: true }
           : {
-              ...plan,
-              entryCopyPoints: eligible ? [{ snapshot, revision: 'a'.repeat(64) }] : undefined,
+              ...(url.searchParams.get('plan') === 'other' ? other : plan),
+              entryCopyPoints: eligible ? [point] : undefined,
               sourceKind: 'directory',
               destination: 'media',
               jobs: [{ kind: 'backup', status: 'succeeded', snapshot, time }],
@@ -86,5 +89,5 @@ export async function openSnapshot(
   await expect(check).toBeVisible()
   await check.evaluate((el) => el.scrollIntoView({ block: 'center' }))
   await page.evaluate(() => document.fonts.ready)
-  return { calls, check }
+  return { calls, check, point }
 }

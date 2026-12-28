@@ -1,9 +1,11 @@
 import { Button, Icon, StatusChip } from '@usecloud/ui'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
+import { useCopySession } from './CopySession'
 import { valid } from './paths'
-import { type CopyPoint, createCopy, reviewCopy } from './transfer'
+import { type CopyPoint, CopyRefused, createCopy, reviewCopy } from './transfer'
 
+export { CopySession } from './CopySession'
 export { valid as validCopyPath } from './paths'
 
 const field =
@@ -23,6 +25,8 @@ export function RestoreCopy({
   blocked: boolean
   onClose?: () => void
 }) {
+  const session = useCopySession()
+  const locked = blocked || !session || session.blocked
   const [step, setStep] = useState<Step>(onClose ? 'edit' : 'closed')
   const [folder, setFolder] = useState('')
   const [filename, setFilename] = useState('Restored-' + point.source.split('/').at(-1))
@@ -49,7 +53,7 @@ export function RestoreCopy({
   const selection = { ...point, target }
   const pending = step === 'checking' || step === 'reading' || step === 'writing'
   async function run(write: boolean) {
-    if (active.current || blocked) return
+    if (active.current || locked) return
     if (!valid(target) || filename.includes('/') || point.source === target) {
       setError(
         'Use an existing Shared folder and a different file path. Enter / for the Shared root.',
@@ -61,18 +65,22 @@ export function RestoreCopy({
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(60000)])
     setError('')
     setStep(write ? 'reading' : 'checking')
-    let writing = false
+    const operation = write ? session.begin(controller.signal) : undefined
     try {
       if (write)
         await createCopy(selection, signal, () => {
-          writing = true
+          if (operation) operation.writing = true
           setStep('writing')
         })
       else await reviewCopy(selection, signal)
+      if (operation) session.finish(operation)
       setStep(write ? 'done' : 'review')
     } catch (reason) {
-      if (writing) {
-        setError(reason instanceof Error ? reason.message : 'Check the destination in Files.')
+      const refused = reason instanceof CopyRefused
+      if (operation)
+        session.finish(operation, operation.writing && !refused ? 'uncertain' : undefined)
+      if (operation?.writing) {
+        setError(refused ? reason.message : 'Creation was not confirmed. No automatic retry.')
         setStep('uncertain')
       } else {
         setError(
@@ -193,13 +201,13 @@ export function RestoreCopy({
       )}
       <div className="flex flex-wrap gap-2">
         {step === 'edit' && (
-          <Button disabled={blocked || !folder || !filename} onClick={() => void run(false)}>
+          <Button disabled={locked || !folder || !filename} onClick={() => void run(false)}>
             Review copy
           </Button>
         )}
         {step === 'review' && (
           <>
-            <Button tone="primary" disabled={blocked} onClick={() => void run(true)}>
+            <Button tone="primary" disabled={locked} onClick={() => void run(true)}>
               Confirm and create copy
             </Button>
             <Button tone="neutral" onClick={() => setStep('edit')}>

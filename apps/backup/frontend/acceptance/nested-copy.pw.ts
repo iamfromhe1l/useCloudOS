@@ -8,10 +8,10 @@ const source = 'Documents/Scans/Receipt.pdf'
 const target = 'Recovered/Receipt copy.pdf'
 const bytes = Buffer.from('123')
 const hash = createHash('sha256').update('usecloud-copy-v1\0').update(bytes).digest('hex')
-export async function openReview(page: Page, theme: 'dark' | 'light') {
-  const { calls, check } = await openSnapshot(page, theme)
+export async function openReview(page: Page, theme: 'dark' | 'light', anotherPlan = false) {
+  const { calls, check, point } = await openSnapshot(page, theme, true, anotherPlan)
   const flow = { mode: 'normal' }
-  await page.route('**/api/apps/backup/restore?*', (r) => {
+  await page.route('**/api/apps/backup/restore?*copy=entry*', (r) => {
     expect(r.request().method()).toBe('GET')
     expect(Object.fromEntries(new URL(r.request().url()).searchParams)).toEqual({
       plan: 'family',
@@ -75,7 +75,7 @@ export async function openReview(page: Page, theme: 'dark' | 'light') {
     await folder.fill('Recovered')
     await region.getByLabel('New file name').fill('Receipt copy.pdf')
   }
-  return { calls, flow, trigger, region, button, edit, check }
+  return { point, calls, flow, trigger, region, button, edit, check }
 }
 for (const theme of ['dark', 'light'] as const)
   test('nested copy ' + theme, async ({ page }, info) => {
@@ -152,4 +152,68 @@ for (const theme of ['dark', 'light'] as const)
     ])
     await region.evaluate((e) => e.scrollIntoView({ block: 'start' }))
     await shot('uncertain')
+    await button('Close copy review').press('Enter')
+    await expect(page.getByText(/Check Files before trying again/)).toBeInViewport()
+    await edit()
+    await expect(button('Review copy')).toBeDisabled()
+    await expect(button('Confirm and create copy')).toHaveCount(0)
+    expect(calls.filter((call) => call === 'create')).toHaveLength(2)
+  })
+
+for (const phase of ['read', 'write', 'revision', 'plan'] as const)
+  test('changing date during ' + phase, async ({ page }, info) => {
+    const { point, calls, button, edit } = await openReview(page, 'dark', phase === 'plan')
+    await edit()
+    await button('Review copy').press('Enter')
+    const confirm = button('Confirm and create copy')
+    await expect(confirm).toBeVisible()
+    let release!: () => void
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let intercepted = 0
+    await page.route(
+      phase === 'read'
+        ? '**/api/apps/backup/restore?*copy=entry*'
+        : '**/api/apps/files/restore-copy?*',
+      async (route) => {
+        if (phase !== 'read') {
+          expect(route.request().method()).toBe('POST')
+          expect(new URL(route.request().url()).searchParams.get('mode')).toBe('create')
+        }
+        intercepted++
+        await held
+        if (phase === 'read') await route.fallback()
+        else await route.abort()
+      },
+    )
+    await confirm.press('Enter')
+    await expect.poll(() => intercepted).toBe(1)
+    const date = page.getByLabel('Backup date')
+    if (phase === 'revision') point.revision = 'b'.repeat(64)
+    else if (phase === 'plan')
+      await page.getByRole('combobox', { name: 'Backup plan', exact: true }).selectOption('other')
+    else await date.selectOption('')
+    const warning = page.getByText(/Check Files before trying again/)
+    try {
+      await expect(confirm).toHaveCount(0)
+      if (phase !== 'read') await expect(warning).toBeInViewport()
+      else await expect(page.getByText('Stopped before writing. No copy created.')).toBeVisible()
+    } finally {
+      release()
+    }
+    if (phase !== 'revision' && phase !== 'plan') await date.selectOption('fixture-snapshot')
+    await expect(confirm).toHaveCount(0)
+    if (phase !== 'read') {
+      await expect(warning).toBeInViewport()
+      await page.screenshot({ path: info.outputPath('interrupted.png') })
+      await page.getByRole('button', { name: 'I checked Files' }).press('Enter')
+    }
+    await expect(warning).toHaveCount(0)
+    if (phase === 'read') {
+      await expect(page.getByRole('button', { name: 'I checked Files' })).toHaveCount(0)
+      await page.getByRole('button', { name: 'Dismiss', exact: true }).press('Enter')
+    }
+    expect(intercepted).toBe(1)
+    expect(calls).not.toContain('create')
   })

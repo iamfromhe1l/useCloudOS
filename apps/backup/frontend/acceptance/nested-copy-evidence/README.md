@@ -28,3 +28,11 @@ Folder snapshot copies require local checksum verification. TAR and direct downl
 ## Existing acceptance failures
 
 [Original selector output](base-overview.txt) records the isolated control run at d71ed317cb73d017b1f3d2b2f58509899ac1b4bc with the original frontend, config and tests. Frontend files are identical to e65dea8b8e659bd41f1cbdcca3201acc74611a56. Four strict locators match two Last known labels and four Trial passed locators time out. Both findings also reproduced on the candidate. No thresholds or legacy assertions changed. The control server logged local font path warnings for a symlinked dependency directory. These failures concern DOM text count and presence.
+
+## Interrupted create and selection changes
+
+The uncertain and interrupted frames come from the UI fix on 8535be4e892241774f0191ce680001185df4e4a0. The other frames retain their original provenance. These tests use the same built Backup entry with synthetic HTTP interception.
+
+On 16bc0df0b3f2644d7206cc3405f0173a61679e88 the compact date-change test failed twice. Removing the selected date during a held read lost the stopped message. Removing it during a held create lost the Files warning. The intervening bridge commit changed no Backup UI inputs.
+
+The regression tests hold an entry GET or a Files create POST before changing selection. They also rotate the revision via the next state poll and switch plans. The interrupted write cases observe exactly one create, remove the old confirmation and retain a visible warning. The interrupted GET case observes zero creates. A lost response also blocks a fresh review until acknowledgement. The app retains no path or file contents in this notice. Closing the app or replacing the authenticated session discards it.

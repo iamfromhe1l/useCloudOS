@@ -15,6 +15,7 @@ function route({ source, target }: Selection, mode: 'preview' | 'create') {
 
 const options = { credentials: 'same-origin', cache: 'no-store', redirect: 'error' } as const
 const checksum = 'X-Usecloud-Copy-SHA256'
+export class CopyRefused extends Error {}
 const unknown = 'Creation was not confirmed. Check the destination in Files before trying again.'
 function refusal(status: number) {
   switch (status) {
@@ -136,5 +137,9 @@ export async function createCopy(selection: Selection, signal: AbortSignal, onWr
   } catch {
     throw new Error(unknown)
   }
-  if (reply.status !== 201) throw new Error(refusal(reply.status))
+  if (reply.status !== 201) {
+    const reason = refusal(reply.status)
+    if (reason === unknown) throw new Error(unknown)
+    throw new CopyRefused(reason)
+  }
 }
