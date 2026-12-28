@@ -1,0 +1,14 @@
+{
+  "id": 473551074,
+  "html_url": "https://github.com/syncthing/syncthing/releases/tag/v2.2.0",
+  "tag_name": "v2.2.0",
+  "draft": false,
+  "prerelease": false,
+  "immutable": true,
+  "published_at": "2026-12-08T10:17:33Z",
+  "checksum": {
+    "name": "sha256sum.txt.asc",
+    "digest": "sha256:1c2ac6c18ba4052e12b562d7a50f4f724bb90a37b5e27f13f8475df10fa6555f"
+  },
+  "image": "ghcr.io/syncthing/syncthing:2.2.0"
+}
