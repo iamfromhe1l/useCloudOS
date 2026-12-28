@@ -54,6 +54,19 @@ export async function openJellyfin(page: Page, theme: string, role = 'admin') {
   const dialog = page.getByRole('dialog')
   return { state, requests, unexpected, trigger, dialog, summary }
 }
+export async function expectSetupGrid(dialog: ReturnType<Page['locator']>, columns: number) {
+  const positions = await dialog
+    .locator('dl')
+    .first()
+    .locator(':scope > div')
+    .evaluateAll((items) =>
+      items.map((item) => [item.getBoundingClientRect().x, item.getBoundingClientRect().y]),
+    )
+  expect(positions).toHaveLength(4)
+  expect(new Set(positions.map(([x]) => x)).size).toBe(columns)
+  expect(new Set(positions.map(([, y]) => y)).size).toBe(4 / columns)
+}
+
 export function registerJellyfin() {
   for (const theme of ['dark', 'light']) {
     test('Jellyfin offline evidence ' + theme, async ({ page }, info) => {
@@ -83,6 +96,8 @@ export function registerJellyfin() {
       await expect(
         dialog.getByRole('button', { name: /Install|Approve|Open|Review approval/ }),
       ).toHaveCount(0)
+      await expect(dialog.getByText(/Playback untested/)).toBeVisible()
+      await expectSetupGrid(dialog, 2)
       await capture('checked')
       await dialog.locator('summary').press('Enter')
       await dialog.getByText(snapshot.snapshotRevision).scrollIntoViewIfNeeded()
@@ -93,6 +108,7 @@ export function registerJellyfin() {
         document.documentElement.style.fontSize = '200%'
       })
       await dialog.evaluate((e) => (e.scrollTop = 0))
+      await expectSetupGrid(dialog, info.project.name === 'compact' ? 1 : 2)
       await capture('root200')
       await page.evaluate(() => {
         document.documentElement.style.fontSize = ''
@@ -102,6 +118,7 @@ export function registerJellyfin() {
       await expect(dialog.getByRole('alert')).toBeVisible()
       await expect(dialog.getByText('Metadata match only')).toHaveCount(0)
       await capture('error')
+      await expect(dialog.getByRole('heading', { name: 'Jellyfin', exact: true })).toBeVisible()
       state.status = 200
       await dialog.getByRole('button', { name: 'Retry' }).press('Enter')
       await expect(dialog.getByText('Origin unproven')).toBeVisible()
@@ -121,6 +138,7 @@ export function registerJellyfin() {
       if (status === 401) await dialog.getByRole('button', { name: 'Retry' }).click()
       else await trigger.click()
       await expect(dialog.getByRole('alert')).toContainText('Administrator')
+      await expect(dialog.getByRole('heading', { name: 'Jellyfin', exact: true })).toBeVisible()
       await expect(dialog.getByRole('button', { name: 'Retry' })).toHaveCount(0)
       await page.keyboard.press('Escape')
     }
@@ -143,6 +161,7 @@ export function registerJellyfin() {
         })
         await dialog.getByRole('button', { name: 'Check again' }).click()
         await expect.poll(() => requests.length).toBe(2)
+        await expect(dialog.getByRole('heading', { name: 'Jellyfin', exact: true })).toBeVisible()
         await expect(dialog.getByText('Origin unproven')).toHaveCount(0)
         if (mode === 'changed') state.id = 'other'
         else state.role = 'user'

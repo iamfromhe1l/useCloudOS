@@ -34,3 +34,18 @@ Axe checks serious and critical findings in the dialog states. The initial
 inspection found tall repeated storage rows and redundant introductory copy.
 The final layout pairs targets where space allows, reflows to one column
 for enlarged text and keeps long exact values under Technical details.
+
+## Grid and evidence-state review
+
+Rechecked against parent f6ea4f3dccadd394fe624ee21a9b9c4511c408a3.
+The dialog heading includes the response release only after validation.
+Held requests, denial and 503 show Jellyfin alone. Playback is untested.
+Card coordinates give two rows of two at 390 and 1440, and one column
+on compact at both 200% root text and 200% browser zoom. Desktop keeps
+two columns at both scales. The temporary zoom harness used the same
+expectSetupGrid helper and Chromium settings procedure described above.
+
+Compared all 28 PNGs byte for byte. Only the 16 changed captures were
+replaced (checked, technical, error, desktop root200 and desktop zoom200).
+The 12 unchanged captures are before, entry, compact root200 and compact
+zoom200. At enlarged compact scale the grid falls below the initial view.

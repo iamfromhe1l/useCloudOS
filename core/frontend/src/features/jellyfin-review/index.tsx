@@ -78,7 +78,7 @@ function Check({ checking, epoch }: { checking: boolean; epoch: number }) {
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Dialog.Title ref={title} tabIndex={-1} className="text-title-large font-semibold">
-              Jellyfin · v12.4
+              Jellyfin{result && typeof result === 'object' ? ' · ' + result.metadata.release : ''}
             </Dialog.Title>
             <Dialog.Close asChild>
               <PillButton tone="quiet">Close</PillButton>
@@ -115,7 +115,7 @@ function Evidence({ value }: { value: Snapshot }) {
         </p>
       </div>
       <h3 className="text-title-medium font-semibold">Proposed setup</h3>
-      <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-2">
+      <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,max(9rem,45%)),1fr))] gap-2">
         {[
           ['Media library', 'Read-only'],
           ['Configuration', 'Retained'],
@@ -128,7 +128,7 @@ function Evidence({ value }: { value: Snapshot }) {
           </div>
         ))}
       </dl>
-      <p>Placement, runtime, backup and network unknown.</p>
+      <p>Placement, runtime, backup and network unknown. Playback untested.</p>
       <details>
         <summary className="cursor-pointer font-semibold">Technical details</summary>
         <dl className="mt-2 space-y-2">
