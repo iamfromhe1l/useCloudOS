@@ -1,27 +1,13 @@
 import { Button, Icon, StatusChip } from '@usecloud/ui'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
+import { valid } from './paths'
 import { type CopyPoint, createCopy, reviewCopy } from './transfer'
 
+export { valid as validCopyPath } from './paths'
+
 const field =
-  'min-w-0 rounded-shape-control border border-[var(--uc-outline)] bg-[var(--uc-surface)] text-on-surface p-3'
-function valid(path: string) {
-  return (
-    new TextEncoder().encode(path).length <= 4096 &&
-    path
-      .split('/')
-      .every(
-        (part) =>
-          part &&
-          part.trim() === part &&
-          part !== '.' &&
-          part !== '..' &&
-          !part.startsWith('.upload-') &&
-          !/[\\%\p{Cc}\p{Cf}]/u.test(part) &&
-          new TextEncoder().encode(part).length <= 255,
-      )
-  )
-}
+  'w-full min-w-0 rounded-shape-control border border-[var(--uc-outline)] bg-[var(--uc-surface)] text-on-surface p-3'
 type Step = 'closed' | 'edit' | 'checking' | 'review' | 'reading' | 'writing' | 'done' | 'uncertain'
 
 export function RestoreCopy({
@@ -29,13 +15,15 @@ export function RestoreCopy({
   name,
   time,
   blocked,
+  onClose,
 }: {
   point: CopyPoint
   name: string
   time: string
   blocked: boolean
+  onClose?: () => void
 }) {
-  const [step, setStep] = useState<Step>('closed')
+  const [step, setStep] = useState<Step>(onClose ? 'edit' : 'closed')
   const [folder, setFolder] = useState('')
   const [filename, setFilename] = useState('Restored-' + point.source.split('/').at(-1))
   const [error, setError] = useState('')
@@ -44,7 +32,7 @@ export function RestoreCopy({
   const input = useRef<HTMLInputElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const opened = useRef(false)
-  useEffect(() => () => active.current?.abort(), [])
+  useLayoutEffect(() => () => active.current?.abort(), [])
   useEffect(() => {
     if (step === 'closed') {
       if (opened.current) trigger.current?.focus()
@@ -126,7 +114,8 @@ export function RestoreCopy({
       <div className="grid min-w-0 gap-2 @min-[32rem]:grid-cols-[1fr_auto_1fr]">
         <div className="grid min-w-0 content-center gap-1 rounded-shape-medium bg-surface p-3">
           <span className="flex items-center gap-2 text-label-medium text-on-surface-variant">
-            <Icon name="backup" className="size-5 shrink-0" /> Historical file
+            <Icon name="backup" className="size-5 shrink-0" />{' '}
+            {point.file ? 'Saved file' : 'Historical file'}
           </span>
           <strong>
             Shared / <bdi>{point.source}</bdi>
@@ -145,7 +134,7 @@ export function RestoreCopy({
           </span>
           {step === 'edit' ? (
             <>
-              <label className="grid gap-1">
+              <label className="grid min-w-0 gap-1">
                 Existing Shared folder
                 <input
                   ref={input}
@@ -155,7 +144,7 @@ export function RestoreCopy({
                   placeholder="Recovered or / for Shared root"
                 />
               </label>
-              <label className="grid gap-1">
+              <label className="grid min-w-0 gap-1">
                 New file name
                 <input
                   className={field}
@@ -229,7 +218,8 @@ export function RestoreCopy({
             tone="quiet"
             onClick={() => {
               setError('')
-              setStep('closed')
+              if (onClose) onClose()
+              else setStep('closed')
             }}
           >
             Close copy review
@@ -241,7 +231,9 @@ export function RestoreCopy({
         <p>Plan: {point.plan}</p>
         <p>Snapshot: {point.snapshot}</p>
         <p>
-          Backup checks the saved SHA-256 before sending the file through this browser to Files.
+          {point.file
+            ? 'Backup must verify the snapshot before sending this file through your browser to Files.'
+            : 'Backup checks the saved SHA-256 before sending the file through this browser to Files.'}
         </p>
       </details>
     </section>

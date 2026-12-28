@@ -38,3 +38,44 @@ it('does not retry a lost write response', async () => {
   await expect(createCopy(selection, signal, vi.fn())).rejects.toThrow(/not confirmed/)
   expect(fetcher).toHaveBeenCalledTimes(2)
 })
+
+const nested = {
+  ...selection,
+  source: 'Shared folder/Scan & 1.pdf',
+  file: { directory: 'Shared folder', entry: 'Scan & 1.pdf', revision: 'f'.repeat(64), size: 1 },
+}
+it.each([response('2'), response(), new Response(null, { status: 409 }), response('1', '')])(
+  'stops before Files on a rejected or inconsistent entry',
+  async (reply) => {
+    const fetcher = vi.fn().mockResolvedValueOnce(reply)
+    vi.stubGlobal('fetch', fetcher)
+    const write = vi.fn()
+    await expect(createCopy(nested, signal, write)).rejects.toThrow(/Nothing was sent/)
+    expect(write).not.toHaveBeenCalled()
+    expect(fetcher).toHaveBeenCalledOnce()
+    expect(
+      Object.fromEntries(new URL(fetcher.mock.calls[0]![0], 'https://local').searchParams),
+    ).toEqual({
+      plan: 'p1',
+      snapshot: 'snap',
+      source: 'Shared folder',
+      entry: 'Scan & 1.pdf',
+      file: '.',
+      revision: 'f'.repeat(64),
+      size: '1',
+      copy: 'entry',
+    })
+  },
+)
+it('does not forward a read resolved after changing the snapshot', async () => {
+  const controller = new AbortController()
+  const fetcher = vi.fn(async () => {
+    controller.abort()
+    return response()
+  })
+  vi.stubGlobal('fetch', fetcher)
+  const write = vi.fn()
+  await expect(createCopy(nested, controller.signal, write)).rejects.toThrow()
+  expect(write).not.toHaveBeenCalled()
+  expect(fetcher).toHaveBeenCalledOnce()
+})

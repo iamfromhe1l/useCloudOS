@@ -46,6 +46,25 @@ export function BackupRestore({
     (state.sourceKind === 'file' || state.sourceKind === undefined) &&
     Array.isArray(state.copySnapshots) &&
     state.copySnapshots.includes(selected)
+  const entries = Array.isArray(state.entryCopyPoints)
+    ? state.entryCopyPoints.filter((entry) => entry?.snapshot === selected)
+    : []
+  const revision = entries.length === 1 ? entries[0]?.revision : undefined
+  const copy =
+    reportDate &&
+    selected &&
+    state.source &&
+    typeof revision === 'string' &&
+    /^[a-f0-9]{64}$/.test(revision) &&
+    globalThis.crypto?.subtle
+      ? {
+          source: state.source,
+          name: state.name || state.source,
+          time: reportDate,
+          revision,
+        }
+      : undefined
+
   const recoveryKit = useRef<HTMLElement>(null)
 
   return (
@@ -100,7 +119,8 @@ export function BackupRestore({
               )}
               {state.sourceKind === 'directory' && (
                 <SnapshotBrowser
-                  key={JSON.stringify([planId, selected])}
+                  key={JSON.stringify([planId, selected, copy?.source, copy?.time, copy?.revision])}
+                  copy={copy}
                   planId={planId}
                   snapshot={selected}
                 />
