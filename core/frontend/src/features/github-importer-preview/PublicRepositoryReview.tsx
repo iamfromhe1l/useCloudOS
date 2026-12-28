@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { ErrorState, Icon, PillButton, TextField, TonalSurface } from '@/shared/ui'
+import { ErrorState, Icon, PillButton, StatusChip, TextField, TonalSurface } from '@/shared/ui'
 
 import { checkRepository, failures, type Review } from './publicRepository'
 
@@ -103,10 +103,13 @@ export function PublicRepositoryReview({ back }: { back: () => void }) {
         All applications
       </PillButton>
       <section aria-label="GitHub repository review" className="space-y-3">
-        <h2 className="text-title-large font-semibold">Local import plan</h2>
-        <p className="text-body-medium">
-          Check a public repository or compare a Compose image or recipe below. Each source is
-          independent. Leaving clears the plan.
+        <div className="flex flex-wrap items-center gap-2">
+          <Icon name="cloud" className="size-6" />
+          <h2 className="text-title-large font-semibold">Local import plan</h2>
+          <StatusChip tone="info">Public GitHub</StatusChip>
+        </div>
+        <p className="text-body-small text-on-surface-variant">
+          Independent checks · Leaving clears the plan.
         </p>
         <TonalSurface>
           <form
@@ -119,7 +122,7 @@ export function PublicRepositoryReview({ back }: { back: () => void }) {
           >
             <TextField
               label="Public repository"
-              placeholder="owner/repository"
+              placeholder="owner/repository or public GitHub root link"
               autoComplete="off"
               spellCheck={false}
               autoCapitalize="none"
@@ -128,13 +131,13 @@ export function PublicRepositoryReview({ back }: { back: () => void }) {
               onChange={(event) => edit(event.target.value)}
             />
             <p id="github-disclosure" className="text-body-small text-on-surface-variant">
-              Check GitHub sends owner/repository from this server to api.github.com without a
-              GitHub token. Paste a public GitHub root link or owner/repository. No files will be
-              downloaded.
+              Check GitHub sends owner/repository from this server to api.github.com. No token or
+              file downloads.
             </p>
             <div className="flex flex-wrap gap-2">
               <PillButton
                 type="submit"
+                tone={input.trim() ? 'primary' : 'neutral'}
                 disabled={!input.trim()}
                 aria-disabled={review?.kind === 'loading'}
               >

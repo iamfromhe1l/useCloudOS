@@ -12,6 +12,21 @@ import (
 )
 
 func (s *Service) Copy(ctx context.Context, source, name string) error {
+	if strings.Contains(name, "/") || ValidatePath(name, false) != nil {
+		return ErrPath
+	}
+	return s.copyRegular(ctx, source, path.Join(path.Dir(source), name))
+}
+
+// CopyTo keeps the source basename and never creates missing parents.
+func (s *Service) CopyTo(ctx context.Context, source, folder string) error {
+	if ValidatePath(folder, true) != nil || path.Dir(source) == path.Clean(folder) {
+		return ErrPath
+	}
+	return s.copyRegular(ctx, source, path.Join(folder, path.Base(source)))
+}
+
+func (s *Service) copyRegular(ctx context.Context, source, target string) error {
 	if !s.Writable {
 		return os.ErrPermission
 	}
@@ -21,13 +36,9 @@ func (s *Service) Copy(ctx context.Context, source, name string) error {
 	if err := ValidatePath(source, false); err != nil {
 		return err
 	}
-	if strings.Contains(name, "/") {
-		return ErrPath
-	}
-	if err := ValidatePath(name, false); err != nil {
+	if err := ValidatePath(target, false); err != nil {
 		return err
 	}
-	target := path.Join(path.Dir(source), name)
 	if target == source {
 		return unix.EEXIST
 	}

@@ -5,9 +5,10 @@ import { request } from '@/shared/api'
 import { AccountSettings } from './AccountSettings'
 import { AppearanceSettings } from './AppearanceSettings'
 import { AppsSettings } from './AppsSettings'
+import { NetworkSettings } from './NetworkSettings'
 import { SettingsShell } from './SettingsShell'
 import { StorageSettings } from './StorageSettings'
-import { AboutSettings, AccessibilitySettings, ComingLater, SystemSettings } from './SystemSettings'
+import { AboutSettings, AccessibilitySettings, SystemSettings } from './SystemSettings'
 export function SettingsApp() {
   // SessionGate owns authentication and refreshing this cache. Subscribe
   // without a second request, and fail closed if identity is unconfirmed.
@@ -27,8 +28,16 @@ export function SettingsApp() {
     <SettingsShell
       sections={{
         appearance: <AppearanceSettings />,
-        network: <ComingLater title="Network" />,
-        storage: <StorageSettings />,
+        network: (
+          <NetworkSettings
+            sessionConfirmed={
+              session.isSuccess &&
+              session.fetchStatus === 'idle' &&
+              Boolean(session.data?.id && session.data.role)
+            }
+          />
+        ),
+        storage: <StorageSettings adminId={session.fetchStatus === 'idle' ? adminId : undefined} />,
         apps: <AppsSettings />,
         users: <AccountSettings />,
         accessibility: <AccessibilitySettings />,

@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, type Locator, type Page, test } from '@playwright/test'
 
+import { expectCopyFeedback } from './diagnostic-feedback'
 import { assertShellGeometry, preparePage } from './helpers'
 
 const build = {
@@ -114,6 +115,13 @@ for (const theme of ['light', 'dark'] as const) {
     await page.keyboard.press('Enter')
     await expect(region.getByText('Technical update plan')).toBeVisible()
     await expect(region.getByText('Unknown', { exact: true })).toHaveCount(3)
+    await expect(action).toBeFocused()
+    await expect(region.getByText(/All steps are blocked/)).toBeVisible()
+    await expect(region.getByText(steps[5]![1]!)).toBeHidden()
+    await page.keyboard.press('Shift+Tab')
+    await expect(region.getByText('Review blocked steps')).toBeFocused()
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Tab')
     await expect(region.getByText(steps[5]![1]!)).toBeVisible()
     await expect(region.getByRole('button')).toHaveCount(1)
     await expect(action).toBeFocused()
@@ -154,3 +162,97 @@ for (const theme of ['light', 'dark'] as const) {
     },
   )
 }
+
+test('administrator previews and copies only confirmed Core diagnostics', async ({
+  page,
+}, info) => {
+  await preparePage(page, 'dark')
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async (text: string) => {
+          if (document.body.dataset.summary) throw new Error('denied')
+          document.body.dataset.summary = text
+        },
+      },
+    })
+  })
+  let release!: () => void
+  const delayed = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  let stale = false
+  let reads = 0
+  await page.route('**/api/v1/version', (route) =>
+    stale
+      ? route.fulfill({ status: 503, json: { message: 'private' } })
+      : route.fulfill({ json: { version: 'v0.4.0-rc.1', commit: build.commit } }),
+  )
+  await page.route('**/api/v1/system/core-update-plan', async (route) => {
+    reads++
+    await delayed
+    return stale
+      ? route.fulfill({ status: 503, json: { message: 'private' } })
+      : route.fulfill({ json: { ...plan, running: { ...build, version: 'v0.4.0' } } })
+  })
+  await page.goto('/settings?section=about')
+  const disclosure = page.getByText('Core diagnostic summary', { exact: true })
+  await expect(page.getByText('Update status has not been checked.')).toBeVisible()
+  await expect(disclosure).toHaveCount(0)
+  await page.getByRole('tab', { name: 'Device info' }).click()
+  await page.getByRole('switch', { name: 'Developer mode' }).press('Space')
+  await page.getByRole('tab', { name: 'About' }).click()
+  const check = page.getByRole('button', { name: 'Check Core update status' })
+  await check.press('Tab')
+  await expect(disclosure).toBeFocused()
+  await page.keyboard.press('Enter')
+  const preview = page.getByRole('region', { name: 'Core update status' }).locator('pre')
+  await expect(preview).toContainText('Update plan: not checked')
+  expect(reads).toBe(0)
+  await check.press('Enter')
+  const text =
+    'Core build at last successful read\nVersion: v0.4.0-rc.1\nCommit: 299a433e11d5\nBuild time (UTC): Not recorded\nUpdate channel: not configured\nVersion at check: v0.4.0\nApplicability, compatibility and pending restart: unknown'
+  await expect(preview).toContainText('Update plan: checking')
+  const copy = page.getByRole('button', { name: 'Copy diagnostic summary' })
+  await disclosure.press('Tab')
+  await expect(copy).toBeFocused()
+  const original = await copy.elementHandle()
+  release()
+  await expect(preview).toHaveText(text)
+  await expect(copy).toBeFocused()
+  await expect(copy).toBeInViewport({ ratio: 0.95 })
+  expect(await original.evaluate((button) => document.activeElement === button)).toBe(true)
+  const capture = async (state: string) => {
+    if (state !== 'focus-after-response') await copy.scrollIntoViewIfNeeded()
+    await assertShellGeometry(page)
+    if (process.env.DIAG_DIR)
+      await page.screenshot({
+        path: resolve(process.env.DIAG_DIR, info.project.name + '-' + state + '.png'),
+        animations: 'disabled',
+      })
+  }
+  await capture('focus-after-response')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('body')).toHaveAttribute('data-summary', text)
+  await expectCopyFeedback(copy, page.getByText('Summary copied.'))
+  expect(reads).toBe(1)
+  await capture('confirmed')
+  const { violations } = await new AxeBuilder({ page }).include('[data-app-window]').analyze()
+  expect(violations.filter((v) => ['serious', 'critical'].includes(v.impact ?? ''))).toEqual([])
+  stale = true
+  await check.press('Enter')
+  await page.clock.setFixedTime(new Date('2026-10-14T20:43:06Z'))
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
+  await expect(preview).toHaveText(
+    'Core build: read failed (cached values omitted)\nUpdate plan: read failed (cached values omitted)',
+  )
+  await expect(page.getByText('Summary copied.')).toHaveCount(0)
+  // Session revalidation can unmount the disclosure until identity is confirmed.
+  if (!(await preview.isVisible())) await disclosure.press('Enter')
+  await expect(preview).toBeVisible()
+  await copy.press('Space')
+  await expectCopyFeedback(copy, page.getByText(/Copy blocked/))
+  await expect(page.locator('body')).toHaveAttribute('data-summary', text)
+  expect(reads).toBe(2)
+  await capture('stale-denied')
+})

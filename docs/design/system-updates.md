@@ -293,3 +293,65 @@ go vet ./core/backend/internal/system ./core/backend/internal/buildinfo
 
 The adapter tests exercise synthetic decisions only. They do not establish
 a signing policy, inspect Debian packages or exercise APT or registry recovery.
+
+## Compare a package-only copy with two offline service fixtures
+
+Before reviewing a transition, an operator may need to establish which
+previous archive still corresponds to the files in a disposable fixture.
+The fresh-layout check rejects an existing installation by design. The
+single-archive inspector does not compare it with another build or a copy
+of package files. Use this comparison on an isolated Linux workstation
+with Python 3 and the existing dpkg-deb decoder.
+
+Supply a **static, trusted, package-only copy** in a private temporary
+directory. Never point the command at a live system, mutable tree or mount
+hierarchy. The absolute directory must contain exactly these staged files
+and their parent directories (0755), with no extra entries or links.
+
+- usr/lib/usecloudos-core-fixture/cloud-core (0755)
+- usr/lib/usecloudos-core-fixture/package-build.json (0644)
+- usr/lib/systemd/system/usecloudos-core-fixture.service (0644)
+
+Use observed version and full commit values for the process and installed
+package separately. Supply the previously retained installed archive and
+the proposed archive. Both must be service fixtures with build metadata.
+Obtain the two expected binary hashes independently of those archives.
+Do not include environment files, keys, database contents or other operator
+state. No process, package manager database or service is queried.
+
+```sh
+python3 -I scripts/core-deployment-check.py \
+  --layout-root "$PACKAGE_COPY" --architecture amd64 \
+  --running-version "$RUNNING_VERSION" --running-commit "$RUNNING_COMMIT" \
+  --installed-version "$INSTALLED_VERSION" --installed-commit "$INSTALLED_COMMIT" \
+  --installed-archive "$PREVIOUS_DEB" --installed-binary-sha256 "$PREVIOUS_BINARY_SHA256" \
+  --candidate-version "$TARGET_VERSION" --candidate-commit "$TARGET_COMMIT" \
+  --candidate-archive "$TARGET_DEB" --candidate-binary-sha256 "$TARGET_BINARY_SHA256"
+```
+
+The command reuses the bounded archive inspector twice. Each archive digest
+covers the same temporary snapshot as both decoder passes. The installed
+binary must match the independent hash. Its unit and manifest must exactly
+match the staged bytes. Archive ownership is checked by the inspector.
+Copy ownership, mount boundaries, host overrides, package-manager ownership
+and the freshness of operator observations are outside this comparison.
+
+An invalid identity, refused archive or unexpected layout exits nonzero
+without a report. A running/installed mismatch, same version with another
+commit, repeated identity with different binary bytes, or already installed
+build returns a report and exits 1. Exit 0 means only that the supplied
+observations agree and identify distinct versions. Either direction is
+possible. The diagnostic JSON is local to this command. No Core API consumes
+it. The standalone inspector keeps its existing output.
+
+Keep the prior archive digest with the independent recovery notes. An
+archive cannot establish a restorable database, matching migrations,
+application records or file backups. Require separate evidence from the
+[recovery acceptance checklist](../architecture/core-release-readiness.md#recovery-acceptance).
+The command cannot attest signature trust, the embedded build identity,
+deployment, transition direction, compatibility or recovery. It supplies
+no preparation provider or approval flags. Installation stays unauthorized.
+
+Run `python3 -I scripts/core-deployment-check-test.py` for deterministic
+synthetic CLI tests. They create inert bytes in temporary directories,
+decode them offline and never execute an archive member.

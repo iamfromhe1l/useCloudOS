@@ -1,7 +1,10 @@
 import { expect, type Page } from '@playwright/test'
 
 export const MODIFIED = '2024-01-02T00:00:00Z'
-export const MARKDOWN = '# Notes\nОбновление проекта\nLiteral <b> tag stays text.\n'
+const note = '# Notes\nОбновление проекта\nLiteral <b> tag stays text.\n'
+
+// Keep the 4 KiB sorting fixture consistent with the content gateway.
+export const MARKDOWN = note + ' '.repeat(4096 - Buffer.byteLength(note))
 
 export interface FixtureEntry {
   name: string

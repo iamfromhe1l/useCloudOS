@@ -189,6 +189,7 @@ func parseUptime(input string) (uint64, error) {
 }
 
 type mountInfo struct {
+	device     string
 	MountPoint string
 	Filesystem string
 	id         uint64
@@ -243,6 +244,7 @@ func parseMountInfo(ctx context.Context, input io.Reader) ([]mountInfo, error) {
 		}
 		ids[id] = true
 		mounts = append(mounts, mountInfo{
+			device:     fields[2],
 			MountPoint: point,
 			Filesystem: tail[0],
 			id:         id,
