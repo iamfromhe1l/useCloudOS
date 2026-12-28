@@ -40,6 +40,7 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("/api/v1/system/resources", a.getOnly(a.systemResources))
 	mux.HandleFunc("/api/v1/storage/filesystems", a.getOnly(a.filesystems))
 	mux.HandleFunc("/api/v1/storage/devices", a.getOnly(a.devices))
+	mux.HandleFunc("/api/v1/storage/activity", a.getOnly(a.activity))
 	mux.HandleFunc("/api/v1/", func(writer http.ResponseWriter, _ *http.Request) {
 		writeError(writer, http.StatusNotFound, "NOT_FOUND", "API endpoint not found")
 	})
@@ -145,4 +146,19 @@ func (a *API) devices(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeError(w, http.StatusServiceUnavailable, "INVENTORY_UNAVAILABLE", "Device inventory unavailable")
+}
+
+func (a *API) activity(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	if auth.User(r.Context()).Role != "admin" {
+		writeError(w, http.StatusForbidden, "PERMISSION_DENIED", "Administrator permission required")
+		return
+	}
+	if reader, ok := a.systemService.(system.ActivityReader); ok {
+		if result, e := reader.Activity(r.Context()); e == nil && r.Context().Err() == nil {
+			writeJSON(w, http.StatusOK, result)
+			return
+		}
+	}
+	writeError(w, http.StatusServiceUnavailable, "ACTIVITY_UNAVAILABLE", "Activity unavailable")
 }

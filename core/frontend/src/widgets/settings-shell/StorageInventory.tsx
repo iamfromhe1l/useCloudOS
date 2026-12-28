@@ -1,9 +1,10 @@
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 
 import { type StorageDevice, useStorageDevices } from '@/entities/storage'
 import { formatBytes } from '@/shared/lib'
 import { Icon, PillButton, StatusChip } from '@/shared/ui'
 
+import { DeviceActivity } from './DeviceActivity'
 import { DeviceLinks } from './DeviceLinks'
 import { StoragePlacement } from './StoragePlacement'
 
@@ -64,6 +65,7 @@ function DeviceRow({ device: d }: { device: StorageDevice }) {
 
 function Reading({ adminId }: { adminId: string }) {
   const query = useStorageDevices(adminId)
+  const refresh = useRef<HTMLButtonElement>(null)
   const denied = query.data?.denied
   const data = query.data?.inventory
   const busy = query.fetchStatus !== 'idle'
@@ -97,6 +99,7 @@ function Reading({ adminId }: { adminId: string }) {
         </div>
         <PillButton
           tone="neutral"
+          ref={refresh}
           aria-disabled={busy || undefined}
           onClick={() => {
             if (!busy) void query.refetch()
@@ -136,6 +139,14 @@ function Reading({ adminId }: { adminId: string }) {
           </summary>
           <ul className="grid gap-1">{virtual.map(row)}</ul>
         </details>
+      )}
+      {data && !stale && devices.length > 0 && (
+        <DeviceActivity
+          onDenied={(focused) => {
+            if (focused) refresh.current?.focus()
+            query.deny()
+          }}
+        />
       )}
       <p className="text-body-small text-on-surface-variant">
         Direct mounts only. Device sizes overlap and do not indicate free space or drive health.

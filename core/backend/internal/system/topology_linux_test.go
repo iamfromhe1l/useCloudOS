@@ -38,21 +38,21 @@ func TestBacking(t *testing.T) {
 			case "self":
 				link(md+"/slaves/md0", "..")
 			case "changed":
-				d, n, dir, _ := observe(r, "sda")
+				d, n, dir, _ := observe(t.Context(), r, "sda")
 				info, _ := r.Stat(disk)
 				keys := map[string]deviceKey{"sda": {n, dir, info, d}}
 				for _, name := range []string{"md0", "sda1"} {
-					d, n, dir, _ := observe(r, name)
+					d, n, dir, _ := observe(t.Context(), r, name)
 					info, _ := r.Stat(dir)
 					keys[name] = deviceKey{n, dir, info, d}
 				}
-				if !sameDevices(r, keys) {
+				if !sameDevices(t.Context(), r, keys) {
 					t.Fatal("stable")
 				}
 				if e := r.WriteFile(disk+"/dev", []byte("8:2\n"), 0600); e != nil {
 					t.Fatal(e)
 				}
-				if sameDevices(r, keys) {
+				if sameDevices(t.Context(), r, keys) {
 					t.Fatal("changed identity")
 				}
 				return

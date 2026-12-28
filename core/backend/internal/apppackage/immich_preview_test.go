@@ -3,7 +3,8 @@ package apppackage
 import (
 	"crypto/ed25519"
 	"crypto/sha256"
-	"encoding/json"
+	"encoding/json/v2"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"testing"
 
 	"go.yaml.in/yaml/v3"
+	"usecloudos/backend/internal/apppackage/upstreamlock"
 	g "usecloudos/backend/internal/manifest/groupcandidate"
 )
 
@@ -21,12 +23,7 @@ const previewDir = "testdata/immich-v3.4.2"
 
 var releaseDir = flag.String("immich-assets", "", "directory containing the two unmodified v3.4.2 release assets for offline comparison")
 
-type upstreamImage struct{ Repository, Tag, Index string }
-type immichSource struct {
-	Release, Revision, Platform string
-	Assets                      map[string]string
-	Images                      map[string]upstreamImage
-}
+type immichSource = upstreamlock.Release
 
 func previewRead(t *testing.T, dir, name string) []byte {
 	t.Helper()
@@ -38,49 +35,6 @@ func previewRead(t *testing.T, dir, name string) []byte {
 }
 
 func metadataDigest(b []byte) string { return fmt.Sprintf("sha256:%x", sha256.Sum256(b)) }
-
-// Check the exact index bytes and the unique platform descriptor. Manifest
-// metadata is evidence of selection only. No layer or config is fetched.
-func checkPlatformImage(img upstreamImage, ref string, index, leaf []byte, src immichSource) error {
-	if metadataDigest(index) != img.Index {
-		return fmt.Errorf("registry index differs from %s", img.Index)
-	}
-	var idx struct {
-		SchemaVersion int
-		Annotations   map[string]string
-		Manifests     []struct {
-			Digest   string
-			Size     int
-			Platform struct{ OS, Architecture string }
-		}
-	}
-	if err := json.Unmarshal(index, &idx); err != nil {
-		return err
-	}
-	if idx.SchemaVersion != 2 {
-		return fmt.Errorf("unsupported index schema")
-	}
-	if img.Tag == src.Release {
-		a := idx.Annotations
-		if a["org.opencontainers.image.revision"] != src.Revision || a["org.opencontainers.image.version"] != src.Release || a["org.opencontainers.image.source"] != "https://github.com/immich-app/immich" {
-			return fmt.Errorf("upstream tag, source or revision differs")
-		}
-	}
-	matches := 0
-	for _, m := range idx.Manifests {
-		if m.Platform.OS+"/"+m.Platform.Architecture != src.Platform {
-			continue
-		}
-		matches++
-		if m.Digest != metadataDigest(leaf) || m.Size != len(leaf) || ref != img.Repository+"@"+m.Digest {
-			return fmt.Errorf("wrong repository, platform digest or manifest size")
-		}
-	}
-	if matches != 1 {
-		return fmt.Errorf("expected one %s descriptor, got %d", src.Platform, matches)
-	}
-	return nil
-}
 
 func ReviewedImmichFixture(t *testing.T) ReviewedRelease {
 	t.Helper()
@@ -103,7 +57,7 @@ func TestImmichReleasePreview(t *testing.T) {
 	raw := previewRead(t, previewDir, "candidate.yaml")
 	source := previewRead(t, previewDir, "source.json")
 	var src immichSource
-	if err := json.Unmarshal(source, &src); err != nil {
+	if err := json.Unmarshal(source, &src, json.RejectUnknownMembers(true)); err != nil {
 		t.Fatal(err)
 	}
 	if src.Release != "v"+c.Metadata.Version || src.Platform != "linux/amd64" || len(src.Images) != 4 || len(c.Runtime.Group.Services) != 4 {
@@ -119,26 +73,42 @@ func TestImmichReleasePreview(t *testing.T) {
 	t.Logf("%s %s start %v stop %v", src.Release, src.Platform, plan.Start, plan.Stop)
 	for _, s := range c.Runtime.Group.Services {
 		t.Run(s.ID, func(t *testing.T) {
-			img := src.Images[s.ID]
 			idx := previewRead(t, previewDir, s.ID+".index.json")
 			leaf := previewRead(t, previewDir, s.ID+".manifest.json")
-			if err := checkPlatformImage(img, s.Image, idx, leaf, src); err != nil {
-				t.Fatal(err)
+			w := upstreamlock.Expected{
+				LockDigest: "sha256:6170544192255a3b171256f70331b72ea4938e76ddca7d966e493d4fc4fea7e1",
+				Release:    "v3.4.2", Source: "https://github.com/immich-app/immich", Revision: "b6b4b80df113656bfa4872cab31c7319e89438a9",
+				Platform: "linux/amd64", Service: s.ID, Tag: "v3.4.2", Pin: s.Image,
 			}
-			if err := checkPlatformImage(img, s.Image, nil, leaf, src); err == nil {
-				t.Fatal("missing registry index accepted")
+			var want error
+			switch s.ID {
+			case "database":
+				w.Tag = "14-vectorchord0.4.3-pgvectors0.2.0"
+				want = upstreamlock.ErrDependencyOnly
+			case "redis":
+				w.Tag = "9"
+				want = upstreamlock.ErrDependencyOnly
 			}
-			if err := checkPlatformImage(img, img.Repository+"@"+img.Index, idx, leaf, src); err == nil {
-				t.Fatal("index substituted for platform pin")
+			if err := upstreamlock.Review(w, source, idx, leaf); !errors.Is(err, want) {
+				t.Fatalf("got %v, want %v", err, want)
 			}
-			if err := checkPlatformImage(img, s.Image, idx, nil, src); err == nil {
-				t.Fatal("missing platform manifest accepted")
+			// Missing or substituted evidence must never be classified as a
+			// structurally matched dependency, even for an unannotated index.
+			reject := func(input upstreamlock.Expected, index, manifest []byte) {
+				t.Helper()
+				err := upstreamlock.Review(input, source, index, manifest)
+				if err == nil || errors.Is(err, upstreamlock.ErrDependencyOnly) {
+					t.Fatal("incomplete or substituted evidence accepted")
+				}
 			}
-			wrong := src
-			wrong.Platform = "linux/unsupported"
-			if err := checkPlatformImage(img, s.Image, idx, leaf, wrong); err == nil {
-				t.Fatal("missing platform accepted")
-			}
+			reject(w, nil, leaf)
+			reject(w, idx, nil)
+			wrong := w
+			wrong.Platform = "linux/arm64"
+			reject(wrong, idx, leaf)
+			wrong = w
+			wrong.Pin = src.Images[s.ID].Repository + "@" + src.Images[s.ID].Index
+			reject(wrong, idx, leaf)
 			t.Log(s.Image)
 		})
 	}
