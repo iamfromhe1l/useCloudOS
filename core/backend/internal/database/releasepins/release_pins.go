@@ -49,14 +49,32 @@ func (p ReleasePin) Valid() bool {
 		!p.Expires.IsZero() && p.Expires.UTC().Year() <= 9999 && p.Expires.Equal(p.Expires.Truncate(time.Microsecond))
 }
 
-// Calls require a fresh Auth.Protect context. Recheck the account incarnation
-// in the statement too. Session lifetime remains the auth owner's responsibility.
-func (d *Registry) releaseAdmin(ctx context.Context) (auth.Principal, bool) {
+// CurrentAdminSession verifies the protected context, pool and exact login.
+func (d *Registry) releaseAdmin(ctx context.Context) (auth.SessionGeneration, bool) {
 	if d == nil || d.Pool == nil || ctx == nil || ctx.Err() != nil {
-		return auth.Principal{}, false
+		return auth.SessionGeneration{}, false
 	}
-	u := auth.User(ctx)
-	return u, u.Role == "admin" && u.ID != "" && u.FamilySubject != ""
+	return (auth.Auth{Pool: d.Pool}).CurrentAdminSession(ctx)
+}
+
+// Last operation before commit. The actor CTE already locks the current
+// account. Lock the same session through commit too: an earlier logout or
+// rotation wins and rolls back this decision, a later one waits. Check the
+// liveSession time bounds with wall time AFTER lock waits, not tx start.
+// Never acquire another pool connection while holding this transaction.
+func commitDecision(ctx context.Context, tx pgx.Tx, generation auth.SessionGeneration) error {
+	var live bool
+	err := tx.QueryRow(ctx, `
+ WITH locked AS MATERIALIZED (
+   SELECT expires_at,last_seen_at FROM sessions
+   WHERE generation=$1 AND user_id=$2 AND revoked_at IS NULL FOR SHARE
+ )
+ SELECT expires_at>clock_timestamp() AND last_seen_at>clock_timestamp()-interval '12 hours' FROM locked`,
+		generation.Bytes(), auth.User(ctx).ID).Scan(&live)
+	if err != nil || !live || ctx.Err() != nil || tx.Commit(ctx) != nil {
+		return ErrReleasePin
+	}
+	return nil
 }
 
 const pinAdmin = `WITH actor AS (
@@ -67,18 +85,24 @@ const pinAdmin = `WITH actor AS (
 // ApproveReleasePin records a deliberate decision. Never upsert, infer pins
 // from packages, enroll publishers or re-arm expired or revoked releases.
 func (d *Registry) ApproveReleasePin(ctx context.Context, p ReleasePin) error {
-	u, ok := d.releaseAdmin(ctx)
+	generation, ok := d.releaseAdmin(ctx)
 	if !ok || !p.Valid() || p.Revision != 0 {
 		return ErrReleasePin
 	}
-	tag, err := d.Pool.Exec(ctx, pinAdmin+`
+	tx, err := d.Pool.Begin(ctx)
+	if err != nil {
+		return ErrReleasePin
+	}
+	defer tx.Rollback(ctx)
+	u := auth.User(ctx)
+	tag, err := tx.Exec(ctx, pinAdmin+`
  INSERT INTO trusted_release_pins(app_id,version,archive_sha256,content_sha256,signer_key_id,expires_at,approved_by)
  SELECT $3,$4,$5,$6,$7,$8,family_subject FROM actor WHERE $8::timestamptz>clock_timestamp()
  ON CONFLICT DO NOTHING`, u.ID, u.FamilySubject, p.App, p.Version, p.ArchiveSHA256, p.ContentSHA256, p.SignerKeyID, p.Expires.UTC())
 	if err != nil || tag.RowsAffected() != 1 {
 		return ErrReleasePin
 	}
-	return nil
+	return commitDecision(ctx, tx, generation)
 }
 
 // RevokeReleasePin consumes the exact latest revision even after expiry or
@@ -107,7 +131,7 @@ func pinSignerMatches(public, keyID string) bool {
 }
 
 func (d *Registry) appendPinDecision(ctx context.Context, p ReleasePin, until *time.Time) error {
-	u, ok := d.releaseAdmin(ctx)
+	generation, ok := d.releaseAdmin(ctx)
 	if !ok || !p.Valid() {
 		return ErrReleasePin
 	}
@@ -124,6 +148,7 @@ func (d *Registry) appendPinDecision(ctx context.Context, p ReleasePin, until *t
 			return ErrReleasePin
 		}
 	}
+	u := auth.User(ctx)
 	// Two readers of the same head contend for the same unique successor.
 	// A loser returns a conflict without retrying against a different head.
 	tag, err := tx.Exec(ctx, pinAdmin+`
@@ -133,20 +158,21 @@ func (d *Registry) appendPinDecision(ctx context.Context, p ReleasePin, until *t
  AND expires_at=$8 AND revision=$9
  AND ($10::timestamptz IS NULL OR ($10>expires_at AND $10>clock_timestamp()))
  ON CONFLICT DO NOTHING`, u.ID, u.FamilySubject, p.App, p.Version, p.ArchiveSHA256, p.ContentSHA256, p.SignerKeyID, p.Expires.UTC(), p.Revision, until)
-	if err != nil || tag.RowsAffected() != 1 || tx.Commit(ctx) != nil {
+	if err != nil || tag.RowsAffected() != 1 {
 		return ErrReleasePin
 	}
-	return nil
+	return commitDecision(ctx, tx, generation)
 }
 
 // CurrentReleasePin requires a currently trusted, unrevoked signing key.
 // The archive reviewer must still verify the actual signature and compare
 // the full signed publisher identity via ResolveTrust before returning evidence.
 func (d *Registry) CurrentReleasePin(ctx context.Context, app, version string) (ReleasePin, error) {
-	u, ok := d.releaseAdmin(ctx)
+	generation, ok := d.releaseAdmin(ctx)
 	if !ok || !releaseSelector(app, version) {
 		return ReleasePin{}, ErrReleasePin
 	}
+	u := auth.User(ctx)
 	rows, err := d.Pool.Query(ctx, `
  SELECT p.app_id,p.version,p.archive_sha256,p.content_sha256,p.signer_key_id,p.expires_at,p.revision,k.public_key
  FROM release_pin_heads p JOIN publisher_keys k ON k.key_id=p.signer_key_id
@@ -167,6 +193,9 @@ func (d *Registry) CurrentReleasePin(ctx context.Context, app, version string) (
 		return ReleasePin{}, ErrReleasePin
 	}
 	if !pinSignerMatches(public, p.SignerKeyID) {
+		return ReleasePin{}, ErrReleasePin
+	}
+	if current, valid := d.releaseAdmin(ctx); !valid || current != generation {
 		return ReleasePin{}, ErrReleasePin
 	}
 	p.Expires = p.Expires.UTC()

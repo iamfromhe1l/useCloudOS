@@ -1,12 +1,20 @@
 # Local release approvals
 
-Migration 008 starts empty. The server wires `releasepins.Registry{Pool: db.Pool}`
+Migration 008 starts empty. Future server wiring supplies `releasepins.Registry{Pool: db.Pool}`
 from `internal/database/releasepins` alongside Auth using the same pool.
 The parent database package owns migrations. Only its integration tests
 import the registry. The registry methods require an authenticated
 admin context from Auth.Protect and check that the same account incarnation
 is still an enabled administrator. No endpoint, background import, signer
 enrollment or install permission is introduced. All decisions are local.
+
+Every operation requires CurrentAdminSession on the same pool. Reads check
+the same generation again before returning. Writes hold the account lock
+and lock that exact session immediately before commit, checking expiry and
+the existing 12-hour idle limit after lock waits. A logout or rotation that
+wins the session lock rolls the decision back. Otherwise it waits until
+commit. Reopening the pool requires fresh Protect evidence. No session
+generation is stored in decision history.
 
 | Internal call | Contract |
 | --- | --- |
