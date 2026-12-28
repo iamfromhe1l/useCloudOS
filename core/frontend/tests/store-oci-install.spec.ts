@@ -1,3 +1,4 @@
+import './store-install-focus.cases'
 import './store-receipt-guards.cases'
 
 import { resolve } from 'node:path'
