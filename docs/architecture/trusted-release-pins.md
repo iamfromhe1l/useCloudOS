@@ -8,21 +8,28 @@ enrollment or install permission is introduced. All decisions are local.
 | Internal call | Contract |
 | --- | --- |
 | ApproveReleasePin(ctx, pin) | Explicit, independent administrator decision. Supply the exact app ID, strict SemVer (including build metadata), lowercase SHA-256 of the ZIP bytes, canonical signed content digest, signer fingerprint and absolute expiry at microsecond precision. Never construct these expectations from the package under review, a recipe, or a lookup response. |
-| RevokeReleasePin(ctx, pin) | Compare the complete original tuple and append the administrator's revocation. Publisher loss and expiry do not prevent revocation. |
+| RenewReleasePin(ctx, previous, until) | Compare the exact latest revision, tuple and deadline. Extend a current or expired approval only under current signer trust. |
+| RevokeReleasePin(ctx, pin) | Compare the latest revision, expiry and complete tuple and append the administrator's revocation. Publisher loss and expiry do not prevent revocation. |
 | CurrentReleasePin(ctx, app, version) | Require one unexpired, unrevoked approval and a currently trusted, unrevoked signing key with matching fingerprint. Missing, ambiguous, malformed or unavailable evidence returns no pin. |
+| ReleasePinCurrent(ctx, snapshot) | Recheck the whole decision including its revision against the current authorized lookup. |
 
-Approval and revocation record the acting account incarnation and database
-time. V1 reserves each exact app/version permanently, including after expiry
-or revocation. No replacement, renewal or purge operation exists. Keep the
-original approval for explicit revocation. Approving a pin cannot make an
-unknown publisher trusted. Never serialize decisions, errors or actor IDs
-to Store or logs.
+The original approval is revision zero. Each explicit renewal retains the
+same app, exact version, hashes and signer, with a strictly later future
+deadline. The original row and every successor record the acting account
+incarnation and database time. Renewal and revocation contend for one
+unique successor. A loser must reload and obtain an explicit new decision,
+including when a concurrent renewal beat a revoke. Never retry automatically.
+Revocation is terminal. Keep the latest decision for administration after
+expiry. CurrentReleasePin deliberately returns no expired grant. Approval
+does not enroll a publisher. Never expose decisions or actor IDs in Store.
 
 ## Future archive-only StoreReviewer integration
 
 1. Under the serialized review boundary, StoreAuthority.Current must recheck
    the exact active session and admin role and call CurrentReleasePin before
-   and after the read. Bind the same immutable tuple to this request. Return
+   and after the read. Retain the first ReleasePin for this request and
+   require ReleasePinCurrent on the final check. Renewal must invalidate
+   the read even when an earlier session expiry masks the extension. Return
    a stable StorePin with the independent archive digest, a non-credential
    session generation, zero live scope and the earliest session/pin expiry.
    Fail on any change or expiry. Never extend a deadline during the read.
