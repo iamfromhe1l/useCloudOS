@@ -76,11 +76,40 @@ single filename wildcard. New workflow shapes require new tests and an
 explicit policy change. The planner excludes its own job. New unrecognized
 areas fail closed rather than inheriting a generic success.
 
-Known gaps include auth and gateway paths that trigger Files without the
-Core test/vet selection, unselected platform, database and command paths,
-and shared manifest changes that trigger broad builds without proving a
-dedicated unit suite. Trigger coverage is checked per path even if another
-file happens to activate a missing workflow. The gap list is conservative
-and not an exhaustive test coverage report. Follow up with owners on those
-selectors, shared package unit jobs and redundant Core frontend work before
-considering any reduction to the existing suites.
+## Core and shared manifest coverage
+
+Core backend selects the entire Core Go module, including commands and
+migrations. One uncached race run and vet cover all former package selections.
+The native Files gateway fixture remains in Files backend. The live Debian
+identity test remains opt-in. Core reports these exclusions explicitly.
+Packages with no tests are listed separately.
+
+On the hosted Ubuntu runner, scripts/ci/core-contracts.sh requires preinstalled
+PostgreSQL 16 tools. It initializes a disposable cluster with peer authentication
+in a fresh private directory, rejects host authentication, disables TCP and
+stops only this cluster on exit. The existing process-restart test owns another
+temporary cluster. No service installation, production URL or secret is needed.
+The job requires all six database-backed cases, including registry and sessions,
+Family migration/reopen and process restart, install receipt storage and HTTP,
+and the protected update plan. Missing results or unexpected skips fail the job.
+
+Changes under packages/manifest select both Core backend and Storage frontend.
+The latter reuses its locked dependency install to run the manifest suite.
+The Go parser, standalone schema and TypeScript parser read the same OCI
+admission vectors. The report must contain the named shared assertion,
+both acceptance and rejection vectors, and no pending assertions. An omitted
+valid flag in the corpus means rejection. The example and application manifest
+inputs used by these tests also select their consuming workflows.
+
+Run the planner and report regressions with the unittest command above.
+For a negative check in a disposable copy, flip the first valid flag in
+packages/manifest/testdata/oci-config.json. Both TestOCIConfigContract and
+the matching Vitest assertion should fail on that case. A local Go run without
+PostgreSQL can exit zero while skipping integration tests. Piping its JSON to
+python3 -I scripts/ci/contracts.py go must reject the incomplete evidence.
+
+Remaining gaps include direct registry package tests, packages with no
+dedicated tests, full workspace module coverage and the offline APT registry
+fixture. Broad shared frontend selectors remain independent. Review duplicate
+work before changing any of those suites. Trigger coverage is computed per
+path and does not guarantee delivery or a passing job.
