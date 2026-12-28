@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 
-import fixture from '../../../tests/syncthing-response.json'
+import legacy from '../../../tests/syncthing-response.json'
+import fixture from '../../../tests/syncthing-review-v2.json'
 import { readSnapshot } from './snapshot'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -46,4 +47,36 @@ it('fails closed on unexpected claims, package identity, incomplete success or e
   for (const status of [201, 206, 400, 405, 503])
     expect(await read(fixture, status)).toBe('unknown')
   for (const status of [401, 403]) expect(await read(fixture, status)).toBe('denied')
+})
+
+it('rejects legacy, mixed profiles and invented evidence', async () => {
+  for (const response of [
+    legacy,
+    { ...fixture, statement: 'unread' },
+    { ...fixture, profile: 'other' },
+    { ...fixture, review: null },
+    { ...fixture, controls: [] },
+    null,
+  ]) {
+    expect(await read(response)).toBe('unknown')
+  }
+})
+it('requires every historical review and synthetic control field exactly', async () => {
+  for (const group of ['review', 'controls'] as const) {
+    const fields = fixture[group]
+    for (const key of Object.keys(fields)) {
+      for (const replacement of [undefined, 'verified', 0, false, null]) {
+        expect(await read({ ...fixture, [group]: { ...fields, [key]: replacement } })).toBe(
+          'unknown',
+        )
+      }
+    }
+    expect(await read({ ...fixture, [group]: { ...fields, ready: true } })).toBe('unknown')
+  }
+  expect(
+    await read({
+      ...fixture,
+      review: { ...fixture.review, extractDigest: fixture.metadata.predicateDigest },
+    }),
+  ).toBe('unknown')
 })

@@ -2,11 +2,18 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page, test } from '@playwright/test'
 
 import { openCandidate } from './store-candidate-fixture'
-import snapshot from './syncthing-response.json' with { type: 'json' }
+import snapshot from './syncthing-review-v2.json' with { type: 'json' }
 
 const path = '/api/v1/store/candidates/syncthing'
 export async function openSyncthing(page: Page, theme: string, role = 'admin') {
-  return openCandidate(page, theme, role, 'Syncthing', 'application/json', { ...snapshot })
+  return openCandidate(
+    page,
+    theme,
+    role,
+    'Syncthing',
+    'application/json; profile="syncthing-review-v2"',
+    { ...snapshot },
+  )
 }
 export function registerSyncthing() {
   for (const theme of ['dark', 'light']) {
@@ -35,13 +42,24 @@ export function registerSyncthing() {
       await expect(dialog.getByRole('heading', { name: 'Syncthing · v2.2.0' })).toBeFocused()
 
       await expect(dialog.getByText(/Installation blocked/)).toBeVisible()
-      await expect(dialog.getByText(/statement is unread and unverified/)).toBeVisible()
+      for (const text of [
+        'Historical SLSA extract',
+        'Claims partially match · Materials incomplete',
+        'Publisher signature not verified',
+        'Peer traffic blocked',
+        'Origin unproven',
+      ])
+        await expect(dialog.getByText(text, { exact: true })).toBeVisible()
+      await expect(
+        dialog.getByRole('button', { name: /install|launch|approve|pair/i }),
+      ).toHaveCount(0)
       await expect(dialog.getByText(/Remote deletions/)).toBeVisible()
-      await expect(dialog.getByText(/Blocked ·/)).toHaveCount(2)
+      await expect(dialog.getByText(/Blocked · Synthetic plan only/)).toHaveCount(2)
       await capture('checked')
       const details = dialog.getByText('Technical details', { exact: true })
       await details.press('Enter')
-      await dialog.getByText(snapshot.metadata.predicateDigest).scrollIntoViewIfNeeded()
+      await expect(dialog.getByText(snapshot.review.extractDigest)).toBeVisible()
+      await details.evaluate((e) => e.scrollIntoView({ block: 'start' }))
       await expect(dialog.getByText(snapshot.metadata.attestationManifestDigest)).toBeVisible()
       await capture('technical')
       await details.press('Enter')
@@ -61,6 +79,7 @@ export function registerSyncthing() {
       await expect(dialog.getByRole('alert')).toBeVisible()
       await expect(dialog.getByText('Metadata match only')).toHaveCount(0)
       await expect(dialog.getByText('Sync is not a backup')).toHaveCount(0)
+      await expect(dialog.getByText('Historical SLSA extract')).toHaveCount(0)
       await capture('error')
       await expect(dialog.getByRole('heading', { name: 'Syncthing', exact: true })).toBeVisible()
       state.status = 200

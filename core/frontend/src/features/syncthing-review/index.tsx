@@ -14,14 +14,19 @@ function Evidence({ value }: { value: Snapshot }) {
         <StatusChip tone="info">Metadata match only</StatusChip>
         <StatusChip tone="warning">Origin unproven</StatusChip>
       </div>
-      <p>SLSA descriptor linked. The statement is unread and unverified.</p>
+
+      <div className="space-y-1">
+        <p className="text-title-small font-semibold">Historical SLSA extract</p>
+        <p>Claims partially match · Materials incomplete</p>
+        <p>Publisher signature not verified</p>
+      </div>
       <p className="text-on-surface-variant">
         No package, publisher or approval. Current registry state unknown.
       </p>
       <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,max(9rem,45%)),1fr))] gap-2">
         {[
-          ['Storage layout', 'Blocked · Required folder unsupported'],
-          ['Peer traffic', 'Blocked · No device pairing'],
+          ['Storage layout', 'Blocked · Synthetic plan only'],
+          ['Admin UI', 'Blocked · Synthetic plan only'],
         ].map(([label, detail]) => (
           <div key={label} className="rounded-shape-panel bg-surface-container-high p-3">
             <dt className="text-title-small font-semibold">{label}</dt>
@@ -29,23 +34,28 @@ function Evidence({ value }: { value: Snapshot }) {
           </div>
         ))}
       </dl>
+      <p className="font-semibold">Peer traffic blocked</p>
       <div className="rounded-shape-panel bg-secondary-container p-3 text-on-secondary-container">
         <p className="text-title-small font-semibold">Sync is not a backup</p>
         <p>Remote deletions can propagate even to receive-only folders. Keep a separate backup.</p>
       </div>
       <p className="text-on-surface-variant">
-        Unknown: placement, runtime, network, device, mobile and backup status.
+        Unknown: storage placement, configuration, sign-in, TLS, runtime, network, devices, mobile
+        and backup status.
       </p>
       <details>
         <summary className="cursor-pointer py-2 text-label-large text-primary">
           Technical details
         </summary>
         <p>
-          Proposed only: retained private state, a dedicated read/write folder after authorization,
-          separate admin UI and LAN off by default.
+          The SLSA descriptor is linked. No live recheck. Proposed only: retained private state, a
+          dedicated read/write folder after authorization, separate admin UI and LAN off by default.
         </p>
         <dl className="mt-2 space-y-2">
           {[
+            ['Profile', value.profile],
+            ['Statement size', value.review.statementBytes + ' bytes'],
+            ['Extract digest', value.review.extractDigest],
             ['Published', m.publishedAt],
             ['Source', m.source],
             ['Revision', m.revision],

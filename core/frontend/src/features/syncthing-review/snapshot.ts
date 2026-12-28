@@ -1,4 +1,3 @@
-import { readCandidate } from '@/entities/store-candidate'
 // Closed offline display contract. No install or trust decision.
 const expected = {
   metadata: {
@@ -17,7 +16,24 @@ const expected = {
   },
   digest: 'metadata-match-only',
   slsaDescriptor: 'linked',
-  statement: 'unread',
+
+  profile: 'syncthing-review-v2',
+  statement: 'historical-extract',
+  review: {
+    statementBytes: 22237,
+    extractDigest: 'sha256:5532991dabe68c60c5668fa3f51094ec3e0fd5dcda75b9c4a1bf2fff4cad2889',
+    claims: 'partial-match',
+    materials: 'incomplete',
+    publisherSignature: 'not-verified',
+  },
+  controls: {
+    layoutPlan: 'synthetic-only',
+    guiPlan: 'synthetic-only',
+    guiAccess: 'blocked',
+    config: 'unknown',
+    auth: 'unknown',
+    tls: 'unknown',
+  },
   provenance: 'unproven',
   package: null,
   publisher: null,
@@ -41,6 +57,43 @@ const expected = {
   },
 } as const
 export type Snapshot = typeof expected
-export function readSnapshot(signal: AbortSignal) {
-  return readCandidate<Snapshot>('syncthing', signal, [expected])
+
+// This profile contains only nested records and scalar leaves. Reject arrays,
+// omitted fields, unknown fields and changed values regardless of key order.
+function matches(value: unknown, pin: unknown): boolean {
+  if (value === pin) return true
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    Array.isArray(value) ||
+    !pin ||
+    typeof pin !== 'object'
+  )
+    return false
+  const entries = Object.entries(pin)
+  return (
+    Object.keys(value).length === entries.length &&
+    entries.every(
+      ([field, expectedValue]) =>
+        Object.hasOwn(value, field) &&
+        matches((value as Record<string, unknown>)[field], expectedValue),
+    )
+  )
+}
+
+export async function readSnapshot(signal: AbortSignal): Promise<Snapshot | 'denied' | 'unknown'> {
+  const response = await fetch('/api/v1/store/candidates/syncthing', {
+    mode: 'same-origin',
+    redirect: 'error',
+    cache: 'no-store',
+    headers: { Accept: 'application/json; profile="' + expected.profile + '"' },
+    signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
+  })
+  if (response.status === 401 || response.status === 403) return 'denied'
+  if (
+    response.status !== 200 ||
+    response.headers.get('content-type')?.split(';')[0] !== 'application/json'
+  )
+    return 'unknown'
+  return matches(await response.json(), expected) ? expected : 'unknown'
 }
