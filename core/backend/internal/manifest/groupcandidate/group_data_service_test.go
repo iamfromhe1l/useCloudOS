@@ -214,3 +214,31 @@ func TestManagedDataContinuity(t *testing.T) {
 		})
 	}
 }
+
+func TestDataPlanMatchesInstance(t *testing.T) {
+	f := serviceStorage(t, "app-a", 1)
+	managed, _ := f.plan(t)
+	c, owners, _, _ := releaseData(t)
+	legacy, err := c.PlanData(owners)
+	if err != nil {
+		t.Fatal(err)
+	}
+	generation, digest := f.instance, f.instance
+	generation.Generation[1]++
+	digest.Digest = strings.Repeat("b", 64)
+	for name, other := range map[string]g.Instance{"exact": f.instance, "generation": generation, "digest": digest} {
+		t.Run(name, func(t *testing.T) {
+			if managed.MatchesInstance(other) != (name == "exact") {
+				t.Error("managed plan must match only its bound instance")
+			}
+			other.App, other.Version = c.Metadata.ID, c.Metadata.Version
+			if !legacy.MatchesInstance(other) {
+				t.Error("unbound plan rejected a valid instance")
+			}
+			other.Generation = [16]byte{}
+			if legacy.MatchesInstance(other) {
+				t.Error("unbound plan accepted a missing generation")
+			}
+		})
+	}
+}
