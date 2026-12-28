@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { type PackageMetadata } from '@usecloud/manifest'
 import { Dialog } from '@usecloud/ui/overlays'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 
 import {
   getCatalog,
@@ -16,13 +16,14 @@ import { ErrorState } from '@/shared/ui'
 
 import { PackageActions } from './PackageActions'
 import { PackageReview } from './PackageReview'
-import { PackageTrigger, restorePackageFocus } from './PackageTrigger'
+import { PackageTrigger } from './PackageTrigger'
 import { checkAttempt, clearUpdate, hasPendingUpdate, startUpdate } from './update-attempt'
 import { describeUpdateFailure } from './update-outcome'
 import { useFirstInstall } from './use-first-install'
+import { usePackageFocus } from './use-package-focus'
 
 export function InstallApp({ candidate }: { candidate?: PackageMetadata }) {
-  const root = useRef<HTMLDivElement>(null)
+  const focus = usePackageFocus(candidate)
   const [selected, setSelected] = useState<PackageMetadata | null>(null)
   const [file, setFile] = useState<File | null>(null)
   const [error, setError] = useState('')
@@ -69,6 +70,7 @@ export function InstallApp({ candidate }: { candidate?: PackageMetadata }) {
       if (result === 'success' && installed) {
         clearUpdate(id)
         setFailure(undefined)
+        focus.confirm(installed)
         setSuccess(installed.manifest.metadata.version)
       } else if (result !== 'unknown') {
         if (result !== 'recovery_required') clearUpdate(id)
@@ -82,6 +84,7 @@ export function InstallApp({ candidate }: { candidate?: PackageMetadata }) {
   }
 
   async function review(pkg: PackageMetadata, local: File | null) {
+    focus.begin()
     mutation.reset()
     setFailure(undefined)
     setSuccess(undefined)
@@ -123,6 +126,7 @@ export function InstallApp({ candidate }: { candidate?: PackageMetadata }) {
     const id = selected.manifest.metadata.id
     if (!updating) {
       if (!unresolved && (await first.submit(selected, file))) {
+        focus.confirm(selected)
         setSelected(null)
         setFile(null)
       }
@@ -175,6 +179,7 @@ export function InstallApp({ candidate }: { candidate?: PackageMetadata }) {
       )
         throw new Error('Installed package not confirmed')
       clearUpdate(id)
+      focus.confirm(applied)
       setSuccess(applied.manifest.metadata.version)
     } catch (err) {
       const outcome = describeUpdateFailure(err)
@@ -191,7 +196,7 @@ export function InstallApp({ candidate }: { candidate?: PackageMetadata }) {
     }
   }
   return (
-    <div className="relative" ref={root}>
+    <div className="relative" ref={focus.root}>
       <PackageTrigger
         candidate={candidate}
         pendingInstall={!!candidate && first.pending(candidate.manifest.metadata.id)}
@@ -217,13 +222,7 @@ export function InstallApp({ candidate }: { candidate?: PackageMetadata }) {
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-40 bg-scrim/60" />
           <Dialog.Content
-            onCloseAutoFocus={(event) =>
-              restorePackageFocus(
-                root.current,
-                first.confirmed || !!success || mutation.isSuccess,
-                event,
-              )
-            }
+            onCloseAutoFocus={(event) => focus.restore(event, first.confirmed)}
             className="fixed top-1/2 left-1/2 z-50 max-h-[80dvh] w-[min(90vw,560px)] -translate-x-1/2 -translate-y-1/2 space-y-4 overflow-auto rounded-shape-overlay border border-outline-variant bg-surface-container-high p-4 text-on-surface sm:p-6"
           >
             <Dialog.Title className="text-title-large font-semibold">
