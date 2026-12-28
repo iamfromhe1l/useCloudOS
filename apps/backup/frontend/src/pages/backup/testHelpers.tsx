@@ -11,6 +11,7 @@ export function render(overrides: {
   blocked?: boolean
   source?: string
   destination?: 'local' | 'media'
+  mediaConfigured?: boolean
   stateUnavailable?: boolean
   latestOperation?: OperationSummary
   trials?: TrialAttempt[]
@@ -21,6 +22,7 @@ export function render(overrides: {
       state={{
         source: overrides.source ?? 'documents',
         destination: overrides.destination,
+        mediaConfigured: overrides.mediaConfigured,
         jobs: overrides.jobs ?? [],
         ...(overrides.latestOperation && { latestOperation: overrides.latestOperation }),
         ...(overrides.trials && { trials: overrides.trials }),

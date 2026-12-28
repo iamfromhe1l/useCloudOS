@@ -1,3 +1,5 @@
+import { StatusChip } from '@usecloud/ui'
+
 import type { OperationSummary } from '@/shared/api'
 
 function statusLabel(status: string) {
@@ -36,7 +38,13 @@ function parseStartedAt(value: unknown) {
   return timestamp
 }
 
-export function LatestOperation({ operation }: { operation?: OperationSummary }) {
+export function LatestOperation({
+  operation,
+  stale = false,
+}: {
+  operation?: OperationSummary
+  stale?: boolean
+}) {
   if (!operation) return null
   const kind =
     operation.kind === 'backup'
@@ -45,16 +53,30 @@ export function LatestOperation({ operation }: { operation?: OperationSummary })
         ? 'Integrity check'
         : 'Operation'
   const startedAt = parseStartedAt(operation.startedAt)
-  const status = kind === 'Operation' ? 'Status unknown' : statusLabel(operation.status)
+  const status = stale || kind === 'Operation' ? 'Status unknown' : statusLabel(operation.status)
 
   return (
-    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-shape-control border border-outline-variant px-3 py-2 text-sm">
-      <span className="font-medium text-on-surface">Latest: {kind}</span>
-      <span className="text-on-surface-variant" role="status">
-        {status}
+    <div className="flex flex-wrap items-center gap-2 rounded-shape-medium bg-surface-container-high p-3 [overflow-wrap:anywhere]">
+      <span className="font-semibold">
+        {stale ? 'Last known' : 'Latest'}: {kind}
       </span>
+      <StatusChip
+        tone={
+          status === 'In progress'
+            ? 'info'
+            : status === 'Completed'
+              ? 'success'
+              : status === 'Failed'
+                ? 'error'
+                : status === 'Interrupted'
+                  ? 'warning'
+                  : 'neutral'
+        }
+      >
+        <span role="status">{status}</span>
+      </StatusChip>
       {startedAt && (
-        <time dateTime={startedAt.toISOString()} className="text-on-surface-variant">
+        <time dateTime={startedAt.toISOString()} className="text-sm text-on-surface-variant">
           {startedAt.toLocaleString()}
         </time>
       )}

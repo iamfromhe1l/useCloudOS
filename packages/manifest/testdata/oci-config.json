@@ -1,0 +1,75 @@
+{
+  "base": {
+    "apiVersion": "usecloud.io/v1",
+    "kind": "App",
+    "metadata": {
+      "id": "fixture",
+      "name": "Fixture",
+      "description": "Offline only",
+      "author": "Fixture",
+      "version": "1.0.0"
+    },
+    "platform": { "minVersion": "0.1.0", "hostVersion": 1 },
+    "runtime": {
+      "type": "container",
+      "image": "example.invalid/test/service@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "internalPort": 8080
+    },
+    "permissions": ["storage.app-data"],
+    "navigation": { "desktop": false, "dock": false, "icon": "apps", "colorRole": "primary" }
+  },
+  "cases": [
+    {
+      "valid": true,
+      "config": {
+        "env": { "TZ": "UTC", "LANG": "C.UTF-8", "LOG_LEVEL": "warn" },
+        "dataTarget": "/config"
+      }
+    },
+    { "valid": true, "config": { "env": { "LANG": "C" } }, "noGrant": true },
+    { "valid": true, "config": { "dataTarget": "/app/data" } },
+    { "valid": true, "config": { "dataTarget": "/var/lib/app" } },
+    { "valid": true, "config": { "dataTarget": "/data" } },
+    { "config": { "dataTarget": "/data" }, "noGrant": true },
+    { "config": { "dataTarget": "/data" }, "image": "example/service:latest" },
+    { "config": { "dataTarget": "/data" }, "image": "example/service@sha256:abc" },
+    {
+      "config": { "dataTarget": "/data" },
+      "image": "example/foo:tag@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "config": { "dataTarget": "/data" },
+      "image": "../service@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    { "config": {} },
+    { "config": null },
+    { "config": { "env": null, "dataTarget": "/data" } },
+    { "config": { "env": {}, "dataTarget": "/data" } },
+    { "config": { "env": { "TZ": "${HOME}" } } },
+    { "config": { "env": { "TZ": "UTC\nOTHER=value" } } },
+    { "config": { "env": { "TZ": "UTC\u0000" } } },
+    { "config": { "env": { "LANG": "C=extra" } } },
+    { "config": { "env": { "TZ": true } } },
+    { "config": { "env": { "TOKEN": "fixture-sensitive" } } },
+    { "config": { "env": { "LD_PRELOAD": "/data/a.so" } } },
+    { "config": { "env": { "LANG": "C", "TZ": "UTC", "LOG_LEVEL": "info", "EXTRA": "x" } } },
+    { "config": { "env": ["TOKEN=fixture-sensitive"] } },
+    { "config": { "envFile": "/etc/environment" } },
+    { "config": { "dataTarget": "/" } },
+    { "config": { "dataTarget": "/proc" } },
+    { "config": { "dataTarget": "/etc" } },
+    { "config": { "dataTarget": "/var/run/docker.sock" } },
+    { "config": { "dataTarget": "data" } },
+    { "config": { "dataTarget": "/data/../config" } },
+    { "config": { "dataTarget": "/data/" } },
+    { "config": { "dataTarget": "//config" } },
+    { "config": { "dataTarget": "/config/cache" } },
+    { "config": { "dataTarget": "/config", "source": "/host" } },
+    { "config": { "dataTarget": "/data", "mounts": ["/data/cache"] } },
+    { "config": { "dataTarget": "", "env": { "TZ": "UTC" } } },
+    { "config": { "env": { "TZ": "UTC" } }, "network": ["network.lan"] },
+    { "config": { "env": { "TZ": "UTC" } }, "network": ["network.internet"] },
+    { "config": { "env": { "TZ": "UTC" } }, "network": ["network.lan", "network.internet"] },
+    { "config": { "ports": [8080] } }
+  ]
+}

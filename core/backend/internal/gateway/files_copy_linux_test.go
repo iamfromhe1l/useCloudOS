@@ -3,9 +3,13 @@
 package gateway
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -119,6 +123,42 @@ func TestFilesCopyAndSearchThroughGateway(t *testing.T) {
 		return recorder
 	}
 
+	t.Run("restore copy rechecks the write grant", func(t *testing.T) {
+		const route = "/api/apps/files/restore-copy?source=original.txt&target=historical.bin&mode="
+		if w := do("POST", route+"preview", nil); w.Code != 200 {
+			t.Fatalf("preview: %d", w.Code)
+		}
+		create := func(want int) {
+			t.Helper()
+			req := httptest.NewRequest("POST", "http://localhost"+route+"create", bytes.NewBufferString("then"))
+			req.RemoteAddr = "127.0.0.1:1234"
+			req.Header.Set("X-Usecloud-Copy-SHA256", fmt.Sprintf("%x", sha256.Sum256([]byte("usecloud-copy-v1\x00then"))))
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, req)
+			if w.Code != want {
+				t.Fatalf("create got %d want %d", w.Code, want)
+			}
+		}
+		revoked := application
+		revoked.Grants = []string{"storage.shared.read"}
+		if err := repository.Save(ctx, revoked); err != nil {
+			t.Fatal(err)
+		}
+		create(403)
+		if _, err := os.Stat(filepath.Join(storage, "historical.bin")); !os.IsNotExist(err) {
+			t.Fatal("revoked write published")
+		}
+		if err := repository.Save(ctx, application); err != nil {
+			t.Fatal(err)
+		}
+		create(201)
+		if data, err := os.ReadFile(filepath.Join(storage, "historical.bin")); err != nil || string(data) != "then" {
+			t.Fatal("copy differs")
+		}
+		if err := os.Remove(filepath.Join(storage, "historical.bin")); err != nil {
+			t.Fatal(err)
+		}
+	})
 	copyBody := []byte(`{"source":"original.txt","name":"copied.txt"}`)
 	if recorder := do("POST", "/api/apps/files/copy", copyBody); recorder.Code != 204 {
 		t.Fatalf("copy status %d, want 204", recorder.Code)
@@ -151,11 +191,52 @@ func TestFilesCopyAndSearchThroughGateway(t *testing.T) {
 		t.Fatalf("copy overwritten: %q", actual)
 	}
 
+	if err := os.Mkdir(filepath.Join(storage, "Archive"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	toFolder := []byte(`{"source":"original.txt","folder":"Archive"}`)
+	for _, want := range []int{204, 409} {
+		if res := do("POST", "/api/apps/files/copy", toFolder); res.Code != want {
+			t.Fatalf("copy to folder: %d want %d", res.Code, want)
+		}
+	}
+	for _, name := range []string{"original.txt", "Archive/original.txt"} {
+		res := do("GET", "/api/apps/files/content?path="+name, nil)
+		if res.Code != 200 || !bytes.Equal(res.Body.Bytes(), original) {
+			t.Fatalf("content mismatch for %s: %d", name, res.Code)
+		}
+	}
 	for _, grant := range []string{"storage.shared.read", "storage.shared.write"} {
 		application.Grants = []string{grant}
 		if err := repository.Save(context.Background(), application); err != nil {
 			t.Fatal(err)
 		}
+		t.Run("archive with "+grant, func(t *testing.T) {
+			body, _ := json.Marshal(map[string]any{"files": []any{map[string]any{"path": "original.txt", "size": len(original)}}})
+			res := do("POST", "/api/apps/files/archive", body)
+			if grant != "storage.shared.read" {
+				if res.Code != 403 {
+					t.Fatalf("archive missing read: %d", res.Code)
+				}
+				return
+			}
+			if res.Code != 200 || res.Header().Get("Content-Type") != "application/zip" || res.Header().Get("X-Archive-CRC32") == "" || res.Header().Get("Content-Length") == "" {
+				t.Fatalf("archive status %d headers %v", res.Code, res.Header())
+			}
+			z, err := zip.NewReader(bytes.NewReader(res.Body.Bytes()), int64(res.Body.Len()))
+			if err != nil || len(z.File) != 1 || z.File[0].Name != "original.txt" {
+				t.Fatal("wrong ZIP")
+			}
+			file, err := z.File[0].Open()
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer file.Close()
+			data, err := io.ReadAll(file)
+			if err != nil || !bytes.Equal(data, original) {
+				t.Fatal("archive changed bytes")
+			}
+		})
 		t.Run("search with "+grant, func(t *testing.T) {
 			recorder := do("GET", "/api/apps/files/entries?q=COPIED&limit=1", nil)
 			if grant == "storage.shared.write" {
@@ -174,6 +255,12 @@ func TestFilesCopyAndSearchThroughGateway(t *testing.T) {
 				t.Fatalf("search via gateway got %d: %s (decode: %v)", recorder.Code, recorder.Body, err)
 			}
 		})
+		if res := do("POST", "/api/apps/files/copy", []byte(`{"source":"copied.txt","folder":"Archive"}`)); res.Code != 403 {
+			t.Fatalf("copy to folder with only %s: %d %s", grant, res.Code, res.Body.String())
+		}
+		if _, err := os.Stat(filepath.Join(storage, "Archive", "copied.txt")); !os.IsNotExist(err) {
+			t.Fatalf("unexpected copy after denial: %v", err)
+		}
 		denied := []byte(`{"source":"original.txt","name":"denied.txt"}`)
 		if recorder := do("POST", "/api/apps/files/copy", denied); recorder.Code != http.StatusForbidden {
 			t.Fatalf("copy with only %s: status %d, want 403: %s", grant, recorder.Code, recorder.Body.String())

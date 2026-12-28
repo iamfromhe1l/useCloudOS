@@ -1,17 +1,18 @@
 import { ApiError } from '@usecloud/app-sdk'
 
-import type { FileEntry } from '@/entities/file-entry'
+import type { FileEntry, StorageRoot } from '@/entities/file-entry'
 import { api } from '@/shared/api'
 
 import { allocateCopyNames } from './copy-names'
 
 export interface CopyTarget {
   source: string
+  folder?: string
   label: string
   name: string
 }
 export type CopyResult =
-  'copied' | 'conflict' | 'unavailable' | 'rejected' | 'unconfirmed' | 'pending'
+  'copied' | 'conflict' | 'unavailable' | 'rejected' | 'unconfirmed' | 'unchecked' | 'pending'
 const MAX_BYTES = 100 * 1024 * 1024
 
 export function planCopy(
@@ -52,7 +53,11 @@ export function copyTarget(target: CopyTarget, signal: AbortSignal) {
   return api.request('/copy', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ source: target.source, name: target.name }),
+    body: JSON.stringify(
+      target.folder === undefined
+        ? { source: target.source, name: target.name }
+        : { source: target.source, folder: target.folder },
+    ),
     signal,
   })
 }
@@ -63,15 +68,41 @@ export async function runCopyBatch(
   shouldStop: () => boolean,
   report: (index: number, result: CopyResult) => void,
   request: typeof copyTarget = copyTarget,
+  connection?: AbortSignal,
 ) {
   for (const [index, target] of targets.entries()) {
-    if (signal.aborted || shouldStop()) return
+    if (signal.aborted || connection?.aborted || shouldStop()) return
+    const lifetime = AbortSignal.any([
+      signal,
+      ...(connection ? [connection] : []),
+      AbortSignal.timeout(35000),
+    ])
+    if (target.folder !== undefined) {
+      try {
+        const root = await api.request<StorageRoot>('/root', {
+          signal: lifetime,
+          cache: 'no-store',
+        })
+        if (signal.aborted || shouldStop() || lifetime.aborted) return
+        if (root.writable !== true) {
+          report(index, 'rejected')
+          return
+        }
+      } catch {
+        if (!signal.aborted) report(index, 'unchecked')
+        return
+      }
+    }
     try {
-      await request(target, signal)
+      const response = await request(target, lifetime)
+      if (lifetime.aborted || response !== undefined) {
+        if (!signal.aborted) report(index, 'unconfirmed')
+        return
+      }
       if (!signal.aborted) report(index, 'copied')
     } catch (reason) {
       if (signal.aborted) return
-      if (reason instanceof ApiError) {
+      if (!lifetime.aborted && reason instanceof ApiError) {
         if (reason.status === 409) {
           report(index, 'conflict')
           continue

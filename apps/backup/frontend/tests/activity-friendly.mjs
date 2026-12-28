@@ -6,6 +6,8 @@ import { resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { chromium, expect } from '@playwright/test'
 
+import { reviewHistory } from './activity-review.mjs'
+
 const app = 'apps/backup/frontend'
 const fixture = 'http://backup.test'
 const dist = new Set(await readdir(app + '/dist'))
@@ -94,7 +96,7 @@ try {
               source: 'fixture-folder',
               sourceKind: 'directory',
               jobs: history,
-              ...(history.length
+              ...(history.length && latestStatus
                 ? { latestOperation: { kind: 'backup', status: latestStatus } }
                 : {}),
             },
@@ -190,6 +192,27 @@ try {
           await expect(row.getByText('failed', { exact: true })).toBeInViewport({ ratio: 1 })
           assert.equal(await row.evaluate((el) => el.scrollWidth <= el.clientWidth), true)
           await capture('long-error')
+        }
+        if (viewport === 'desktop' || viewport === 'compact') {
+          latestStatus = 'running'
+          history = Array.from({ length: 24 }, (_, index) => ({
+            ...jobs[index % jobs.length],
+            time: new Date(Date.parse(jobs[0].time) - index * 3600000)
+              .toISOString()
+              .replace('.000Z', 'Z'),
+          }))
+          await reviewHistory({
+            page,
+            activity,
+            list,
+            capture,
+            setUnavailable: (value) => {
+              unavailable = value
+            },
+            setLegacy: () => {
+              latestStatus = undefined
+            },
+          })
         }
         assert.deepEqual(unexpected, [])
         passed++

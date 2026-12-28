@@ -9,20 +9,11 @@ import { uploadFile } from '@/shared/api'
 import { UploadRequestError } from '@/shared/api/upload-request-error'
 
 import { FileDropOverlay } from './FileDropOverlay'
-import { MAX_UPLOAD_SELECTION, planUploads } from './upload-plan'
+import { MAX_UPLOAD_SELECTION, planUploads, type UploadItem } from './upload-plan'
 import { UploadDetails } from './UploadDetails'
 import { useFileDrop } from './use-file-drop'
-
-type Report = {
-  name: string
-  state: 'ready' | 'active' | 'uploaded' | 'stopped' | 'error'
-  detail: string
-}
-type Batch = {
-  stop: boolean
-  unmounted: boolean
-  cancel?: () => void
-}
+import { type Batch, useUploadBatch } from './use-upload-batch'
+import { type Report, useUploadReview } from './use-upload-review'
 
 export function UploadFile({
   path,
@@ -42,7 +33,7 @@ export function UploadFile({
   const input = useRef<HTMLInputElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const close = useRef<HTMLButtonElement>(null)
-  const batch = useRef<Batch | null>(null)
+  const batch = useUploadBatch(writable)
   const [reports, setReports] = useState<Report[]>([])
   const [running, setRunning] = useState(false)
   const [progress, setProgress] = useState<{ index: number; percent: number }>()
@@ -61,22 +52,16 @@ export function UploadFile({
     setError,
   )
 
-  useEffect(
-    () => () => {
-      if (!batch.current) return
-      batch.current.unmounted = true
-      batch.current.stop = true
-      batch.current.cancel?.()
+  const review = useUploadReview(
+    path,
+    !!reports.length && !running && !disabled,
+    reports,
+    (index, item) => {
+      void transfer([item], index)
     },
-    [],
   )
   useEffect(() => {
-    if (writable || !batch.current) return
-    batch.current.stop = true
-    batch.current.cancel?.()
-  }, [writable])
-  useEffect(() => {
-    if (!running && reports.length) close.current?.focus()
+    if (reports.length) close.current?.focus()
   }, [running, reports.length])
 
   async function select(files: File[]) {
@@ -86,28 +71,46 @@ export function UploadFile({
       setError('Select up to 20 files at a time.')
       return
     }
-    const items = planUploads(files, path, max)
+    await transfer(planUploads(files, path, max))
+  }
+  async function transfer(items: UploadItem[], single?: number) {
+    if (disabled || batch.current) return
     const run: Batch = { stop: false, unmounted: false }
     batch.current = run
     setRunning(true)
-    setReports(
-      items.map(({ file, error: detail }) => ({
-        name: file.name,
-        state: detail ? 'error' : 'ready',
-        detail: detail ?? 'Not started',
-      })),
-    )
+    if (single === undefined)
+      setReports(
+        items.map((original) => {
+          const { file, error: detail } = original
+          return {
+            original: detail ? undefined : original,
+            name: file.name,
+            state: detail ? 'error' : 'ready',
+            detail: detail ?? 'Not started',
+          }
+        }),
+      )
     let transferFailed = false
     const update = (index: number, state: Report['state'], detail: string) => {
       if (!run.unmounted)
         setReports((current) =>
-          current.map((item, i) => (i === index ? { ...item, state, detail } : item)),
+          current.map((item, i) =>
+            i === index
+              ? {
+                  ...item,
+                  state,
+                  detail,
+                  original: state === 'uploaded' ? undefined : item.original,
+                }
+              : item,
+          ),
         )
     }
 
     try {
-      for (const [index, item] of items.entries()) {
-        if (run.stop) break
+      for (const [position, item] of items.entries()) {
+        const index = single ?? position
+        if (run.stop || !navigator.onLine) break
         if (item.error) continue
         update(index, 'active', 'Uploading')
         setProgress({ index, percent: 0 })
@@ -120,19 +123,18 @@ export function UploadFile({
           update(index, 'uploaded', 'Uploaded')
         } catch (reason) {
           if (reason instanceof DOMException && reason.name === 'AbortError') {
-            update(index, 'stopped', 'Cancelled in browser. Check the folder before trying again.')
+            update(index, 'unknown', 'Cancelled in browser')
             break
           }
           transferFailed = true
-          if (reason instanceof UploadRequestError && reason.status > 0 && reason.status < 500) {
+          if (
+            reason instanceof UploadRequestError &&
+            [400, 401, 403, 404, 409, 413, 422].includes(reason.status)
+          ) {
             update(index, 'error', reason.message)
             if (reason.status === 409 || reason.status === 413) continue
           } else {
-            update(
-              index,
-              'error',
-              'Upload outcome could not be confirmed. Check the folder before trying again.',
-            )
+            update(index, 'unknown', 'Upload outcome could not be confirmed.')
           }
           break
         } finally {
@@ -143,6 +145,9 @@ export function UploadFile({
     } finally {
       batch.current = null
       if (!run.unmounted) {
+        setReports((current) =>
+          current.map((item) => (item.state === 'ready' ? { ...item, state: 'cancelled' } : item)),
+        )
         setRunning(false)
         if (transferFailed && host.permissions.includes('notifications.send')) {
           void host.notifications
@@ -208,11 +213,17 @@ export function UploadFile({
             <UploadDetails
               path={path}
               reports={reports}
+              review={review}
               uploadedCount={uploadedCount}
               progress={progress}
               running={running}
             />
-            <div className="flex shrink-0 justify-end">
+            <div className="flex shrink-0 items-center justify-end gap-2">
+              {!running && uploadedCount < reports.length && (
+                <p className="min-w-0 flex-1 text-body-small wrap-anywhere text-on-surface-variant">
+                  Closing clears this selection.
+                </p>
+              )}
               {running ? (
                 <PillButton
                   ref={close}
