@@ -239,21 +239,19 @@ func (o OCI) Start(ctx context.Context, a registry.Application) error {
 			}
 			r.Body.Close()
 		}
-		host := ociHostConfig(config == nil && a.Has("network.lan") && a.Has("network.internet"), a.Has("storage.app-data") && config == nil, a.DataPath)
-		if config != nil {
+		var host map[string]any
+		if config == nil {
+			host = ociHostConfig(a.Has("network.lan") && a.Has("network.internet"), a.Has("storage.app-data"), a.DataPath)
+		} else {
 			if err := o.checkImageVolumes(ctx, version, a.Manifest.Runtime.Image, target); err != nil {
 				return err
 			}
-			if target != "" {
-				host["Mounts"] = []map[string]any{{"Type": "bind", "Source": a.DataPath, "Target": target, "BindOptions": map[string]bool{"NonRecursive": true}}}
-			}
+			host = restrictedHostConfig(a.DataPath, target)
 		}
 		labels := map[string]string{"io.usecloud.app": a.Manifest.Metadata.ID, "io.usecloud.version": a.Manifest.Metadata.Version}
 		body := map[string]any{"Image": a.Manifest.Runtime.Image, "Labels": labels, "HostConfig": host}
 		if config != nil {
 			labels["io.usecloud.package"] = a.Digest
-			// Restart through Core to re-check publisher and grants.
-			host["RestartPolicy"] = map[string]string{"Name": "no"}
 		}
 		if config != nil && len(config.Env) > 0 {
 			body["Env"] = config.Environment()

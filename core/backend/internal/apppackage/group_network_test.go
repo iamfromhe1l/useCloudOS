@@ -83,7 +83,7 @@ func TestImmichPrivateNetworkLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	runtime := &groupRuntime{id: i.App, version: i.Version, digest: digest, plan: plan, observed: map[string]g.ServiceObservation{}}
+	runtime := &groupRuntime{candidate: c, id: i.App, version: i.Version, digest: digest, plan: plan, observed: map[string]g.ServiceObservation{}}
 	for _, id := range plan.Start {
 		runtime.observed[id] = g.ServiceObservation{Execution: g.ExecutionStopped}
 	}
@@ -105,6 +105,31 @@ func TestImmichPrivateNetworkLifecycle(t *testing.T) {
 	}
 	manager.ResolveTrust = resolve
 	publisher := groupreview.Publisher(ctx, manager, digest, signature)
+	runtime.review = func(intent g.Intent) *groupreview.Lifecycle {
+		l, err := groupreview.Begin(manager, release.Evidence, i, owners, retained, intent)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return l
+	}
+	runtime.inspect = func() groupreview.Inspection {
+		view := groupreview.Inspection{Current: i, Roots: roots, Members: map[g.Member]groupreview.MemberState{}}
+		for _, service := range c.Runtime.Group.Services {
+			m := g.Member{Instance: i, Service: service.ID}
+			s := groupreview.MemberState{
+				ServiceObservation: runtime.observed[service.ID], ContainerID: "fixture-" + service.ID,
+				Image: service.Image, NetworkMode: "none", RestartPolicy: "no", Volumes: []groupreview.Volume{},
+			}
+			if target, ok := data.Target(service.ID); ok {
+				s.Volumes = append(s.Volumes, groupreview.Volume{Owner: m, Target: target})
+			}
+			view.Members[m] = s
+		}
+		return view
+	}
+	t.Run("review before every step", func(t *testing.T) {
+		checkLifecycle(t, runtime, manager, row)
+	})
 	api := platform.HTTP{Manager: manager, Database: &database.Database{}, Auth: auth.Auth{Development: true}}
 	handler := api.Bind(http.NotFoundHandler())
 	action := func(name string, want int) {
@@ -141,6 +166,25 @@ func TestImmichPrivateNetworkLifecycle(t *testing.T) {
 			t.Fatal("unverified route")
 		}
 	}
+	// Withdraw trust after the first dependency, before the next proposal.
+	originalInspect := runtime.inspect
+	runtime.inspect = func() groupreview.Inspection {
+		if len(runtime.steps) > 0 {
+			allowed = false
+		}
+		return originalInspect()
+	}
+	action("start", 503)
+	if len(runtime.steps) != 1 || runtime.steps[0] != "start "+plan.Start[0] {
+		t.Fatal(runtime.steps)
+	}
+	check(t, false)
+	runtime.inspect = originalInspect
+	action("stop", 204)
+	if len(runtime.steps) != 2 || runtime.steps[1] != "stop "+plan.Start[0] {
+		t.Fatal(runtime.steps)
+	}
+	allowed = true
 	action("start", 204)
 	check(t, false)
 	site.Enabled = true
