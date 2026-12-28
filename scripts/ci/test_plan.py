@@ -48,6 +48,23 @@ class Matrix(unittest.TestCase):
         for path in ["core/frontend/src/widgets/home/Home.tsx", "apps/files/frontend/src/main.tsx"]:
             self.assertNotIn(job, required(classify(path)))
 
+    def test_archive_pipeline_inputs(self):
+        job = "store-archive-contract.yml/archive"
+        for path in ["core/backend/migrations/007_session_generation.sql",
+                     "core/backend/migrations/008_trusted_release_pins.sql", "core/backend/migrations/migrations.go",
+                     "core/backend/internal/database/database.go", "core/backend/internal/apppackage/package.go",
+                     "go.work", "go.work.sum", "core/backend/go.mod", "core/backend/go.sum",
+                     "package.json", "package-lock.json", ".npmrc", "core/frontend/package.json",
+                     "core/frontend/tsconfig.app.json", "core/frontend/vite.config.ts", "core/frontend/index.html",
+                     "packages/tooling/bin/build.mjs", "packages/ui/vite.config.ts", "packages/theme/styles/theme.css"]:
+            with self.subTest(path=path):
+                self.assertIn(job, required(classify(path)))
+        for package in ["ui", "theme", "manifest", "app-sdk"]:
+            for suffix in ["src/index.ts", "package.json", "tsconfig.json"]:
+                self.assertIn(job, required(classify(f"packages/{package}/{suffix}")))
+        for path in ["packages/ui/stories/button.tsx", "packages/theme/README.md", "core/backend/internal/system/x.go"]:
+            self.assertNotIn(job, required(classify(path)))
+
     def test_multiple(self):
         paths = ["apps/files/frontend/new.ts", "apps/backup/backend/a.go", "core/backend/internal/system/x.go"]
         result = classify(*paths)
@@ -56,14 +73,15 @@ class Matrix(unittest.TestCase):
                                             "files-frontend.yml/files", "storage-frontend.yml/frontend"])
 
     def test_shared(self):
-        result = classify("packages/manifest/src/index.ts")
+        result = classify("packages/manifest/testdata/oci-config.json")
         self.assertEqual(required(result), [
             "backup-frontend.yml/frontend", "compose-frontend.yml/preview", "core-backend.yml/native",
             "core-containers-frontend.yml/browser", "files-frontend.yml/files",
             "oci-frontend.yml/frontend", "storage-frontend.yml/frontend"])
         self.assertEqual(result["gaps"], [])
-        for path in ["packages/manifest/schema/app-v1.json", "packages/manifest/testdata/oci-config.json"]:
-            self.assertEqual(classify(path), result)
+        for path in ["packages/manifest/schema/app-v1.json", "packages/manifest/src/index.ts"]:
+            self.assertEqual(required(classify(path)), required(result) + ["store-archive-contract.yml/archive"])
+            self.assertEqual(classify(path)["gaps"], [])
         self.assertEqual(required(classify("core/backend/internal/manifest/manifest.go")),
                          ["core-backend.yml/native", "files-backend.yml/native", "storage-frontend.yml/frontend"])
         self.assertEqual(required(classify("examples/hello-app/manifest.yaml")), ["storage-frontend.yml/frontend"])
@@ -79,7 +97,10 @@ class Matrix(unittest.TestCase):
         for path in ["internal/database/db.go", "cmd/cloud-core/main.go", "internal/platform/x.go",
                      "internal/platform/github_preview.go", "migrations/001.sql"]:
             result = classify("core/backend/" + path)
-            self.assertEqual(required(result), ["core-backend.yml/native"])
+            jobs = ["core-backend.yml/native"]
+            if path.startswith("migrations/"):
+                jobs.append("store-archive-contract.yml/archive")
+            self.assertEqual(required(result), jobs)
             self.assertEqual(result["gaps"], [])
         for area in ["auth", "gateway"]:
             result = classify(f"core/backend/internal/{area}/sample.go")

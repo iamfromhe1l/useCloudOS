@@ -33,3 +33,11 @@ the script's first argument. The script creates its own private cluster,
 overrides the database URL, runs the tagged race test and vet, and stops
 the cluster on exit. A skipped or undiscovered test fails the job.
 Storage frontend and the default Core test suite remain independent.
+
+The filter follows database.Open and all embedded migrations (including
+session generation), package inspection, Go workspace and module locks,
+npm install inputs (including a future root .npmrc), and the shared and
+Core frontend build inputs. Shared source, schema and build configuration
+are included. Unrelated stories, manifest test data and other apps do not
+trigger this contract by themselves. Keep the workflow paths and SHA-256
+in scripts/ci/checks.json synchronized when these inputs change.
