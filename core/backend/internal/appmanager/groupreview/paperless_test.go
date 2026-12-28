@@ -22,13 +22,20 @@ type paperFixture struct {
 	roots              g.DataRoots
 	rows               []registry.Application
 	revoked            bool
+	revokeAfter        int
 }
 
-func (f *paperFixture) CurrentPaperless(_ context.Context, i g.Instance) (PaperlessSelection, []PaperlessSelection, bool) {
-	return f.approved, f.peers, !f.revoked && i == f.approved.Instance
+func (f *paperFixture) CurrentPaperless(_ context.Context, i g.Instance) (PaperlessSnapshot, bool) {
+	if f.revokeAfter > 0 {
+		f.revokeAfter--
+		if f.revokeAfter == 0 {
+			f.rows[0].PublisherRevoked = true
+		}
+	}
+	return PaperlessSnapshot{Selection: f.approved, Peers: f.peers, Roots: f.roots, Rows: f.rows}, !f.revoked && i == f.approved.Instance
 }
 func (f *paperFixture) plan(ctx context.Context) (PaperlessPlan, error) {
-	return PlanPaperless(ctx, f.raw, f.selected, f, f.roots, f.rows)
+	return PlanPaperless(ctx, f.raw, f.selected, f)
 }
 
 func paperApp(t *testing.T, id string, n byte) *paperFixture {
@@ -213,5 +220,58 @@ func TestPaperlessLockedRoles(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestPaperlessRegistryRecheck(t *testing.T) {
+	ctx := t.Context()
+	f := paperApp(t, "paperless-a", 1)
+	f.rows[0].PublisherRevoked = true
+	if _, err := f.plan(ctx); err == nil {
+		t.Error("initial revocation ignored")
+	}
+	for name, change := range map[string]func(*paperFixture){
+		"publisher":   func(f *paperFixture) { f.rows[0].PublisherRevoked = true },
+		"grant":       func(f *paperFixture) { f.rows[0].Grants = nil },
+		"extra grant": func(f *paperFixture) { f.rows[0].Grants = append(f.rows[0].Grants, "storage.shared.read") },
+		"path":        func(f *paperFixture) { f.rows[0].DataPath = f.roots.Shared },
+		"moved root": func(f *paperFixture) {
+			f.roots.AppData = "/fixture/moved"
+			f.rows[0].DataPath = f.roots.AppData + "/" + f.selected.Instance.App
+		},
+		"overlap":  func(f *paperFixture) { f.roots.Family = f.roots.AppData },
+		"version":  func(f *paperFixture) { f.rows[0].Manifest.Metadata.Version = "0.2.0" },
+		"missing":  func(f *paperFixture) { f.rows = nil },
+		"digest":   func(f *paperFixture) { f.rows[0].Digest = strings.Repeat("c", 64) },
+		"revision": func(f *paperFixture) { f.rows[0].UpdatedAt = time.Unix(125, 0) },
+		"during":   func(f *paperFixture) { f.revokeAfter = 2 },
+		"final":    func(f *paperFixture) { f.revokeAfter = 3 },
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := paperApp(t, "paperless-a", 1)
+			p, err := f.plan(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			member := func(id string) g.Member { return g.Member{Instance: f.selected.Instance, Service: id} }
+			ready := g.ServiceObservation{Execution: g.ExecutionRunning, Health: g.HealthReady}
+			seq := []PaperlessSample{{Revision: f.selected.Revision, PrivateOnly: true, Edges: [2]PaperlessEdge{{member("web"), member("database"), 5432}, {member("web"), member("broker"), 6379}}, States: map[g.Member]g.ServiceObservation{member("web"): ready, member("database"): ready, member("broker"): ready}}}
+			if !p.ReviewStart(ctx, seq) {
+				t.Fatal("invalid control")
+			}
+			change(f)
+			if p.ReviewStart(ctx, seq) {
+				t.Error("accepted stale registry")
+			}
+			if f.revokeAfter != 0 {
+				t.Error("missed observation boundary")
+			}
+			if len(f.rows) > 0 && name != "digest" && name != "revision" && f.rows[0].Snapshot() != f.selected.Revision {
+				t.Fatal("fixture unexpectedly changed revision")
+			}
+			if p.Preview(ctx).Review != unknownReview() || p.SameAllocation(ctx, p) {
+				t.Error("stale candidate")
+			}
+		})
 	}
 }

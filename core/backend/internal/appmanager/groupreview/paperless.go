@@ -38,15 +38,23 @@ type PaperlessCredential struct {
 
 func (PaperlessSelection) Format(s fmt.State, _ rune) { fmt.Fprint(s, "[paperless proposal]") }
 
-// CurrentPaperless returns the independent decision and complete other
-// allocations. nil means unknown. Never populate from request fields.
+// PaperlessSnapshot is a single fresh server decision including complete
+// peer and registry inventories. Never populate it from request fields.
+type PaperlessSnapshot struct {
+	Selection PaperlessSelection     `json:"-"`
+	Peers     []PaperlessSelection   `json:"-"`
+	Roots     g.DataRoots            `json:"-"`
+	Rows      []registry.Application `json:"-"`
+}
+
 type PaperlessAuthority interface {
-	CurrentPaperless(context.Context, g.Instance) (PaperlessSelection, []PaperlessSelection, bool)
+	CurrentPaperless(context.Context, g.Instance) (PaperlessSnapshot, bool)
 }
 
 type PaperlessPlan struct {
 	selection PaperlessSelection
 	authority PaperlessAuthority
+	data      g.DataPlan
 	retained  g.DataIdentity
 	candidate g.GroupCandidate
 }
@@ -84,34 +92,52 @@ func (s PaperlessSelection) valid() bool {
 	return true
 }
 
-func (p PaperlessPlan) current(ctx context.Context) bool {
+func (p PaperlessPlan) checkedPlacement(ctx context.Context) (g.DataIdentity, bool) {
 	if ctx == nil || ctx.Err() != nil || p.authority == nil {
-		return false
+		return g.DataIdentity{}, false
 	}
-	s, others, ok := p.authority.CurrentPaperless(ctx, p.selection.Instance)
+	snapshot, ok := p.authority.CurrentPaperless(ctx, p.selection.Instance)
+	s, others := snapshot.Selection, snapshot.Peers
 	if !ok || s != p.selection || others == nil {
-		return false
+		return g.DataIdentity{}, false
 	}
 	for _, peer := range others {
 		if !peer.valid() || peer.Instance.App == "" || peer.Instance.App == s.Instance.App {
-			return false
+			return g.DataIdentity{}, false
 		}
 		for _, a := range s.Areas {
 			for _, b := range peer.Areas {
 				if a.ID == b.ID {
-					return false
+					return g.DataIdentity{}, false
 				}
 			}
 		}
 		for _, a := range s.Credentials {
 			for _, b := range peer.Credentials {
 				if a.Scope == b.Scope {
-					return false
+					return g.DataIdentity{}, false
 				}
 			}
 		}
 	}
-	return ctx.Err() == nil
+	// CheckPlacement requires a unique exact ID/version/digest, app-data
+	// grant and declaration, canonical root and non-overlapping registry.
+	identity, err := p.data.CheckPlacement(snapshot.Roots, snapshot.Rows)
+	if err != nil {
+		return g.DataIdentity{}, false
+	}
+	for _, row := range snapshot.Rows {
+		if row.Manifest.Metadata.ID == s.Instance.App {
+			// Snapshot does not cover publisher revocation, grants or paths.
+			return identity, !row.PublisherRevoked && !row.UpdatedAt.IsZero() && row.Snapshot() == s.Revision && ctx.Err() == nil
+		}
+	}
+	return g.DataIdentity{}, false
+}
+
+func (p PaperlessPlan) current(ctx context.Context) bool {
+	identity, ok := p.checkedPlacement(ctx)
+	return ok && p.retained.CheckContinuity(identity) == nil
 }
 
 // Compare metadata only. The PostgreSQL index remains outside the supported profile.
@@ -144,7 +170,7 @@ func paperlessShape(c g.GroupCandidate) bool {
 
 // PlanPaperless uses DataPlan solely for registry/root checks on the three
 // services. Its logical /data targets never describe the six image mounts.
-func PlanPaperless(ctx context.Context, raw []byte, s PaperlessSelection, auth PaperlessAuthority, roots g.DataRoots, rows []registry.Application) (PaperlessPlan, error) {
+func PlanPaperless(ctx context.Context, raw []byte, s PaperlessSelection, auth PaperlessAuthority) (PaperlessPlan, error) {
 	invalid := errors.New("unconfirmed Paperless proposal")
 	c, err := g.ParseGroupCandidate(raw)
 	if err != nil || !paperlessShape(c) || !s.valid() {
@@ -161,17 +187,13 @@ func PlanPaperless(ctx context.Context, raw []byte, s PaperlessSelection, auth P
 	if err != nil {
 		return PaperlessPlan{}, invalid
 	}
-	retained, err := data.CheckPlacement(roots, rows)
-	if err != nil {
+	p := PaperlessPlan{selection: s, authority: auth, data: data, candidate: c}
+	identity, ok := p.checkedPlacement(ctx)
+	if !ok {
 		return PaperlessPlan{}, invalid
 	}
-	p := PaperlessPlan{s, auth, retained, c}
-	for _, row := range rows {
-		if row.Manifest.Metadata.ID == s.Instance.App && !row.UpdatedAt.IsZero() && row.Snapshot() == s.Revision && p.current(ctx) {
-			return p, nil
-		}
-	}
-	return PaperlessPlan{}, invalid
+	p.retained = identity
+	return p, nil
 }
 
 // SameAllocation compares two independently reviewed proposals across
