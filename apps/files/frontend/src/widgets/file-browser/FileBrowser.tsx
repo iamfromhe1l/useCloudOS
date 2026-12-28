@@ -76,6 +76,8 @@ function SharedBrowser({ portal }: { portal: HTMLElement }) {
   return (
     <FileList
       context={JSON.stringify([path, search, sort, hidden, offset])}
+      hidden={hidden}
+      usageAvailable={!root.isError && !!root.data && !selection}
       stale={selectionDisabled}
       fallback={locationRef}
       layout={layout}

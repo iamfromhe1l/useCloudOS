@@ -2,7 +2,7 @@ import { AppLayout } from '@usecloud/ui'
 import { type ReactNode, type RefObject, useLayoutEffect, useState } from 'react'
 
 import type { FileEntry } from '@/entities/file-entry'
-import { FileDetailsDialog } from '@/features/entry-actions'
+import { FileDetailsDialog, useFolderUsage } from '@/features/entry-actions'
 
 import { FileDetailsPanel } from './FileDetailsPanel'
 import { FileListEntries } from './FileListEntries'
@@ -25,6 +25,8 @@ export function FileList({
   selection,
   sort = 'name',
   context,
+  hidden = false,
+  usageAvailable = false,
   stale = false,
   fallback,
   workspace,
@@ -43,6 +45,8 @@ export function FileList({
   selection?: { paths: ReadonlySet<string>; onToggle: (path: string) => void; disabled: boolean }
   sort?: string
   context: string
+  hidden?: boolean
+  usageAvailable?: boolean
   stale?: boolean
   fallback: RefObject<HTMLButtonElement | null>
   busy?: boolean
@@ -120,6 +124,18 @@ export function FileList({
       focusRequest: (previous?.focusRequest ?? 0) + 1,
     }))
   }
+  const usage = useFolderUsage({
+    path:
+      usageAvailable && !invalid && !stale && detailEntry?.kind === 'directory'
+        ? detailEntry.path
+        : undefined,
+    selection: JSON.stringify([context, detailEntry?.modifiedAt, details?.focusRequest]),
+    hidden,
+    navigate: (path) => {
+      setDetails(null)
+      navigate(path)
+    },
+  })
   function closePanel() {
     const restore = details?.returnFocus
     setDetails(null)
@@ -145,6 +161,7 @@ export function FileList({
         endSidebar={
           wide && details && detailEntry ? (
             <FileDetailsPanel
+              usage={usage}
               entry={detailEntry}
               stale={stale}
               focusRequest={details.focusRequest}
@@ -172,6 +189,7 @@ export function FileList({
       </AppLayout>
       {details && detailEntry && !wide && (
         <FileDetailsDialog
+          usage={usage}
           entry={detailEntry}
           stale={stale}
           open
