@@ -1,0 +1,34 @@
+apiVersion: usecloud.io/v1
+kind: App
+metadata:
+  id: paperless-a
+  name: Paperless fixture
+  description: Synthetic managed OCI declaration
+  version: 0.1.0
+  author: Synthetic fixture
+platform:
+  minVersion: 0.1.0
+  hostVersion: 1
+runtime:
+  type: managed-oci-group
+  group:
+    schemaVersion: 1
+    frontendService: web
+    services:
+      - id: web
+        image: ghcr.io/paperless-ngx/paperless-ngx@sha256:b89a80ab0557f69a9cb8c99d2cc410654761cc7c39015fad16f1a2546fe0e801
+        dependsOn: [database, broker]
+        internalPort: 8000
+        persistentData: true
+      - id: database
+        image: docker.io/library/postgres@sha256:07315615d76e42127d2030b527f049d8a0af49e64f2b6fe6fcde26f9ce4bf786
+        persistentData: true
+      - id: broker
+        image: docker.io/valkey/valkey@sha256:15a8c5f03d7c1398ea55cc3863900137d7ce9e96ddd97cf519fd8256fdb73135
+        persistentData: true
+navigation:
+  desktop: false
+  dock: false
+  icon: folder
+  colorRole: primary
+permissions: [storage.app-data]
