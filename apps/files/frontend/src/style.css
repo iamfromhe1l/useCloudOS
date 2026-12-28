@@ -94,6 +94,14 @@
   }
 }
 
+/* Reserve a large reading area only once content is available. */
+.files-preview:has(> .files-preview-notice) {
+  inset: 50% auto auto 50%;
+  width: min(92vw, 28rem);
+  max-height: 90dvh;
+  transform: translate(-50%, -50%);
+}
+
 @media (forced-colors: active) {
   .files-list-body [data-selected='true'] {
     outline: 2px solid Highlight;
