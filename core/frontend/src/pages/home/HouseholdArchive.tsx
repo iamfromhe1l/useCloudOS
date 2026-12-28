@@ -12,12 +12,14 @@ const steps = [
 ] as const
 
 export function HouseholdArchive({
+  mountWarning,
   route,
   confirmed,
   fallback,
   summary,
   permissions,
 }: {
+  mountWarning?: 'read-only' | 'unconfirmed'
   route?: string
   confirmed: boolean
   fallback: RefObject<HTMLHeadingElement | null>
@@ -25,7 +27,7 @@ export function HouseholdArchive({
   permissions?: string[]
 }) {
   const read = permissions?.includes('storage.shared.read')
-  const write = permissions?.includes('storage.shared.write')
+  const write = !mountWarning && permissions?.includes('storage.shared.write')
   const focused = useRef(false)
   const navigate = useLinkClickHandler(route ?? '.')
   useLayoutEffect(() => {
@@ -34,7 +36,7 @@ export function HouseholdArchive({
       const target = summary.current ?? fallback.current
       target?.focus()
     }
-  }, [route, read, fallback, summary])
+  }, [route, read, write, fallback, summary])
   if (!route) return null
   return (
     <details
@@ -71,6 +73,13 @@ export function HouseholdArchive({
                   </li>
                 ))}
               </ol>
+            ) : mountWarning ? (
+              <p className="flex items-start gap-2">
+                <Icon name="hardDrive" className="size-5 shrink-0 text-warning" />
+                {mountWarning === 'read-only'
+                  ? 'The /data mount is read-only. Folders on other mounts may differ.'
+                  : 'The current /data mount mode is unconfirmed.'}
+              </p>
             ) : (
               <p>You can browse Shared storage. Uploads require write access.</p>
             )}

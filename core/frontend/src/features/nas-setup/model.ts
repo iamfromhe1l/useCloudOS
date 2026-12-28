@@ -32,13 +32,19 @@ export function setupNeeded(apps: InstalledApplication[] | undefined) {
   )
 }
 
+export function dataMountWarning(disk: Filesystem | undefined, current: boolean) {
+  if (disk?.mount_point !== '/data' || disk.mount_mode !== 'read-only') return undefined
+  return current ? 'read-only' : 'unconfirmed'
+}
+
 export function storageHint(
   disk: Filesystem | undefined,
   current: boolean,
   capacityValid: boolean,
 ) {
   if (!current) return { hint: 'Capacity unconfirmed', priority: true }
-  if (disk?.mount_mode === 'read-only') return { hint: '/data · Read-only mount', priority: true }
+  if (dataMountWarning(disk, current) === 'read-only')
+    return { hint: '/data · Read-only mount', priority: true }
   if (!disk || !capacityValid) return { hint: '/data · Capacity unknown', priority: true }
   if (!disk.available_bytes) return { hint: '/data · No space available', priority: true }
   return {
