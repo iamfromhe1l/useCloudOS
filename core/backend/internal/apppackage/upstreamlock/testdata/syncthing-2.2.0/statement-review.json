@@ -1,0 +1,108 @@
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "predicateType": "https://slsa.dev/provenance/v1",
+  "subject": [
+    {
+      "name": "pkg:docker/ghcr.io/syncthing/syncthing@2.2.0?platform=linux%2Famd64",
+      "digest": {
+        "sha256": "a250857548bf876094264846dc34fb3edfdb41421d84325596d16a138a21e4f5"
+      }
+    },
+    {
+      "name": "pkg:docker/ghcr.io/syncthing/syncthing@2?platform=linux%2Famd64",
+      "digest": {
+        "sha256": "a250857548bf876094264846dc34fb3edfdb41421d84325596d16a138a21e4f5"
+      }
+    },
+    {
+      "name": "pkg:docker/ghcr.io/syncthing/syncthing@2.2?platform=linux%2Famd64",
+      "digest": {
+        "sha256": "a250857548bf876094264846dc34fb3edfdb41421d84325596d16a138a21e4f5"
+      }
+    },
+    {
+      "name": "pkg:docker/ghcr.io/syncthing/syncthing@latest?platform=linux%2Famd64",
+      "digest": {
+        "sha256": "a250857548bf876094264846dc34fb3edfdb41421d84325596d16a138a21e4f5"
+      }
+    }
+  ],
+  "predicate": {
+    "buildDefinition": {
+      "buildType": "https://github.com/moby/buildkit/blob/master/docs/attestations/slsa-definitions.md",
+      "externalParameters": {
+        "configSource": {
+          "path": "Dockerfile"
+        },
+        "request": {
+          "frontend": "dockerfile.v0",
+          "args": {
+            "label:org.opencontainers.image.revision": "4c7658921531133bfcb7f73679bf4263555d5332",
+            "label:org.opencontainers.image.version": "v2.2.0"
+          },
+          "locals": [
+            {
+              "name": "context"
+            },
+            {
+              "name": "dockerfile"
+            }
+          ],
+          "root": {
+            "configSource": {
+              "path": "Dockerfile"
+            },
+            "request": {
+              "args": {
+                "label:org.opencontainers.image.revision": "4c7658921531133bfcb7f73679bf4263555d5332",
+                "label:org.opencontainers.image.version": "v2.2.0",
+                "vcs:localdir:context": "ctx",
+                "vcs:localdir:dockerfile": ".",
+                "vcs:revision": "4c7658921531133bfcb7f73679bf4263555d5332",
+                "vcs:source": "https://github.com/syncthing/syncthing"
+              }
+            }
+          },
+          "compatibilityVersion": 30
+        }
+      },
+      "internalParameters": {
+        "targetPlatform": "linux/amd64",
+        "builderPlatform": "linux/amd64",
+        "github_repository": "syncthing/syncthing",
+        "github_workflow_ref": "syncthing/syncthing/.github/workflows/build-syncthing.yaml@refs/tags/v2.2.0",
+        "github_workflow_sha": "4c7658921531133bfcb7f73679bf4263555d5332",
+        "github_ref": "refs/tags/v2.2.0",
+        "github_run_id": "48036166731",
+        "github_run_attempt": "1",
+        "github_event_name": "workflow_dispatch",
+        "github_job": "docker-ghcr"
+      },
+      "resolvedDependencies": [
+        {
+          "uri": "pkg:docker/alpine@latest?platform=linux%2Famd64",
+          "digest": {
+            "sha256": "69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc"
+          }
+        },
+        {
+          "uri": "pkg:docker/golang@latest?platform=linux%2Famd64",
+          "digest": {
+            "sha256": "6c84d962396dfb090cedb41e7ec9e9f979888641bb159a317a2bcb11c4f99bd5"
+          }
+        }
+      ]
+    },
+    "runDetails": {
+      "builder": {
+        "id": "https://github.com/syncthing/syncthing/actions/runs/48036166731/attempts/1"
+      },
+      "metadata": {
+        "buildkit_completeness": {
+          "request": true,
+          "resolvedDependencies": false
+        }
+      }
+    }
+  }
+}
