@@ -4,12 +4,40 @@ import { folderArchive } from './folder-archive'
 import { buildStoredZip, crc32 } from './zip-store'
 
 afterEach(() => vi.unstubAllGlobals())
+// Test samples have directories followed by at most one regular file.
+// Give the file a signed Store data descriptor, just like archive/zip.
+function withGoHeaders(data: Uint8Array<ArrayBuffer>, names: string[]) {
+  const v = new DataView(data.buffer)
+  const start = v.getUint32(data.length - 6, true)
+  let file = start
+  for (const name of names) {
+    const at = v.getUint32(file + 42, true)
+    const flags = /[^ -}]/u.test(name) ? 0x800 : 0
+    v.setUint16(at + 6, flags, true)
+    v.setUint16(file + 8, flags, true)
+    if (!name.endsWith('/')) break
+    file += 46 + v.getUint16(file + 28, true)
+  }
+  if (names.length === 1) return data
+  const local = v.getUint32(file + 42, true)
+  const result = new Uint8Array(data.length + 16)
+  result.set(data.subarray(0, start))
+  result.set([80, 75, 7, 8], start)
+  result.set(data.subarray(file + 16, file + 28), start + 4)
+  result.set(data.subarray(start), start + 16)
+  result[local + 6] = 8
+  result[file + 16 + 8] = 8
+  result.fill(0, local + 14, local + 26)
+  new DataView(result.buffer).setUint32(result.length - 6, start + 16, true)
+  return result
+}
 async function sample(names = ['Photos/', 'Photos/Empty/', 'Photos/a']) {
-  const data = new Uint8Array(
+  let data = new Uint8Array(
     await buildStoredZip(
       names.map((name) => ({ name, bytes: new Uint8Array(name.endsWith('/') ? [] : [1]) })),
     ).arrayBuffer(),
   )
+  data = withGoHeaders(data, names)
   const headers = new Headers({
     'content-type': 'application/zip',
     'content-disposition': 'attachment; filename="folder.zip"',
@@ -118,21 +146,109 @@ it('requires explicit consent for hidden source folders before POST', async () =
 
 it('accepts Store files with a trailing Go data descriptor', async () => {
   const { data, headers } = await sample()
+  expect(
+    new DataView(data.buffer).getUint32(
+      new DataView(data.buffer).getUint32(data.length - 6, true) - 16,
+      true,
+    ),
+  ).toBe(0x08074b50)
+  vi.stubGlobal('fetch', async () => new Response(data, { headers }))
+  expect((await prepare()).size).toBe(data.length)
+})
+
+it('accepts a real Go 1.27.5 Store ZIP with an empty Unicode directory and a file', async () => {
+  // CreateHeader(Name, Store, ModifiedDate:33), Photos/, Photos/Пусто/, Photos/чек.txt ("a").
+  const data = Uint8Array.from(
+    atob(
+      'UEsDBBQAAAAAAAAAIQAAAAAAAAAAAAAAAAAHAAAAUGhvdG9zL1BLAwQUAAAIAAAAACEAAAAAAAAAAAAAAAAAEgAAAFBob3Rvcy/Qn9GD0YHRgtC+L1BLAwQUAAgIAAAAACEAAAAAAAAAAAAAAAAAEQAAAFBob3Rvcy/Rh9C10LoudHh0YVBLBwhDvrfoAQAAAAEAAABQSwECFAAUAAAAAAAAACEAAAAAAAAAAAAAAAAABwAAAAAAAAAAAAAAAAAAAAAAUGhvdG9zL1BLAQIUABQAAAgAAAAAIQAAAAAAAAAAAAAAAAASAAAAAAAAAAAAAAAAACUAAABQaG90b3Mv0J/Rg9GB0YLQvi9QSwECFAAUAAgIAAAAACEAQ7636AEAAAABAAAAEQAAAAAAAAAAAAAAAABVAAAAUGhvdG9zL9GH0LXQui50eHRQSwUGAAAAAAMAAwC0AAAAlQAAAAAA',
+    ),
+    (c) => c.charCodeAt(0),
+  )
+  const { headers } = await sample()
+  headers.set('content-length', String(data.length))
+  headers.set('x-archive-crc32', String(crc32(data)))
+  vi.stubGlobal('fetch', async () => new Response(data, { headers }))
+  expect((await prepare()).size).toBe(data.length)
+})
+
+it.each([
+  'CON',
+  'aUx.txt',
+  'NUL',
+  ' PRN .bmp',
+  'CONIN$.txt',
+  'conout$',
+  'CoM0',
+  'lpt¹.log',
+  'com²',
+  'LPT³',
+  'trail.',
+  'trail ',
+  'a:b',
+  '<x>',
+  'a?',
+  'a*',
+  'a|',
+  'a"b',
+  'a\u0001',
+  'a\u0085',
+  'a\ufffd',
+])('rejects unsafe member %j with intact CRC', async (name) => {
+  const { data, headers } = await sample(['Photos/', 'Photos/Empty/', 'Photos/' + name])
+  vi.stubGlobal('fetch', async () => new Response(data, { headers }))
+  await expect(prepare()).rejects.toThrow()
+})
+
+it.each([
+  ['Empty', 'empty'],
+  ['Café', 'Cafe\u0301'],
+  ['Straße', 'STRASSE'],
+  ['Σ', 'ς'],
+  ['ﬀ', 'FF'],
+  ['Отчёт', 'ОТЧЁТ'],
+  ['ẞ', 'ss'],
+])('rejects sibling aliases %s and %s', async (dir, file) => {
+  const { data, headers } = await sample(['Photos/', 'Photos/' + dir + '/', 'Photos/' + file])
+  vi.stubGlobal('fetch', async () => new Response(data, { headers }))
+  await expect(prepare()).rejects.toThrow()
+})
+it.each([
+  'Unix symlink',
+  'FIFO',
+  'device',
+  'DOS directory on file',
+  'internal attribute',
+  'creator',
+  'reader',
+  'local version',
+  'directory descriptor',
+  'bad descriptor signature',
+  'missing file descriptor',
+  'local size',
+])('rejects %s even with a fresh archive CRC', async (fault) => {
+  const { data, headers } = await sample()
   const v = new DataView(data.buffer)
-  const start = v.getUint32(data.length - 6, true)
-  const file = start + 46 + 7 + 46 + 13
+  const root = v.getUint32(data.length - 6, true)
+  const file = root + 46 + 7 + 46 + 13
   const local = v.getUint32(file + 42, true)
-  const result = new Uint8Array(data.length + 16)
-  result.set(data.subarray(0, start))
-  result.set([80, 75, 7, 8], start)
-  result.set(data.subarray(file + 16, file + 28), start + 4)
-  result.set(data.subarray(start), start + 16)
-  result[local + 6] = 8
-  result[file + 16 + 8] = 8
-  result.fill(0, local + 14, local + 26)
-  new DataView(result.buffer).setUint32(result.length - 6, start + 16, true)
-  headers.set('content-length', String(result.length))
-  headers.set('x-archive-crc32', String(crc32(result)))
-  vi.stubGlobal('fetch', async () => new Response(result, { headers }))
-  expect((await prepare()).size).toBe(result.length)
+  if (fault === 'Unix symlink' || fault === 'FIFO' || fault === 'device') {
+    v.setUint16(file + 4, 0x314, true)
+    v.setUint32(
+      file + 38,
+      (fault === 'Unix symlink' ? 0xa1ff : fault === 'FIFO' ? 0x11ff : 0x21ff) << 16,
+      true,
+    )
+  }
+  if (fault === 'DOS directory on file') data[file + 38] = 16
+  if (fault === 'internal attribute') data[file + 36] = 1
+  if (fault === 'creator') data[file + 5] = 3
+  if (fault === 'reader') data[file + 6] = 45
+  if (fault === 'local version') data[local + 4] = 45
+  if (fault === 'directory descriptor') data[root + 8] = data[6] = 8
+  if (fault === 'bad descriptor signature') data[root - 16] = 0
+  if (fault === 'missing file descriptor') data[file + 8] = data[local + 6] = 0
+  if (fault === 'local size') data[local + 18] = 1
+  headers.set('x-archive-crc32', String(crc32(data)))
+  vi.stubGlobal('fetch', async () => new Response(data, { headers }))
+  await expect(prepare()).rejects.toThrow()
 })

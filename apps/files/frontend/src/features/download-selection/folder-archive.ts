@@ -23,6 +23,23 @@ function numberHeader(headers: Headers, name: string, max: number) {
   return Number(raw)
 }
 
+// Fold one scalar at a time to avoid contextual final sigma. Lower before
+// upper expands both sharp-S forms. This also merges dotless i with I,
+// conservatively rejecting a few more aliases than Go's default fold.
+function siblingKey(name: string) {
+  const stem = name.split('.', 1)[0]?.trim() ?? ''
+  if (
+    !name ||
+    /[\p{Cc}\ufffd<>:"|?*\\]/u.test(name) ||
+    /[. ]$/u.test(name) ||
+    /^(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[0-9¹²³])$/iu.test(stem)
+  )
+    invalid()
+  return Array.from(name.normalize('NFC'), (c) => c.toLowerCase().toUpperCase())
+    .join('')
+    .normalize('NFC')
+}
+
 function verify(
   bytes: Uint8Array<ArrayBuffer>,
   root: string,
@@ -47,7 +64,8 @@ function verify(
   )
     invalid()
   const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
-  const seen = new Map<string, boolean>()
+  const directories = new Set<string>()
+  const members = new Set<string>()
   let offset = start,
     local = 0,
     logical = 0,
@@ -56,6 +74,15 @@ function verify(
     if (
       offset + 46 > end ||
       u32(offset) !== 0x02014b50 ||
+      // Go CreateHeader with zero OS and attributes. No Unix type bits,
+      // DOS directory flag, symlinks or other extraction metadata.
+      u16(offset + 4) !== 20 ||
+      u16(offset + 6) !== 20 ||
+      u16(local + 4) !== 20 ||
+      u16(offset + 36) !== 0 ||
+      u32(offset + 38) !== 0 ||
+      u32(offset + 12) !== 33 << 16 ||
+      u32(local + 10) !== 33 << 16 ||
       u16(offset + 10) !== 0 ||
       u32(offset + 30) !== 0 ||
       u16(offset + 34) !== 0 ||
@@ -69,7 +96,9 @@ function verify(
     const n = u16(offset + 28)
     const check = u32(offset + 16)
     if (
-      (flags & ~0x808) !== 0 ||
+      u32(local + 14) !== 0 ||
+      u32(local + 18) !== 0 ||
+      u32(local + 22) !== 0 ||
       u16(local + 6) !== flags ||
       u16(local + 8) !== 0 ||
       u16(local + 26) !== n ||
@@ -80,44 +109,47 @@ function verify(
     const dir = name.endsWith('/')
     const path = dir ? name.slice(0, -1) : name
     const parts = path.split('/')
+    const leaf = parts.pop()!
+    const parent = parts.join('/')
+    const key = parent + '/' + siblingKey(leaf)
+    // Go marks names outside printable ASCII through '}' as UTF-8.
+    const expectedFlags = (/[^ -}]/u.test(name) ? 0x800 : 0) | (dir ? 0 : 8)
     if (
+      flags !== expectedFlags ||
       name !== decoder.decode(bytes.subarray(local + 30, local + 30 + n)) ||
-      seen.has(path) ||
-      parts[0] !== root ||
-      parts.length > (dir ? 33 : 34) ||
-      (parts.length > 1 && !seen.get(parts.slice(0, -1).join('/'))) ||
-      parts.some(
-        (s, index) =>
-          !s ||
-          s === '..' ||
-          s === '.' ||
-          s.includes('\\') ||
-          s.startsWith('.upload-') ||
-          (!hidden && index > 0 && s.startsWith('.')),
-      ) ||
-      (parts.length === 1 && !dir)
+      members.has(key) ||
+      leaf.startsWith('.upload-') ||
+      (!hidden && leaf.startsWith('.')) ||
+      (i === 0 ? path !== root || !dir : !directories.has(parent)) ||
+      parts.length > (dir ? 32 : 33)
     )
       invalid()
-    seen.set(path, dir)
+    members.add(key)
     if (dir) {
       if (size) invalid()
+      directories.add(path)
       dirs++
     }
     const data = local + 30 + n + u16(local + 28)
     const next = data + size
     if (next > start || crc32(bytes.subarray(data, next)) !== check) invalid()
-    // Go may append the Store sizes and CRC in a data descriptor.
-    const descriptor = !!(flags & 8)
-    const fields = descriptor ? next + (u32(next) === 0x08074b50 ? 4 : 0) : local + 14
-    if (u32(fields) !== check || u32(fields + 4) !== size || u32(fields + 8) !== size) invalid()
-    local = descriptor ? fields + 12 : next
+    if (
+      !dir &&
+      (next + 16 > start ||
+        u32(next) !== 0x08074b50 ||
+        u32(next + 4) !== check ||
+        u32(next + 8) !== size ||
+        u32(next + 12) !== size)
+    )
+      invalid()
+    local = dir ? next : next + 16
     logical += size
     offset += 46 + n + u16(offset + 30) + u16(offset + 32)
   }
   if (
     offset !== end ||
     local !== start ||
-    !seen.has(root) ||
+    !directories.has(root) ||
     dirs !== folders + 1 ||
     logical !== total
   )

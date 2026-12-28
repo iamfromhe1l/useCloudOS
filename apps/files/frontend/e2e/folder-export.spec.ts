@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
-import { buildStoredZip, crc32 } from '../src/features/download-selection/zip-store'
+import { crc32 } from '../src/features/download-selection/zip-store'
 import { mockApi, openFiles } from './files-fixtures'
 
 test('Shared folder ZIP is explicit and verified before separate save', async ({
@@ -11,13 +11,11 @@ test('Shared folder ZIP is explicit and verified before separate save', async ({
   colorScheme,
 }, info) => {
   await mockApi(page)
+  // Go 1.27.5 archive/zip.CreateHeader, Store, ModifiedDate 33.
+  // Projects/, Projects/Empty/, Projects/Notes.txt containing the single byte 97.
   const body = Buffer.from(
-    await buildStoredZip(
-      ['Projects/', 'Projects/Empty/', 'Projects/Notes.txt'].map((name, i) => ({
-        name,
-        bytes: new Uint8Array(i === 2 ? [97] : []),
-      })),
-    ).arrayBuffer(),
+    'UEsDBBQAAAAAAAAAIQAAAAAAAAAAAAAAAAAJAAAAUHJvamVjdHMvUEsDBBQAAAAAAAAAIQAAAAAAAAAAAAAAAAAPAAAAUHJvamVjdHMvRW1wdHkvUEsDBBQACAAAAAAAIQAAAAAAAAAAAAAAAAASAAAAUHJvamVjdHMvTm90ZXMudHh0YVBLBwhDvrfoAQAAAAEAAABQSwECFAAUAAAAAAAAACEAAAAAAAAAAAAAAAAACQAAAAAAAAAAAAAAAAAAAAAAUHJvamVjdHMvUEsBAhQAFAAAAAAAAAAhAAAAAAAAAAAAAAAAAA8AAAAAAAAAAAAAAAAAJwAAAFByb2plY3RzL0VtcHR5L1BLAQIUABQACAAAAAAAIQBDvrfoAQAAAAEAAAASAAAAAAAAAAAAAAAAAFQAAABQcm9qZWN0cy9Ob3Rlcy50eHRQSwUGAAAAAAMAAwC0AAAAlQAAAAAA',
+    'base64',
   )
   const calls: unknown[] = []
   let downloads = 0
