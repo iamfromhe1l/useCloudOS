@@ -9,7 +9,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"os"
 )
 
 const copyLimit = 8 << 20
@@ -28,12 +27,25 @@ func (s *service) validCopyRequest(r *http.Request, q url.Values) bool {
 			return false
 		}
 	}
-	return r.Method == http.MethodGet && r.Header.Get("Range") == "" && len(q) == 4 && q.Get("plan") == id && q.Get("copy") == "1"
+	if r.Method != http.MethodGet || len(r.Header.Values("Range")) != 0 || q.Get("plan") != id {
+		return false
+	}
+	if len(q) == 4 && q.Get("copy") == "1" {
+		return true
+	}
+	// ServeContent can convert a verified response to 304 or 412. Reject
+	// header presence, including empty or repeated values, before staging.
+	for _, name := range []string{"If-Match", "If-None-Match", "If-Modified-Since", "If-Unmodified-Since", "If-Range"} {
+		if len(r.Header.Values(name)) != 0 {
+			return false
+		}
+	}
+	return len(r.URL.RawQuery) <= maxSelectionQuery && validEntryCopy(q)
 }
 
 // Only after the ordinary snapshot-time comparison passes. Keep the stored
 // digest private. This separate transfer checksum is not an access token.
-func copyHeaders(ctx context.Context, w http.ResponseWriter, f *os.File) error {
+func copyHeaders(ctx context.Context, w http.ResponseWriter, f io.ReadSeeker) error {
 	h := sha256.New()
 	io.WriteString(h, "usecloud-copy-v1\x00")
 	if _, err := io.Copy(h, f); err != nil {

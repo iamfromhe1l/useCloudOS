@@ -46,6 +46,26 @@ export function BackupRestore({
     (state.sourceKind === 'file' || state.sourceKind === undefined) &&
     Array.isArray(state.copySnapshots) &&
     state.copySnapshots.includes(selected)
+  const entries = Array.isArray(state.entryCopyPoints)
+    ? state.entryCopyPoints.filter((entry) => entry?.snapshot === selected)
+    : []
+  const revision = entries.length === 1 ? entries[0]?.revision : undefined
+  const eligible =
+    reportDate &&
+    selected &&
+    state.source &&
+    typeof revision === 'string' &&
+    /^[a-f0-9]{64}$/.test(revision)
+  const copy =
+    eligible && typeof globalThis.crypto?.subtle?.digest === 'function'
+      ? {
+          source: state.source,
+          name: state.name || state.source,
+          time: reportDate,
+          revision,
+        }
+      : undefined
+
   const recoveryKit = useRef<HTMLElement>(null)
 
   return (
@@ -98,9 +118,16 @@ export function BackupRestore({
                   selected date. The source stays in place.
                 </p>
               )}
+              {state.sourceKind === 'directory' && eligible && !copy && (
+                <p role="status" className="text-sm text-on-surface-variant">
+                  This browser can’t verify copies here. Use HTTPS with Web Crypto or download the
+                  file.
+                </p>
+              )}
               {state.sourceKind === 'directory' && (
                 <SnapshotBrowser
-                  key={JSON.stringify([planId, selected])}
+                  key={JSON.stringify([planId, selected, copy?.source, copy?.time, copy?.revision])}
+                  copy={copy}
                   planId={planId}
                   snapshot={selected}
                 />

@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")/../../.."
+work=$(mktemp -d /tmp/snapshot.XXXXXXXX)
+bin=${1:-/usr/lib/postgresql/16/bin}
+cleanup() {
+  if [[ -f "$work/data/postmaster.pid" ]]; then
+    "$bin/pg_ctl" -D "$work/data" -m fast -w -t 30 stop || exit 1
+  fi
+  rm -rf -- "$work"
+}
+trap cleanup EXIT
+export TMPDIR=$work
+src=$PWD/scripts/ci/snapshot-bridge
+bk=apps/backup/backend/cmd/backup-service
+gw=core/backend/internal/gateway
+printf '{"Replace":{"%s":"%s","%s":"%s"}}' "$PWD/$bk/bridge_test.go" "$src/backup.go.txt" "$PWD/$gw/bridge_test.go" "$src/gateway.go.txt" > "$work/overlay.json"
+go build -o "$work/files" ./apps/files/backend/cmd/files-service
+go test -race -overlay "$work/overlay.json" -c -o "$work/backup" "./$bk"
+# go test exits successfully for both an empty selection and a skipped test.
+require_pass() {
+  local log=$1 name
+  shift
+  if grep -Eq '^[[:space:]]*--- SKIP:' "$log"; then
+    echo "Unexpected skip in snapshot contract" >&2
+    return 1
+  fi
+  for name in "$@"; do
+    grep -q "^--- PASS: $name (" "$log" || { echo "Missing PASS: $name" >&2; return 1; }
+  done
+}
+go test -race -overlay "$work/overlay.json" -count=1 -v -run '^Test(Selection.*|VerifiedCopySource|EntryCopy)$' "./$bk" | tee "$work/controls"
+require_pass "$work/controls" TestSelectionDownload TestSelectionValidation TestSelectionSimpleFold TestVerifiedCopySource TestEntryCopy
+for app in files backup; do git show "HEAD:apps/$app/manifest/manifest.yaml" > "$work/$app.yaml"; done
+"$bin/initdb" -D "$work/data" --auth-local=peer --auth-host=reject -E UTF8 --no-locale >/dev/null
+"$bin/pg_ctl" -D "$work/data" -l "$work/postgres.log" -o "-c listen_addresses='' -k $work" -w -t 30 start
+export BRIDGE_BIN=$work
+go test -race -overlay "$work/overlay.json" -count=1 -timeout 90s -v -run '^TestSnapshotGateway$' "./$gw" | tee "$work/gateway"
+require_pass "$work/gateway" TestSnapshotGateway
+if [[ -n ${LEGACY_BASE:-} ]]; then
+  git archive "$LEGACY_BASE" apps/backup/backend | tar -x -C "$work"
+  # Build the original package from a temporary copy, preserving its module context.
+  cp "$src/backup.go.txt" "$work/$bk/bridge_test.go"
+  (cd "$work/$bk" && GOWORK=off go test -race -count=1 -v -run '^TestOldEntryRequest$' .) | tee "$work/legacy"
+  require_pass "$work/legacy" TestOldEntryRequest
+fi

@@ -1,6 +1,7 @@
 import { AppLayout, Button, Skeleton } from '@usecloud/ui'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
+import { CopySession } from '@/features/restore-copy'
 import { type PlanList, type PlanSummary, request } from '@/shared/api'
 
 import { BackupPlan } from './BackupPlan'
@@ -10,6 +11,13 @@ import { RestoreReadiness } from './RestoreReadiness'
 import styles from './Workspace.module.css'
 
 export function BackupPage() {
+  return (
+    <CopySession>
+      <Workspace />
+    </CopySession>
+  )
+}
+function Workspace() {
   const [catalog, setCatalog] = useState<PlanList>()
   const [planId, setPlanId] = useState('')
   const [readiness, setReadiness] = useState(false)

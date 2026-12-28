@@ -5,7 +5,7 @@ import shellConfig from '../../../../core/frontend/playwright.config'
 export default defineConfig({
   ...shellConfig,
   testDir: '.',
-  testMatch: ['surfaces.pw.ts', 'overview-refinement.pw.ts'],
+  testMatch: ['surfaces.pw.ts', 'overview-refinement.pw.ts', 'nested*.pw.ts'],
   use: { ...shellConfig.use, launchOptions: { executablePath: process.env.USECLOUD_CHROMIUM } },
   projects: shellConfig.projects?.filter(({ name }) => name === 'desktop' || name === 'compact'),
   webServer: {

@@ -32,7 +32,7 @@ class Matrix(unittest.TestCase):
         self.assertEqual(required(classify("README.md")), [])
 
     def test_all_known_workflows_select_themselves(self):
-        self.assertEqual(len(CHECKS), 11)
+        self.assertEqual(len(CHECKS), 12)
         for name, rule in CHECKS.items():
             self.assertEqual(required(classify(".github/workflows/" + name)), [name + "/" + rule["job"]])
 
@@ -58,6 +58,29 @@ class Matrix(unittest.TestCase):
         self.assertNotIn(job, required(classify("core/frontend/src/widgets/store/StoreApp.tsx")))
         with self.assertRaises(ValueError):
             classify("scripts/build/unreviewed.mjs")
+
+    def test_snapshot_bridge(self):
+        job = "snapshot-bridge.yml/snapshot"
+        for path in ["scripts/ci/snapshot-bridge/run.sh", "scripts/ci/snapshot-bridge/gateway.go.txt",
+                     "apps/backup/backend/cmd/backup-service/restore_entry_copy.go",
+                     "apps/files/backend/internal/files/restore_copy_linux.go",
+                     "apps/backup/manifest/manifest.yaml", "apps/files/manifest/manifest.yaml",
+                     "apps/backup/frontend/src/features/restore-copy/transfer.ts",
+                     "apps/backup/frontend/src/pages/backup/SnapshotBrowser.tsx",
+                     "apps/backup/frontend/src/pages/backup/SnapshotEntries.tsx",
+                     "apps/files/frontend/src/widgets/file-browser/FileListEntries.tsx",
+                     "scripts/ci/snapshot-bridge/browser.mjs", "package-lock.json",
+                     "apps/backup/frontend/src/pages/backup/BackupRestore.tsx",
+                     "core/backend/internal/auth/auth.go", "core/backend/internal/gateway/gateway.go",
+                     "core/backend/internal/database/database.go", "core/backend/migrations/007_session_generation.sql",
+                     "go.work", "core/backend/go.mod"]:
+            with self.subTest(path=path):
+                self.assertIn(job, required(classify(path)))
+        for path in ["apps/backup/docs/guide.md", "core/frontend/src/widgets/home/Home.tsx",
+                     "apps/containers/backend/cmd/example.go", "scripts/ci/store-archive-contract.sh"]:
+            self.assertNotIn(job, required(classify(path)))
+        with self.assertRaises(ValueError):
+            plan.verify(classify("scripts/ci/snapshot-bridge/run.sh"), [])
 
     def test_store_archive_contract(self):
         job = "store-archive-contract.yml/archive"
@@ -121,7 +144,7 @@ class Matrix(unittest.TestCase):
         result = classify(*paths)
         self.assertEqual(result, classify(*reversed(paths)))
         self.assertEqual(required(result), ["backup-smoke.yml/runner-tests", "core-backend.yml/native",
-                                            "files-frontend.yml/files", "storage-frontend.yml/frontend"])
+                                            "files-frontend.yml/files", "snapshot-bridge.yml/snapshot", "storage-frontend.yml/frontend"])
 
     def test_shared(self):
         result = classify("packages/manifest/testdata/oci-config.json")
@@ -131,15 +154,15 @@ class Matrix(unittest.TestCase):
             "oci-frontend.yml/frontend", "storage-frontend.yml/frontend"])
         self.assertEqual(result["gaps"], [])
         for path in ["packages/manifest/schema/app-v1.json", "packages/manifest/src/index.ts"]:
-            self.assertEqual(required(classify(path)), required(result) + ["store-archive-contract.yml/archive"])
+            self.assertEqual(required(classify(path)), sorted(required(result) + ["snapshot-bridge.yml/snapshot", "store-archive-contract.yml/archive"]))
             self.assertEqual(classify(path)["gaps"], [])
         self.assertEqual(required(classify("core/backend/internal/manifest/manifest.go")),
-                         ["core-backend.yml/native", "files-backend.yml/native", "storage-frontend.yml/frontend"])
+                         ["core-backend.yml/native", "files-backend.yml/native", "snapshot-bridge.yml/snapshot", "storage-frontend.yml/frontend"])
         self.assertEqual(required(classify("examples/hello-app/manifest.yaml")), ["storage-frontend.yml/frontend"])
         self.assertEqual(required(classify("apps/containers/manifest/manifest.yaml")),
                          ["core-containers-frontend.yml/browser", "storage-frontend.yml/frontend"])
         self.assertEqual(required(classify("apps/files/manifest/manifest.yaml")),
-                         ["core-backend.yml/native", "files-backend.yml/native", "storage-frontend.yml/frontend"])
+                         ["core-backend.yml/native", "files-backend.yml/native", "snapshot-bridge.yml/snapshot", "storage-frontend.yml/frontend"])
         self.assertEqual(required(classify("scripts/ci/contracts.py")),
                          ["core-backend.yml/native", "storage-frontend.yml/frontend"])
         self.assertEqual(required(classify("scripts/ci/core-contracts.sh")), ["core-backend.yml/native"])
@@ -149,13 +172,15 @@ class Matrix(unittest.TestCase):
                      "internal/platform/github_preview.go", "migrations/001.sql"]:
             result = classify("core/backend/" + path)
             jobs = ["core-backend.yml/native"]
+            if path.startswith(("migrations/", "internal/database/")):
+                jobs.append("snapshot-bridge.yml/snapshot")
             if path.startswith("migrations/"):
                 jobs.append("store-archive-contract.yml/archive")
             self.assertEqual(required(result), jobs)
             self.assertEqual(result["gaps"], [])
         for area in ["auth", "gateway"]:
             result = classify(f"core/backend/internal/{area}/sample.go")
-            self.assertEqual(required(result), ["core-backend.yml/native", "files-backend.yml/native"])
+            self.assertEqual(required(result), ["core-backend.yml/native", "files-backend.yml/native", "snapshot-bridge.yml/snapshot"])
             self.assertEqual(result["gaps"], [])
 
     def test_trigger_gaps(self):

@@ -39,6 +39,7 @@ export type OperationSummary = {
 }
 
 export type BackupState = {
+  entryCopyPoints?: { snapshot: string; revision: string }[]
   copySnapshots?: string[]
   name?: string
   source: string

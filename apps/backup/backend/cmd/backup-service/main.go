@@ -402,13 +402,17 @@ func (s *service) startJob(kind string, now time.Time, schedule *backupSchedule)
 	return nil
 }
 
-func (s *service) prepareRestore(ctx context.Context, snapshot string, archiveOnly bool, trial *trialRestoreResult, record bool, copySource string) (staged *os.File, filename string, status int, err error) {
+func (s *service) prepareRestore(ctx context.Context, snapshot string, archiveOnly bool, trial *trialRestoreResult, record bool, copySource string, entryQuery url.Values) (staged *os.File, filename string, status int, err error) {
 	s.mu.Lock()
+	if entryQuery != nil && !s.currentEntryCopy(entryQuery) {
+		s.mu.Unlock()
+		return nil, "", http.StatusConflict, errors.New("selected folder copy is no longer available")
+	}
 	var expected *string
 	found := false
 	for _, j := range s.state.Jobs {
 		if j.Snapshot != "" && j.Snapshot == snapshot {
-			if copySource != "" && (s.state.Source != copySource || !copyEligible(j, s.state.SourceKind)) {
+			if entryQuery == nil && copySource != "" && (s.state.Source != copySource || !copyEligible(j, s.state.SourceKind)) {
 				s.mu.Unlock()
 				return nil, "", http.StatusConflict, errors.New("selected file is not available for a verified copy")
 			}
@@ -484,7 +488,7 @@ func (s *service) prepareRestore(ctx context.Context, snapshot string, archiveOn
 		status, cause := restoreFailure(err, "could not read this restore point. Check the repository and try again")
 		return nil, "", status, cause
 	}
-	if copySource != "" && size > copyLimit {
+	if entryQuery == nil && copySource != "" && size > copyLimit {
 		return nil, "", http.StatusRequestEntityTooLarge, errors.New("restore as copy supports files up to 8 MiB")
 	}
 	if err := s.checkRestoreSpace(size); err != nil {
@@ -531,7 +535,7 @@ func (s *service) prepareRestore(ctx context.Context, snapshot string, archiveOn
 		return nil, "", http.StatusInternalServerError, errors.New("could not reopen restored file")
 	}
 	if trial != nil || expected != nil {
-		result, err := checkStagedContent(ctx, f, size, folderSnapshot, trial != nil, expected)
+		result, err := checkStagedContent(ctx, f, size, folderSnapshot, trial != nil || entryQuery != nil, expected)
 		if err != nil {
 			f.Close()
 			if errors.Is(err, errContentMismatch) {
@@ -562,12 +566,24 @@ func (s *service) restore(w http.ResponseWriter, r *http.Request) {
 	trial := query.Has("trial")
 	selection := query.Has("pick")
 	copySource := ""
-	if query.Has("copy") {
+	var entryQuery url.Values
+	if query.Has("copy") || query.Has("entry") {
 		if !s.validCopyRequest(r, query) {
 			http.Error(w, "Invalid copy request.", http.StatusBadRequest)
 			return
 		}
 		copySource = query.Get("source")
+		if query.Get("copy") == "entry" {
+			// /restore requires background.run. A cached /state revision
+			// cannot substitute for the gateway's current Shared read grant.
+			grants := r.Header.Values("X-Usecloud-Permissions")
+			if len(grants) != 1 || !slices.Contains(strings.Split(grants[0], ","), "storage.shared.read") {
+				http.Error(w, "Shared read permission required.", http.StatusForbidden)
+				return
+			}
+			entryQuery = query
+			selected = query.Get("entry")
+		}
 	}
 	if selection && (len(r.URL.RawQuery) > maxSelectionQuery || !validSelection(query)) {
 		http.Error(w, "Invalid file selection.", http.StatusBadRequest)
@@ -591,7 +607,7 @@ func (s *service) restore(w http.ResponseWriter, r *http.Request) {
 	if trial {
 		result = &trialRestoreResult{}
 	}
-	f, filename, status, err := s.prepareRestore(ctx, query.Get("snapshot"), browse || selected != "", result, r.Method == http.MethodPost, copySource)
+	f, filename, status, err := s.prepareRestore(ctx, query.Get("snapshot"), browse || selected != "", result, r.Method == http.MethodPost, copySource, entryQuery)
 	if err != nil {
 		http.Error(w, err.Error(), status)
 		return
@@ -610,12 +626,6 @@ func (s *service) restore(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, page)
 		return
 	}
-	if copySource != "" {
-		if err := copyHeaders(ctx, w, f); err != nil {
-			http.Error(w, "Could not prepare verified copy.", http.StatusInternalServerError)
-			return
-		}
-	}
 	var body io.ReadSeeker = f
 	if selection {
 		archive, err := selectedArchive(ctx, f, query["pick"])
@@ -630,13 +640,44 @@ func (s *service) restore(w http.ResponseWriter, r *http.Request) {
 		body = archive
 		filename = "selected-files.tar"
 	} else if selected != "" {
-		file, err := snapshotFile(ctx, f, selected)
+		file, err := snapshotFile(ctx, f, selected, entryQuery != nil)
+		if entryQuery != nil && errors.Is(err, errInvalidArchive) {
+			http.Error(w, "Ambiguous or invalid snapshot entry.", http.StatusUnprocessableEntity)
+			return
+		}
 		if err != nil {
 			writeSnapshotError(w, err)
 			return
 		}
+		if entryQuery != nil {
+			size := file.Size()
+			if size > copyLimit {
+				http.Error(w, "Restore as copy supports files up to 8 MiB.", http.StatusRequestEntityTooLarge)
+				return
+			}
+			if fmt.Sprint(size) != entryQuery.Get("size") {
+				http.Error(w, "Snapshot entry size changed.", http.StatusConflict)
+				return
+			}
+		}
 		body = file
 		filename = path.Base(selected)
+	}
+	if copySource != "" {
+		if err := copyHeaders(ctx, w, body); err != nil {
+			http.Error(w, "Could not prepare verified copy.", http.StatusInternalServerError)
+			return
+		}
+		if entryQuery != nil {
+			s.mu.Lock()
+			current := s.currentEntryCopy(entryQuery)
+			s.mu.Unlock()
+			if !current || ctx.Err() != nil {
+				w.Header().Del("X-Usecloud-Copy-SHA256")
+				http.Error(w, "Snapshot selection is stale.", http.StatusConflict)
+				return
+			}
+		}
 	}
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -707,6 +748,7 @@ func (s *service) handler() http.Handler {
 		points := previewRetention(public.Jobs, public.KeepLast)
 		json.NewEncoder(w).Encode(struct {
 			state
+			EntryCopyPoints   []entryCopyPoint  `json:"entryCopyPoints,omitempty"`
 			CopySnapshots     []string          `json:"copySnapshots,omitempty"`
 			MediaConfigured   bool              `json:"mediaConfigured"`
 			ScheduleError     string            `json:"scheduleError,omitempty"`
@@ -715,7 +757,7 @@ func (s *service) handler() http.Handler {
 			CopyProgress      *copyProgress     `json:"copyProgress,omitempty"`
 			LatestOperation   *operationSummary `json:"latestOperation,omitempty"`
 		}{
-			state: public, CopySnapshots: eligible, MediaConfigured: s.mediaPath != "", ScheduleError: s.scheduleError,
+			state: public, EntryCopyPoints: s.entryCopyPoints(), CopySnapshots: eligible, MediaConfigured: s.mediaPath != "", ScheduleError: s.scheduleError,
 			RetentionPreview: points, RetentionRevision: s.retentionRevision(points),
 			CopyProgress: s.copyProgress, LatestOperation: latestOperationSummary(public.Jobs, s.cancel != nil),
 		})

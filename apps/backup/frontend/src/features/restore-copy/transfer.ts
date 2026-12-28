@@ -1,6 +1,12 @@
 import { planRoute } from '@/shared/api'
 
-export type CopyPoint = { plan: string; snapshot: string; source: string }
+type SnapshotFile = {
+  size: number
+  entry: string
+  revision: string
+  directory: string
+}
+export type CopyPoint = { plan: string; snapshot: string; source: string; file?: SnapshotFile }
 type Selection = CopyPoint & { target: string }
 
 function route({ source, target }: Selection, mode: 'preview' | 'create') {
@@ -9,6 +15,7 @@ function route({ source, target }: Selection, mode: 'preview' | 'create') {
 
 const options = { credentials: 'same-origin', cache: 'no-store', redirect: 'error' } as const
 const checksum = 'X-Usecloud-Copy-SHA256'
+export class CopyRefused extends Error {}
 const unknown = 'Creation was not confirmed. Check the destination in Files before trying again.'
 function refusal(status: number) {
   switch (status) {
@@ -42,11 +49,23 @@ export async function reviewCopy(selection: Selection, signal: AbortSignal) {
     throw new Error('Files did not confirm this destination.')
 }
 
-async function verifiedFile({ plan, snapshot, source }: Selection, signal: AbortSignal) {
-  const response = await fetch(
-    '/api/apps/backup/' + planRoute('restore', plan, { snapshot, source, copy: '1' }),
-    { ...options, signal },
-  )
+async function verifiedFile({ plan, snapshot, source, file }: Selection, signal: AbortSignal) {
+  signal.throwIfAborted()
+  const params: Record<string, string> = file
+    ? {
+        snapshot,
+        source: file.directory,
+        copy: 'entry',
+        file: '.',
+        entry: file.entry,
+        size: String(file.size),
+        revision: file.revision,
+      }
+    : { snapshot, source, copy: '1' }
+  const response = await fetch('/api/apps/backup/' + planRoute('restore', plan, params), {
+    ...options,
+    signal,
+  })
   const hash = response.headers.get(checksum)
   const size = response.headers.get('Content-Length')
   const incomplete = new Error(
@@ -60,11 +79,16 @@ async function verifiedFile({ plan, snapshot, source }: Selection, signal: Abort
     !/^[0-9a-f]{64}$/.test(hash) ||
     !size ||
     !/^\d+$/.test(size) ||
-    Number(size) > 8 * 1024 * 1024
+    Number(size) > 8 * 1024 * 1024 ||
+    (file && Number(size) !== file.size)
   ) {
     await response.body?.cancel().catch(() => undefined)
     if (response.status === 413)
       throw new Error('This file exceeds 8 MiB. Use Download restored file.')
+    if (file)
+      throw new Error(
+        'Saved file unavailable or changed. Nothing was sent to Files. Check the restore point.',
+      )
     throw incomplete
   }
   const bytes = new Uint8Array(Number(size))
@@ -82,6 +106,17 @@ async function verifiedFile({ plan, snapshot, source }: Selection, signal: Abort
     if (offset !== bytes.length) throw incomplete
   } finally {
     void reader.cancel().catch(() => undefined)
+  }
+  if (file) {
+    const prefix = new TextEncoder().encode('usecloud-copy-v1\0')
+    const payload = new Uint8Array(prefix.length + bytes.length)
+    payload.set(prefix)
+    payload.set(bytes, prefix.length)
+    const digest = await crypto.subtle.digest('SHA-256', payload)
+    if (
+      Array.from(new Uint8Array(digest), (n) => n.toString(16).padStart(2, '0')).join('') !== hash
+    )
+      throw incomplete
   }
   return { bytes, hash }
 }
@@ -102,5 +137,9 @@ export async function createCopy(selection: Selection, signal: AbortSignal, onWr
   } catch {
     throw new Error(unknown)
   }
-  if (reply.status !== 201) throw new Error(refusal(reply.status))
+  if (reply.status !== 201) {
+    const reason = refusal(reply.status)
+    if (reason === unknown) throw new Error(unknown)
+    throw new CopyRefused(reason)
+  }
 }

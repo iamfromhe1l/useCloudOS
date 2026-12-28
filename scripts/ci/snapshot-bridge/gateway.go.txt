@@ -1,0 +1,362 @@
+package gateway
+
+import (
+	"archive/tar"
+	"bufio"
+
+	"bytes"
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"usecloudos/backend/internal/auth"
+	"usecloudos/backend/internal/database"
+	"usecloudos/backend/internal/manifest"
+	"usecloudos/backend/internal/registry"
+	"usecloudos/backend/internal/registrytest"
+)
+
+func TestSnapshotGateway(t *testing.T) {
+	ctx := t.Context()
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	bin := os.Getenv("BRIDGE_BIN")
+	root := filepath.Join(bin, "shared")
+	must(os.MkdirAll(filepath.Join(root, "Recovered"), 0700))
+	repo := registrytest.New()
+	var files, backup registry.Application
+	var in io.WriteCloser
+	var out io.ReadCloser
+	var server *exec.Cmd
+	for _, id := range []string{"files", "backup"} {
+		raw, err := os.ReadFile(filepath.Join(bin, id+".yaml"))
+		must(err)
+		m, err := manifest.Parse(raw)
+		must(err)
+		app := registry.Application{Manifest: m, Status: "running", Grants: []string{"storage.shared.read", "background.run"}}
+		if id == "files" {
+			app.Grants = []string{"storage.shared.read", "storage.shared.write"}
+			files = app
+		} else {
+			backup = app
+		}
+		must(repo.Save(ctx, app))
+		dir := filepath.Join(bin, "run", id)
+		must(os.MkdirAll(dir, 0700))
+		socket := filepath.Join(dir, id+".sock")
+		cmd := exec.CommandContext(ctx, filepath.Join(bin, id))
+		cmd.Stderr = os.Stderr
+		if id == "backup" {
+			server = cmd
+			cmd.Args = append(cmd.Args, "-test.run=^TestSnapshotServer$")
+			cmd.Env = []string{"TMPDIR=" + bin, "BRIDGE_ROOT=" + root, "BRIDGE_SOCKET=" + socket}
+			in, err = cmd.StdinPipe()
+			must(err)
+			out, err = cmd.StdoutPipe()
+			must(err)
+		} else {
+			cmd.Env = []string{"USECLOUD_STORAGE_ROOT=" + root, "USECLOUD_STORAGE_WRITE=1", "USECLOUD_APP_SOCKET=" + socket}
+		}
+		must(cmd.Start())
+		defer func() {
+			if cmd.ProcessState == nil {
+				cmd.Process.Kill()
+				cmd.Wait()
+			}
+		}()
+	}
+	var plan, snap, solo, one string
+	_, err := fmt.Fscanln(out, &plan, &snap, &solo, &one)
+	must(err)
+	const origin = "https://localhost"
+	db, err := database.Open(ctx, "postgres:///postgres?host="+bin+"&sslmode=disable")
+	must(err)
+	defer db.Pool.Close()
+	a := auth.Auth{Pool: db.Pool, Origin: origin, SecureCookie: true}
+	must(a.Bootstrap(ctx, "synthetic-test-only"))
+	login := httptest.NewRequest("POST", origin+"/api/v1/login", strings.NewReader(`{"username":"owner","password":"synthetic-test-only"}`))
+	login.Header.Set("Origin", origin)
+	rec := httptest.NewRecorder()
+	a.Login(rec, login)
+	if len(rec.Result().Cookies()) != 1 {
+		t.Fatal("login", rec.Code)
+	}
+	cookie := rec.Result().Cookies()[0]
+	h := a.Protect(Gateway{Repository: repo, SocketRoot: filepath.Join(bin, "run"), AllowUntrusted: true})
+	request := func(method, path string, body []byte, hash string, want int) *httptest.ResponseRecorder {
+		t.Helper()
+		r := httptest.NewRequest(method, origin+"/api/apps/"+path, bytes.NewReader(body))
+		r.AddCookie(cookie)
+		r.Header.Set("Origin", origin)
+		r.RemoteAddr = "127.0.0.1:1234"
+		if hash != "" {
+			r.Header.Set("X-Usecloud-Copy-SHA256", hash)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != want {
+			t.Fatalf("%s returned %d want %d", path, w.Code, want)
+		}
+		return w
+	}
+	get := func(path string) *httptest.ResponseRecorder { t.Helper(); return request("GET", path, nil, "", 200) }
+	base := "backup/restore?plan=" + plan + "&snapshot=" + snap
+	const entry = "nested/report.bin"
+	const saved = "then\x00\xff"
+	if get(base+"&file="+entry).Body.String() != saved {
+		t.Fatal("wrong historical file")
+	}
+	tr := tar.NewReader(get(base + "&file=.&pick=" + entry).Body)
+	hdr, err := tr.Next()
+	must(err)
+	data, err := io.ReadAll(tr)
+	must(err)
+	if _, err := tr.Next(); err != io.EOF || hdr.Name != entry || string(data) != saved {
+		t.Fatal("selection changed")
+	}
+	request("GET", base+"missing&file="+entry, nil, "", 404)
+	request("GET", base+"&file=../bad", nil, "", 400)
+	var state struct {
+		EntryCopyPoints []struct{ Snapshot, Revision string }
+	}
+	must(json.Unmarshal(get("backup/state?plan="+plan).Body.Bytes(), &state))
+	if len(state.EntryCopyPoints) != 1 || state.EntryCopyPoints[0].Snapshot != snap || len(state.EntryCopyPoints[0].Revision) != 64 {
+		t.Fatal("unbound folder point")
+	}
+	q := url.Values{"plan": {plan}, "snapshot": {snap}, "source": {"Album"}, "copy": {"entry"}, "file": {"."}, "entry": {entry}, "size": {"6"}, "revision": {state.EntryCopyPoints[0].Revision}}
+	restore := "backup/restore?" + q.Encode()
+	reject := func(path string, status int) {
+		t.Helper()
+		w := request("GET", path, nil, "", status)
+		if w.Header().Get("X-Usecloud-Copy-SHA256") != "" || w.Header().Get("Content-Disposition") != "" || bytes.Contains(w.Body.Bytes(), []byte(saved)) {
+			t.Fatal("failed response carried file evidence")
+		}
+	}
+	for _, tc := range []struct {
+		key, value string
+		code       int
+	}{
+		{"snapshot", "missing", 409}, {"revision", strings.Repeat("0", 64), 409}, {"size", "5", 409}, {"entry", "nested", 404}, {"entry", "../bad", 400},
+	} {
+		old := q.Get(tc.key)
+		q.Set(tc.key, tc.value)
+		reject("backup/restore?"+q.Encode(), tc.code)
+		q.Set(tc.key, old)
+	}
+	reject(restore+"&entry=other", 400)
+	const target = "Recovered/report.bin"
+	dest := "files/restore-copy?" + url.Values{"source": {"Album/" + entry}, "target": {target}}.Encode() + "&mode="
+	absent := func() {
+		t.Helper()
+		if _, err := os.Lstat(filepath.Join(root, target)); !os.IsNotExist(err) {
+			t.Fatal("unexpected destination")
+		}
+	}
+	request("POST", dest+"preview", nil, "", 200)
+	absent()
+	// Replay the reviewed selection through the protected route with a changed grant
+	// or a conditional transfer. Neither may yield file bytes or the copy checksum.
+	deniedRead := func(label, key string, values []string, want int) {
+		t.Helper()
+		r := httptest.NewRequest("GET", origin+"/api/apps/"+restore, nil)
+		r.AddCookie(cookie)
+		r.Header.Set("Origin", origin)
+		if key != "" {
+			r.Header[key] = values
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		checksum := len(w.Header().Values("X-Usecloud-Copy-SHA256")) != 0
+		disposition := len(w.Header().Values("Content-Disposition")) != 0
+		payload := w.Header().Get("Content-Type") == "application/octet-stream" || bytes.Contains(w.Body.Bytes(), []byte(saved))
+		if w.Code != want || checksum || disposition || payload {
+			t.Errorf("%s: status=%d want=%d checksum=%t disposition=%t payload=%t", label, w.Code, want, checksum, disposition, payload)
+		}
+		absent()
+	}
+	noRead := backup
+	noRead.Grants = []string{"background.run"}
+	must(repo.Save(ctx, noRead))
+	deniedRead("read grant revoked", "", nil, 403)
+	deniedRead("untrusted permission header", "X-Usecloud-Permissions", []string{"background.run,storage.shared.read"}, 403)
+	must(repo.Save(ctx, backup))
+	for _, header := range [][2]string{
+		{"Range", "bytes=0-1"}, {"If-Range", `"previous"`}, {"If-Match", "*"}, {"If-None-Match", "*"},
+		{"If-Modified-Since", "Wed, 21 Oct 2015 07:28:00 GMT"}, {"If-Unmodified-Since", "Wed, 21 Oct 2015 07:28:00 GMT"},
+	} {
+		for i, values := range [][]string{{header[1]}, {""}, {"", header[1]}, {"malformed"}} {
+			deniedRead(fmt.Sprintf("%s variant %d", header[0], i), header[0], values, 400)
+		}
+	}
+	verified := get(restore)
+	sum := verified.Header().Get("X-Usecloud-Copy-SHA256")
+	if verified.Body.String() != saved || verified.Header().Get("Content-Length") != "6" || sum != fmt.Sprintf("%x", sha256.Sum256([]byte("usecloud-copy-v1\x00"+saved))) {
+		t.Fatal("entry integrity")
+	}
+	revoked := files
+	revoked.Grants = []string{"storage.shared.read"}
+	must(repo.Save(ctx, revoked))
+	request("POST", dest+"create", verified.Body.Bytes(), sum, 403)
+	absent()
+	must(repo.Save(ctx, files))
+	request("POST", dest+"create", []byte("broken"), sum, 400)
+	absent()
+	request("POST", dest+"preview", nil, "", 200)
+	request("POST", dest+"create", verified.Body.Bytes(), sum, 201)
+	request("POST", dest+"preview", nil, "", 409)
+	request("POST", dest+"create", []byte("other"), fmt.Sprintf("%x", sha256.Sum256([]byte("usecloud-copy-v1\x00other"))), 409)
+	if get("files/content?path="+url.QueryEscape(target)).Body.String() != saved || get("files/content?path=Album/"+entry).Body.String() != "now" {
+		t.Fatal("wrong restored file or overwritten original")
+	}
+	// Baseline transfer control uses the released single-file contract only.
+	route := "files/restore-copy?source=solo&target=Recovered/solo&mode="
+	request("POST", route+"preview", nil, "", 200)
+	file := get("backup/restore?plan=" + solo + "&snapshot=" + one + "&copy=1&source=solo")
+	hash := file.Header().Get("X-Usecloud-Copy-SHA256")
+	if hash == "" || file.Body.String() != saved {
+		t.Fatal("missing verified bytes")
+	}
+	create := func(want int) { t.Helper(); request("POST", route+"create", file.Body.Bytes(), hash, want) }
+	ro := files
+	ro.Grants = []string{"storage.shared.read"}
+	must(repo.Save(ctx, ro))
+	create(403)
+	must(repo.Save(ctx, files))
+	create(201)
+	request("POST", route+"preview", nil, "", 409)
+	if get("files/content?path=Recovered/solo").Body.String() != saved || get("files/content?path=solo").Body.String() != "now" || get("files/content?path=Album/"+entry).Body.String() != "now" {
+		t.Fatal("source or target changed")
+	}
+	// Carry actual browser traffic to the protected gateway over stdio.
+	browser := exec.CommandContext(ctx, "node", "scripts/ci/snapshot-bridge/browser.mjs")
+	browser.Dir = "../../../.."
+	browser.Stderr = os.Stderr
+	browser.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + os.Getenv("HOME"), "TMPDIR=" + bin, "CHROMIUM_EXECUTABLE_PATH=" + os.Getenv("CHROMIUM_EXECUTABLE_PATH"), "BRIDGE_PLAN=" + plan}
+	writer, err := browser.StdinPipe()
+	must(err)
+	reader, err := browser.StdoutPipe()
+	must(err)
+	must(browser.Start())
+	defer func() {
+		if browser.ProcessState == nil {
+			browser.Process.Kill()
+			browser.Wait()
+		}
+	}()
+	scan := bufio.NewScanner(reader)
+	writes, reads := 0, 0
+	for scan.Scan() {
+		var msg struct {
+			Method, Path, Hash string
+			Body               []byte
+		}
+		must(json.Unmarshal(scan.Bytes(), &msg))
+		r := httptest.NewRequest(msg.Method, origin+msg.Path, bytes.NewReader(msg.Body))
+		r.AddCookie(cookie)
+		r.Header.Set("Origin", origin)
+		if msg.Hash != "" {
+			r.Header.Set("X-Usecloud-Copy-SHA256", msg.Hash)
+		}
+		switch msg.Method + " " + r.URL.Path {
+		case "GET /api/apps/backup/state", "GET /api/apps/files/root", "GET /api/apps/files/entries":
+		case "GET /api/apps/backup/restore":
+			if r.URL.Query().Has("copy") {
+				if r.URL.Query().Encode() != q.Encode() {
+					t.Fatal("wrong browser selection")
+				}
+				reads++
+			} else if r.URL.Query().Get("browse") != "1" {
+				t.Fatal("unexpected restore")
+			}
+		case "POST /api/apps/files/restore-copy":
+			if r.URL.Query().Get("mode") == "create" {
+				writes++
+				if string(msg.Body) != saved || msg.Hash != sum {
+					t.Fatal("browser transfer changed")
+				}
+			} else if r.URL.Query().Get("mode") != "preview" || len(msg.Body) != 0 {
+				t.Fatal("unexpected preview")
+			}
+		default:
+			t.Fatal("unexpected browser request", msg.Method, r.URL.Path)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if r.URL.Query().Get("mode") == "preview" && w.Code == 200 {
+			switch r.URL.Query().Get("target") {
+			case "Recovered/denied.bin":
+				must(repo.Save(ctx, noRead))
+			case "Recovered/stale.bin":
+				_, err = fmt.Fprintln(in, "rotate")
+				must(err)
+				var ack string
+				_, err = fmt.Fscanln(out, &ack)
+				must(err)
+				if ack != "rotated" {
+					t.Fatal("revision probe")
+				}
+			}
+		}
+		if r.URL.Query().Get("copy") == "entry" && w.Code != 200 {
+			if w.Header().Get("Content-Disposition") != "" || w.Header().Get("X-Usecloud-Copy-SHA256") != "" || bytes.Contains(w.Body.Bytes(), []byte(saved)) {
+				t.Fatal("browser denial carried bytes")
+			}
+			must(repo.Save(ctx, backup))
+		}
+		must(json.NewEncoder(writer).Encode(map[string]any{"status": w.Code, "headers": w.Header(), "body": w.Body.Bytes()}))
+	}
+	must(scan.Err())
+	must(browser.Wait())
+	if writes != 2 || reads != 4 {
+		t.Fatalf("browser writes=%d reads=%d", writes, reads)
+	}
+	for _, name := range []string{"created", "lost"} {
+		if get("files/content?path=Recovered/"+name+".bin").Body.String() != saved {
+			t.Fatal("missing browser copy")
+		}
+	}
+	if get("files/content?path=Album/"+entry).Body.String() != "now" {
+		t.Fatal("browser replaced original")
+	}
+	for _, name := range []string{"denied", "stale"} {
+		if _, err := os.Stat(filepath.Join(root, "Recovered", name+".bin")); !os.IsNotExist(err) {
+			t.Fatal("unexpected write")
+		}
+	}
+	must(json.Unmarshal(get("backup/state?plan="+plan).Body.Bytes(), &state))
+	q.Set("revision", state.EntryCopyPoints[0].Revision)
+	restore = "backup/restore?" + q.Encode()
+	_, err = fmt.Fprintln(in, "corrupt")
+	must(err)
+	var ack string
+	_, err = fmt.Fscanln(out, &ack)
+	must(err)
+	if ack != "corrupted" {
+		t.Fatal("probe failed")
+	}
+	request("GET", base+"&file="+entry, nil, "", 422)
+	reject(restore, 422)
+	_, err = db.Pool.Exec(ctx, "UPDATE sessions SET revoked_at=now() WHERE revoked_at IS NULL")
+	must(err)
+	request("POST", dest+"create", verified.Body.Bytes(), sum, 401)
+	must(in.Close())
+	// A skipped or failing child must not be counted as a successful service.
+	tail, err := io.ReadAll(io.LimitReader(out, 4096))
+	must(err)
+	must(server.Wait())
+	if strings.TrimSpace(string(tail)) != "PASS" {
+		t.Fatal("unconfirmed Backup fixture shutdown")
+	}
+}

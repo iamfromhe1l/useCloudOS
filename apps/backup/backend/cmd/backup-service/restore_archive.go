@@ -154,10 +154,22 @@ func listSnapshot(ctx context.Context, staged *os.File, folder, after string) (s
 	return result, nil
 }
 
-func snapshotFile(ctx context.Context, staged *os.File, selected string) (*io.SectionReader, error) {
+func snapshotFile(ctx context.Context, staged *os.File, selected string, strict bool) (*io.SectionReader, error) {
 	var file *io.SectionReader
 	matched := false
+	// Include ancestors so a sibling directory alias cannot redirect review.
+	prefixes := map[int]string{}
+	if strict {
+		for prefix := selected; prefix != "."; prefix = path.Dir(prefix) {
+			prefixes[strings.Count(prefix, "/")] = prefix
+		}
+	}
 	err := scanSnapshot(ctx, staged, func(name string, entry snapshotEntry, offset int64) error {
+		if strict {
+			if prefix, ok := prefixes[strings.Count(name, "/")]; ok && name != prefix && strings.EqualFold(name, prefix) {
+				return errInvalidArchive
+			}
+		}
 		if name != selected {
 			return nil
 		}

@@ -159,6 +159,10 @@ export async function restoreCopy(page, fixture, sections, runAxe, screenshots, 
     await expect(confirm).toHaveCount(0)
     await button('Close copy review').press('Enter')
     await expect(trigger).toBeFocused()
+    if (mode === 'offline') {
+      await expect(page.getByText(/Check Files before trying again/)).toBeInViewport()
+      await button('I checked Files').press('Enter')
+    } else await expect(button('I checked Files')).toHaveCount(0)
     if (mode !== 'saved') await trigger.press('Enter')
   }
   expect(calls).toEqual([
