@@ -46,18 +46,45 @@ class Matrix(unittest.TestCase):
     def test_shared(self):
         result = classify("packages/manifest/src/index.ts")
         self.assertEqual(required(result), [
-            "backup-frontend.yml/frontend", "compose-frontend.yml/preview",
+            "backup-frontend.yml/frontend", "compose-frontend.yml/preview", "core-backend.yml/native",
             "core-containers-frontend.yml/browser", "files-frontend.yml/files",
             "oci-frontend.yml/frontend", "storage-frontend.yml/frontend"])
-        self.assertEqual(result["gaps"], ["manifest:shared-unit-not-proven"])
+        self.assertEqual(result["gaps"], [])
+        for path in ["packages/manifest/schema/app-v1.json", "packages/manifest/testdata/oci-config.json"]:
+            self.assertEqual(classify(path), result)
+        self.assertEqual(required(classify("core/backend/internal/manifest/manifest.go")),
+                         ["core-backend.yml/native", "files-backend.yml/native", "storage-frontend.yml/frontend"])
+        self.assertEqual(required(classify("examples/hello-app/manifest.yaml")), ["storage-frontend.yml/frontend"])
+        self.assertEqual(required(classify("apps/containers/manifest/manifest.yaml")),
+                         ["core-containers-frontend.yml/browser", "storage-frontend.yml/frontend"])
+        self.assertEqual(required(classify("apps/files/manifest/manifest.yaml")),
+                         ["core-backend.yml/native", "files-backend.yml/native", "storage-frontend.yml/frontend"])
+        self.assertEqual(required(classify("scripts/ci/contracts.py")),
+                         ["core-backend.yml/native", "storage-frontend.yml/frontend"])
+        self.assertEqual(required(classify("scripts/ci/core-contracts.sh")), ["core-backend.yml/native"])
+
+    def test_core(self):
+        for path in ["internal/database/db.go", "cmd/cloud-core/main.go", "internal/platform/x.go",
+                     "internal/platform/github_preview.go", "migrations/001.sql"]:
+            result = classify("core/backend/" + path)
+            self.assertEqual(required(result), ["core-backend.yml/native"])
+            self.assertEqual(result["gaps"], [])
+        for area in ["auth", "gateway"]:
+            result = classify(f"core/backend/internal/{area}/sample.go")
+            self.assertEqual(required(result), ["core-backend.yml/native", "files-backend.yml/native"])
+            self.assertEqual(result["gaps"], [])
 
     def test_trigger_gaps(self):
-        for path in ["internal/database/db.go", "cmd/cloud-core/main.go", "internal/platform/x.go",
-                     "internal/auth/auth.go", "internal/gateway/gateway.go"]:
-            self.assertTrue(classify("core/backend/" + path)["gaps"])
-        self.assertEqual(required(classify("core/backend/internal/auth/auth.go")), ["files-backend.yml/native"])
-        self.assertEqual(required(classify("core/backend/internal/platform/github_preview.go")),
-                         ["core-backend.yml/native"])
+        cli = classify("core/backend/cmd/usecloud/main.go")
+        self.assertEqual(required(cli), ["core-backend.yml/native"])
+        self.assertEqual(cli["gaps"], ["core:compile-vet-only"])
+        self.assertEqual(classify("core/backend/internal/registry/registry.go")["gaps"],
+                         ["core:registry-suite-not-proven"])
+        self.assertEqual(classify("apps/containers/backend/example.go")["gaps"],
+                         ["containers:backend-not-proven"])
+        for missing in ("storage-frontend.yml", "core-backend.yml"):
+            incomplete = {k: v for k, v in CHECKS.items() if k != missing}
+            self.assertTrue(plan.classify(["packages/manifest/src/index.ts"], incomplete)["gaps"])
         self.assertFalse(plan.matches("scripts/core-*.py", "scripts/core-build/helper.py"))
         self.assertTrue(plan.matches("scripts/core-*.py", "scripts/core-build.py"))
         self.assertTrue(classify(*(f"docs/{i}" for i in range(301)))["gaps"])
@@ -99,7 +126,7 @@ class Evidence(unittest.TestCase):
             with self.assertRaises(ValueError):
                 plan.verify(self.result, rows)
         with self.assertRaises(ValueError):
-            plan.verify(classify("core/backend/cmd/cloud-core/main.go"), [])
+            plan.verify(classify("apps/backup/manifest/README.md"), [])
 
     def test_wrong_evidence(self):
         for delta in [dict(base="d"*40), dict(head="e"*40), dict(merge="f"*40), dict(repository="elsewhere"),
