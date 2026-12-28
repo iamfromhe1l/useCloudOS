@@ -176,12 +176,23 @@ func TestStoreArchiveBrowser(t *testing.T) {
 			t.Fatal("unexpected browser request")
 		}
 		w := serve(in.Method, in.Path, in.Body, in.Origin, in.Media, in.Accept)
+		var legacySync string
 		if in.Path == candidate || in.Path == syncPath {
 			var attempt int
 			if in.Body != "" || checks != 0 {
 				t.Fatal("unexpected candidate request")
 			}
 			if in.Path == syncPath {
+				if in.Accept != syncProfile {
+					t.Fatal("unexpected Syncthing profile")
+				}
+				// Independent same-session legacy probe. Its body is assertion
+				// input only and never becomes a browser response.
+				legacy := serve("GET", syncPath, "", in.Origin, "", "application/json")
+				if legacy.Code != w.Code || (legacy.Code == 200 && legacy.Header().Get("Cache-Control") != "no-store") {
+					t.Fatal("Syncthing legacy authorization or cache policy differs")
+				}
+				legacySync = legacy.Body.String()
 				syncReads++
 				attempt = syncReads
 			} else {
@@ -241,7 +252,7 @@ func TestStoreArchiveBrowser(t *testing.T) {
 				t.Fatal("fixture role")
 			}
 		}
-		send(map[string]any{"status": w.Code, "body": w.Body.String(), "type": w.Header().Get("Content-Type")})
+		send(map[string]any{"status": w.Code, "body": w.Body.String(), "type": w.Header().Get("Content-Type"), "legacySync": legacySync})
 	}
 	if scan.Err() != nil || cmd.Wait() != nil || checks != 2 || reads != 3 || syncReads != 3 {
 		t.Fatal("browser contract failed")
@@ -249,7 +260,12 @@ func TestStoreArchiveBrowser(t *testing.T) {
 	if serve("GET", base, "", "", "", "").Code != 403 {
 		t.Fatal("ordinary user received decisions")
 	}
-	if serve("GET", syncPath, "", "", "", "").Code != 403 || serve("GET", candidate, "", "", "", "").Code != 403 || serve("GET", candidate, "", "", "", buildProfile).Code != 403 {
+	for _, accept := range []string{"", "application/json", syncProfile} {
+		if serve("GET", syncPath, "", "", "", accept).Code != 403 {
+			t.Fatal("ordinary user received Syncthing evidence")
+		}
+	}
+	if serve("GET", candidate, "", "", "", "").Code != 403 || serve("GET", candidate, "", "", "", buildProfile).Code != 403 {
 		t.Fatal("ordinary user received candidate")
 	}
 	var clean bool
@@ -258,6 +274,7 @@ func TestStoreArchiveBrowser(t *testing.T) {
 	}
 }
 
+const syncProfile = `application/json; profile="syncthing-review-v2"`
 const buildProfile = `application/json; profile="jellyfin-build-v1"`
 
 func checkBuildProfile(t *testing.T, legacy, extended *httptest.ResponseRecorder) {

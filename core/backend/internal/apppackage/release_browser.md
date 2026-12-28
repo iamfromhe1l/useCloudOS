@@ -65,8 +65,13 @@ include projectBuild. Its source pins and ordered 16 blockers are checked
 against independent constants. Neither representation authorizes a build.
 
 In Store Recipes, Chromium expands Syncthing and presses Check evidence.
-It checks the exact closed wire object and independent release and digest pins
-against both actual handler successes. The second reply is lost after session
+Chromium must request the syncthing-review-v2 profile explicitly. Go also
+probes application/json using the same session. Only the real profiled
+response reaches the page. The test compares both handler successes to
+independent closed expectations, including original release and digest pins.
+Legacy retains the unread statement. V2 describes a historical extract with
+partial claims, incomplete materials and unverified publisher signature.
+Synthetic layout and GUI comparisons leave actual GUI access blocked. The second reply is lost after session
 revocation. An explicit third GET must receive 401 and a later ordinary-user
 probe must receive 403. Neither candidate may create a release pin, job or
 installation. This process bridge does not exercise TLS,

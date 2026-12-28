@@ -73,6 +73,7 @@ func displaySyncthing(m upstreamlock.SyncthingMetadata) syncthingView {
 func (h HTTP) syncthingEvidence(read func() (upstreamlock.SyncthingMetadata, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Add("Vary", "Accept")
 		fail := func(code int) { JSON(w, code, map[string]string{"status": "unconfirmed"}) }
 		if r.Method != http.MethodGet {
 			w.Header().Set("Allow", "GET")
@@ -91,6 +92,12 @@ func (h HTTP) syncthingEvidence(read func() (upstreamlock.SyncthingMetadata, err
 			return
 		}
 		metadata, err := read()
+		accept := r.Header.Values("Accept")
+		extended := len(accept) == 1 && accept[0] == syncthingReviewProfile
+		var review syncthingReviewView
+		if extended && err == upstreamlock.ErrDigestOnly {
+			review, err = displaySyncthingReview(metadata)
+		}
 		last, end, ok := h.Auth.CurrentAdminSessionDeadline(ctx)
 		if !ok || first != last || ctx.Err() != nil || !time.Now().Before(deadline) || !time.Now().Before(end) {
 			fail(403)
@@ -98,6 +105,10 @@ func (h HTTP) syncthingEvidence(read func() (upstreamlock.SyncthingMetadata, err
 		}
 		if err != upstreamlock.ErrDigestOnly {
 			fail(503)
+			return
+		}
+		if extended {
+			JSON(w, 200, review)
 			return
 		}
 		JSON(w, 200, displaySyncthing(metadata))

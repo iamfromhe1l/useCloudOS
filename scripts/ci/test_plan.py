@@ -77,6 +77,7 @@ class Matrix(unittest.TestCase):
                      "core/frontend/src/entities/store-candidate/CandidateReview.tsx",
                      "core/frontend/src/entities/store-candidate/index.ts",
                      "core/backend/internal/platform/syncthing.go",
+                     "core/backend/internal/platform/syncthing_review.go",
                      "core/backend/internal/apppackage/upstreamlock/syncthing_snapshot.go"]:
             self.assertIn("store-archive-contract.yml/archive", required(classify(path)))
 

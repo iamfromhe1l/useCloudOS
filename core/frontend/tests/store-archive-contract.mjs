@@ -45,11 +45,11 @@ try {
     if (path === syncPath) {
       assert.equal(method, 'GET')
       assert.equal(req.postData(), null)
-      assert.equal(req.headers().accept, 'application/json')
+      assert.equal(req.headers().accept, 'application/json; profile="syncthing-review-v2"')
       syncReads.push(response.status)
       if (syncReads.length <= 2) {
         assert.equal(response.status, 200)
-        assert.deepEqual(JSON.parse(response.body), {
+        const legacy = {
           metadata: {
             release: 'v2.2.0',
             publishedAt: '2026-12-08T10:17:33Z',
@@ -90,11 +90,34 @@ try {
             gui: 'separate',
             lan: 'default-off',
           },
+        }
+        assert.deepEqual(JSON.parse(response.legacySync), legacy)
+        assert.deepEqual(JSON.parse(response.body), {
+          ...legacy,
+          profile: 'syncthing-review-v2',
+          statement: 'historical-extract',
+          review: {
+            statementBytes: 22237,
+            extractDigest:
+              'sha256:5532991dabe68c60c5668fa3f51094ec3e0fd5dcda75b9c4a1bf2fff4cad2889',
+            claims: 'partial-match',
+            materials: 'incomplete',
+            publisherSignature: 'not-verified',
+          },
+          controls: {
+            layoutPlan: 'synthetic-only',
+            guiPlan: 'synthetic-only',
+            guiAccess: 'blocked',
+            config: 'unknown',
+            auth: 'unknown',
+            tls: 'unknown',
+          },
         })
         if (syncReads.length === 2) return route.abort('failed')
       } else {
         assert.equal(response.status, 401)
-        assert.doesNotMatch(response.body, /syncthing|metadata|sha256:/i)
+        for (const body of [response.body, response.legacySync])
+          assert.doesNotMatch(body, /syncthing|metadata|sha256:|extractDigest|guiPlan/i)
       }
     }
     if (path === candidate) {
@@ -164,17 +187,32 @@ try {
     'Offline snapshot · Installation blocked',
     'Metadata match only',
     'Origin unproven',
-    'SLSA descriptor linked. The statement is unread and unverified.',
+    'Historical SLSA extract',
+    'Claims partially match · Materials incomplete',
+    'Publisher signature not verified',
     'No package, publisher or approval. Current registry state unknown.',
-    'Blocked · Required folder unsupported',
-    'Blocked · No device pairing',
+    'Peer traffic blocked',
     'Sync is not a backup',
     'Remote deletions can propagate even to receive-only folders. Keep a separate backup.',
-    'Unknown: placement, runtime, network, device, mobile and backup status.',
+    'Unknown: storage placement, configuration, sign-in, TLS, runtime, network, devices, mobile and backup status.',
   ])
     await expect(dialog.getByText(text, { exact: true })).toBeVisible()
+  for (const label of ['Storage layout', 'Admin UI']) {
+    await expect(
+      dialog
+        .getByText(label, { exact: true })
+        .locator('..')
+        .getByText('Blocked · Synthetic plan only', { exact: true }),
+    ).toBeVisible()
+  }
   await expect(dialog.getByRole('button', { name: /install|pair|launch/i })).toHaveCount(0)
   await dialog.getByText('Technical details').press('Enter')
+  for (const detail of [
+    'syncthing-review-v2',
+    '22237 bytes',
+    'sha256:5532991dabe68c60c5668fa3f51094ec3e0fd5dcda75b9c4a1bf2fff4cad2889',
+  ])
+    await expect(dialog.getByText(detail, { exact: true })).toBeVisible()
   await expect(dialog.getByText('ghcr.io/syncthing/syncthing:2.2.0')).toBeVisible()
   await expect(
     dialog.getByText('sha256:76badc1695c6073ed0571ea254a853bb0106990cfc164a87fee3c20727c4637e'),
@@ -184,6 +222,7 @@ try {
   await expect(dialog.getByRole('alert')).toHaveText('Evidence unavailable. Nothing confirmed.')
   await expect(dialog).toHaveAccessibleName('Syncthing')
   await expect(dialog.getByText('Metadata match only')).toHaveCount(0)
+  await expect(dialog.getByText('Historical SLSA extract')).toHaveCount(0)
   assert.deepEqual(syncReads, [200, 200])
   await button('Retry').press('Enter')
   await expect(dialog.getByRole('alert')).toHaveText('Administrator access required.')

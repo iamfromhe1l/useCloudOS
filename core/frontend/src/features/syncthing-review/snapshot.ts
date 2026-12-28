@@ -1,4 +1,5 @@
 import { readCandidate } from '@/entities/store-candidate'
+
 // Closed offline display contract. No install or trust decision.
 const expected = {
   metadata: {
@@ -17,7 +18,23 @@ const expected = {
   },
   digest: 'metadata-match-only',
   slsaDescriptor: 'linked',
-  statement: 'unread',
+  profile: 'syncthing-review-v2',
+  statement: 'historical-extract',
+  review: {
+    statementBytes: 22237,
+    extractDigest: 'sha256:5532991dabe68c60c5668fa3f51094ec3e0fd5dcda75b9c4a1bf2fff4cad2889',
+    claims: 'partial-match',
+    materials: 'incomplete',
+    publisherSignature: 'not-verified',
+  },
+  controls: {
+    layoutPlan: 'synthetic-only',
+    guiPlan: 'synthetic-only',
+    guiAccess: 'blocked',
+    config: 'unknown',
+    auth: 'unknown',
+    tls: 'unknown',
+  },
   provenance: 'unproven',
   package: null,
   publisher: null,
@@ -41,6 +58,7 @@ const expected = {
   },
 } as const
 export type Snapshot = typeof expected
+
 export function readSnapshot(signal: AbortSignal) {
   return readCandidate<Snapshot>('syncthing', signal, [expected])
 }
