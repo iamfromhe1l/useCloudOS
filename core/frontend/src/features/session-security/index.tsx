@@ -83,11 +83,19 @@ export function SessionSecurity() {
   return (
     <section aria-label="Account security" className="space-y-3">
       <h2 className="text-title-large">Account security</h2>
-      <p className="text-body-small">
-        Sessions expire after 24 hours or 12 hours of inactivity. Times reflect the last check using
-        this device’s clock. Last seen can lag by five minutes. Refresh to check again.
+      <div className="flex flex-wrap gap-2 text-label-large">
+        <span className="rounded-shape-control bg-surface-container-high px-3 py-2">
+          Expires after 24 h
+        </span>
+        <span className="rounded-shape-control bg-surface-container-high px-3 py-2">
+          Or after 12 h idle
+        </span>
+      </div>
+      <p className="text-body-small text-on-surface-variant">
+        Device time at last check. Last seen can lag by five minutes.
       </p>
       <PillButton
+        tone="neutral"
         aria-disabled={!account || sessions.isFetching || mutation.isPending || undefined}
         onClick={() => {
           if (account && !sessions.isFetching && !mutation.isPending) {
