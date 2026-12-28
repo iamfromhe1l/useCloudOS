@@ -5,6 +5,7 @@ import { expect, type Page, test } from '@playwright/test'
 
 import { assertShellGeometry, preparePage } from './helpers'
 import { registerCapacityTest } from './storage-capacity'
+import { registerInventoryTest } from './storage-inventory'
 import { registerMountTest } from './storage-mounts'
 import { registerPausedStorageTest } from './storage-paused'
 
@@ -179,6 +180,7 @@ for (const theme of ['light', 'dark'] as const) {
     await capture(page, 'empty', info.project.name, theme)
   })
 
+  registerInventoryTest(theme, accessible, capture)
   registerPausedStorageTest(theme, root, data, accessible, capture)
   registerCapacityTest(theme, root, data, accessible, capture)
   registerMountTest(theme, root, data, accessible, capture)

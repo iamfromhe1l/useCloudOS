@@ -154,6 +154,7 @@ try {
       const pendingTrial = page.getByText('Checking the stored folder archive…')
       const unavailable = page.getByText('Wait for Backup to confirm the repository is available.')
       const trialFinished = page.waitForEvent('requestfinished', { predicate: isTrial })
+      await expect(page.getByText(/^Trial restore passed. Read 4 bytes/)).toBeVisible()
       await trial.click()
       await trialStarted.promise
       await expect(pendingTrial).toBeVisible()
@@ -170,9 +171,24 @@ try {
       expect((await finished.response())?.status()).toBe(204)
       await expect(pendingTrial).toHaveCount(0)
       await expect(unavailable).toBeVisible()
-      await expect(page.getByText(/^Trial restore passed. Read 4 bytes/)).toBeVisible()
+      // A 204 has no result. During the outage only the previous dated trial is known.
+      await expect(page.getByText(/Current trial status is unknown/)).toContainText(
+        'Last known trial for this version: Passed',
+      )
+      await expect(page.getByText(/This trial result could not be confirmed/)).toBeVisible()
+      await expect(page.getByText(/^Trial restore passed/)).toHaveCount(0)
+      await expect(
+        page.getByRole('button', { name: 'Go to recovery kit for this snapshot' }),
+      ).toHaveCount(0)
       await expectClosed()
       status = 'succeeded'
+      await expectOpen()
+      await expect(page.getByText(/Saved trial for this version: Passed/)).toBeVisible()
+      await expect(page.getByText(/^Trial restore passed/)).toHaveCount(0)
+      // A fresh visit reads the persisted result independently of the empty response.
+      await page.reload()
+      await page.getByRole('button', { name: 'Restore', exact: true }).click()
+      await select.selectOption('fixture')
       await expectOpen()
       await expect(page.getByText(/^Trial restore passed. Read 8 bytes/)).toBeVisible()
 

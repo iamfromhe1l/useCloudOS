@@ -21,16 +21,18 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   })
 
   if (!response.ok) {
-    let body: { error?: { message?: string; code?: string } } = {}
+    let body: { error?: { message?: unknown; code?: unknown } } | null = null
     try {
-      body = (await response.json()) as typeof body
+      body = await response.json()
     } catch {
       // Keep a stable public error when an intermediary returns non-JSON.
     }
     throw new ApiError(
-      body.error?.message ?? `Request failed with status ${response.status}`,
+      typeof body?.error?.message === 'string'
+        ? body.error.message
+        : `Request failed with status ${response.status}`,
       response.status,
-      body.error?.code ?? 'REQUEST_FAILED',
+      typeof body?.error?.code === 'string' ? body.error.code : 'REQUEST_FAILED',
     )
   }
 
