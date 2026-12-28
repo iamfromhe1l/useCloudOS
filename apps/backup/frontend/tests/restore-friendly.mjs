@@ -7,6 +7,8 @@ import { readdir } from 'node:fs/promises'
 import AxeBuilder from '@axe-core/playwright'
 import { chromium, expect } from '@playwright/test'
 
+import { restoreCopy } from './restore-copy.mjs'
+
 const app = 'apps/backup/frontend'
 const fixture = 'http://backup.test'
 const dist = new Set(await readdir(app + '/dist'))
@@ -78,6 +80,7 @@ try {
       const page = await context.newPage()
       const unexpected = []
       const downloads = []
+      const selections = []
       let trialResponse
       let trialRequests = 0
       let holdState
@@ -125,13 +128,29 @@ try {
               mediaConfigured: true,
             },
           })
+        if (url.pathname === '/api/apps/backup/restore' && url.searchParams.has('pick')) {
+          selections.push([request.method(), ...url.searchParams.entries()])
+          return route.fulfill({
+            headers: { 'Content-Disposition': 'attachment; filename=selected-files.tar' },
+            body: 'synthetic download',
+          })
+        }
         if (url.pathname === '/api/apps/backup/restore' && url.searchParams.has('browse'))
           return route.fulfill({
             json: {
-              entries: [
-                { name: 'notes.txt', directory: false, size: 12 },
-                { name: 'scans', directory: true, size: 0 },
-              ],
+              entries:
+                url.searchParams.get('folder') === 'scans'
+                  ? [
+                      { name: 'front & back.jpg', directory: false, size: 1500 },
+                      { name: 'K.txt', directory: false, size: 1 },
+                      { name: 'K.txt', directory: false, size: 1 },
+                      { name: 'Kxtxt', directory: false, size: 1 },
+                      { name: 'large.jpg', directory: false, size: 8388608 },
+                    ]
+                  : [
+                      { name: 'notes.txt', directory: false, size: 12 },
+                      { name: 'scans', directory: true, size: 0 },
+                    ],
             },
           })
         if (url.pathname === '/api/apps/backup/state' && unavailable)
@@ -245,6 +264,8 @@ try {
       await select.selectOption('snap-old')
       await expect(page.getByText('This version has not been tested.')).toBeVisible()
       await expect(handoff).toHaveCount(0)
+      const help = page.getByText('Optional check · How it works')
+      await help.press('Enter')
       await expect(
         page.getByText(
           'A trial restore is an optional check. Downloading a copy does not require one.',
@@ -257,15 +278,15 @@ try {
       await expect(page.getByRole('link', { name: 'Download folder archive' })).toBeVisible()
       const recoveryKit = page.getByRole('region', { name: 'Recovery kit' })
       await expect(
-        recoveryKit.getByText(
-          'exports recovery instructions for the selected date, not your files',
-        ),
+        recoveryKit.getByText('Selected date · Instructions only, no files or password.'),
       ).toBeVisible()
-      await expect(recoveryKit.getByText('stored separately from this guide')).toBeVisible()
+      await expect(recoveryKit.getByText('Keep separately from this guide')).toBeVisible()
       await expect(
         recoveryKit.getByText('Keep a complete copy of the backup repository outside this NAS.'),
       ).toBeVisible()
       await expect(recoveryKit.getByText('Recovery password', { exact: true })).toBeVisible()
+      await expect(recoveryKit.getByText('External recovery not verified')).toBeVisible()
+      await recoveryKit.getByText('What the guide cannot verify').press('Enter')
       await expect(recoveryKit.getByText('It does not export the repository.')).toBeVisible()
       const instructions = recoveryKit.getByRole('link', { name: 'Download recovery instructions' })
       await expect(instructions).toBeVisible()
@@ -321,6 +342,7 @@ try {
         '/api/apps/backup/recovery-kit?snapshot=snap-old&plan=fixture-plan',
       )
 
+      await help.press('Enter')
       await expect(
         page.getByText(
           'A trial restore is an optional check. Downloading a copy does not require one.',
@@ -509,6 +531,69 @@ try {
       await expect(readiness.getByText(/SHA-256 not checked/)).toBeVisible()
       await expect(readiness.getByText(/SHA-256 matches/)).toHaveCount(0)
       assert.deepEqual(downloads, [], 'handoff must not start a download')
+      await page.reload()
+      await freezeMotion(page)
+      await sections.getByRole('button', { name: 'Restore', exact: true }).press('Enter')
+      await select.selectOption('snap-old')
+      const notes = page.getByRole('checkbox', { name: 'notes.txt' })
+      const archive = page.getByRole('link', { name: 'Download selected files' })
+      await notes.press('Space')
+      await expect(notes).toBeChecked()
+      await page.getByRole('button', { name: 'scans', exact: true }).press('Enter')
+      await page.getByRole('checkbox', { name: 'front & back.jpg' }).press('Space')
+      await page.getByRole('checkbox', { name: 'large.jpg' }).press('Space')
+      await expect(page.getByRole('alert')).toContainText('8 MiB')
+      await expect(page.getByRole('checkbox', { name: 'large.jpg' })).not.toBeChecked()
+      await page.getByRole('button', { name: 'Up one folder' }).press('Enter')
+      await expect(notes).toBeChecked()
+      await notes.press('Space')
+      await notes.press('Space')
+      await page.getByText('Selected: 2 · 1,512 bytes').press('Enter')
+      await expect(page.getByText('scans/front & back.jpg', { exact: true })).toBeVisible()
+      await page.keyboard.press('Tab')
+      await page.keyboard.press('Tab')
+      await page.keyboard.press('Tab')
+      await expect(archive).toBeFocused()
+      await runAxe(page)
+      if (screenshots)
+        await page.screenshot({ path: screenshots + '/selection-' + layout + '-' + theme + '.png' })
+      assert.deepEqual(selections, [])
+      const download = page.waitForEvent('download')
+      await page.keyboard.press('Enter')
+      assert.equal((await download).suggestedFilename(), 'selected-files.tar')
+      assert.deepEqual(selections, [
+        [
+          'GET',
+          ['snapshot', 'snap-old'],
+          ['plan', 'fixture-plan'],
+          ['file', '.'],
+          ['pick', 'scans/front & back.jpg'],
+          ['pick', 'notes.txt'],
+        ],
+      ])
+      await select.selectOption('snap-other')
+      await expect(notes).not.toBeChecked()
+      await expect(archive).toHaveCount(0)
+      const contents = page.getByRole('heading', { name: 'Snapshot contents' })
+      await notes.press('Space')
+      await page.getByText('Selected: 1 · 12 bytes').press('Enter')
+      await page.getByRole('button', { name: 'Remove notes.txt' }).press('Enter')
+      await expect(contents).toBeFocused()
+      await expect(archive).toHaveCount(0)
+      await page.getByRole('button', { name: 'scans', exact: true }).press('Enter')
+      const checkbox = (name) => page.getByRole('checkbox', { name, exact: true })
+      await checkbox('K.txt').press('Space')
+      await checkbox('K.txt').press('Space')
+      await expect(checkbox('K.txt')).not.toBeChecked()
+      await expect(page.getByRole('alert')).toContainText('conflicting names')
+      await checkbox('Kxtxt').press('Space')
+      await expect(checkbox('Kxtxt')).toBeChecked()
+      await page.getByRole('button', { name: 'Clear selection' }).press('Enter')
+      await expect(contents).toBeFocused()
+      await expect(archive).toHaveCount(0)
+      assert.equal(downloads.length, 1)
+      await restoreCopy(page, fixture, sections, runAxe, screenshots, layout, theme)
+      assert.equal(downloads.length, 1)
       assert.deepEqual(unexpected, [], 'unexpected requests were made')
       console.log(layout, theme, 'PASS')
       await context.close()

@@ -12,6 +12,7 @@ import {
 
 import { capacityAt } from './storage-capacity'
 import { LocationAdvice, StorageEstimate } from './StorageCapacity'
+import { StorageInventory } from './StorageInventory'
 import { StorageMounts } from './StorageMounts'
 
 function CapacityValue({
@@ -99,7 +100,7 @@ function FilesystemCard({ filesystem, current }: { filesystem: Filesystem; curre
   )
 }
 
-export function StorageSettings() {
+export function StorageSettings({ adminId }: { adminId?: string }) {
   const query = useFilesystems()
   const filesystems = Array.isArray(query.data?.filesystems) ? query.data.filesystems : undefined
   const valid =
@@ -118,7 +119,7 @@ export function StorageSettings() {
   return (
     <div className="min-w-0 space-y-4">
       <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 max-[320px]:basis-full">
           <h2 className="text-title-large font-semibold">Storage</h2>
           <p className="mt-1 text-body-small text-on-surface-variant">
             See reported space without changing storage.
@@ -135,6 +136,7 @@ export function StorageSettings() {
           {paused ? 'Waiting…' : busy ? 'Reading…' : unavailable ? 'Retry' : 'Refresh'}
         </PillButton>
       </header>
+      {adminId && <StorageInventory key={adminId} adminId={adminId} />}
       {paused && (
         <LoadingState
           message={

@@ -1,10 +1,12 @@
-import { ErrorState, PillButton } from '@usecloud/ui'
+import { ErrorState, PillButton, StatusChip } from '@usecloud/ui'
 import { Dialog } from '@usecloud/ui/overlays'
 import { useEffect, useRef, useState } from 'react'
 
 import { type FileEntry, formatBytes } from '@/entities/file-entry'
 
 import { prepareSelectionZip, selectionZipPlan } from './prepare-selection'
+import { prepareServerArchive } from './server-archive'
+import { MAX_ENTRIES, MAX_TOTAL_BYTES } from './zip-store'
 
 export function DownloadSelection({
   portal,
@@ -20,6 +22,7 @@ export function DownloadSelection({
   const plan = selectionZipPlan(selected)
   const [files, setFiles] = useState<readonly FileEntry[]>([])
   const [prepared, setPrepared] = useState<Blob>()
+  const [server, setServer] = useState(false)
   const [completed, setCompleted] = useState(0)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
@@ -47,6 +50,7 @@ export function DownloadSelection({
   function changeOpen(open: boolean) {
     if (open && (disabled || plan.error || !selected.length)) return
     clear()
+    setServer(false)
     setFiles(open ? selected : [])
     setPrepared(undefined)
     setCompleted(0)
@@ -68,9 +72,11 @@ export function DownloadSelection({
       if (active.current === request) setError('Preparing the ZIP timed out.')
     }, 60_000)
     try {
-      const zip = await prepareSelectionZip(files, request.signal, (count) => {
-        if (active.current === request) setCompleted(count)
-      })
+      const zip = server
+        ? await prepareServerArchive(files, request.signal)
+        : await prepareSelectionZip(files, request.signal, (count) => {
+            if (active.current === request) setCompleted(count)
+          })
       if (active.current === request && !request.signal.aborted) setPrepared(zip)
     } catch (reason) {
       if (active.current === request && !request.signal.aborted) {
@@ -113,7 +119,7 @@ export function DownloadSelection({
       <Dialog.Portal container={portal}>
         <Dialog.Overlay className="fixed inset-0 z-90 bg-scrim/60" />
         <Dialog.Content
-          className="fixed top-1/2 left-1/2 z-100 flex max-h-[85dvh] w-[min(90vw,540px)] -translate-x-1/2 -translate-y-1/2 flex-col gap-3 overflow-y-auto rounded-shape-overlay border border-outline-variant bg-surface-container-high p-4 text-on-surface"
+          className="fixed top-1/2 left-1/2 z-100 flex max-h-[85dvh] w-[min(90vw,540px)] -translate-x-1/2 -translate-y-1/2 flex-col gap-3 overflow-y-auto rounded-shape-overlay border border-outline-variant bg-surface-container-high p-3 text-on-surface sm:p-4 [&>*]:shrink-0"
           onOpenAutoFocus={(event) => {
             event.preventDefault()
             close.current?.focus()
@@ -126,27 +132,55 @@ export function DownloadSelection({
           <Dialog.Title className="text-title-large">Download selection as ZIP</Dialog.Title>
           <Dialog.Description className="text-body-medium text-on-surface-variant">
             {files.length} {files.length === 1 ? 'file' : 'files'} ·{' '}
-            {formatBytes(selectionZipPlan(files).total)}. The archive is prepared in this browser
-            without modifying your files.
+            {formatBytes(selectionZipPlan(files).total)}. Originals stay unchanged.
           </Dialog.Description>
           <ul
             aria-label="Files in archive"
-            className="min-h-0 divide-y divide-outline-variant overflow-auto"
+            className="divide-y divide-outline-variant rounded-shape-medium bg-surface-container px-3"
           >
-            {files.map(({ path, name }) => (
-              <li key={path} className="py-2 text-body-small wrap-anywhere">
-                {name}
+            {files.map(({ path, name, size }) => (
+              <li
+                key={path}
+                className="flex flex-wrap justify-between gap-x-2 py-2 text-body-small wrap-anywhere"
+              >
+                <bdi>{name}</bdi>
+                <span className="text-on-surface-variant">{formatBytes(size)}</span>
               </li>
             ))}
           </ul>
+          {!prepared && (
+            <label className="flex min-h-11 items-center gap-2 text-body-medium">
+              <input
+                type="checkbox"
+                className="size-4 shrink-0 accent-primary"
+                checked={server}
+                disabled={pending}
+                onChange={(event) => {
+                  setServer(event.target.checked)
+                  setError('')
+                  setCancelled(false)
+                }}
+              />
+              Prepare on the server
+            </label>
+          )}
           {error && <ErrorState title="No archive created" message={error} />}
           {(pending || prepared || cancelled) && (
             <p role="status" className="text-body-small">
-              {prepared
-                ? 'ZIP ready to save.'
-                : cancelled
-                  ? 'Preparation cancelled.'
-                  : completed + ' of ' + files.length + ' files read'}
+              <StatusChip tone={prepared ? 'success' : cancelled ? 'neutral' : 'info'}>
+                {prepared
+                  ? 'ZIP ready to save.'
+                  : cancelled
+                    ? 'Preparation cancelled.'
+                    : server
+                      ? 'Preparing ZIP on the server…'
+                      : completed + ' of ' + files.length + ' files read'}
+              </StatusChip>
+            </p>
+          )}
+          {!prepared && !pending && (
+            <p className="text-label-medium text-on-surface-variant">
+              Up to {MAX_ENTRIES} files · {MAX_TOTAL_BYTES / (1024 * 1024)} MiB total
             </p>
           )}
           <div className="flex flex-wrap justify-end gap-2">
@@ -169,11 +203,11 @@ export function DownloadSelection({
                   </PillButton>
                 </Dialog.Close>
                 {prepared ? (
-                  <PillButton ref={save} onClick={download}>
+                  <PillButton ref={save} tone="primary" onClick={download}>
                     Save ZIP
                   </PillButton>
                 ) : (
-                  <PillButton disabled={disabled} onClick={() => void prepare()}>
+                  <PillButton tone="primary" disabled={disabled} onClick={() => void prepare()}>
                     Prepare ZIP
                   </PillButton>
                 )}

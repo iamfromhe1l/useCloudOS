@@ -83,6 +83,8 @@ it('exposes blocked technical steps only when developer visibility is enabled', 
   renderPage(<CoreUpdateSettings adminId="fixture-admin" developerVisibility />)
   await userEvent.click(screen.getByRole('button', { name: 'Check Core update status' }))
   expect(await screen.findByText('Technical update plan')).toBeVisible()
+  expect(screen.getByText('Fixture verify-target')).not.toBeVisible()
+  await userEvent.click(screen.getByText('Review blocked steps'))
   expect(screen.getByText('Fixture verify-target')).toBeVisible()
   expect(screen.getByText('Fixture restart-core')).toBeVisible()
   expect(screen.getAllByText('Unknown')).toHaveLength(3)

@@ -146,15 +146,15 @@ describe('Backup restore tab', () => {
 
   it('states that the download is instructions, not files', () => {
     const markup = render({ snapshots: [point], selected: 'snap-1' })
-    expect(markup).toContain('The download exports recovery instructions for the selected date')
-    expect(markup).toContain('not your files')
+    expect(markup).toContain('Selected date · Instructions only, no files or password.')
+    expect(markup).toContain('External recovery not verified')
     expect(markup).toContain('Download recovery instructions')
   })
 
   it('lists the repository copy and recovery password as separate requirements', () => {
     const markup = render({ snapshots: [point], selected: 'snap-1' })
-    expect(markup).toContain('restore on another computer')
-    expect(markup).toContain('stored separately from this guide')
+    expect(markup).toContain('For another computer')
+    expect(markup).toContain('Keep separately from this guide')
     expect(markup).toContain('Repository copy')
     expect(markup).toContain('Keep a complete copy of the backup repository outside this NAS.')
     expect(markup).toContain('do not include a copy and do not verify one on another computer')

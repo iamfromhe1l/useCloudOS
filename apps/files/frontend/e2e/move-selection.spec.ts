@@ -40,6 +40,7 @@ test('reviews a mixed Shared move and reports collisions without overwriting', a
   })
   await page.goto('/e2e/fixture.html?theme=' + colorScheme)
   const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await expect(button('Select items')).toBeEnabled()
   for (const name of ['Select items', 'Receipts', 'Notes.txt', 'Move to…'])
     await button(name).press('Enter')
   const modal = page.getByRole('dialog', { name: 'Move selected items' })
