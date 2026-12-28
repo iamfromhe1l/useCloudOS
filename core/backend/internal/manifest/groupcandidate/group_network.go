@@ -162,8 +162,12 @@ func (p NetworkPlan) ReviewHTTPS(site LocalHTTPS, conn DirectTLS, observed map[M
 	return deny("missing registration")
 }
 
-// MatchesInstance checks the platform identity shape, not archive trust.
+// MatchesInstance requires the exact installation for a bound plan.
+// Unbound plans check identity shape only. Neither check proves trust.
 func (data DataPlan) MatchesInstance(i Instance) bool {
+	if data.instance != (Instance{}) {
+		return data.instance == i
+	}
 	if len(i.Digest) != 64 {
 		return false
 	}
