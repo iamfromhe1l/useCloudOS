@@ -152,6 +152,21 @@ func TestPostgresSessionGeneration(t *testing.T) {
 	protect(legacy, "https://other.invalid", 403)
 	old := protect(legacy, "", 204)
 	gen := active(old)
+	// Query the protected row twice with different limiting clocks. Neither
+	// check may touch last_seen_at or switch to the other live login.
+	absolute := time.Now().UTC().Truncate(time.Second).Add(time.Hour)
+	for _, idle := range []time.Time{absolute.Add(time.Hour), absolute.Add(-30 * time.Minute)} {
+		exec("UPDATE sessions SET expires_at=$1,last_seen_at=$2 WHERE token_hash=$3", absolute, idle.Add(-12*time.Hour), tokenHash(req))
+		want := absolute
+		if idle.Before(want) {
+			want = idle
+		}
+		got, until, ok := a.CurrentAdminSessionDeadline(old)
+		if !ok || got != gen || !until.Equal(want) {
+			t.Fatal("wrong protected session deadline")
+		}
+	}
+	exec("UPDATE sessions SET last_seen_at=now() WHERE token_hash=$1", tokenHash(req))
 	list := httptest.NewRecorder()
 	a.Sessions(list, req.WithContext(old))
 	var payload struct {
