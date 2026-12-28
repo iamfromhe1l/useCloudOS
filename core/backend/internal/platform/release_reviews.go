@@ -67,6 +67,7 @@ func (h HTTP) bindReleaseReviews(m *http.ServeMux) {
 				}
 			}
 			registry := &pins.Registry{Pool: h.Database.Pool}
+			authorized := func() bool { now, ok := h.Auth.CurrentAdminSession(ctx); return ok && now == session }
 			var result any
 			switch route {
 			case listPins, getPin:
@@ -84,7 +85,8 @@ func (h HTTP) bindReleaseReviews(m *http.ServeMux) {
 					fail(503)
 					return
 				}
-				result = h.reviewArchive(ctx, registry, session, app, version, r.PathValue("revision"))
+				h.reviewArchive(ctx, registry, session, app, version, r.PathValue("revision")).respond(w, ctx, authorized)
+				return
 			default:
 				if len(r.Header.Values("Origin")) != 1 || r.Header.Get("Origin") == "" || r.Header.Get("Sec-Fetch-Site") == "cross-site" {
 					fail(403)
@@ -96,7 +98,7 @@ func (h HTTP) bindReleaseReviews(m *http.ServeMux) {
 					return
 				}
 			}
-			if now, ok := h.Auth.CurrentAdminSession(ctx); !ok || now != session {
+			if !authorized() {
 				fail(403)
 				return
 			}

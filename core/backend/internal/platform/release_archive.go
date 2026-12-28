@@ -2,6 +2,7 @@ package platform
 
 import (
 	"context"
+	"net/http"
 	"strconv"
 	"time"
 
@@ -19,17 +20,37 @@ type archiveCheck struct {
 	expected  pins.ReleasePin
 	signature *apppackage.Signature
 	unchanged func() bool
+	expires   time.Time
 }
 
-func (h HTTP) reviewArchive(ctx context.Context, reg *pins.Registry, s auth.SessionGeneration, app, version, revision string) review.ReviewProjection {
+type archiveResult struct {
+	projection review.ReviewProjection
+	expires    time.Time
+}
+
+func (result archiveResult) respond(w http.ResponseWriter, ctx context.Context, authorized func() bool) {
+	if !authorized() {
+		JSON(w, 403, map[string]string{"status": "unconfirmed"})
+		return
+	}
+	// Session confirmation can block past either the pin or archive deadline.
+	// No further I/O between this check and writing the projection.
+	if ctx.Err() != nil || !time.Now().Before(result.expires) {
+		result.projection = review.ProjectCandidate("", "", nil)
+	}
+	JSON(w, 200, result.projection)
+}
+
+func (h HTTP) reviewArchive(ctx context.Context, reg *pins.Registry, s auth.SessionGeneration, app, version, revision string) archiveResult {
 	unknown := review.ProjectCandidate(app, version, nil)
 	p, err := reg.CurrentReleasePin(ctx, app, version)
 	if err != nil || strconv.FormatInt(p.Revision, 10) != revision {
-		return unknown
+		return archiveResult{projection: unknown}
 	}
 	check := &archiveCheck{h: h, registry: reg, session: s, expected: p}
 	reviewer := review.StoreReviewer{Authority: check, Source: check, Clock: time.Now}
-	return reviewer.Read(ctx, app, version)
+	projection := reviewer.Read(ctx, app, version)
+	return archiveResult{projection: projection, expires: check.expires}
 }
 
 func (a *archiveCheck) trusted(ctx context.Context) bool {
@@ -72,5 +93,14 @@ func (a *archiveCheck) Lookup(ctx context.Context, q review.StoreLookup) (review
 	if !a.trusted(ctx) {
 		return review.StoreReply{}, pins.ErrReleasePin
 	}
-	return q.Archive(evidence, start, start.Add(5*time.Second)), nil
+	a.expires = archiveDeadline(start, p.Expires)
+	return q.Archive(evidence, start, a.expires), nil
+}
+
+func archiveDeadline(captured, pin time.Time) time.Time {
+	until := captured.Add(5 * time.Second)
+	if pin.Before(until) {
+		return pin
+	}
+	return until
 }
