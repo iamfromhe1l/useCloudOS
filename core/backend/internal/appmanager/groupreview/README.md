@@ -80,3 +80,26 @@ exercises the same bounded transition logic and restricted host configuration.
 Neither fixture establishes live Engine readiness. Real execution still needs
 a platform-owned durable generation, root-confined placement, actual image
 and mount inspection, isolation and separate approval for runtime integration.
+
+### Managed pair (offline only)
+
+Use `BeginManaged` with reviewed group evidence, the current instance, a
+platform-owned `ManagedSpec` and clock. The spec binds the registry snapshot,
+retained placement and reviewed areas. A service may require one credential
+purpose. A missing recipient cannot receive a credential. Nothing here
+extends the package schema or grants.
+
+Pass `Inspection{Sample: sample}` to Status, Deliver and Advance. Each call
+takes one fresh private-network observation for `ManagedID()`. Its inner
+inspection carries every member and its matching `ServiceData`, including
+retained areas for absent members. Leave legacy Volumes nil. Isolation and
+physical disjointness require independent platform evidence. NetworkMode
+remains none. There is no listener, service connectivity or login proof.
+
+Serialize calls and registry changes. Before a required start, deliver once
+to the stopped container, then advance with fresh evidence. A lost receipt
+cannot be retried. Stop the credential window explicitly. `StopManaged`
+retires the start and returns a stop-only attempt for the same installation
+even after grant loss. Recreate requires a fresh review and network identity.
+Retained source IDs prove neither byte durability nor backup. See
+`internal/apppackage/managed_lifecycle_test.go` for the synthetic entry point.

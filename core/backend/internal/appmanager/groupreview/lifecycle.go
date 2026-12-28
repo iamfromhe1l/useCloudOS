@@ -3,6 +3,7 @@ package groupreview
 import (
 	"context"
 	"errors"
+	"time"
 
 	"usecloudos/backend/internal/appmanager"
 	"usecloudos/backend/internal/apppackage"
@@ -18,6 +19,7 @@ type Lifecycle struct {
 	containers map[string]string // observed IDs within one attempt, never permissions
 	attempt    *g.Attempt
 	intent     g.Intent
+	managed    *managedStart
 }
 
 // deployment is shared by the lifecycle and LAN reviews. Its declaration
@@ -41,6 +43,10 @@ func Begin(m *appmanager.Manager, release apppackage.GroupEvidence, instance g.I
 	if err != nil {
 		return nil, err
 	}
+	return begin(d, intent)
+}
+
+func begin(d deployment, intent g.Intent) (*Lifecycle, error) {
 	order, err := d.candidate.Plan()
 	if err != nil {
 		return nil, err
@@ -53,6 +59,10 @@ func Begin(m *appmanager.Manager, release apppackage.GroupEvidence, instance g.I
 }
 
 func bind(m *appmanager.Manager, release apppackage.GroupEvidence, instance g.Instance, owners g.DataOwners, retained g.DataIdentity) (deployment, error) {
+	return bindPlan(m, release, instance, retained, func(c g.GroupCandidate) (g.DataPlan, error) { return c.PlanData(owners) })
+}
+
+func bindPlan(m *appmanager.Manager, release apppackage.GroupEvidence, instance g.Instance, retained g.DataIdentity, plan func(g.GroupCandidate) (g.DataPlan, error)) (deployment, error) {
 	raw, digest, sig := release.Declaration()
 	if digest == "" || digest != instance.Digest {
 		return deployment{}, errors.New("group archive mismatch")
@@ -61,7 +71,7 @@ func bind(m *appmanager.Manager, release apppackage.GroupEvidence, instance g.In
 	if err != nil {
 		return deployment{}, err
 	}
-	data, err := c.PlanData(owners)
+	data, err := plan(c)
 	if err != nil {
 		return deployment{}, err
 	}
@@ -97,12 +107,16 @@ type Inspection struct {
 	Current g.Instance
 	Roots   g.DataRoots
 	Members map[g.Member]MemberState
+	// Managed calls supply only Sample. Its inner Inspection supplies ServiceData
+	// instead of legacy Volumes, atomically with the member observations.
+	Sample      NetworkSample
+	ServiceData map[g.Member]g.DataObservation
 }
 
 // Status is read-only. It neither spends readiness budget nor confirms a
 // pending action. Withdraw positive status immediately on loss of evidence.
 func (l *Lifecycle) Status(ctx context.Context, view Inspection) g.GroupObservation {
-	live := l.snapshot(ctx, view, true)
+	live := l.snapshot(ctx, &view, true)
 	if live == nil {
 		return g.GroupObservation{State: "unknown"}
 	}
@@ -116,21 +130,41 @@ func (l *Lifecycle) Advance(ctx context.Context, view Inspection) g.Step {
 	if l == nil || l.attempt == nil {
 		return g.Step{Action: "blocked"}
 	}
-	live := l.snapshot(ctx, view, l.intent == g.StartGroup)
+	live := l.snapshot(ctx, &view, l.intent == g.StartGroup)
 	if live != nil {
 		l.containers = make(map[string]string, len(live))
 		for member, s := range view.Members {
 			l.containers[member.Service] = s.ContainerID
 		}
 	}
-	return l.attempt.Advance(live)
+	step := l.attempt.Advance(live)
+	if l.managed != nil && l.intent == g.StartGroup && !l.managed.permits(step, l.containers[step.Service]) {
+		l.attempt.Abort()
+		return g.Step{Action: "blocked"}
+	}
+	return step
 }
 
-func (l *Lifecycle) snapshot(ctx context.Context, view Inspection, requireTrust bool) map[string]g.ServiceObservation {
-	if l == nil || ctx.Err() != nil {
+func (l *Lifecycle) snapshot(ctx context.Context, view *Inspection, requireTrust bool) map[string]g.ServiceObservation {
+	if l == nil || ctx == nil || ctx.Err() != nil {
 		return nil
 	}
-	live := l.inspectMembers(view, l.containers)
+	var observation NetworkObservation
+	var now time.Time
+	if l.managed != nil {
+		if (l.managed.stopped && requireTrust) || view.Sample == nil || view.Current != (g.Instance{}) || view.Roots != (g.DataRoots{}) || view.Members != nil || view.ServiceData != nil {
+			return nil
+		}
+		var ok bool
+		observation, now, ok = l.managed.observe(ctx, view.Sample)
+		if !ok {
+			return nil
+		}
+		*view = observation.Inspection
+	} else if view.Sample != nil || view.ServiceData != nil {
+		return nil
+	}
+	live := l.deployment.inspect(*view, l.containers, l.managed != nil)
 	if live == nil {
 		return nil
 	}
@@ -142,7 +176,15 @@ func (l *Lifecycle) snapshot(ctx context.Context, view Inspection, requireTrust 
 	if roots.AppData != l.manager.DataRoot {
 		return nil
 	}
-	if requireTrust {
+	if l.managed != nil {
+		intent := l.intent
+		if requireTrust {
+			intent = g.StartGroup
+		}
+		if l.data.CheckServiceData(intent, roots, rows, l.retained, view.ServiceData) != nil {
+			return nil
+		}
+	} else if requireTrust {
 		current, err := l.data.CheckPlacement(roots, rows)
 		if err != nil || l.retained.CheckContinuity(current) != nil {
 			return nil
@@ -155,6 +197,9 @@ func (l *Lifecycle) snapshot(ctx context.Context, view Inspection, requireTrust 
 		if row.Manifest.Metadata.ID != l.instance.App {
 			continue
 		}
+		if l.managed != nil && (row.UpdatedAt.After(observation.Captured) || requireTrust && row.Snapshot() != l.managed.revision) {
+			return nil
+		}
 		if found || !l.matches(row) {
 			return nil
 		}
@@ -162,6 +207,9 @@ func (l *Lifecycle) snapshot(ctx context.Context, view Inspection, requireTrust 
 			return nil
 		}
 		found = true
+	}
+	if l.managed != nil && !l.managed.fresh(now, observation.Expires) {
+		return nil
 	}
 	if !found || ctx.Err() != nil {
 		return nil
@@ -175,6 +223,13 @@ func (l deployment) matches(row registry.Application) bool {
 }
 
 func (l deployment) inspectMembers(view Inspection, priorIDs map[string]string) map[string]g.ServiceObservation {
+	if view.ServiceData != nil || view.Sample != nil {
+		return nil
+	}
+	return l.inspect(view, priorIDs, false)
+}
+
+func (l deployment) inspect(view Inspection, priorIDs map[string]string, managed bool) map[string]g.ServiceObservation {
 	members := view.Members
 	if l.instance != view.Current || l.manager == nil || l.manager.Repository == nil || len(members) != len(l.images) {
 		return nil
@@ -185,6 +240,9 @@ func (l deployment) inspectMembers(view Inspection, priorIDs map[string]string) 
 		member := g.Member{Instance: l.instance, Service: id}
 		s, ok := members[member]
 		if !ok {
+			return nil
+		}
+		if managed && (s.Volumes != nil || view.ServiceData[member].State != s.ServiceObservation) {
 			return nil
 		}
 		live[id] = s.ServiceObservation
@@ -201,8 +259,11 @@ func (l deployment) inspectMembers(view Inspection, priorIDs map[string]string) 
 		if prior := priorIDs[id]; prior != "" && s.ContainerID != prior {
 			return nil
 		}
-		if s.Image != image || s.NetworkMode != "none" || s.RestartPolicy != "no" || s.Volumes == nil {
+		if s.Image != image || s.NetworkMode != "none" || s.RestartPolicy != "no" || (!managed && s.Volumes == nil) {
 			return nil
+		}
+		if managed {
+			continue
 		}
 		if target, persistent := l.data.Target(id); persistent {
 			if len(s.Volumes) != 1 || s.Volumes[0] != (Volume{Owner: member, Target: target}) {
