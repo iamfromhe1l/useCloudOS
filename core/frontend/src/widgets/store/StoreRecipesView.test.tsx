@@ -22,3 +22,40 @@ it('renders invalid declared metadata without presenting it as a valid recipe', 
   expect(screen.getByRole('alert')).toHaveTextContent('Recipe not available')
   expect(screen.queryByRole('button', { name: /install/i })).not.toBeInTheDocument()
 })
+
+it('keeps exact upstream tags and license links outside package review', async () => {
+  const user = userEvent.setup()
+  render(<StoreRecipesView back={vi.fn()} />)
+  const projects = screen.getByRole('region', { name: 'Upstream projects' })
+  expect(projects).toHaveTextContent('Not ready to install')
+  expect(projects.querySelector('button, form, input, img, iframe')).toBeNull()
+  const rows = projects.querySelectorAll('details')
+  expect(rows).toHaveLength(4)
+  const expected = [
+    ['immich-app/immich', 'v4.0.1', 'AGPL-3.0', 'Valkey'],
+    ['paperless-ngx/paperless-ngx', 'v3.6.3', 'GPL-3.0', 'SQLite'],
+    ['syncthing/syncthing', 'v2.2.0', 'MPL-2.0', 'Device keys'],
+    ['jellyfin/jellyfin', 'v12.4', 'GPL-2.0', 'read-only library'],
+  ] as const
+  for (const [index, [repo, tag, license, requirement]] of expected.entries()) {
+    const row = rows[index]!
+    await user.click(row.querySelector('summary')!)
+    expect(row.open).toBe(true)
+    expect(row).toHaveTextContent(requirement)
+    expect(row).toHaveTextContent(license)
+    const root = 'https://github.com/' + repo
+    const links = Array.from(row.querySelectorAll('a'))
+    expect(links.map((a) => a.href)).toEqual([
+      root + '/tree/' + tag,
+      root + '/releases/tag/' + tag,
+      root + '/blob/' + tag + '/LICENSE',
+    ])
+    for (const link of links) {
+      expect(link.rel).toBe('noopener noreferrer')
+      expect(link).toHaveAttribute('referrerpolicy', 'no-referrer')
+    }
+  }
+  expect(projects).not.toHaveTextContent('12.4.0')
+  await user.click(screen.getByRole('button', { name: 'Shared files and recovery' }))
+  expect(projects).not.toBeInTheDocument()
+})

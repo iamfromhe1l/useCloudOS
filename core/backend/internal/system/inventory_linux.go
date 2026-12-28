@@ -40,14 +40,28 @@ func (p *linuxProvider) Inventory(ctx context.Context) (Inventory, error) {
 	return result, ctx.Err()
 }
 
+// Restricted to the read operations used by the confined sysfs sampler.
+type sysfsReader interface {
+	Open(string) (*os.File, error)
+	Stat(string) (os.FileInfo, error)
+	Lstat(string) (os.FileInfo, error)
+	Readlink(string) (string, error)
+}
+
 // Only fixed attributes under kernel-provided class entries. Bound reads even
 // for malformed attributes, and never fall back to /dev or an external tool.
-func attr(root *os.Root, file string) (string, error) {
+func attr(ctx context.Context, root sysfsReader, file string) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	f, err := root.Open(file)
 	if err != nil {
 		return "", err
 	}
 	defer f.Close()
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	b, err := io.ReadAll(io.LimitReader(f, 257))
 	if err != nil || len(b) > 256 || len(b) < 2 || b[len(b)-1] != '\n' {
 		return "", errors.New("invalid attribute")
@@ -55,14 +69,17 @@ func attr(root *os.Root, file string) (string, error) {
 	return strings.TrimSpace(string(b)), nil
 }
 
-func observe(root *os.Root, name string) (BlockDevice, string, string, bool) {
+func observe(ctx context.Context, root sysfsReader, name string) (BlockDevice, string, string, bool) {
 	d := BlockDevice{Name: name, Kind: "unknown", Mount: "unknown"}
+	if ctx.Err() != nil {
+		return d, "", "", false
+	}
 	link, err := root.Readlink("class/block/" + name)
 	dir := path.Join("class/block", link)
 	if err != nil || !strings.HasPrefix(dir, "devices/") || path.Base(dir) != name {
 		return d, "", "", false
 	}
-	number, err := attr(root, dir+"/dev")
+	number, err := attr(ctx, root, dir+"/dev")
 	major, minor, _ := strings.Cut(number, ":")
 	_, e1 := strconv.ParseUint(major, 10, 32)
 	_, e2 := strconv.ParseUint(minor, 10, 32)
@@ -70,7 +87,7 @@ func observe(root *os.Root, name string) (BlockDevice, string, string, bool) {
 		return d, "", "", false
 	}
 	ok := true
-	part, e := attr(root, dir+"/partition")
+	part, e := attr(ctx, root, dir+"/partition")
 	switch {
 	case e == nil:
 		if n, err := strconv.ParseUint(part, 10, 32); err == nil && n > 0 {
@@ -100,11 +117,11 @@ func observe(root *os.Root, name string) (BlockDevice, string, string, bool) {
 				d.Transport = "ATA"
 			}
 		}
-		if model, e := attr(root, dir+"/device/model"); e == nil && len(model) <= 96 && strings.IndexFunc(model, func(r rune) bool { return r < 32 || r > 126 }) < 0 {
+		if model, e := attr(ctx, root, dir+"/device/model"); e == nil && len(model) <= 96 && strings.IndexFunc(model, func(r rune) bool { return r < 32 || r > 126 }) < 0 {
 			d.Model = model
 		}
 	}
-	size, e := attr(root, dir+"/size")
+	size, e := attr(ctx, root, dir+"/size")
 	sectors, err := strconv.ParseUint(size, 10, 64)
 	if e == nil && err == nil && sectors <= ((1<<53)-1)/512 {
 		bytes := sectors * 512
@@ -113,7 +130,7 @@ func observe(root *os.Root, name string) (BlockDevice, string, string, bool) {
 		ok = false
 	}
 	if d.Kind != "partition" {
-		value, e := attr(root, dir+"/removable")
+		value, e := attr(ctx, root, dir+"/removable")
 		if e == nil && (value == "0" || value == "1") {
 			v := value == "1"
 			d.Removable = &v
@@ -121,7 +138,7 @@ func observe(root *os.Root, name string) (BlockDevice, string, string, bool) {
 			ok = false
 		}
 	}
-	if last, e := attr(root, dir+"/dev"); e != nil || last != number {
+	if last, e := attr(ctx, root, dir+"/dev"); e != nil || last != number {
 		return BlockDevice{Name: name, Kind: "unknown", Mount: "unknown"}, "", "", false
 	}
 	return d, number, dir, ok
@@ -165,8 +182,7 @@ func inventory(ctx context.Context, root *os.Root, mounts []mountInfo) (Inventor
 	}
 	counts := map[string]int{}
 	names := map[string]string{}
-	type key struct{ number, dir string }
-	keys := []key{}
+	keys := map[string]deviceKey{}
 	for _, entry := range entries[:min(len(entries), maxDevices)] {
 		if err := ctx.Err(); err != nil {
 			return Inventory{}, err
@@ -175,16 +191,21 @@ func inventory(ctx context.Context, root *os.Root, mounts []mountInfo) (Inventor
 			out.Partial = true
 			continue
 		}
-		d, n, dir, ok := observe(root, entry.Name())
+		info, statErr := root.Stat("class/block/" + entry.Name())
+		d, n, dir, ok := observe(ctx, root, entry.Name())
 		if !ok {
 			out.Partial = true
 		}
 		counts[n]++
 		names[dir] = d.Name
-		keys = append(keys, key{n, dir})
+		if statErr != nil || keys[d.Name].info != nil {
+			out.Partial = true
+		}
+		keys[d.Name] = deviceKey{n, dir, info, d}
 		out.Devices = append(out.Devices, d)
 	}
-	for i, k := range keys {
+	for i := range out.Devices {
+		k := keys[out.Devices[i].Name]
 		d := &out.Devices[i]
 		if d.Kind == "partition" {
 			d.Parent = names[path.Dir(k.dir)]
@@ -208,6 +229,15 @@ func inventory(ctx context.Context, root *os.Root, mounts []mountInfo) (Inventor
 			}
 		} else {
 			d.Mount = "not-observed"
+		}
+	}
+	if !out.Partial {
+		out.Backing = readBacking(ctx, root, out.Devices, keys)
+		out.Partial = out.Backing == nil
+	}
+	if out.Partial {
+		for i := range out.Devices {
+			out.Devices[i].Parent = ""
 		}
 	}
 	sort.Slice(out.Devices, func(i, j int) bool { return out.Devices[i].Name < out.Devices[j].Name })

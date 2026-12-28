@@ -5,6 +5,7 @@ import { type BackupState, type Job } from '@/shared/api'
 import { BackupRecentActivity } from './BackupRecentActivity'
 import { repositoryCheckOutcome } from './BackupRepositorySettings'
 import { parseBackupTime } from './backupTime'
+import { confirmedTrialResult, trialDate } from './BackupTrialRestore'
 import { PlanFact } from './PlanFact'
 import { SourceReview } from './PlanSourceReview'
 import { repositoryLabel } from './planSources'
@@ -59,9 +60,10 @@ export function BackupOverview({
   const latestSnapshotTrial = last?.snapshot
     ? state.trials?.find((trial) => trial.snapshot === last.snapshot)
     : undefined
-  const restoreVerified = latestSnapshotTrial?.status === 'succeeded'
+  const restoreVerified = Boolean(confirmedTrialResult(latestSnapshotTrial))
+  const unconfirmed = latestSnapshotTrial?.status === 'succeeded' && !restoreVerified
   const trialRunning = latestSnapshotTrial?.status === 'running'
-  const trialAt = parseBackupTime(latestSnapshotTrial?.time)
+  const trialAt = latestSnapshotTrial && trialDate(latestSnapshotTrial.time)
   const restoreChip = restoreVerified
     ? {
         tone: 'success' as const,
@@ -69,7 +71,13 @@ export function BackupOverview({
       }
     : {
         tone: 'neutral' as const,
-        label: stateUnavailable ? 'Not verified yet (last known)' : 'Not verified yet',
+        label: unconfirmed
+          ? stateUnavailable
+            ? 'Result not confirmed (last known)'
+            : 'Result not confirmed'
+          : stateUnavailable
+            ? 'Not verified yet (last known)'
+            : 'Not verified yet',
       }
 
   return (
@@ -167,7 +175,7 @@ export function BackupOverview({
             <p className="text-label-large font-semibold">Tested restore</p>
             <div className="flex flex-wrap items-center gap-2">
               <StatusChip tone={restoreChip.tone}>{restoreChip.label}</StatusChip>
-              {restoreVerified && trialAt && (
+              {(restoreVerified || unconfirmed) && trialAt && (
                 <span className="text-body-small text-on-surface-variant">
                   Started <time dateTime={trialAt.toISOString()}>{trialAt.toLocaleString()}</time>
                 </span>

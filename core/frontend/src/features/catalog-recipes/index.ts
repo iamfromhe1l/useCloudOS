@@ -6,3 +6,4 @@ export {
   validateRecipe,
 } from './recipe'
 export { RecipePreview } from './RecipePreview'
+export { upstreamProjects } from './upstream'

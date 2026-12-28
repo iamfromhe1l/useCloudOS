@@ -94,7 +94,7 @@
   },
   "oci-frontend.yml": {
     "job": "frontend",
-    "sha256": "6f16d690e6270bcccea9554297bd157ecfa56df86482066eb6b778e79e8188b4",
+    "sha256": "4f2c390970c332257f308fcfbd65e04b78b7c216a93c98121ff8486e3598dfb1",
     "paths": [
       ".github/workflows/oci-frontend.yml",
       "core/frontend/**",

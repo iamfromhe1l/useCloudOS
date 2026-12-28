@@ -28,6 +28,11 @@ func fixtureDisk(t *testing.T, r *os.Root, dir, number, size string, partition b
 	if err := r.MkdirAll(dir+"/device", 0700); err != nil {
 		t.Fatal(err)
 	}
+	if !partition {
+		if err := r.Mkdir(dir+"/slaves", 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
 	fields := map[string]string{"dev": number, "size": size, "removable": "1", "device/model": "Test disk"}
 	if partition {
 		fields["partition"] = "1"

@@ -93,7 +93,10 @@ func TestKitTrialEvidence(t *testing.T) {
 		{"failed", "failed", folder, &digest, now, "Failed"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got := kitTrial(trialAttempt{Status: tc.status, Result: tc.result, Time: tc.started}, job{Time: time.Unix(20, 0), ContentSHA256: tc.hash}, true, now)
+			point := job{Kind: "backup", Status: "succeeded", Snapshot: "point", Time: time.Unix(20, 0), ContentSHA256: tc.hash}
+			plan := state{SourceKind: directorySource, Jobs: []job{point}}
+			attempt := trialAttempt{Snapshot: "point", Status: tc.status, Result: tc.result, Time: tc.started}
+			got := kitTrial(plan.trialProjection(now)(attempt), point, now)
 			if !strings.Contains(got, tc.want) {
 				t.Fatal(got)
 			}

@@ -66,3 +66,31 @@ it.each([401, 403])('does not reuse inventory after %i null and a failed retry',
   expect(get).toHaveBeenCalledTimes(3)
   expect(screen.queryByText('sda')).toBeNull()
 })
+
+it('cancels the opt-in sample on close and ignores a late result after reopening', async () => {
+  let release!: () => void
+  const pending = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  let signal: AbortSignal | undefined
+  const get = vi.fn(async (path: string, init: RequestInit) => {
+    if (path.endsWith('/activity')) {
+      signal = init.signal ?? undefined
+      await pending
+      return jsonResponse({ devices: [{ name: 'old', rate: null }] })
+    }
+    return jsonResponse({ devices: [disk], partial: false, truncated: false })
+  })
+  vi.stubGlobal('fetch', get)
+  renderPage(<StorageInventory adminId="owner" />)
+  await userEvent.click(screen.getByText('View devices'))
+  await userEvent.click(await screen.findByText('Measure activity'))
+  expect(signal?.aborted).toBe(false)
+  await userEvent.click(screen.getByText('Hide devices'))
+  expect(signal?.aborted).toBe(true)
+  await userEvent.click(screen.getByText('View devices'))
+  release()
+  expect(await screen.findByText('Measure activity')).toBeVisible()
+  expect(screen.queryByText('old')).toBeNull()
+  expect(get).toHaveBeenCalledTimes(3)
+})

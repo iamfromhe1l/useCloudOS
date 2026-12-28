@@ -110,3 +110,39 @@ from a successful empty list. Disk names can be reused between reads.
 
 [Chromium evidence](evidence/storage-inventory/README.md) covers synthetic devices.
 The administration boundary is enforced by Core, independently of the control.
+
+## Device layers
+
+In **View devices**, read each row from the named device to the devices it
+uses directly. For example, follow dm-0 to md0, then md0 to a partition.
+The partition row identifies its parent. These links do not establish RAID
+level, health, redundancy, physical independence, or suitability for formatting.
+
+The existing administrator GET can return an optional `backing` map with an
+array for every non-partition. Empty arrays mean no direct stack observed.
+An older response, a partial or stale reading, or an inconsistent graph shows
+**Unknown** instead. Refresh uses the existing read. Access denial removes
+the inventory.
+
+Linux checks at most 128 class entries and 256 direct backing links per pass
+under the existing sysfs root. Two matching observations must agree on links,
+class membership, underlying identity and device attributes. Partition edges
+participate in cycle detection. This is a bounded observation, not an atomic
+kernel snapshot. Identifiers used to verify links stay within the reader.
+
+[Chromium evidence](evidence/device-layers/README.md)
+
+## Device activity
+
+Administrators open **View devices**, then **Measure activity** below the
+device groups. Each click starts one independent sample. Read and write
+rates include the per-device interval. Zero means no observed change.
+Unknown means no usable measurement. Never add the rows: the same I/O may
+pass through a virtual device, a partition and its disk.
+
+Last sample is historical and separate from the inventory reading.
+A new measurement replaces previous values. Closing, going offline or
+refreshing inventory clears the sample. Access denial clears both lists.
+There is no automatic retry, polling or inference about health or capacity.
+
+[Browser evidence](evidence/storage-activity/README.md)
