@@ -32,8 +32,46 @@ const expected = {
   },
 } as const
 
+// Flatten in contract order. The same groups drive the visible counts.
+export const blockerGroups = {
+  'Base images': ['WebBase', 'ServerBase', 'RuntimeBase'],
+  'Build tools': ['Node', 'NPM', 'Dotnet', 'FFmpeg', 'Recipe', 'Toolchain'],
+  Dependencies: [
+    'NPMLock',
+    'NPMClosure',
+    'NuGetClosure',
+    'APTSnapshot',
+    'APTClosure',
+    'AdditionalDownloads',
+  ],
+  'Independent lock': ['independentLock'],
+} as const
+
+const projectBuild = {
+  candidate: 'jellyfin-project-12.4-amd64-v1',
+  platform: expected.metadata.platform,
+  server: expected.metadata.revision,
+  web: '0a580ce8df89282dfd120b6d5efb8e106da23bd5',
+  packaging: '12a5fb713de032ee311b5ec9c2639293aa329665',
+  dockerfile: 'sha256:b56d241c6380884b66132e05e7b0931060312c42088614caee01bc1cc8ed0c25',
+  status: 'HOLD',
+  blockers: Object.values(blockerGroups).flat(),
+  publisher: null,
+  outputDigest: null,
+  package: null,
+  provenance: 'unproven',
+  installation: 'blocked',
+} as const
+const extended = { ...expected, projectBuild }
+
 function same(actual: unknown, reference: unknown): boolean {
   if (actual === reference) return true
+  if (Array.isArray(reference))
+    return (
+      Array.isArray(actual) &&
+      actual.length === reference.length &&
+      reference.every((item, i) => same(actual[i], item))
+    )
   if (
     !actual ||
     !reference ||
@@ -58,7 +96,7 @@ export async function readSnapshot(signal: AbortSignal) {
     mode: 'same-origin',
     redirect: 'error',
     cache: 'no-store',
-    headers: { Accept: 'application/json' },
+    headers: { Accept: 'application/json; profile="jellyfin-build-v1"' },
     signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
   })
   if (reply.status === 401 || reply.status === 403) return 'denied'
@@ -68,6 +106,7 @@ export async function readSnapshot(signal: AbortSignal) {
   )
     return 'unknown'
   const result: unknown = await reply.json()
-  return same(result, expected) ? (result as typeof expected) : 'unknown'
+  if (same(result, expected) || same(result, extended)) return result as Snapshot
+  return 'unknown'
 }
-export type Snapshot = typeof expected
+export type Snapshot = typeof expected & { projectBuild?: typeof projectBuild }
