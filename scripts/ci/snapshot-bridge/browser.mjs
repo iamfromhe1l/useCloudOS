@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { createInterface } from 'node:readline'
 import { chromium, expect } from '@playwright/test'
 
+import { folderExport } from './folder-export.mjs'
 import { seedUsageTree, checkUsage } from './usage-tree.mjs'
 
 const responses = createInterface({ input: process.stdin })
@@ -23,6 +24,7 @@ try {
   const held = new Promise((resolve) => {
     release = resolve
   })
+  const exports = folderExport(page)
   const measurements = []
   let target
   let queue = Promise.resolve()
@@ -39,7 +41,9 @@ try {
         const permissions =
           app === 'backup'
             ? ['storage.shared.read', 'background.run']
-            : ['storage.shared.read', 'storage.shared.write']
+            : u.search === '?export'
+              ? ['storage.shared.read']
+              : ['storage.shared.read', 'storage.shared.write']
         return route.fulfill({
           contentType: 'text/html',
           body: `<!doctype html><html lang="en" data-theme="dark"><link rel="icon" href="data:,"><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/tokens.css"><body style="height:100vh;margin:0"><${tag}></${tag}><script type="module">import '/${app}/index.js';document.querySelector('${tag}').host={version:1,styles:['/${app}/style.css'],permissions:${JSON.stringify(permissions)}}</script>`,
@@ -80,6 +84,13 @@ try {
         })
         queue = reply.then(() => {})
         const { status, headers: raw, body } = await reply
+        if (path === '/api/apps/files/archive')
+          return exports.respond(
+            route,
+            status,
+            Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, v.join(', ')])),
+            body,
+          )
         if (path === '/api/apps/files/folder-usage') {
           assert.equal(req.method(), 'GET')
           const name = u.searchParams.get('path')
@@ -156,12 +167,15 @@ try {
   await page.goto(origin + '/files')
   const panel = page.locator('[data-entry-details]')
   const act = (name) => panel.getByRole('button', { name, exact: true }).press('Enter')
-  async function measure(folder, count) {
+  async function details(folder) {
     const name = 'Actions for ' + folder
     const menu = page.getByRole('menu', { name, exact: true })
     await button(name).press('Enter')
     await menu.getByRole('menuitem', { name: 'Details', exact: true }).press('Enter')
     await expect(menu).toHaveCount(0)
+  }
+  async function measure(folder, count) {
+    await details(folder)
     await expect(panel.getByRole('button', { name: 'Calculate size' })).toBeVisible()
     assert.equal(measurements.length, count)
     await act('Calculate size')
@@ -209,6 +223,8 @@ try {
   )
   console.error('Explicit folder measurements', measurements)
   await verify()
+  await page.goto(origin + '/files?export')
+  await exports.run(button, details)
   assert.deepEqual(errors, [])
   assert.deepEqual(unexpected, [])
   const ok = [

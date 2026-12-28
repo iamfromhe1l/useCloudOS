@@ -63,6 +63,11 @@ class Matrix(unittest.TestCase):
         job = "snapshot-bridge.yml/snapshot"
         for path in ["scripts/ci/snapshot-bridge/run.sh", "scripts/ci/snapshot-bridge/gateway.go.txt",
                      "apps/backup/backend/cmd/backup-service/restore_entry_copy.go",
+                     "scripts/ci/snapshot-bridge/folder-export.mjs",
+                     "scripts/ci/snapshot-bridge/folder_export.py",
+                     "apps/files/backend/internal/files/folder_archive_linux.go",
+                     "apps/files/frontend/src/features/download-selection/folder-archive.ts",
+                     "apps/files/frontend/e2e/folder-export.spec.ts",
                      "scripts/ci/snapshot-bridge/usage-tree.mjs",
                      "apps/files/backend/internal/files/usage_linux.go",
                      "core/backend/internal/gateway/folder_usage_linux_test.go",

@@ -234,6 +234,55 @@ func TestSnapshotGateway(t *testing.T) {
 	ro.Grants = []string{"storage.shared.read"}
 	must(repo.Save(ctx, ro))
 	create(403)
+	oracle := func(action, meta string, blob []byte) string {
+		t.Helper()
+		cmd := exec.CommandContext(ctx, "python3", "-IB", "scripts/ci/snapshot-bridge/folder_export.py", action, meta)
+		cmd.Dir = "../../../.."
+		cmd.Stdin = bytes.NewReader(blob)
+		cmd.Stderr = os.Stderr
+		result, err := cmd.Output()
+		must(err)
+		return string(result)
+	}
+	before := oracle("seed", "", nil)
+	archive := func(folder string, hidden bool, status int, code string) {
+		t.Helper()
+		body := fmt.Sprintf(`{"folder":{"path":"ExportCases/%s","hidden":%t}}`, folder, hidden)
+		if folder == "flat" {
+			body = `{"files":[{"path":"ExportCases/Export/zero.txt","size":0},{"path":"ExportCases/Export/North/отчёт №1.bin","size":7}]}`
+		}
+		w := request("POST", "files/archive", []byte(body), "", status)
+		if status != 200 {
+			var reply struct{ Error struct{ Code string } }
+			if json.Unmarshal(w.Body.Bytes(), &reply) != nil || (code != "" && reply.Error.Code != code) || w.Header().Get("Content-Disposition") != "" || w.Header().Get("X-Archive-CRC32") != "" {
+				t.Fatal("unexpected archive denial", folder, reply.Error.Code)
+			}
+			return
+		}
+		headers := map[string]string{}
+		for k := range w.Header() {
+			headers[k] = w.Header().Get(k)
+		}
+		meta, err := json.Marshal(map[string]any{"folder": folder, "hidden": hidden, "headers": headers, "sha256": fmt.Sprintf("%x", sha256.Sum256(w.Body.Bytes()))})
+		must(err)
+		if oracle("verify", string(meta), w.Body.Bytes()) != before {
+			t.Fatal("archive changed source")
+		}
+	}
+	archive("Export", false, 200, "")
+	archive("Export", true, 200, "")
+	archive("EmptyOnly", false, 200, "")
+	archive("flat", false, 200, "")
+	archive("Linked", false, 422, "ARCHIVE_UNSAFE")
+	archive("Special", false, 422, "ARCHIVE_UNSAFE")
+	archive("Deep", false, 413, "TOO_LARGE")
+	deniedArchive := ro
+	deniedArchive.Grants = nil
+	must(repo.Save(ctx, deniedArchive))
+	archive("Export", false, 403, "")
+	if oracle("check", "", nil) != before {
+		t.Fatal("archive rejection changed source")
+	}
 	must(repo.Save(ctx, files))
 	create(201)
 	request("POST", route+"preview", nil, "", 409)
@@ -258,7 +307,7 @@ func TestSnapshotGateway(t *testing.T) {
 	}()
 	scan := bufio.NewScanner(reader)
 	writes, reads := 0, 0
-	usageReads := 0
+	usageReads, exports := 0, 0
 	for scan.Scan() {
 		var msg struct {
 			Method, Path, Hash string
@@ -273,6 +322,12 @@ func TestSnapshotGateway(t *testing.T) {
 		}
 		switch msg.Method + " " + r.URL.Path {
 		case "GET /api/apps/backup/state", "GET /api/apps/files/root", "GET /api/apps/files/entries":
+		case "POST /api/apps/files/archive":
+			exports++
+			r.Header.Set("Content-Type", "application/json")
+			if exports == 9 {
+				must(repo.Save(ctx, deniedArchive))
+			}
 		case "GET /api/apps/files/folder-usage":
 			usageReads++
 			if len(msg.Body) != 0 || msg.Hash != "" {
@@ -309,6 +364,9 @@ func TestSnapshotGateway(t *testing.T) {
 			check := watchDocuments(t, root)
 			h.ServeHTTP(w, r)
 			check()
+			if w.Code == 403 {
+				must(repo.Save(ctx, ro))
+			}
 			if w.Code == 200 && w.Header().Get("Cache-Control") != "no-store" {
 				t.Fatal("cacheable usage response")
 			}
@@ -340,6 +398,10 @@ func TestSnapshotGateway(t *testing.T) {
 	}
 	must(scan.Err())
 	must(browser.Wait())
+	if exports != 9 || oracle("check", "", nil) != before {
+		t.Fatal("missing browser exports or changed source")
+	}
+	t.Log("Protected folder export verified")
 	if usageReads != 6 {
 		t.Fatal("missing measurements")
 	}
