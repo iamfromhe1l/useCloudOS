@@ -104,6 +104,27 @@ type DirectTLS struct {
 	SNI, Host         string
 }
 
+// CheckLANHost applies the same subnet and usable-address requirements
+// to the owner selection and each observed listener or direct peer.
+func CheckLANHost(lan netip.Prefix, ip netip.Addr) error {
+	if !lan.IsValid() || lan.Masked() != lan || !lan.Addr().Is4() || lan.Bits() > 30 {
+		return errors.New("unsupported LAN")
+	}
+	// Require the entire prefix inside RFC1918, excluding network and broadcast.
+	last := lan.Addr().As4()
+	for n := lan.Bits(); n < 32; n++ {
+		last[n/8] |= 1 << (7 - n%8)
+	}
+	broadcast := netip.AddrFrom4(last)
+	if !lan.Addr().IsPrivate() || !broadcast.IsPrivate() {
+		return errors.New("non-private or relayed connection")
+	}
+	if !lan.Contains(ip) || ip == lan.Addr() || ip == broadcast {
+		return errors.New("outside verified LAN")
+	}
+	return nil
+}
+
 // ReviewHTTPS compares one direct TLS connection with a fresh snapshot.
 // The platform supplies groupreview.Publisher for the verified archive.
 // Never cache a positive result. Any missing evidence withdraws the route.
@@ -126,23 +147,13 @@ func (p NetworkPlan) reviewHTTPS(site LocalHTTPS, conn DirectTLS, observed map[M
 	if sni != p.Hostname() || host != sni && host != sni+":443" {
 		return deny("wrong HTTPS origin")
 	}
-	lan := site.LAN
-	if !lan.IsValid() || lan.Masked() != lan || !lan.Addr().Is4() || lan.Bits() > 30 {
-		return deny("unsupported LAN")
-	}
-	// Require the entire prefix inside RFC1918, excluding network and broadcast.
-	last := lan.Addr().As4()
-	for n := lan.Bits(); n < 32; n++ {
-		last[n/8] |= 1 << (7 - n%8)
-	}
-	broadcast := netip.AddrFrom4(last)
-	if !lan.Addr().IsPrivate() || !broadcast.IsPrivate() || peer == site.Listener {
-		return deny("non-private or relayed connection")
-	}
-	for _, ip := range []netip.Addr{peer, site.Listener} {
-		if !lan.Contains(ip) || ip == lan.Addr() || ip == broadcast {
-			return deny("outside verified LAN")
+	for _, ip := range []netip.Addr{site.Listener, peer} {
+		if err := CheckLANHost(site.LAN, ip); err != nil {
+			return LocalRoute{}, err
 		}
+	}
+	if peer == site.Listener {
+		return deny("non-private or relayed connection")
 	}
 	live := make(map[string]ServiceObservation, len(p.order.Start))
 	for _, id := range p.order.Start {

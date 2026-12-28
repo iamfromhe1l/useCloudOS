@@ -24,7 +24,7 @@ func (l *Lifecycle) FinishManagedIngress(ctx context.Context, consent LANSelecti
 	}
 	ingress := Ingress{group: l.deployment, network: network}
 	profile, ok := ingress.PrivateProfile(l.managed.revision, consent)
-	if !ok || !l.matchesFrontend(consent.Target) || !consent.LAN.Contains(consent.Listener) {
+	if !ok || !l.matchesFrontend(consent.Target) || g.CheckLANHost(consent.LAN, consent.Listener) != nil {
 		return ManagedIngress{}, false
 	}
 	if l.Advance(ctx, Inspection{Sample: sample}) != (g.Step{Action: "done"}) || !l.ingressMembers() {

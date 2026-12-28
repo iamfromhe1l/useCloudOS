@@ -175,3 +175,34 @@ func TestManagedIngressMissingDelivery(t *testing.T) {
 		t.Fatal("missing required delivery")
 	}
 }
+
+func TestManagedLANBeforeCompletion(t *testing.T) {
+	for _, tc := range []struct{ name, prefix, listener string }{
+		{"public", "203.0.113.0/24", "203.0.113.2"},
+		{"IPv6", "fd00::/64", "fd00::2"},
+		{"noncanonical", "192.168.1.2/24", "192.168.1.2"},
+		{"broadcast", "192.168.1.0/24", "192.168.1.255"},
+		{"network", "192.168.1.0/24", "192.168.1.0"},
+		{"outside", "192.168.1.0/24", "192.168.2.2"},
+		{"point-to-point", "10.0.0.0/31", "10.0.0.1"},
+		{"single", "10.0.0.1/32", "10.0.0.1"},
+		{"crosses private range", "10.0.0.0/7", "10.0.0.1"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f, valid := readyForIngress(t)
+			invalid := valid
+			invalid.LAN = netip.MustParsePrefix(tc.prefix)
+			invalid.Listener = netip.MustParseAddr(tc.listener)
+			called := false
+			if _, ok := f.FinishManagedIngress(t.Context(), invalid, func(ctx context.Context) (r.NetworkObservation, error) {
+				called = true
+				return f.input.Sample(ctx)
+			}); ok || called {
+				t.Error("invalid LAN reached terminal review")
+			}
+			if _, ok := f.FinishManagedIngress(t.Context(), valid, f.input.Sample); !ok {
+				t.Error("valid confirmation lost after rejection")
+			}
+		})
+	}
+}
