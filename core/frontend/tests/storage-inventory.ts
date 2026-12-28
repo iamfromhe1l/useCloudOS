@@ -2,7 +2,7 @@ import { expect, type Page, test } from '@playwright/test'
 
 import { preparePage } from './helpers'
 
-const devices = [
+export const devices = [
   {
     name: 'sda',
     model: 'Home SSD',
@@ -113,6 +113,10 @@ export function registerInventoryTest(
     await expect(comparison).toContainText('sda1 · on sda')
     await expect(comparison).toContainText('Not reported')
     await shot('devices')
+    await region
+      .getByText(/Direct mounts only/)
+      .evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await capture(page, 'activity-entry', info.project.name, theme)
     await region
       .getByRole('list', { name: 'Disks and partitions' })
       .evaluate((el) => el.scrollIntoView({ block: 'center' }))
