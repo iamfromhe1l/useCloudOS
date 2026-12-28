@@ -47,7 +47,20 @@ test('mismatch requires complete triple, matching reference and unique slots', (
     sha256:
       kind === 'expected' ? png(resolve(baseline, 'home-clean-light.png')).sha256 : hash(kind),
   }))
-  assert(compare(data, files).find((item) => item.name === 'home-clean-light').completeTriple)
+  const clean = compare(data, files).find((item) => item.name === 'home-clean-light')
+  assert(clean.completeTriple && clean.assertion === 'failed')
+  const [expected] = data[1].screenshots
+  for (const [reason, screenshots] of [
+    ['unknown', [expected, { ...expected, file: 'unexpected.png' }]],
+    ['other case', [expected, { ...expected, file: 'home-friendly-light.png' }]],
+    ['duplicate', [expected, expected]],
+    ['missing', []],
+    ['wrong theme', [{ ...expected, file: 'home-clean-dark.png' }]],
+  ]) {
+    const invalid = structuredClone(data)
+    invalid[1].screenshots = screenshots
+    assert.throws(() => compare(invalid, files), /assertion names/, reason)
+  }
   assert(
     !compare(data, files.slice(0, 2)).find((item) => item.name === 'home-clean-light')
       .completeTriple,

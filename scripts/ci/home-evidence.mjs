@@ -49,8 +49,13 @@ export function comparisons(viewport, rows, files, baseline) {
     const [row] = matches
     assert.deepEqual(row.viewport, { width, height })
     assert(['passed', 'failed', 'timedOut', 'skipped', 'interrupted'].includes(row.status))
-    if (row.status === 'passed')
-      assert.equal(row.screenshots.length, names.length, 'missing strict check')
+    if (row.status === 'passed' || row.status === 'failed') {
+      assert.deepEqual(
+        row.screenshots.map((step) => step.file).sort(),
+        names.map((name) => name + '.png').sort(),
+        'unexpected screenshot assertion names for ' + title,
+      )
+    }
     return names.map((name) => {
       const steps = row.screenshots.filter((step) => step.file === name + '.png')
       assert(steps.length <= 1, 'duplicate assertion')
