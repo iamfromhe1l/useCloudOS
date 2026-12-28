@@ -14,7 +14,7 @@ const destinations: { id: string; label: string; icon: IconName }[] = [
   { id: 'accessibility', label: 'Accessibility', icon: 'tune' },
   { id: 'system', label: 'Device info', icon: 'dns' },
   { id: 'about', label: 'About', icon: 'info' },
-  { id: 'network', label: 'Network (later)', icon: 'networkWifi' },
+  { id: 'network', label: 'Network', icon: 'networkWifi' },
 ]
 export function SettingsShell({ sections }: { sections: Record<string, ReactNode> }) {
   const layout = useRef<HTMLDivElement>(null)

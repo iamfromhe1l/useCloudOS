@@ -81,22 +81,45 @@ selection. Choosing a recipe marks its button pressed. A missing collection
 source has an explicit empty state; a selected invalid declaration uses
 the existing validator error state.
 
-The bundled local declaration is based on the accepted first-party
-[Files manifest](../../apps/files/manifest/manifest.yaml), [Files guide](../../apps/files/README.md),
-[Backup manifest](../../apps/backup/manifest/manifest.yaml) and
-[Backup guide](../../apps/backup/README.md) at
-`d7db9b4d51cb72dac0b72d6e0ad3c12df913cd98`. It proposes Files 0.4.0 and
-Backup 0.15.0 without declaring either an application dependency on the
-other. The requirements summarize shared storage, write access for file
-changes, Restic 0.20.0 and the documented Backup storage options. These are
-metadata descriptions only; availability and installed status are unknown,
-and requirements do not grant access. No synthetic recipe is shipped in
-production. The local source has no remote/API fetch, and the existing Store
-application catalog and registry queries retain their independent behavior.
+The bundled local declaration lists [Files](../../apps/files/manifest/manifest.yaml)
+0.7.0 and [Backup](../../apps/backup/manifest/manifest.yaml) 0.16.0. Neither
+declares a dependency on the other. The local labels stay independent of
+catalog upgrades. Requirements do not grant access.
 
 [Integrated UI evidence](evidence/store-recipes/README.md) uses actual Store
 with synthetic catalog/registry responses, plus isolated Storybook states
 for unavailable source and invalid declarations.
+
+## Review on this server
+
+In Store → Recipes select **Shared files and recovery**, then **Review on this
+server**. The metadata preview remains local and works offline. The review
+observes the existing catalog and application registry queries independently.
+Refresh either source without changing the selected recipe.
+
+- Each column counts exact application ID and version string matches. No
+  version ranges, name matching or inferred upgrades. A confirmed empty
+  list means absent. A missing reading means unknown. Duplicate IDs are
+  ambiguous and never produce a card. During refresh, pause or failure
+  previous results for that source are withheld.
+- A validated recipe is displayed in dependency-first order. Shared prerequisites
+  appear once. A dependency chain needs exact installed versions at every
+  level to count as matched. This says nothing about running services,
+  permissions, compatibility or the package publisher.
+- **Review Files in Store** opens the existing catalog card in read-only mode
+  for a single exact catalog match with a package digest. If the entry
+  disappears, its digest changes or the catalog becomes unconfirmed, the
+  previous card is withdrawn. A package signature applies only to that
+  package. The recipe does not bind a digest or confer trust.
+- Back returns to the originating review button or the review heading if the
+  entry disappeared. Back to declarations preserves the selected recipe.
+  No action installs, updates, starts or grants access to an application.
+
+The [browser captures](evidence/recipe-readiness/) use synthetic catalog and
+registry responses. Run core/frontend/tests/store-recipes.spec.ts with the
+compact and desktop projects and USECLOUD_STORE_RECIPES_EVIDENCE set to an
+output directory. The test uses both themes, keyboard navigation and axe.
+Dependency chains are covered by synthetic unit tests only.
 
 ## Future integration handoff
 

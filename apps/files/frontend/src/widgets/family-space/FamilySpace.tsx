@@ -1,6 +1,6 @@
 import { EmptyState, ErrorState, Icon, LoadingState, PillButton, TonalSurface } from '@usecloud/ui'
 import { SegmentedControl } from '@usecloud/ui/selection'
-import { useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 
 import { ContentOutcome, FamilyAddControls } from './FamilyAddControls'
 import { FamilyContents } from './FamilyContents'
@@ -24,6 +24,7 @@ const accessLabels = { owner: 'You own this folder', view: 'View only', edit: 'C
 
 export interface FamilySpaceProps {
   section: FamilySection
+  ownerOverview?: ReactNode
   hideSectionSelector?: boolean
   onPageChange?: (offset: number) => void
   folders: ViewState<readonly FamilyFolderSummary[]>
@@ -111,6 +112,7 @@ export function FamilySpace(props: FamilySpaceProps) {
               />
             </>
           )}
+          {section === 'mine' && props.ownerOverview}
           {folders.status === 'loading' ? (
             <LoadingState message="Reading folders…" />
           ) : folders.status === 'error' ? (

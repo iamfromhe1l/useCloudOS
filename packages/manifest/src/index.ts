@@ -1,5 +1,5 @@
 import { Ajv } from 'ajv'
-import { parse } from 'yaml'
+import { isNode, parseDocument, visit } from 'yaml'
 
 import schema from '../schema/app-v1.json' with { type: 'json' }
 export const MANIFEST_API_VERSION = 'usecloud.io/v1' as const
@@ -48,9 +48,23 @@ export const permissionMetadata = Object.fromEntries(
     category: string
   }
 >
+export type OCIConfig = {
+  dataTarget?: '/data' | '/config' | '/app/data' | '/var/lib/app'
+  env?: {
+    LANG?: 'C' | 'C.UTF-8' | 'en_US.UTF-8'
+    LOG_LEVEL?: 'error' | 'warn' | 'info'
+    TZ?: 'UTC' | 'Etc/UTC'
+  }
+}
 export type AppRuntime =
   | { type: 'native' }
-  | { type: 'container'; image: string; internalPort: number; command?: string[] }
+  | {
+      type: 'container'
+      image: string
+      internalPort: number
+      command?: string[]
+      config?: OCIConfig
+    }
   | { type: 'external' }
 export type AppFrontend =
   | { type: 'web-component'; entry: string; element: string; styles?: string[] }
@@ -154,5 +168,21 @@ export function validateManifest(
 }
 export function parseManifest(source: string) {
   if (source.length > 65536) throw new Error('Manifest exceeds 64 KiB')
-  return validateManifest(parse(source, { uniqueKeys: true }))
+  let value: unknown
+  try {
+    const document = parseDocument(source, { uniqueKeys: true })
+    if (document.errors.length) throw new Error()
+    const config = document.getIn(['runtime', 'config'], true)
+    if (isNode(config)) {
+      visit(config, {
+        Alias() {
+          throw new Error()
+        },
+      })
+    }
+    value = document.toJS()
+  } catch {
+    throw new Error('Invalid manifest YAML')
+  }
+  return validateManifest(value)
 }

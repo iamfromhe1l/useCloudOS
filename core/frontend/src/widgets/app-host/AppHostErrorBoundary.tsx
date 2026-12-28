@@ -1,6 +1,6 @@
 import { Component, type PropsWithChildren, type ReactNode } from 'react'
 
-import { ErrorState } from '@/shared/ui'
+import { ApplicationRecovery } from './ApplicationRecovery'
 export class AppHostErrorBoundary extends Component<PropsWithChildren, { failed: boolean }> {
   state = { failed: false }
   static getDerivedStateFromError() {
@@ -8,7 +8,7 @@ export class AppHostErrorBoundary extends Component<PropsWithChildren, { failed:
   }
   render(): ReactNode {
     return this.state.failed ? (
-      <ErrorState message="Application failed to render. Return to the desktop to recover." />
+      <ApplicationRecovery kind="render" reopen={() => this.setState({ failed: false })} />
     ) : (
       this.props.children
     )

@@ -30,7 +30,12 @@ describe('Backup Activity presentation', () => {
   ] as const)('explains %s without replacing the recorded status', (status, explanation) => {
     const job: Job = { kind: 'backup', status, time, scheduled: true }
     const markup = renderToStaticMarkup(
-      <BackupActivity jobs={[job]} stateUnavailable={false} className="" />,
+      <BackupActivity
+        jobs={[job]}
+        latestOperation={{ kind: job.kind, status }}
+        stateUnavailable={false}
+        className=""
+      />,
     )
     expect(markup).toContain('Scheduled backup')
     expect(markup).toContain('>' + status + '<')

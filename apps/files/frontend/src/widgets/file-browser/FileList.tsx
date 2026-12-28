@@ -30,6 +30,7 @@ export function FileList({
   workspace,
   busy,
   startSidebar,
+  compactFavorites,
   bodyHeader,
   bodyFooter,
   children,
@@ -46,6 +47,7 @@ export function FileList({
   fallback: RefObject<HTMLButtonElement | null>
   busy?: boolean
   workspace?: RefObject<HTMLDivElement | null>
+  compactFavorites?: ReactNode
   startSidebar?: ReactNode
   bodyHeader?: ReactNode
   bodyFooter?: ReactNode
@@ -151,6 +153,7 @@ export function FileList({
           ) : undefined
         }
       >
+        {!showSidebar && compactFavorites}
         {children}
         {entries.length > 0 && (
           <FileListEntries

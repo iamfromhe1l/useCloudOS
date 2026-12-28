@@ -57,10 +57,11 @@ type Platform struct {
 	HostVersion int    `json:"hostVersion" yaml:"hostVersion"`
 }
 type Runtime struct {
-	Type         string   `json:"type" yaml:"type"`
-	Image        string   `json:"image,omitempty" yaml:"image,omitempty"`
-	InternalPort int      `json:"internalPort,omitempty" yaml:"internalPort,omitempty"`
-	Command      []string `json:"command,omitempty" yaml:"command,omitempty"`
+	Config       *OCIConfig `json:"config,omitempty" yaml:"config,omitempty"`
+	Type         string     `json:"type" yaml:"type"`
+	Image        string     `json:"image,omitempty" yaml:"image,omitempty"`
+	InternalPort int        `json:"internalPort,omitempty" yaml:"internalPort,omitempty"`
+	Command      []string   `json:"command,omitempty" yaml:"command,omitempty"`
 }
 type Frontend struct {
 	Type    string   `json:"type" yaml:"type"`
@@ -111,10 +112,17 @@ func Parse(data []byte) (Manifest, error) {
 	if len(data) > 65536 {
 		return m, errors.New("manifest exceeds 64 KiB")
 	}
+	var doc yaml.Node
+	if err := yaml.Unmarshal(data, &doc); err != nil {
+		return m, errors.New("invalid manifest YAML")
+	}
+	if err := checkRuntimeNode(&doc); err != nil {
+		return m, err
+	}
 	decoder := yaml.NewDecoder(bytes.NewReader(data))
 	decoder.KnownFields(true)
 	if err := decoder.Decode(&m); err != nil {
-		return m, fmt.Errorf("manifest: %w", err)
+		return m, errors.New("invalid manifest fields")
 	}
 	var extra any
 	if err := decoder.Decode(&extra); err != io.EOF {
@@ -162,6 +170,9 @@ func (m Manifest) Validate() error {
 			return fmt.Errorf("invalid or duplicate permission %q", p)
 		}
 		seen[p] = true
+	}
+	if err := m.ValidateOCIConfig(); err != nil {
+		return err
 	}
 	switch m.Runtime.Type {
 	case "native", "container", "external":
