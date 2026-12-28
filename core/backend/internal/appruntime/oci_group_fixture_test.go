@@ -33,6 +33,8 @@ type groupFixture struct {
 	unknownImage string
 	hold         string
 	fail         string
+	attempt      *g.Attempt
+	intent       g.Intent
 }
 
 var (
@@ -49,6 +51,8 @@ type fixtureContainer struct {
 	image  string
 	labels map[string]string
 	state  g.ServiceObservation
+	host   map[string]any
+	mounts []observedMount
 }
 
 func newGroupFixture(t *testing.T) *groupFixture {
@@ -148,9 +152,13 @@ func (f *groupFixture) transport(r *http.Request) (*http.Response, error) {
 			HostConfig struct {
 				Privileged           bool
 				NetworkMode          string
+				RestartPolicy        struct{ Name string }
 				CapDrop, SecurityOpt []string
-				Mounts               []struct{ Type, Source, Target string }
-				PortBindings         map[string]any
+				Mounts               []struct {
+					Type, Source, Target string
+					BindOptions          struct{ NonRecursive bool }
+				}
+				PortBindings map[string]any
 			}
 		}
 		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
@@ -158,13 +166,15 @@ func (f *groupFixture) transport(r *http.Request) (*http.Response, error) {
 		}
 		h := payload.HostConfig
 		if payload.Image != f.service(id).Image || !reflect.DeepEqual(payload.Labels, f.labels(id)) ||
-			h.Privileged || h.NetworkMode != "none" || !slices.Equal(h.CapDrop, []string{"ALL"}) ||
+			h.RestartPolicy.Name != "no" || h.Privileged || h.NetworkMode != "none" || !slices.Equal(h.CapDrop, []string{"ALL"}) ||
 			!slices.Equal(h.SecurityOpt, []string{"no-new-privileges:true"}) || len(h.PortBindings) != 0 ||
-			len(h.Mounts) != 1 || h.Mounts[0].Type != "bind" || h.Mounts[0].Source != filepath.Join(f.root, id) || h.Mounts[0].Target != "/data" {
+			len(h.Mounts) != 1 || !h.Mounts[0].BindOptions.NonRecursive || h.Mounts[0].Type != "bind" || h.Mounts[0].Source != filepath.Join(f.root, id) || h.Mounts[0].Target != "/data" {
 			f.t.Fatalf("incorrect fixture creation policy: %s", id)
 		}
 		f.mutations = append(f.mutations, "create:"+id)
-		f.containers[id] = &fixtureContainer{image: payload.Image, labels: payload.Labels, state: fixtureStopped}
+		f.containers[id] = &fixtureContainer{image: payload.Image, labels: payload.Labels, state: fixtureStopped,
+			host:   map[string]any{"NetworkMode": h.NetworkMode, "RestartPolicy": h.RestartPolicy, "Mounts": h.Mounts},
+			mounts: []observedMount{{"bind", h.Mounts[0].Source, h.Mounts[0].Target, true}}}
 		w.WriteHeader(http.StatusCreated)
 	default:
 		id, action := "", ""
@@ -200,7 +210,7 @@ func (f *groupFixture) transport(r *http.Request) (*http.Response, error) {
 			case fixtureUnknown:
 				state = map[string]any{"Status": "unknown"}
 			}
-			write(map[string]any{"Config": map[string]any{"Image": c.image, "Labels": c.labels}, "State": state})
+			write(map[string]any{"HostConfig": c.host, "Mounts": c.mounts, "Config": map[string]any{"Image": c.image, "Labels": c.labels}, "State": state})
 		case r.Method == "POST" && action == "/start":
 			f.mutations = append(f.mutations, "start:"+id)
 			if f.fail == "start:"+id {
@@ -249,6 +259,9 @@ func (f *groupFixture) observations(ctx context.Context, version string) (map[st
 		if err != nil {
 			return nil, err
 		}
+		if err := checkRestrictedHost(s, filepath.Join(f.root, id), "/data"); err != nil {
+			return nil, err
+		}
 		out[id] = fixtureUnknown
 		if !s.State.Running && (s.State.Status == "exited" || s.State.Status == "created") {
 			out[id] = fixtureStopped
@@ -274,7 +287,14 @@ func (f *groupFixture) observations(ctx context.Context, version string) (map[st
 // advance is the test-only binding of the pure transition to existing OCI
 // transport and policy primitives. Read all observations, require all cached
 // platforms known before any start mutation, and execute at most one step.
-func (f *groupFixture) advance(ctx context.Context, intent g.Intent) (g.Step, error) {
+func (f *groupFixture) advance(ctx context.Context, intent g.Intent) (_ g.Step, failure error) {
+	// A transport failure terminates this operation even if a later read
+	// would show the requested effect. Recovery needs a fresh explicit intent.
+	defer func() {
+		if failure != nil && f.attempt != nil {
+			f.attempt.Abort()
+		}
+	}()
 	v, host, err := f.engine.versionAndPlatform(ctx)
 	if err != nil {
 		return g.Step{}, err
@@ -291,7 +311,17 @@ func (f *groupFixture) advance(ctx context.Context, intent g.Intent) (g.Step, er
 	if err != nil {
 		return g.Step{}, err
 	}
-	step := f.plan.Next(intent, obs)
+	if f.attempt == nil || f.intent != intent {
+		f.attempt, err = f.candidate.Begin(intent)
+		if err != nil {
+			return g.Step{}, err
+		}
+		f.intent = intent
+	}
+	step := f.attempt.Advance(obs)
+	if step.Action == "done" {
+		f.attempt = nil
+	}
 	var method, path string
 	var body any
 	switch step.Action {
@@ -299,7 +329,8 @@ func (f *groupFixture) advance(ctx context.Context, intent g.Intent) (g.Step, er
 		method = "POST"
 		path = v + "/containers/create?" + url.Values{"name": {f.name(step.Service)}}.Encode()
 		s := f.service(step.Service)
-		body = map[string]any{"Image": s.Image, "Labels": f.labels(s.ID), "HostConfig": ociHostConfig(false, s.PersistentData, filepath.Join(f.root, s.ID))}
+		host := restrictedHostConfig(filepath.Join(f.root, s.ID), "/data")
+		body = map[string]any{"Image": s.Image, "Labels": f.labels(s.ID), "HostConfig": host}
 	case "start", "stop":
 		method = "POST"
 		path = v + "/containers/" + f.name(step.Service) + "/" + step.Action
@@ -447,6 +478,7 @@ func TestGroupFixtureFailClosedThroughOCITransport(t *testing.T) {
 		f.finish(g.StartGroup)
 		n := len(f.mutations)
 		for _, unknown := range []g.ServiceObservation{fixtureUnknown, fixtureRunningUnknown} {
+			f.attempt = nil
 			f.containers["web"].state = unknown
 			s, err := f.advance(context.Background(), g.StopGroup)
 			if err != nil || s.Action != "blocked" || len(f.mutations) != n {
@@ -468,7 +500,50 @@ func TestGroupFixtureFailClosedThroughOCITransport(t *testing.T) {
 		}
 		f.checkData()
 		f.fail = ""
+		n := len(f.mutations)
+		if step, err := f.advance(t.Context(), g.RemoveGroup); err != nil || step.Action != "blocked" || len(f.mutations) != n {
+			t.Fatal("unconfirmed removal replayed")
+		}
+		f.attempt = nil // explicit fresh inspection after operator review
 		f.finish(g.RemoveGroup)
 		f.checkData()
 	})
+}
+
+func TestGroupBoundedReadinessAndDrift(t *testing.T) {
+	f := newGroupFixture(t)
+	f.hold = "database"
+	for n := 0; n < 2+g.WaitLimit; n++ {
+		step, err := f.advance(t.Context(), g.StartGroup)
+		if err != nil || step.Service != "database" || n >= 2 && step.Action != "wait" {
+			t.Fatalf("step %d: %v %v", n, step, err)
+		}
+	}
+	for _, state := range []g.ServiceObservation{fixtureStarting, fixtureReady} {
+		f.containers["database"].state = state
+		if step, err := f.advance(t.Context(), g.StartGroup); err != nil || step.Action != "blocked" || len(f.mutations) != 2 {
+			t.Fatal("late readiness unblocked dependent")
+		}
+	}
+	f.finish(g.StopGroup)
+	f.checkData()
+	for name, change := range map[string]func(*fixtureContainer){
+		"network": func(c *fixtureContainer) { c.host["NetworkMode"] = "bridge" },
+		"unknown": func(c *fixtureContainer) { delete(c.host, "NetworkMode") },
+		"restart": func(c *fixtureContainer) { c.host["RestartPolicy"] = map[string]string{"Name": "always"} },
+		"sibling": func(c *fixtureContainer) { c.mounts[0].Source = filepath.Join(f.root, "web") },
+		"extra":   func(c *fixtureContainer) { c.mounts = append(c.mounts, c.mounts[0]) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newGroupFixture(t)
+			f.finish(g.StartGroup)
+			f.finish(g.StopGroup)
+			n := len(f.mutations)
+			change(f.containers["database"])
+			if _, err := f.advance(t.Context(), g.StartGroup); err == nil || len(f.mutations) != n {
+				t.Fatal("reused unsafe member")
+			}
+			f.checkData()
+		})
+	}
 }

@@ -75,30 +75,49 @@ func (o OCI) checkImageVolumes(ctx context.Context, version, image, target strin
 	return nil
 }
 
+// Restart through Core to re-check publisher and grants.
+func restrictedHostConfig(source, target string) map[string]any {
+	host := ociHostConfig(false, false, "")
+	host["RestartPolicy"] = map[string]string{"Name": "no"}
+	if target != "" {
+		host["Mounts"] = []map[string]any{{"Type": "bind", "Source": source, "Target": target, "BindOptions": map[string]bool{"NonRecursive": true}}}
+	}
+	return host
+}
+
 type observedMount struct {
 	Type, Source, Destination string
 	RW                        bool
 }
 
-// An app/version label alone cannot attest to the configuration of a
-// previously stopped container. Never restart a stale bind after revocation.
-func checkConfiguredContainer(a registry.Application, s containerState, target string) error {
+// checkRestrictedHost compares actual inspection data, including a positive
+// empty mount list when a member has no persistent storage.
+func checkRestrictedHost(s containerState, source, target string) error {
 	// A persisted revocation can outlive a failed container removal.
 	// Require positive evidence even on reuse of the same package.
-	if s.HostConfig.NetworkMode != "none" {
+	if s.Mounts == nil || s.HostConfig.NetworkMode != "none" {
 		return errConfig
 	}
 	if s.HostConfig.RestartPolicy.Name != "no" || len(s.HostConfig.Mounts) != len(s.Mounts) {
-		return errConfig
-	}
-	if s.Config.Labels["io.usecloud.package"] != a.Digest || s.Config.Image != a.Manifest.Runtime.Image || s.Config.Labels["io.usecloud.version"] != a.Manifest.Metadata.Version || s.Mounts == nil {
 		return errConfig
 	}
 	if target == "" {
 		if len(s.Mounts) != 0 {
 			return errConfig
 		}
-	} else if len(s.Mounts) != 1 || !s.HostConfig.Mounts[0].BindOptions.NonRecursive || s.Mounts[0] != (observedMount{"bind", a.DataPath, target, true}) {
+	} else if len(s.Mounts) != 1 || !s.HostConfig.Mounts[0].BindOptions.NonRecursive || s.Mounts[0] != (observedMount{"bind", source, target, true}) {
+		return errConfig
+	}
+	return nil
+}
+
+// An app/version label alone cannot attest to the configuration of a
+// previously stopped container. Never restart a stale bind after revocation.
+func checkConfiguredContainer(a registry.Application, s containerState, target string) error {
+	if err := checkRestrictedHost(s, a.DataPath, target); err != nil {
+		return err
+	}
+	if s.Config.Labels["io.usecloud.package"] != a.Digest || s.Config.Image != a.Manifest.Runtime.Image || s.Config.Labels["io.usecloud.version"] != a.Manifest.Metadata.Version {
 		return errConfig
 	}
 	for key, value := range a.Manifest.Runtime.Config.Env {

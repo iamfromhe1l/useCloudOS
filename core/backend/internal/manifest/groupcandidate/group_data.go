@@ -102,6 +102,20 @@ func overlaps(a, b string) bool {
 // access: symlinks, aliases, mount boundaries and ownership require separate
 // checks at use time. There is no filesystem or Engine interaction here.
 func (p DataPlan) CheckPlacement(roots DataRoots, apps []registry.Application) (DataIdentity, error) {
+	return p.checkPlacement(roots, apps, false)
+}
+
+// CheckRetained permits an empty grant set only to compare previously
+// retained ownership during explicit shutdown. It cannot issue an identity.
+func (p DataPlan) CheckRetained(roots DataRoots, apps []registry.Application, retained DataIdentity) error {
+	current, err := p.checkPlacement(roots, apps, true)
+	if err != nil {
+		return err
+	}
+	return retained.CheckContinuity(current)
+}
+
+func (p DataPlan) checkPlacement(roots DataRoots, apps []registry.Application, shutdown bool) (DataIdentity, error) {
 	if (roots.Family == "") != roots.FamilyVerifiedDisabled {
 		return DataIdentity{}, errors.New("unknown or contradictory Family configuration")
 	}
@@ -128,7 +142,9 @@ func (p DataPlan) CheckPlacement(roots DataRoots, apps []registry.Application) (
 		if found || app.Manifest.Metadata.Version != p.version || app.Manifest.Runtime.Type != GroupCandidateType || app.DataPath != expected {
 			return DataIdentity{}, errors.New("ambiguous or mismatched group identity")
 		}
-		if len(app.Manifest.Permissions) != 1 || app.Manifest.Permissions[0] != "storage.app-data" || !app.Has("storage.app-data") || len(app.Grants) != 1 {
+		granted := app.Has("storage.app-data") && len(app.Grants) == 1
+		revokedShutdown := shutdown && len(app.Grants) == 0
+		if len(app.Manifest.Permissions) != 1 || app.Manifest.Permissions[0] != "storage.app-data" || (!granted && !revokedShutdown) {
 			return DataIdentity{}, errors.New("only the existing app-data grant is permitted")
 		}
 		found = true
