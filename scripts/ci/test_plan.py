@@ -32,9 +32,32 @@ class Matrix(unittest.TestCase):
         self.assertEqual(required(classify("README.md")), [])
 
     def test_all_known_workflows_select_themselves(self):
-        self.assertEqual(len(CHECKS), 10)
+        self.assertEqual(len(CHECKS), 11)
         for name, rule in CHECKS.items():
             self.assertEqual(required(classify(".github/workflows/" + name)), [name + "/" + rule["job"]])
+
+    def test_jellyfin_build_contract(self):
+        job = "jellyfin-build-contract.yml/evidence"
+        for path in (
+            "scripts/build/README.md",
+            "scripts/build/jellyfin-inputs.json.bytes",
+            "scripts/build/jellyfin-plan.mjs",
+            "scripts/build/jellyfin-plan.test.mjs",
+            "scripts/build/jellyfin-synthetic.json.bytes",
+        ):
+            with self.subTest(path=path):
+                result = classify(path)
+                self.assertEqual(required(result), [job])
+                self.assertEqual(result["gaps"], [])
+        for path in ["core/backend/internal/apppackage/upstreamlock/jellyfin_build.go",
+                     "core/backend/internal/apppackage/upstreamlock/jellyfin_build_test.go",
+                     "core/backend/internal/apppackage/upstreamlock/testdata/jellyfin-12.4/source.json",
+                     "core/backend/internal/manifest/oci_config.go", "core/backend/go.mod",
+                     "core/backend/go.sum", "go.work", "go.work.sum"]:
+            self.assertIn(job, required(classify(path)))
+        self.assertNotIn(job, required(classify("core/frontend/src/widgets/store/StoreApp.tsx")))
+        with self.assertRaises(ValueError):
+            classify("scripts/build/unreviewed.mjs")
 
     def test_store_archive_contract(self):
         job = "store-archive-contract.yml/archive"

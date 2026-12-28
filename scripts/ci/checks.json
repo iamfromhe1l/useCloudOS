@@ -92,6 +92,24 @@
       "package-lock.json"
     ]
   },
+  "jellyfin-build-contract.yml": {
+    "job": "evidence",
+    "sha256": "a25d9edcbcf8887b289389301253fad3d9403d2cd1c3c2aa65fa40c1473e22fa",
+    "paths": [
+      ".github/workflows/jellyfin-build-contract.yml",
+      "scripts/build/README.md",
+      "scripts/build/jellyfin-inputs.json.bytes",
+      "scripts/build/jellyfin-plan.mjs",
+      "scripts/build/jellyfin-plan.test.mjs",
+      "scripts/build/jellyfin-synthetic.json.bytes",
+      "core/backend/internal/apppackage/upstreamlock/**",
+      "core/backend/internal/manifest/oci_config.go",
+      "core/backend/go.mod",
+      "core/backend/go.sum",
+      "go.work",
+      "go.work.sum"
+    ]
+  },
   "oci-frontend.yml": {
     "job": "frontend",
     "sha256": "4f2c390970c332257f308fcfbd65e04b78b7c216a93c98121ff8486e3598dfb1",

@@ -95,6 +95,14 @@ def category(path):
             return prefix[0][:-1]
     if re.fullmatch(r"apps/(files|backup|containers)/((docs|review)/.+|[^/]+\.md)", path):
         return "documentation"
+    if path in (
+        "scripts/build/README.md",
+        "scripts/build/jellyfin-inputs.json.bytes",
+        "scripts/build/jellyfin-plan.mjs",
+        "scripts/build/jellyfin-plan.test.mjs",
+        "scripts/build/jellyfin-synthetic.json.bytes",
+    ):
+        return "tooling"
     if re.fullmatch(r"scripts/(core-[^/]+\.py|backup-restore-smoke(-test)?\.mjs)", path):
         return "tooling"
     raise ValueError("unclassified path: " + ascii(path))

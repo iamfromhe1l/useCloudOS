@@ -1,0 +1,61 @@
+name: Jellyfin build input contract
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/jellyfin-build-contract.yml'
+      - 'scripts/build/README.md'
+      - 'scripts/build/jellyfin-inputs.json.bytes'
+      - 'scripts/build/jellyfin-plan.mjs'
+      - 'scripts/build/jellyfin-plan.test.mjs'
+      - 'scripts/build/jellyfin-synthetic.json.bytes'
+      - 'core/backend/internal/apppackage/upstreamlock/**'
+      - 'core/backend/internal/manifest/oci_config.go'
+      - 'core/backend/go.mod'
+      - 'core/backend/go.sum'
+      - 'go.work'
+      - 'go.work.sum'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jellyfin-build-contract-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  evidence:
+    if: github.event.repository.private == false && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    env:
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Test offline argument planning
+        shell: bash
+        run: |
+          node --check scripts/build/jellyfin-plan.mjs
+          node --test scripts/build/jellyfin-plan.test.mjs
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - name: Verify synthetic build inputs and unproven output
+        shell: bash
+        run: |
+          set -euo pipefail
+          result=$(mktemp)
+          trap 'rm -f "$result"' EXIT
+          go test -race -tags jellyfinparity -count=1 -v -run '^TestJellyfin(BuildInputs|ProjectOutput|PlannerParity)$' \
+            ./core/backend/internal/apppackage/upstreamlock | tee "$result"
+          grep -q '^--- PASS: TestJellyfinBuildInputs (' "$result"
+          grep -q '^--- PASS: TestJellyfinProjectOutput (' "$result"
+          grep -q '^--- PASS: TestJellyfinPlannerParity (' "$result"
