@@ -19,3 +19,12 @@ Use the generated per-test output PNGs. Run `sha256sum -c SHA256SUMS` here to ve
 - Enter, Space, Tab, input focus and return to the row are exercised. Axe checks serious and critical violations on the normal workflow including root200 (CSS root text). Zoom200 uses the actual Chromium appearance setting with 195 or 720 CSS pixels.
 
 All app HTTP data and writes are intercepted fixtures. No real backup, storage, restore or gateway integration is asserted.
+
+## Browser without Web Crypto
+
+The two dark no-crypto frames use the UI on d71ed317cb73d017b1f3d2b2f58509899ac1b4bc with crypto.subtle unavailable in the Chromium fixture. No remote LAN was used.
+Folder snapshot copies require local checksum verification. TAR and direct download links remain available. The single-file transfer is separately covered by a unit test without Web Crypto.
+
+## Existing acceptance failures
+
+[Original selector output](base-overview.txt) records the isolated control run at d71ed317cb73d017b1f3d2b2f58509899ac1b4bc with the original frontend, config and tests. Frontend files are identical to e65dea8b8e659bd41f1cbdcca3201acc74611a56. Four strict locators match two Last known labels and four Trial passed locators time out. Both findings also reproduced on the candidate. No thresholds or legacy assertions changed. The control server logged local font path warnings for a symlinked dependency directory. These failures concern DOM text count and presence.

@@ -79,3 +79,17 @@ it('does not forward a read resolved after changing the snapshot', async () => {
   expect(write).not.toHaveBeenCalled()
   expect(fetcher).toHaveBeenCalledOnce()
 })
+
+it('preserves single-file restore without Web Crypto', async () => {
+  vi.stubGlobal('crypto', undefined)
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(response())
+    .mockResolvedValueOnce(new Response(null, { status: 201 }))
+  vi.stubGlobal('fetch', fetcher)
+  const start = vi.fn()
+  await createCopy(selection, signal, start)
+  expect(start).toHaveBeenCalledOnce()
+  expect(fetcher).toHaveBeenCalledTimes(2)
+  expect(fetcher.mock.calls[0]![0]).toContain('copy=1')
+})

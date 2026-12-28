@@ -50,13 +50,14 @@ export function BackupRestore({
     ? state.entryCopyPoints.filter((entry) => entry?.snapshot === selected)
     : []
   const revision = entries.length === 1 ? entries[0]?.revision : undefined
-  const copy =
+  const eligible =
     reportDate &&
     selected &&
     state.source &&
     typeof revision === 'string' &&
-    /^[a-f0-9]{64}$/.test(revision) &&
-    globalThis.crypto?.subtle
+    /^[a-f0-9]{64}$/.test(revision)
+  const copy =
+    eligible && typeof globalThis.crypto?.subtle?.digest === 'function'
       ? {
           source: state.source,
           name: state.name || state.source,
@@ -115,6 +116,12 @@ export function BackupRestore({
                 <p>
                   Download a copy of <strong className="break-all">{state.source}</strong> from the
                   selected date. The source stays in place.
+                </p>
+              )}
+              {state.sourceKind === 'directory' && eligible && !copy && (
+                <p role="status" className="text-sm text-on-surface-variant">
+                  This browser can’t verify copies here. Use HTTPS with Web Crypto or download the
+                  file.
                 </p>
               )}
               {state.sourceKind === 'directory' && (

@@ -1,0 +1,43 @@
+d71ed317cb73d017b1f3d2b2f58509899ac1b4bc
+d2996d7c4d182022b6113c23a21b8159dd4e998dafd971f7d35118c135097d77  acceptance/playwright.config.ts
+d98560891e9d9ef892e24879cea69ae25871aed424416384435409f6dd705da5  acceptance/overview-refinement.pw.ts
+237b039a94a21958973d278166da63a3b782468187f61f5c89b4baead4c5a940  acceptance/surfaces.pw.ts
+npm run build && USECLOUD_CHROMIUM=/usr/bin/chromium playwright test -c acceptance/playwright.config.ts 'overview-refinement.pw.ts|surfaces.pw.ts' --workers=2 --reporter=list --output /tmp/b248baseline
+Running 8 tests using 2 workers
+  ✘  2 [compact] › acceptance/overview-refinement.pw.ts:38:3 › refined overview and safe navigation in dark (5.8s)
+  ✘  1 [compact] › acceptance/overview-refinement.pw.ts:38:3 › refined overview and safe navigation in light (5.9s)
+  ✘  3 [compact] › acceptance/surfaces.pw.ts:18:3 › backup plan surfaces in light (13.7s)
+  ✘  4 [compact] › acceptance/surfaces.pw.ts:18:3 › backup plan surfaces in dark (14.3s)
+  ✘  6 [desktop] › acceptance/overview-refinement.pw.ts:38:3 › refined overview and safe navigation in light (8.3s)
+  ✘  5 [desktop] › acceptance/overview-refinement.pw.ts:38:3 › refined overview and safe navigation in dark (11.0s)
+  ✘  7 [desktop] › acceptance/surfaces.pw.ts:18:3 › backup plan surfaces in dark (14.3s)
+  ✘  8 [desktop] › acceptance/surfaces.pw.ts:18:3 › backup plan surfaces in light (14.5s)
+  8 failed
+- Name: overview-refinement.pw.ts >> refined overview and safe navigation in dark
+Locator: getByText('Last known', { exact: true })
+Error: strict mode violation: getByText('Last known', { exact: true }) resolved to 2 elements:
+- Name: overview-refinement.pw.ts >> refined overview and safe navigation in dark
+Locator: getByText('Last known', { exact: true })
+Error: strict mode violation: getByText('Last known', { exact: true }) resolved to 2 elements:
+- Name: overview-refinement.pw.ts >> refined overview and safe navigation in light
+Locator: getByText('Last known', { exact: true })
+Error: strict mode violation: getByText('Last known', { exact: true }) resolved to 2 elements:
+- Name: overview-refinement.pw.ts >> refined overview and safe navigation in light
+Locator: getByText('Last known', { exact: true })
+Error: strict mode violation: getByText('Last known', { exact: true }) resolved to 2 elements:
+- Name: surfaces.pw.ts >> backup plan surfaces in dark
+Locator: getByText('Trial passed', { exact: true })
+Timeout: 5000ms
+Error: element(s) not found
+- Name: surfaces.pw.ts >> backup plan surfaces in dark
+Locator: getByText('Trial passed', { exact: true })
+Timeout: 5000ms
+Error: element(s) not found
+- Name: surfaces.pw.ts >> backup plan surfaces in light
+Locator: getByText('Trial passed', { exact: true })
+Timeout: 5000ms
+Error: element(s) not found
+- Name: surfaces.pw.ts >> backup plan surfaces in light
+Locator: getByText('Trial passed', { exact: true })
+Timeout: 5000ms
+Error: element(s) not found
