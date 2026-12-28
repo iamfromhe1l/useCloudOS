@@ -14,6 +14,8 @@ try {
   const base = '/api/v1/store/releases'
   const exact = base + '/immich/3.4.2'
   const candidate = '/api/v1/store/candidates/jellyfin'
+  const syncPath = '/api/v1/store/candidates/syncthing'
+  const syncReads = []
   let project
   const reads = []
   const calls = []
@@ -40,6 +42,61 @@ try {
       }) + '\n',
     )
     const response = await receive()
+    if (path === syncPath) {
+      assert.equal(method, 'GET')
+      assert.equal(req.postData(), null)
+      assert.equal(req.headers().accept, 'application/json')
+      syncReads.push(response.status)
+      if (syncReads.length <= 2) {
+        assert.equal(response.status, 200)
+        assert.deepEqual(JSON.parse(response.body), {
+          metadata: {
+            release: 'v2.2.0',
+            publishedAt: '2026-12-08T10:17:33Z',
+            source: 'https://github.com/syncthing/syncthing',
+            revision: '4c7658921531133bfcb7f73679bf4263555d5332',
+            repository: 'ghcr.io/syncthing/syncthing',
+            tag: '2.2.0',
+            platform: 'linux/amd64',
+            indexDigest: 'sha256:49a99e4b6c1304ecd7b726a0fc04c6481a51aa47b5b1cecfb7b595f2ef4f9078',
+            manifestDigest:
+              'sha256:a250857548bf876094264846dc34fb3edfdb41421d84325596d16a138a21e4f5',
+            attestationManifestDigest:
+              'sha256:11c88f9c11ea2dff08b8e58980611a6c3c836d164972effeaf7be1a176a7bddf',
+            predicateDigest:
+              'sha256:76badc1695c6073ed0571ea254a853bb0106990cfc164a87fee3c20727c4637e',
+          },
+          digest: 'metadata-match-only',
+          slsaDescriptor: 'linked',
+          statement: 'unread',
+          provenance: 'unproven',
+          package: null,
+          publisher: null,
+          approval: 'none',
+          installation: 'blocked',
+          layout: 'blocked',
+          peerTraffic: 'blocked',
+          device: 'unknown',
+          mobile: 'unknown',
+          placement: 'unknown',
+          runtime: 'unknown',
+          network: 'unknown',
+          backup: 'unknown',
+          syncIsBackup: false,
+          deletionsMayPropagate: true,
+          proposed: {
+            privateState: 'retained',
+            syncFolder: 'dedicated-rw-after-authorization',
+            gui: 'separate',
+            lan: 'default-off',
+          },
+        })
+        if (syncReads.length === 2) return route.abort('failed')
+      } else {
+        assert.equal(response.status, 401)
+        assert.doesNotMatch(response.body, /syncthing|metadata|sha256:/i)
+      }
+    }
     if (path === candidate) {
       assert.equal(method, 'GET')
       assert.equal(req.postData(), null)
@@ -93,12 +150,54 @@ try {
   await page.goto(origin + '/store')
   const button = (name) => page.getByRole('button', { name, exact: true })
   await button('Recipes').click()
+  const dialog = page.getByRole('dialog')
+  const syncSummary = page.locator('summary').filter({ hasText: 'Syncthing' })
+  await syncSummary.press('Enter')
+  const trigger = syncSummary
+    .locator('..')
+    .getByRole('button', { name: 'Check evidence', exact: true })
+  await expect(trigger).toBeVisible()
+  assert.deepEqual(syncReads, [])
+  await trigger.press('Enter')
+  await expect(dialog).toHaveAccessibleName('Syncthing · v2.2.0')
+  for (const text of [
+    'Offline snapshot · Installation blocked',
+    'Metadata match only',
+    'Origin unproven',
+    'SLSA descriptor linked. The statement is unread and unverified.',
+    'No package, publisher or approval. Current registry state unknown.',
+    'Blocked · Required folder unsupported',
+    'Blocked · No device pairing',
+    'Sync is not a backup',
+    'Remote deletions can propagate even to receive-only folders. Keep a separate backup.',
+    'Unknown: placement, runtime, network, device, mobile and backup status.',
+  ])
+    await expect(dialog.getByText(text, { exact: true })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: /install|pair|launch/i })).toHaveCount(0)
+  await dialog.getByText('Technical details').press('Enter')
+  await expect(dialog.getByText('ghcr.io/syncthing/syncthing:2.2.0')).toBeVisible()
+  await expect(
+    dialog.getByText('sha256:76badc1695c6073ed0571ea254a853bb0106990cfc164a87fee3c20727c4637e'),
+  ).toBeVisible()
+  assert.deepEqual(syncReads, [200])
+  await button('Check again').press('Enter')
+  await expect(dialog.getByRole('alert')).toHaveText('Evidence unavailable. Nothing confirmed.')
+  await expect(dialog).toHaveAccessibleName('Syncthing')
+  await expect(dialog.getByText('Metadata match only')).toHaveCount(0)
+  assert.deepEqual(syncReads, [200, 200])
+  await button('Retry').press('Enter')
+  await expect(dialog.getByRole('alert')).toHaveText('Administrator access required.')
+  await expect(button('Retry')).toHaveCount(0)
+  await expect(dialog.getByText('Technical details')).toHaveCount(0)
+  assert.deepEqual(syncReads, [200, 200, 401])
+  assert.deepEqual(calls, [])
+  await page.reload()
+  await button('Recipes').click()
   const summary = page.locator('summary').filter({ hasText: 'Jellyfin' })
   await summary.press('Enter')
   const check = button('Check evidence')
   await expect(check).toBeVisible()
   assert.deepEqual(reads, [])
-  const dialog = page.getByRole('dialog')
   await check.press('Enter')
   await expect(dialog).toHaveAccessibleName('Jellyfin · v12.4')
   for (const text of [
@@ -202,6 +301,7 @@ try {
   await summary.press('Enter')
   await expect(check).toHaveCount(0)
   await queue
+  assert.deepEqual(syncReads, [200, 200, 401])
   assert.deepEqual(reads, [200, 200, 401])
   assert.deepEqual(calls, [
     'GET ' + base,

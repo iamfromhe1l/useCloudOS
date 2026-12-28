@@ -162,37 +162,49 @@ func TestStoreArchiveBrowser(t *testing.T) {
 	}
 	scan := bufio.NewScanner(output)
 	const candidate = "/api/v1/store/candidates/jellyfin"
-	checks, reads := 0, 0
+	const syncPath = "/api/v1/store/candidates/syncthing"
+	checks, reads, syncReads := 0, 0, 0
 	for scan.Scan() {
 		var in struct{ Method, Path, Body, Origin, Media, Accept string }
 		if json.Unmarshal(scan.Bytes(), &in) != nil {
 			t.Fatal("invalid browser message")
 		}
 		switch in.Method + " " + in.Path {
-		case "GET " + candidate, "GET /api/v1/session", "GET /api/v1/apps", "GET /api/v1/catalog", "GET /api/v1/permissions", "GET /api/v1/notifications",
+		case "GET " + syncPath, "GET " + candidate, "GET /api/v1/session", "GET /api/v1/apps", "GET /api/v1/catalog", "GET /api/v1/permissions", "GET /api/v1/notifications",
 			"GET " + base, "GET " + expired, "GET " + exact, "GET " + exact + "/review/0", "POST " + exact + "/approve", "POST " + exact + "/revoke":
 		default:
 			t.Fatal("unexpected browser request")
 		}
 		w := serve(in.Method, in.Path, in.Body, in.Origin, in.Media, in.Accept)
-		if in.Path == candidate {
-			reads++
-			if in.Body != "" || checks != 0 || in.Accept != buildProfile {
+		if in.Path == candidate || in.Path == syncPath {
+			var attempt int
+			if in.Body != "" || checks != 0 {
 				t.Fatal("unexpected candidate request")
 			}
-			// Complement the unmodified browser request with a server-side probe
-			// of the other representation. Only w is delivered to Chromium.
-			probe := serve("GET", candidate, "", in.Origin, "", "application/json")
-			if probe.Code != w.Code {
-				t.Fatal("profile authorization differs")
+			if in.Path == syncPath {
+				syncReads++
+				attempt = syncReads
+			} else {
+				reads++
+				attempt = reads
+				if in.Accept != buildProfile {
+					t.Fatal("unexpected build profile")
+				}
+				// Probe legacy authorization independently. Only w is delivered to Chromium.
+				probe := serve("GET", candidate, "", in.Origin, "", "application/json")
+				if probe.Code != w.Code {
+					t.Fatal("profile authorization differs")
+				}
+				if w.Code == 200 {
+					checkBuildProfile(t, probe, w)
+				}
 			}
-			switch reads {
+			switch attempt {
 			case 1, 2:
 				if w.Code != 200 || w.Header().Get("Cache-Control") != "no-store" {
 					t.Fatal("candidate not confirmed")
 				}
-				checkBuildProfile(t, probe, w)
-				if reads == 2 {
+				if attempt == 2 {
 					// The bridge drops this response. Revoke before the explicit retry.
 					if _, err := db.Pool.Exec(ctx, "UPDATE sessions SET revoked_at=now() WHERE revoked_at IS NULL"); err != nil {
 						t.Fatal("revoke session")
@@ -202,7 +214,7 @@ func TestStoreArchiveBrowser(t *testing.T) {
 				if w.Code != 401 {
 					t.Fatal("revoked session accepted")
 				}
-				// A fresh production-style login supplies the existing archive journey.
+				// A fresh production-style login supplies the next journey.
 				cookie = loginOwner()
 			default:
 				t.Fatal("implicit replay")
@@ -231,17 +243,17 @@ func TestStoreArchiveBrowser(t *testing.T) {
 		}
 		send(map[string]any{"status": w.Code, "body": w.Body.String(), "type": w.Header().Get("Content-Type")})
 	}
-	if scan.Err() != nil || cmd.Wait() != nil || checks != 2 || reads != 3 {
+	if scan.Err() != nil || cmd.Wait() != nil || checks != 2 || reads != 3 || syncReads != 3 {
 		t.Fatal("browser contract failed")
 	}
 	if serve("GET", base, "", "", "", "").Code != 403 {
 		t.Fatal("ordinary user received decisions")
 	}
-	if serve("GET", candidate, "", "", "", "").Code != 403 || serve("GET", candidate, "", "", "", buildProfile).Code != 403 {
+	if serve("GET", syncPath, "", "", "", "").Code != 403 || serve("GET", candidate, "", "", "", "").Code != 403 || serve("GET", candidate, "", "", "", buildProfile).Code != 403 {
 		t.Fatal("ordinary user received candidate")
 	}
 	var clean bool
-	if err := db.Pool.QueryRow(ctx, `SELECT NOT EXISTS(SELECT FROM installed_apps) AND NOT EXISTS(SELECT FROM jobs) AND NOT EXISTS(SELECT FROM trusted_release_pins WHERE app_id='jellyfin')`).Scan(&clean); err != nil || !clean {
+	if err := db.Pool.QueryRow(ctx, `SELECT NOT EXISTS(SELECT FROM installed_apps) AND NOT EXISTS(SELECT FROM jobs) AND NOT EXISTS(SELECT FROM trusted_release_pins WHERE app_id IN ('jellyfin','syncthing'))`).Scan(&clean); err != nil || !clean {
 		t.Fatal("unexpected admission")
 	}
 }
