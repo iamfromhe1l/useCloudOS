@@ -165,8 +165,7 @@ func inventory(ctx context.Context, root *os.Root, mounts []mountInfo) (Inventor
 	}
 	counts := map[string]int{}
 	names := map[string]string{}
-	type key struct{ number, dir string }
-	keys := []key{}
+	keys := map[string]deviceKey{}
 	for _, entry := range entries[:min(len(entries), maxDevices)] {
 		if err := ctx.Err(); err != nil {
 			return Inventory{}, err
@@ -175,16 +174,21 @@ func inventory(ctx context.Context, root *os.Root, mounts []mountInfo) (Inventor
 			out.Partial = true
 			continue
 		}
+		info, statErr := root.Stat("class/block/" + entry.Name())
 		d, n, dir, ok := observe(root, entry.Name())
 		if !ok {
 			out.Partial = true
 		}
 		counts[n]++
 		names[dir] = d.Name
-		keys = append(keys, key{n, dir})
+		if statErr != nil || keys[d.Name].info != nil {
+			out.Partial = true
+		}
+		keys[d.Name] = deviceKey{n, dir, info, d}
 		out.Devices = append(out.Devices, d)
 	}
-	for i, k := range keys {
+	for i := range out.Devices {
+		k := keys[out.Devices[i].Name]
 		d := &out.Devices[i]
 		if d.Kind == "partition" {
 			d.Parent = names[path.Dir(k.dir)]
@@ -208,6 +212,15 @@ func inventory(ctx context.Context, root *os.Root, mounts []mountInfo) (Inventor
 			}
 		} else {
 			d.Mount = "not-observed"
+		}
+	}
+	if !out.Partial {
+		out.Backing = readBacking(ctx, root, out.Devices, keys)
+		out.Partial = out.Backing == nil
+	}
+	if out.Partial {
+		for i := range out.Devices {
+			out.Devices[i].Parent = ""
 		}
 	}
 	sort.Slice(out.Devices, func(i, j int) bool { return out.Devices[i].Name < out.Devices[j].Name })
