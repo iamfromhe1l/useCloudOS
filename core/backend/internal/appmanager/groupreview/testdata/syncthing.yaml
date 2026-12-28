@@ -1,0 +1,27 @@
+apiVersion: usecloud.io/v1
+kind: App
+metadata:
+  id: syncthing-a
+  name: Syncthing fixture
+  description: Unsigned synthetic app with the upstream metadata-only image pin
+  version: 0.0.1
+  author: Synthetic fixture
+platform:
+  minVersion: 0.1.0
+  hostVersion: 1
+runtime:
+  type: managed-oci-group
+  group:
+    schemaVersion: 1
+    frontendService: syncthing
+    services:
+      - id: syncthing
+        image: ghcr.io/syncthing/syncthing@sha256:a250857548bf876094264846dc34fb3edfdb41421d84325596d16a138a21e4f5
+        internalPort: 8384
+        persistentData: true
+navigation:
+  desktop: false
+  dock: false
+  icon: folder
+  colorRole: primary
+permissions: [storage.app-data]
