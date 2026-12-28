@@ -189,6 +189,21 @@ func TestImmichPrivateNetworkLifecycle(t *testing.T) {
 	check(t, false)
 	site.Enabled = true
 	check(t, true)
+	t.Run("anonymous LAN origin review", func(t *testing.T) {
+		ingress, err := groupreview.PlanIngress(manager, release.Evidence, i, owners, retained, services)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := groupreview.PlanIngress(manager, apppackage.GroupEvidence{}, i, owners, retained, services); err == nil {
+			t.Fatal("missing archive")
+		}
+		other := i
+		other.Digest = "changed"
+		if _, err := groupreview.PlanIngress(manager, release.Evidence, other, owners, retained, services); err == nil {
+			t.Fatal("different digest")
+		}
+		checkIngress(t, ingress, manager, runtime, site, host, action)
+	})
 	t.Run("fresh publisher trust required on each review", func(t *testing.T) {
 		// Keep registry, digest, grants, LAN and readiness unchanged throughout.
 		check(t, true)
