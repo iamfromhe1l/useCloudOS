@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { comparisons, fonts, hash, png, verify } from '../../../scripts/ci/home-evidence.mjs'
 import { execFileSync } from 'node:child_process'
 import { copyFile, mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -38,11 +38,10 @@ for (const folder of await readdir(results, { withFileTypes: true }).catch((erro
     const relative = folder.name + '/' + entry.name
     await mkdir(resolve(output, folder.name), { recursive: true })
     await copyFile(source, resolve(output, relative))
-    const bytes = await readFile(source)
+
     files.push({
       path: relative,
-      bytes: bytes.length,
-      sha256: createHash('sha256').update(bytes).digest('hex'),
+      ...png(resolve(output, relative)),
     })
   }
 }
@@ -55,12 +54,29 @@ const browsers = JSON.parse(
     'utf8',
   ),
 )
+const { chromiumVersion, rows } = JSON.parse(
+  await readFile(resolve(results, 'home-first.json'), 'utf8'),
+)
+const baseline = resolve(root, 'tests/__screenshots__', viewport)
 const manifest = {
+  base: process.env.HOME_PR_BASE ?? null,
+  rows: rows.filter((row) => row.project === viewport),
+  comparisons: comparisons(viewport, rows, files, baseline),
   renderer: {
     playwright: playwright.version,
     lockedChromium:
       browsers.browsers.find((browser) => browser.name === 'chromium')?.browserVersion ?? null,
     platform: process.platform,
+    architecture: process.arch,
+    os: (await readFile('/etc/os-release', 'utf8'))
+      .split('\n')
+      .filter((x) => /^(ID|VERSION_ID)=/.test(x)),
+    image: process.env.ImageVersion ?? null,
+    node: process.version,
+    packageLock: hash(await readFile(resolve(root, '../../package-lock.json'))),
+    config: hash(await readFile(resolve(root, 'playwright.config.ts'))),
+    fonts: fonts(),
+    chromiumVersion,
   },
   head: process.env.HOME_PR_HEAD ?? null,
   checkout: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(),
@@ -70,7 +86,11 @@ const manifest = {
   retry: 0,
   files,
 }
-await writeFile(resolve(output, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n')
-console.log(
-  'Home visual diagnostics (' + viewport + '): ' + files.length + ' PNG files and manifest',
-)
+const raw = JSON.stringify(manifest, null, 2) + '\n'
+await writeFile(resolve(output, 'manifest.json'), raw)
+const digest = hash(raw)
+verify(output, digest, manifest, baseline)
+console.log('Home evidence', viewport, digest)
+console.log(JSON.stringify({ ...manifest, files: undefined, rows: undefined }))
+if (!chromiumVersion || chromiumVersion !== manifest.renderer.lockedChromium)
+  throw new Error('Unexpected Chromium version')

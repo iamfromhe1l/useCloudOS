@@ -106,10 +106,11 @@
   },
   "storage-frontend.yml": {
     "job": "frontend",
-    "sha256": "e48cf4401548ff889f7fe32ed3a8437e97cc362f1cdc4d8db9fd33b19cc70b3c",
+    "sha256": "7805621b466c70a883fd212356743a4d2090531220b2ef45de569ef8deda26d0",
     "paths": [
       ".github/workflows/storage-frontend.yml",
       "core/frontend/**",
+      "scripts/ci/home-*.mjs",
       "core/backend/internal/manifest/**",
       "apps/containers/manifest/manifest.yaml",
       "examples/hello-app/manifest.yaml",
