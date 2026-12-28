@@ -2,6 +2,7 @@ package upstreamlock
 
 import (
 	"bytes"
+	"encoding/json/v2"
 	"fmt"
 	"strings"
 	"testing"
@@ -173,6 +174,35 @@ func TestDocumentBounds(t *testing.T) {
 			var v any
 			if decode(b, &v) {
 				t.Fatal("invalid document accepted")
+			}
+		})
+	}
+}
+
+func TestReleaseKeyCollisions(t *testing.T) {
+	for _, tc := range []struct{ collection, key, alias string }{
+		{"images", "Web", "web"},
+		{"assets", "Compose.yml", "compose.yml"},
+	} {
+		t.Run(tc.collection, func(t *testing.T) {
+			s := fixture("docs", nil, nil, nil)
+			var r Release
+			if !decode(s.lock, &r) {
+				t.Fatal("invalid fixture")
+			}
+			if tc.collection == "images" {
+				r.Images[tc.key] = r.Images[tc.alias]
+			} else {
+				r.Assets[tc.key] = r.Assets[tc.alias]
+			}
+			var err error
+			s.lock, err = json.Marshal(r)
+			if err != nil {
+				t.Fatal(err)
+			}
+			s.want.LockDigest = sum(s.lock)
+			if err := s.review(); err != badLock {
+				t.Fatalf("case collision: got %v, want invalid lock", err)
 			}
 		})
 	}

@@ -73,20 +73,40 @@ func decode(b []byte, out any) bool {
 	return json.Unmarshal(b, out, json.RejectUnknownMembers(true)) == nil
 }
 
+// Keys are ASCII by construction. Reject aliases within each collection
+// without changing exact service lookup or the original spelling.
+func validKeys[V any](entries map[string]V) bool {
+	if len(entries) == 0 || len(entries) > 32 {
+		return false
+	}
+	seen := make(map[string]bool, len(entries))
+	for key := range entries {
+		if !tag.MatchString(key) {
+			return false
+		}
+		folded := strings.ToLower(key)
+		if seen[folded] {
+			return false
+		}
+		seen[folded] = true
+	}
+	return true
+}
+
 func (r Release) matches(w Expected) bool {
 	if !tag.MatchString(w.Release) || w.Release != r.Release || !revision.MatchString(w.Revision) || w.Revision != r.Revision ||
 		len(w.Source) > 256 || !source.MatchString(w.Source) || w.Platform != r.Platform || !supported(w.Platform) ||
-		len(r.Images) == 0 || len(r.Images) > 32 || len(r.Assets) == 0 || len(r.Assets) > 32 {
+		!validKeys(r.Images) || !validKeys(r.Assets) {
 		return false
 	}
-	for name, d := range r.Assets {
-		if !tag.MatchString(name) || !digest.MatchString(d) {
+	for _, d := range r.Assets {
+		if !digest.MatchString(d) {
 			return false
 		}
 	}
-	for id, img := range r.Images {
+	for _, img := range r.Images {
 		host, _, _ := strings.Cut(img.Repository, "/")
-		if !tag.MatchString(id) || !tag.MatchString(img.Tag) || !strings.Contains(host, ".") || !strings.Contains(img.Repository, "/") ||
+		if !tag.MatchString(img.Tag) || !strings.Contains(host, ".") || !strings.Contains(img.Repository, "/") ||
 			!manifest.NamedImagePin(img.Repository+"@"+img.Index) {
 			return false
 		}
