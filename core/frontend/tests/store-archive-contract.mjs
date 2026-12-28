@@ -13,13 +13,15 @@ try {
   page.setDefaultTimeout(6000)
   const base = '/api/v1/store/releases'
   const exact = base + '/immich/3.4.2'
+  const candidate = '/api/v1/store/candidates/jellyfin'
+  const reads = []
   const calls = []
   const origin = 'https://localhost'
   let queue = Promise.resolve()
   async function dispatch(route) {
     const req = route.request()
     const url = new URL(req.url())
-    if (url.origin !== origin) return route.abort()
+    assert.equal(url.origin, origin)
     const path = url.pathname + url.search
     if (path === '/store') return route.fulfill({ path: 'dist/index.html' })
     if (/^\/assets\/[a-zA-Z0-9_.-]+$/.test(path)) return route.fulfill({ path: 'dist' + path })
@@ -36,6 +38,29 @@ try {
       }) + '\n',
     )
     const response = await receive()
+    if (path === candidate) {
+      assert.equal(method, 'GET')
+      assert.equal(req.postData(), null)
+      reads.push(response.status)
+      if (reads.length <= 2) {
+        assert.equal(response.status, 200)
+        const evidence = JSON.parse(response.body)
+        assert.equal(evidence.digest, 'metadata-match-only')
+        assert.equal(evidence.provenance, 'unproven')
+        assert.equal(evidence.package, null)
+        assert.equal(evidence.approval, 'none')
+        assert.equal(evidence.installation, 'blocked')
+        assert.deepEqual(evidence.proposed, {
+          '/config': 'retained',
+          '/cache': 'separate',
+          '/media': 'read-only',
+          lan: 'default-off',
+        })
+        for (const key of ['placement', 'runtime', 'backup', 'network'])
+          assert.equal(evidence[key], 'unknown')
+        if (reads.length === 2) return route.abort('failed')
+      } else assert.equal(response.status, 401)
+    }
     if (path === exact + '/approve') {
       assert.equal(response.status, 204)
       assert.deepEqual(req.postDataJSON(), fields)
@@ -61,8 +86,48 @@ try {
   await page.goto(origin + '/store')
   const button = (name) => page.getByRole('button', { name, exact: true })
   await button('Recipes').click()
-  await button('Review releases').click()
+  const summary = page.locator('summary').filter({ hasText: 'Jellyfin' })
+  await summary.press('Enter')
+  const check = button('Check evidence')
+  await expect(check).toBeVisible()
+  assert.deepEqual(reads, [])
   const dialog = page.getByRole('dialog')
+  await check.press('Enter')
+  await expect(dialog).toHaveAccessibleName('Jellyfin · v12.4')
+  for (const text of [
+    'Offline snapshot · Installation blocked',
+    'Metadata match only',
+    'Origin unproven',
+    'No Store package, signature evidence or approval.',
+    'Proposed setup',
+    'Read-only',
+    'Retained',
+    'Separate',
+    'Off by default',
+    'Placement, runtime, backup and network unknown. Playback untested.',
+  ]) {
+    await expect(dialog.getByText(text, { exact: true })).toBeVisible()
+  }
+  await dialog.getByText('Technical details').press('Enter')
+  await expect(dialog.getByText('ghcr.io/jellyfin/jellyfin:12.4')).toBeVisible()
+  await expect(
+    dialog.getByText('sha256:7da5184caa38c553f219f6772476540081f392a68049e2b68c923f6daf877f8e'),
+  ).toBeVisible()
+  assert.deepEqual(reads, [200])
+  await button('Check again').click()
+  await expect(dialog.getByRole('alert')).toHaveText('Evidence unavailable. Nothing confirmed.')
+  await expect(dialog).toHaveAccessibleName('Jellyfin')
+  await expect(dialog.getByText('Metadata match only')).toHaveCount(0)
+  assert.deepEqual(reads, [200, 200])
+  assert.deepEqual(calls, [])
+  await button('Retry').click()
+  await expect(dialog.getByRole('alert')).toHaveText('Administrator access required.')
+  await expect(dialog).toHaveAccessibleName('Jellyfin')
+  await expect(button('Retry')).toHaveCount(0)
+  await expect(dialog.getByText('Proposed setup')).toHaveCount(0)
+  await page.reload()
+  await button('Recipes').click()
+  await button('Review releases').click()
   await expect(dialog.getByText(/Installation is blocked/)).toBeVisible()
   await dialog.getByLabel('App ID', { exact: true }).fill('immich')
   await dialog.getByLabel('Exact version').fill('3.4.2')
@@ -100,7 +165,10 @@ try {
   await button('Recipes').click()
   await expect(page.getByText('Explore projects')).toBeVisible()
   await expect(button('Review releases')).toHaveCount(0)
+  await summary.press('Enter')
+  await expect(check).toHaveCount(0)
   await queue
+  assert.deepEqual(reads, [200, 200, 401])
   assert.deepEqual(calls, [
     'GET ' + base,
     'GET ' + exact,

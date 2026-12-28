@@ -41,3 +41,14 @@ Core frontend build inputs. Shared source, schema and build configuration
 are included. Unrelated stories, manifest test data and other apps do not
 trigger this contract by themselves. Keep the workflow paths and SHA-256
 in scripts/ci/checks.json synchronized when these inputs change.
+
+The same process also opens Recipes → Jellyfin before the archive journey.
+The first explicit GET exercises the embedded upstreamlock snapshot and the
+Store's exact decoder. The UI distinguishes a metadata match from provenance,
+a package or placement. The bridge drops a second actual 200 after server
+processing and revokes the synthetic session. Only explicit Retry requests
+the third GET (401). A fresh login precedes the archive steps. After the
+existing role downgrade and reload, the ordinary user has no evidence action
+and the router denies direct access (403). The test checks for unexpected
+installs, jobs and Jellyfin approvals. No Jellyfin image or registry call,
+recorded response, network listener or browser cookie delivery is involved.
