@@ -55,8 +55,7 @@ export const upstreamProjects = [
     tag: 'v12.4',
     license: 'GPL-2.0',
     blocker: 'Media library access is unavailable.',
-    storage: 'Configuration and cache need separate folders alongside a read-only library.',
-    services:
-      'Streaming needs a dedicated web origin. The release tag also lacks the third version number required for a Store package.',
+    storage: 'Separate configuration and cache. A read-only library is required.',
+    services: 'One service needs its own web origin. No Store package is available.',
   },
 ] as const satisfies readonly Project[]
