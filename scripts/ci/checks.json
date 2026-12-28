@@ -1,0 +1,131 @@
+{
+  "backup-frontend.yml": {
+    "job": "frontend",
+    "sha256": "a4e1f419d33f5f927f30448a521946d2e02a654dd6d7e04abd86eecdd8161a7c",
+    "paths": [
+      ".github/workflows/backup-frontend.yml",
+      "apps/backup/frontend/**",
+      "packages/**",
+      ".npmrc",
+      "package.json",
+      "package-lock.json"
+    ]
+  },
+  "backup-smoke.yml": {
+    "job": "runner-tests",
+    "sha256": "68240fd0b2789b383ce3ac105a0e12bdb0984a0c0a2864f19634b2619289d626",
+    "paths": [
+      "apps/backup/backend/**",
+      "scripts/backup-restore-smoke.mjs",
+      "scripts/backup-restore-smoke-test.mjs",
+      ".github/workflows/backup-smoke.yml"
+    ]
+  },
+  "compose-frontend.yml": {
+    "job": "preview",
+    "sha256": "4157a8042980fc683293a50e371a065295da63322ebcae7cbb2da87ef5c77acd",
+    "paths": [
+      ".github/workflows/compose-frontend.yml",
+      "apps/containers/frontend/**",
+      "core/frontend/tests/compose-preview.spec.ts",
+      "packages/**",
+      "package.json",
+      "package-lock.json"
+    ]
+  },
+  "core-backend.yml": {
+    "job": "native",
+    "sha256": "6b854f5f578bfe3c547169b28574995413db9b6499012283f7fce7e1e0791455",
+    "paths": [
+      ".github/workflows/core-backend.yml",
+      "core/backend/internal/api/**",
+      "core/backend/internal/platform/github_preview*.go",
+      "core/backend/internal/platform/http.go",
+      "core/backend/internal/buildinfo/**",
+      "core/backend/internal/system/**",
+      "core/backend/internal/manifest/**",
+      "core/backend/internal/apppackage/**",
+      "core/backend/internal/appruntime/**",
+      "core/backend/internal/appmanager/**",
+      "core/backend/internal/registry/**",
+      "core/backend/internal/registrytest/**",
+      "core/backend/go.mod",
+      "core/backend/go.sum",
+      "go.work",
+      "go.work.sum",
+      "scripts/core-*.py"
+    ]
+  },
+  "core-containers-frontend.yml": {
+    "job": "browser",
+    "sha256": "85e1433d304dcea2d182c45e16a1305088db0cf7a3955702500efa68b7ab0523",
+    "paths": [
+      ".github/workflows/core-containers-frontend.yml",
+      "core/frontend/**",
+      "apps/containers/**",
+      "packages/**",
+      "package.json",
+      "package-lock.json"
+    ]
+  },
+  "files-backend.yml": {
+    "job": "native",
+    "sha256": "c68927bd0437524ff655e2a9eb2d25fca5084a9c5ce47ce437aec71c39dafc93",
+    "paths": [
+      ".github/workflows/files-backend.yml",
+      "apps/files/backend/**",
+      "apps/files/manifest/**",
+      "core/backend/internal/auth/**",
+      "core/backend/internal/gateway/**",
+      "core/backend/internal/manifest/**",
+      "core/backend/internal/registry/**",
+      "core/backend/internal/registrytest/**",
+      "core/backend/go.mod",
+      "core/backend/go.sum",
+      "go.work",
+      "go.work.sum"
+    ]
+  },
+  "files-frontend.yml": {
+    "job": "files",
+    "sha256": "4604f76660b47e49dbac2c3db86ad666833b8af7b9b18fb158bbe942dd6d2378",
+    "paths": [
+      ".github/workflows/files-frontend.yml",
+      ".npmrc",
+      "apps/files/frontend/**",
+      "core/frontend/scripts/check-architecture.mjs",
+      "eslint.config.mjs",
+      "packages/**",
+      "package.json",
+      "package-lock.json"
+    ]
+  },
+  "oci-frontend.yml": {
+    "job": "frontend",
+    "sha256": "6f16d690e6270bcccea9554297bd157ecfa56df86482066eb6b778e79e8188b4",
+    "paths": [
+      ".github/workflows/oci-frontend.yml",
+      "core/frontend/**",
+      "packages/**",
+      ".npmrc",
+      "package.json",
+      "package-lock.json"
+    ]
+  },
+  "storage-frontend.yml": {
+    "job": "frontend",
+    "sha256": "3d5a57794339de7bcdaed20181ee2efca92ed4612f2c0fe5b5ce2f32dc20c59d",
+    "paths": [
+      ".github/workflows/storage-frontend.yml",
+      "core/frontend/**",
+      "apps/files/frontend/**",
+      "apps/files/manifest/manifest.yaml",
+      "apps/backup/frontend/**",
+      "apps/backup/manifest/manifest.yaml",
+      "packages/**",
+      ".npmrc",
+      "package.json",
+      "package-lock.json"
+    ]
+  }
+}
