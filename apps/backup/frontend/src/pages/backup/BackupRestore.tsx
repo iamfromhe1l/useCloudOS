@@ -5,6 +5,7 @@ import { RestoreCopy } from '@/features/restore-copy'
 import { type BackupState, type Job, planRoute } from '@/shared/api'
 
 import { BackupRecoveryKit } from './BackupRecoveryKit'
+import { parseBackupTime } from './backupTime'
 import { BackupTrialRestore, type TrialReadOrder } from './BackupTrialRestore'
 import { SnapshotBrowser } from './SnapshotBrowser'
 
@@ -37,10 +38,8 @@ export function BackupRestore({
     !stateUnconfirmed &&
     point?.kind === 'backup' &&
     point.status === 'succeeded' &&
-    typeof point.time === 'string' &&
-    Number.isFinite(Date.parse(point.time)) &&
     snapshots.filter((job) => job.snapshot === selected).length === 1
-      ? new Date(point.time).toISOString()
+      ? parseBackupTime(point.time)?.toISOString()
       : undefined
   const canCopy =
     point &&

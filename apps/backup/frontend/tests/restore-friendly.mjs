@@ -186,14 +186,25 @@ try {
       jobs = ['a', 'b'].map((id, i) => ({
         ...confirmed,
         snapshot: id.repeat(64),
-        time: i ? '2026-10-01T09:00:00Z' : confirmed.time,
+        time: i ? '2026-10-01T09:00:00Z' : '2026-11-01T09:00:00.123456789Z',
       }))
       unavailable = false
       latestOperation = undefined
       trials = undefined
-      await recoveryReport(page, sections, freezeMotion, runAxe, layout, theme, (value) => {
-        unavailable = value
-      })
+      await recoveryReport(
+        page,
+        sections,
+        freezeMotion,
+        runAxe,
+        layout,
+        theme,
+        (value) => {
+          unavailable = value
+        },
+        (time) => {
+          jobs[1] = { ...jobs[1], time }
+        },
+      )
       page.on('download', (download) => downloads.push(download.url()))
 
       // Empty Restore tab: the empty state explains what a restore point is and

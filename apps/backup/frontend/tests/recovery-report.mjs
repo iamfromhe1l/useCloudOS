@@ -9,6 +9,7 @@ export async function recoveryReport(
   layout,
   theme,
   setUnavailable,
+  setSecondTime,
 ) {
   const capture = async (name, target) => {
     await target.evaluate((el) => el.scrollIntoView({ block: 'start' }))
@@ -70,6 +71,7 @@ export async function recoveryReport(
   expect(JSON.parse(report)).toMatchObject({
     version: 1,
     entries: 2,
+    savedAt: '2026-11-01T09:00:00.123Z',
     configuration: 'unverified',
     metadata: 'incomplete',
   })
@@ -105,6 +107,18 @@ export async function recoveryReport(
   await expect(button('Save metadata report')).toHaveCount(0)
   setUnavailable(false)
   await expect(summary).toBeVisible()
+  await expect(button('Save metadata report')).toHaveCount(0)
+
+  await choose()
+  await expect(button('Save metadata report')).toBeVisible()
+  setSecondTime('2026-02-31T09:00:00Z')
+  await expect(summary).toHaveCount(0)
+  await expect(kit.getByText(/Inventory check unavailable/)).toBeVisible()
+  await expect(button('Save metadata report')).toHaveCount(0)
+  await expect(kit).toBeFocused()
+  setSecondTime('2026-10-01T09:00:00Z')
+  await expect(summary).toBeVisible()
+  await summary.press('Enter')
   await expect(button('Save metadata report')).toHaveCount(0)
 
   page.off('download', onDownload)

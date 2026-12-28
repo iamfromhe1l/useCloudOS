@@ -44,3 +44,19 @@ it('offers pairing only for one confirmed point, never for a blocked or ambiguou
   ])
     expect(render(options)).not.toContain('Check app inventory')
 })
+
+it.each(['2026-02-31T09:00:00Z', '2026-02-28T24:00:00Z', '2026-02-28T09:00:00'])(
+  'blocks inventory pairing before normalizing invalid UTC time %s',
+  (time) => {
+    const selected = 'a'.repeat(64)
+    const html = render({ snapshots: [succeeded(time, selected)], selected })
+    expect(html).not.toContain('Check app inventory')
+    expect(html).toContain('Inventory check unavailable')
+  },
+)
+
+it('accepts confirmed UTC points with fractional seconds', () => {
+  const selected = 'a'.repeat(64)
+  const snapshots = [succeeded('2026-02-28T09:00:00.123456789Z', selected)]
+  expect(render({ snapshots, selected })).toContain('Check app inventory')
+})
