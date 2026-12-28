@@ -11,11 +11,23 @@ export function registerRuntimeTests(evidence: Evidence) {
       let release: () => void = () => {}
       const apps = ['Files', 'Backup', 'Photos', 'Notes'].map((name, i) => ({
         manifest: {
-          backend: i < 2 ? { type: 'native' } : undefined,
+          backend:
+            i < 2
+              ? {
+                  type: 'native',
+                  executable: 'backend/service',
+                  socket: name.toLowerCase() + '.sock',
+                  routes: [{ method: 'GET', path: '/entries', permission: 'storage.shared.read' }],
+                }
+              : undefined,
+          frontend:
+            i === 3
+              ? { type: 'web-component', entry: 'frontend/index.js', element: 'uc-notes' }
+              : undefined,
           metadata: { id: name.toLowerCase(), name, version: '1.0.0', author: 'Example' },
           runtime: { type: i === 2 ? 'container' : 'native' },
           navigation: { icon: 'apps', colorRole: 'primary' },
-          permissions: [],
+          permissions: i < 2 ? ['storage.shared.read'] : [],
         },
         status: ['running', 'failed', 'stopped', 'ready'][i],
         grants: [],
@@ -65,6 +77,22 @@ export function registerRuntimeTests(evidence: Evidence) {
       })
       await expect
         .poll(() => pane.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+        .toBe(true)
+      await expect(refresh).toBeFocused()
+      await expect(refresh).toBeInViewport({ ratio: 1 })
+      await expect
+        .poll(() =>
+          refresh.evaluate((el) => {
+            const rect = el.getBoundingClientRect()
+            const region = el.closest('[role="region"]')!.getBoundingClientRect()
+            return (
+              rect.top >= Math.max(0, region.top) &&
+              rect.bottom <= Math.min(window.innerHeight, region.bottom) &&
+              rect.left >= Math.max(0, region.left) &&
+              rect.right <= Math.min(window.innerWidth, region.right)
+            )
+          }),
+        )
         .toBe(true)
       await shot('text-200')
       await page.evaluate(() => {

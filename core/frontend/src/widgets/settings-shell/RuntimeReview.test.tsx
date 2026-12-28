@@ -114,3 +114,48 @@ it('distinguishes a confirmed empty list from an incomplete list', () => {
   expect(screen.queryByText('Files')).toBeNull()
   expect(screen.queryByText('No installed apps.')).toBeNull()
 })
+
+const service = {
+  type: 'native',
+  executable: 'backend/service',
+  socket: 'files.sock',
+  routes: [{ method: 'GET', path: '/entries', permission: 'storage.shared.read' }],
+}
+const component = { type: 'web-component', entry: 'frontend/index.js', element: 'uc-files' }
+function nativeStatus(status: string, backend: unknown, frontend?: unknown) {
+  const manifest = {
+    ...app.manifest,
+    runtime: { type: 'native' },
+    backend,
+    frontend,
+    permissions: ['storage.shared.read'],
+  } as InstalledApplication['manifest']
+  return runtimeReview([{ ...app, manifest, status }]).rows[0].status
+}
+it('requires a matching native service or a declared frontend-only runtime', () => {
+  expect(nativeStatus('running', service)).toBe('Running')
+  expect(nativeStatus('ready', undefined, component)).toBe('Ready')
+  expect(nativeStatus('ready', service, component)).toBe('Unknown')
+  expect(nativeStatus('running', undefined, component)).toBe('Unknown')
+  expect(nativeStatus('ready', undefined)).toBe('Unknown')
+  expect(nativeStatus('ready', undefined, {})).toBe('Unknown')
+})
+it.each([
+  null,
+  false,
+  0,
+  '',
+  true,
+  'service',
+  [],
+  {},
+  { type: 'native' },
+  { ...service, type: 'other' },
+  { ...service, executable: 'bad' },
+  { ...service, socket: 'other.sock' },
+  { ...service, routes: [] },
+  { ...service, routes: [{}] },
+])('rejects malformed native backend %j', (backend) => {
+  expect(nativeStatus('running', backend)).toBe('Unknown')
+  expect(nativeStatus('ready', backend, component)).toBe('Unknown')
+})

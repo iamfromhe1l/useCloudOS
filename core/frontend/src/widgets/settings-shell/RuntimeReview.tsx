@@ -10,6 +10,19 @@ export function RuntimeReview() {
   const registry = useApplicationRegistry({ observeOnly: true })
   const block = useRegistryBlock()
   const refresh = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    const button = refresh.current
+    if (!button || typeof ResizeObserver === 'undefined') return
+    // Enlarging text can switch Settings to horizontal navigation and shrink the pane.
+    const observer = new ResizeObserver(() => {
+      if (document.activeElement === button)
+        button.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    })
+    observer.observe(button)
+    const region = button.closest('[role="region"]')
+    if (region) observer.observe(region)
+    return () => observer.disconnect()
+  }, [])
   const onRemove = useCallback(
     (node: HTMLDivElement | null) => () => {
       if (node?.contains(document.activeElement)) refresh.current?.focus()
@@ -65,6 +78,7 @@ export function RuntimeReview() {
         </div>
         <PillButton
           ref={refresh}
+          className="scroll-my-2"
           tone="primary"
           aria-disabled={busy || registry.isPaused}
           onClick={() => {

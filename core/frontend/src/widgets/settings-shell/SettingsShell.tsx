@@ -54,6 +54,16 @@ export function SettingsShell({ sections }: { sections: Record<string, ReactNode
   }
   useEffect(() => {
     if (!compact) return
+    // Reflow must not scroll the selected tab over a focused pane control.
+    const focused = document.activeElement
+    if (
+      focused instanceof HTMLElement &&
+      layout.current?.contains(focused) &&
+      focused.closest('[role="tabpanel"]')
+    ) {
+      focused.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+      return
+    }
     navigation.current?.querySelector('[data-state="active"]')?.scrollIntoView({
       block: 'nearest',
       inline: 'nearest',

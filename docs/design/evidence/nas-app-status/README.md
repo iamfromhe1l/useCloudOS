@@ -56,3 +56,18 @@ tabbed to Review and filtered by keyboard. The native PNGs show this run.
 Chromium imposed a minimum window width. The measured CSS viewports were
 250×378 and 720×406 at devicePixelRatio 2. Panel scroll/client widths matched
 at 208 and 622 respectively. Both runs passed axe and keyboard checks.
+
+## Review follow-up · 6525779264
+
+The two desktop `text-200-before` captures replay the updated synthetic fixture
+against product source `9a92e5a2b7cd180ca340779af40ba78080c1bdaf`. Both matched
+the original PNGs byte for byte. The active tab scrolled into view during the
+navigation layout switch, leaving 1.14% of the focused Refresh control visible.
+Compare the adjacent `text-200` captures on this revision. The same control
+retains keyboard focus, with full intersection and all four edges inside the
+visible Settings region. The content responds to reflow without a focus change
+or a timeout.
+
+The fixture includes native executable, socket, route and permission fields,
+and a component declaration for the frontend-only app. An inconsistent native
+declaration yields Unknown. Core remains responsible for validation and grants.
