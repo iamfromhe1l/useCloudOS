@@ -2,8 +2,9 @@
 
 Use from a packaging review test, once per expected service. See
 [the historical example](../immich_preview_test.go) and [its source
-lock](../testdata/immich-v3.4.2/source.json). No production command imports
-this package. From core/backend run:
+lock](../testdata/immich-v3.4.2/source.json). The protected Store [candidate reader](../../platform/jellyfin.md)
+uses JellyfinSnapshot solely to display the pinned metadata. Installation,
+trust and runtime admission do not consume this verifier. From core/backend run:
 
 ```sh
 GOPROXY=off go test -race ./internal/apppackage/... -run 'Test(OfflineSelection|RehashedEvidence|DocumentBounds|ImmichReleasePreview|JellyfinReleaseMetadata|DockerSchema2)$'
