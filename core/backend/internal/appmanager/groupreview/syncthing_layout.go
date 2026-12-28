@@ -8,13 +8,24 @@ import (
 	"usecloudos/backend/internal/registry"
 )
 
+// EntrypointUser describes the effective user at entrypoint invocation,
+// before any privilege drop. Directory ownership cannot establish it.
+type EntrypointUser uint8
+
+const (
+	EntrypointUnknown EntrypointUser = iota
+	EntrypointRoot
+	EntrypointNonRoot
+)
+
 // SyncthingLayoutSample describes a proposed complete image mapping even
 // before creation. Observation.Attached describes only current attachments.
 // Internal fixture evidence, never accept this from an API or manifest.
 type SyncthingLayoutSample struct {
-	Member      g.Member
-	Observation g.DataObservation
-	Volumes     []g.DataVolume
+	EntrypointUser EntrypointUser
+	Member         g.Member
+	Observation    g.DataObservation
+	Volumes        []g.DataVolume
 	// Only an existing, inspected configuration with exactly this folder.
 	Folders []SyncFolder
 	// Positive facts required at every step, including recreate.
@@ -48,6 +59,7 @@ func (p SyncthingPlan) ReviewImageLayout(ctx context.Context, intent g.Intent, r
 	for _, sample := range samples {
 		if sample.Member != member || !exact(sample.Volumes) ||
 			!sample.PrivateHome || !sample.DedicatedFolder || !sample.DisjointBacking || !sample.NoSymlinks ||
+			sample.EntrypointUser != EntrypointNonRoot ||
 			!sample.NonRootOwner || !sample.UnmodifiedEntrypoint || !sample.NoOverrides || !sample.NoCapabilities ||
 			!sample.ConfigPresent || !sample.DefaultFolderAbsent || !sample.NetworkDisabled ||
 			len(sample.Folders) != 1 || sample.Folders[0] != (SyncFolder{Path: folder.Target, Mode: s.Mode}) {

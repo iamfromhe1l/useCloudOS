@@ -17,7 +17,7 @@ func (f *syncFixture) layout(exec g.ExecutionState) SyncthingLayoutSample {
 	return SyncthingLayoutSample{Member: member, Volumes: v, Observation: o,
 		Folders:     []SyncFolder{{Path: "/data", Mode: f.selected.Mode}},
 		PrivateHome: true, DedicatedFolder: true, DisjointBacking: true, NoSymlinks: true,
-		NonRootOwner: true, UnmodifiedEntrypoint: true, NoOverrides: true, NoCapabilities: true,
+		EntrypointUser: EntrypointNonRoot, NonRootOwner: true, UnmodifiedEntrypoint: true, NoOverrides: true, NoCapabilities: true,
 		ConfigPresent: true, DefaultFolderAbsent: true, NetworkDisabled: true}
 }
 
@@ -56,20 +56,23 @@ func TestSyncthingImageLayout(t *testing.T) {
 		"shadow": func(x *SyncthingLayoutSample) {
 			x.Observation.Attached = append(x.Observation.Attached, g.DataVolume{Target: "/var/syncthing/config"})
 		},
-		"nested":    func(x *SyncthingLayoutSample) { x.Volumes[1].Target = "/var/syncthing/Sync" },
-		"foreign":   func(x *SyncthingLayoutSample) { x.Observation.Attached[1].Source = b.selected.Folder },
-		"alias":     func(x *SyncthingLayoutSample) { x.DisjointBacking = false },
-		"symlink":   func(x *SyncthingLayoutSample) { x.NoSymlinks = false },
-		"shared":    func(x *SyncthingLayoutSample) { x.DedicatedFolder = false },
-		"root":      func(x *SyncthingLayoutSample) { x.NonRootOwner = false },
-		"env":       func(x *SyncthingLayoutSample) { x.NoOverrides = false },
-		"cap":       func(x *SyncthingLayoutSample) { x.NoCapabilities = false },
-		"bootstrap": func(x *SyncthingLayoutSample) { x.ConfigPresent = false },
-		"default":   func(x *SyncthingLayoutSample) { x.DefaultFolderAbsent = false },
-		"extra":     func(x *SyncthingLayoutSample) { x.Folders = append(x.Folders, SyncFolder{Path: "~/Sync"}) },
-		"escape":    func(x *SyncthingLayoutSample) { x.Folders[0].Path = "/data/../var/syncthing" },
-		"mode":      func(x *SyncthingLayoutSample) { x.Folders[0].Mode = SendReceive },
-		"network":   func(x *SyncthingLayoutSample) { x.NetworkDisabled = false },
+		"nested":             func(x *SyncthingLayoutSample) { x.Volumes[1].Target = "/var/syncthing/Sync" },
+		"foreign":            func(x *SyncthingLayoutSample) { x.Observation.Attached[1].Source = b.selected.Folder },
+		"alias":              func(x *SyncthingLayoutSample) { x.DisjointBacking = false },
+		"symlink":            func(x *SyncthingLayoutSample) { x.NoSymlinks = false },
+		"shared":             func(x *SyncthingLayoutSample) { x.DedicatedFolder = false },
+		"root entrypoint":    func(x *SyncthingLayoutSample) { x.EntrypointUser = EntrypointRoot },
+		"unknown entrypoint": func(x *SyncthingLayoutSample) { x.EntrypointUser = EntrypointUnknown },
+		"invalid entrypoint": func(x *SyncthingLayoutSample) { x.EntrypointUser = 255 },
+		"root owner":         func(x *SyncthingLayoutSample) { x.NonRootOwner = false },
+		"env":                func(x *SyncthingLayoutSample) { x.NoOverrides = false },
+		"cap":                func(x *SyncthingLayoutSample) { x.NoCapabilities = false },
+		"bootstrap":          func(x *SyncthingLayoutSample) { x.ConfigPresent = false },
+		"default":            func(x *SyncthingLayoutSample) { x.DefaultFolderAbsent = false },
+		"extra":              func(x *SyncthingLayoutSample) { x.Folders = append(x.Folders, SyncFolder{Path: "~/Sync"}) },
+		"escape":             func(x *SyncthingLayoutSample) { x.Folders[0].Path = "/data/../var/syncthing" },
+		"mode":               func(x *SyncthingLayoutSample) { x.Folders[0].Mode = SendReceive },
+		"network":            func(x *SyncthingLayoutSample) { x.NetworkDisabled = false },
 	} {
 		t.Run(name, func(t *testing.T) {
 			bad := start(a)
