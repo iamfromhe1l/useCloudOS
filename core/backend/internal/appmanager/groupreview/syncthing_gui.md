@@ -26,6 +26,11 @@ Do not accept review inputs from clients or persist a positive result.
   Start changes on every simulated recreate. Deadline is the earliest expiry
   across all authority facts. The clock and sample provider are trusted
   synthetic inputs. A fresh sample must fall within this review.
+* Both the caller snapshot and every authority read must contain exactly
+  one running record for the selected app with the same version, digest,
+  revision and data grant. Status is checked separately because Snapshot
+  covers only digest and update time. The last check uses the live record
+  returned alongside consent after all blocking layout reads.
 * The selection comes from PlanSyncthing with the exact pinned image.
   PlanManagedIngress binds the logical service and instance. ReviewImageLayout
   checks a running fixture before and after observation, including the existing

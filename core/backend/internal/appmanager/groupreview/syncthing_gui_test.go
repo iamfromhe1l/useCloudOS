@@ -82,6 +82,7 @@ func TestSyncthingGUIBoundary(t *testing.T) {
 
 type guiFixture struct {
 	*syncFixture
+	live           []registry.Application
 	scope          SyncthingGUIScope
 	sample         SyncthingLayoutSample
 	admin, consent bool
@@ -89,12 +90,12 @@ type guiFixture struct {
 	change         func(*guiFixture)
 }
 
-func (f *guiFixture) CurrentGUI(context.Context) (SyncthingGUIScope, SyncthingLayoutSample, bool, bool) {
+func (f *guiFixture) CurrentGUI(context.Context) (SyncthingGUIScope, SyncthingLayoutSample, []registry.Application, bool, bool) {
 	f.reads++
 	if f.reads == 3 && f.change != nil {
 		f.change(f)
 	}
-	return f.scope, f.sample, f.admin, f.consent && !f.revoked
+	return f.scope, f.sample, f.live, f.admin, f.consent && !f.revoked
 }
 
 func TestSyncthingGUIReview(t *testing.T) {
@@ -104,6 +105,17 @@ func TestSyncthingGUIReview(t *testing.T) {
 		x   SyncthingGUIObservation
 	}
 	for name, change := range map[string]func(*scenario){
+		"empty status":          func(s *scenario) { s.live[0].Status = "" },
+		"stopped":               func(s *scenario) { s.live[0].Status = "stopped" },
+		"unknown":               func(s *scenario) { s.live[0].Status = "unknown" },
+		"passed stopped":        func(s *scenario) { s.rows[0].Status = "stopped" },
+		"missing":               func(s *scenario) { s.live = nil },
+		"duplicate":             func(s *scenario) { s.live = append(s.live, s.live[0]) },
+		"late duplicate":        func(s *scenario) { s.change = func(f *guiFixture) { f.live = append(f.live, f.live[0]) } },
+		"late stop":             func(s *scenario) { s.change = func(f *guiFixture) { f.live[0].Status = "stopped" } },
+		"late revision":         func(s *scenario) { s.change = func(f *guiFixture) { f.live[0].UpdatedAt = s.now } },
+		"late grant withdrawal": func(s *scenario) { s.change = func(f *guiFixture) { f.live[0].Grants = nil } },
+
 		"control":             nil,
 		"ordinary":            func(s *scenario) { s.admin = false },
 		"no consent":          func(s *scenario) { s.consent = false },
@@ -142,8 +154,9 @@ func TestSyncthingGUIReview(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := syncApp(t, "syncthing-a", 1)
+			f.rows[0].Status = "running"
 			now := time.Unix(800, 0)
-			a := &guiFixture{syncFixture: f, sample: f.layout(g.ExecutionRunning), admin: true, consent: true}
+			a := &guiFixture{syncFixture: f, live: append([]registry.Application(nil), f.rows...), sample: f.layout(g.ExecutionRunning), admin: true, consent: true}
 			a.scope = SyncthingGUIScope{Selection: f.selected,
 				Start: NetworkID{new(byte)}, Session: [16]byte{1}, Generation: [16]byte{2},
 				Since:    now.Add(-time.Minute),
@@ -166,7 +179,13 @@ func TestSyncthingGUIReview(t *testing.T) {
 			const host = "app-01000000000000000000000000000000.home.arpa"
 			s.x.LANConnection = g.DirectTLS{Local: netip.AddrPortFrom(a.scope.LAN.Listener, 443), Peer: netip.MustParseAddr("192.168.8.3"), HandshakeComplete: true, SNI: host, Host: host}
 			clock := func() time.Time { return s.now }
-			observe := func(context.Context) SyncthingGUIObservation { return s.x }
+			observe := func(context.Context) SyncthingGUIObservation {
+				switch name {
+				case "empty status", "stopped", "unknown", "passed stopped", "missing", "duplicate":
+					t.Fatal("observed despite invalid registry")
+				}
+				return s.x
+			}
 			want := ReviewBlocked
 			if change != nil {
 				change(&s)
@@ -182,6 +201,9 @@ func TestSyncthingGUIReview(t *testing.T) {
 			}
 			if got := p.ReviewGUI(ctx, f.roots, f.rows, clock, observe); got != want {
 				t.Fatalf("got %s want %s", got, want)
+			}
+			if name == "late stop" && (a.reads != 3 || a.live[0].Snapshot() != f.selected.Revision || f.rows[0].Status != "running") {
+				t.Fatal("expected a live stop with unchanged revision and stale caller rows")
 			}
 			if v := p.Preview(ctx); v.Layout != ReviewBlocked || v.PeerPolicy != ReviewBlocked {
 				t.Fatal("admission changed")
