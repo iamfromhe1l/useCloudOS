@@ -196,6 +196,7 @@ func (w SecretSession) Deliver(ctx context.Context, l *Lifecycle, view Inspectio
 	}
 	s.used[to.Service] = true
 	// An uncertain acknowledgement cannot be replayed with a new reference.
+	l.rememberContainers(view)
 	l.managed.pending = to.Service
 	receipt := delivery{session: w, container: view.Members[to].ContainerID}
 	l.managed.receipts[to.Service] = receipt

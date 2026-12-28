@@ -355,3 +355,81 @@ func TestManagedBinding(t *testing.T) {
 		}
 	}
 }
+
+func TestManagedCopiesShareContainerHistory(t *testing.T) {
+	for _, scenario := range []string{"same", "replacement", "stop replacement", "stop same", "stop after delivery"} {
+		t.Run(scenario, func(t *testing.T) {
+			ctx := t.Context()
+			f := managedPair(t)
+			early := *f.Lifecycle
+			if !f.deliver(t, true) {
+				t.Fatal("delivery")
+			}
+			if scenario != "stop after delivery" {
+				if got := f.Advance(ctx, f.input); got != (g.Step{Action: "start", Service: "database"}) {
+					t.Fatal(got)
+				}
+			}
+			f.state(f.db, g.ServiceObservation{Execution: g.ExecutionRunning, Health: g.HealthReady})
+			current, other := &early, f.Lifecycle
+			want := g.Step{Action: "start", Service: "web"}
+			if scenario != "same" && scenario != "replacement" {
+				stop, err := early.StopManaged()
+				if err != nil {
+					t.Fatal(err)
+				}
+				copyStop := *stop
+				current, other = stop, &copyStop
+				want = g.Step{Action: "stop", Service: "database"}
+			}
+			if scenario == "same" || scenario == "stop same" {
+				if got := current.Advance(ctx, f.input); got != want {
+					t.Fatal(got)
+				}
+				return
+			}
+			original := f.sample.Inspection.Members[f.db]
+			swapped := original
+			swapped.ContainerID = "replacement"
+			f.sample.Inspection.Members[f.db] = swapped
+			if got := current.Advance(ctx, f.input); got.Action != "blocked" {
+				t.Fatal("replacement accepted", got)
+			}
+			f.sample.Inspection.Members[f.db] = original
+			if got := other.Advance(ctx, f.input); got.Action != "blocked" {
+				t.Fatal("attempt revived", got)
+			}
+		})
+	}
+}
+
+// The web container does not exist at delivery. Only Advance can pin its ID.
+func TestManagedCopyBeforeCreate(t *testing.T) {
+	ctx := t.Context()
+	f := managedPair(t)
+	early := *f.Lifecycle
+	v := f.sample.Inspection
+	web, areas := v.Members[f.web], v.ServiceData[f.web]
+	absent := g.ServiceObservation{Execution: g.ExecutionAbsent}
+	detached := areas
+	detached.State, detached.Attached = absent, []g.DataVolume{}
+	v.Members[f.web], v.ServiceData[f.web] = r.MemberState{ServiceObservation: absent}, detached
+	if !f.deliver(t, true) || f.Advance(ctx, f.input) != (g.Step{Action: "start", Service: "database"}) {
+		t.Fatal("dependency")
+	}
+	ready := g.ServiceObservation{Execution: g.ExecutionRunning, Health: g.HealthReady}
+	f.state(f.db, ready)
+	if got := early.Advance(ctx, f.input); got != (g.Step{Action: "create", Service: "web"}) {
+		t.Fatal(got)
+	}
+	v.Members[f.web], v.ServiceData[f.web] = web, areas
+	if got := f.Advance(ctx, f.input); got != (g.Step{Action: "start", Service: "web"}) {
+		t.Fatal(got)
+	}
+	web.ContainerID = "replacement"
+	v.Members[f.web] = web
+	f.state(f.web, ready)
+	if early.Status(ctx, f.input).State != "unknown" || early.Advance(ctx, f.input).Action != "blocked" {
+		t.Fatal("replacement confirmed through early copy")
+	}
+}

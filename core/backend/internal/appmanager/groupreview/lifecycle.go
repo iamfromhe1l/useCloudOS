@@ -55,7 +55,10 @@ func begin(d deployment, intent g.Intent) (*Lifecycle, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Lifecycle{deployment: d, order: order, attempt: attempt, intent: intent}, nil
+	return &Lifecycle{
+		deployment: d, order: order, attempt: attempt, intent: intent,
+		containers: make(map[string]string, len(d.images)),
+	}, nil
 }
 
 func bind(m *appmanager.Manager, release apppackage.GroupEvidence, instance g.Instance, owners g.DataOwners, retained g.DataIdentity) (deployment, error) {
@@ -132,10 +135,7 @@ func (l *Lifecycle) Advance(ctx context.Context, view Inspection) g.Step {
 	}
 	live := l.snapshot(ctx, &view, l.intent == g.StartGroup)
 	if live != nil {
-		l.containers = make(map[string]string, len(live))
-		for member, s := range view.Members {
-			l.containers[member.Service] = s.ContainerID
-		}
+		l.rememberContainers(view)
 	}
 	step := l.attempt.Advance(live)
 	if l.managed != nil && l.intent == g.StartGroup && !l.managed.permits(step, l.containers[step.Service]) {
@@ -143,6 +143,16 @@ func (l *Lifecycle) Advance(ctx context.Context, view Inspection) g.Step {
 		return g.Step{Action: "blocked"}
 	}
 	return step
+}
+
+// Allocate once in begin. Copies and the managed stop review share this
+// history under the same serialized caller. Absence cannot erase a known ID.
+func (l *Lifecycle) rememberContainers(view Inspection) {
+	for member, s := range view.Members {
+		if s.ContainerID != "" {
+			l.containers[member.Service] = s.ContainerID
+		}
+	}
 }
 
 func (l *Lifecycle) snapshot(ctx context.Context, view *Inspection, requireTrust bool) map[string]g.ServiceObservation {
