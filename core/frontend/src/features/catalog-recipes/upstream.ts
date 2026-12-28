@@ -32,8 +32,8 @@ export const upstreamProjects = [
     tag: 'v3.6.3',
     license: 'GPL-3.0',
     blocker: 'Document storage needs multiple private folders.',
-    storage: 'SQLite data, media, inbox, exports and broker data must stay separate.',
-    services: 'The web app needs a private Valkey connection and a protected application secret.',
+    storage: 'Keep originals separate from intake copies and restricted exports.',
+    services: 'The web app needs private PostgreSQL and Valkey services.',
   },
   {
     name: 'Syncthing',
