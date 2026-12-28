@@ -2,6 +2,7 @@ import { AppLayout } from '@usecloud/ui'
 import { type ReactNode, type RefObject, useLayoutEffect, useState } from 'react'
 
 import type { FileEntry } from '@/entities/file-entry'
+import { folderArchive, useFolderDownload } from '@/features/download-selection'
 import { FileDetailsDialog, useFolderUsage } from '@/features/entry-actions'
 
 import { FileDetailsPanel } from './FileDetailsPanel'
@@ -124,7 +125,7 @@ export function FileList({
       focusRequest: (previous?.focusRequest ?? 0) + 1,
     }))
   }
-  const usage = useFolderUsage({
+  const usageControl = useFolderUsage({
     path:
       usageAvailable && !invalid && !stale && detailEntry?.kind === 'directory'
         ? detailEntry.path
@@ -136,6 +137,21 @@ export function FileList({
       navigate(path)
     },
   })
+  const download = useFolderDownload(
+    portal,
+    usageAvailable && !invalid && !stale && currentEntry?.kind === 'directory'
+      ? { path: currentEntry.path, adapter: folderArchive }
+      : undefined,
+    JSON.stringify([context, currentEntry?.modifiedAt, details?.focusRequest, hidden]),
+  )
+  const usage = download.action ? (
+    <>
+      {usageControl}
+      {download.action}
+    </>
+  ) : (
+    usageControl
+  )
   function closePanel() {
     const restore = details?.returnFocus
     setDetails(null)
@@ -187,7 +203,8 @@ export function FileList({
           />
         )}
       </AppLayout>
-      {details && detailEntry && !wide && (
+      {download.dialog}
+      {!download.dialog && details && detailEntry && !wide && (
         <FileDetailsDialog
           usage={usage}
           entry={detailEntry}
