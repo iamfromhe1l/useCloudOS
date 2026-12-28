@@ -1,0 +1,174 @@
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+
+import plan
+
+
+CHECKS = plan.load_checks()
+IDENTITY = dict(repository="iamfromhe1l/useCloudOS", pr=777, base="a"*40, head="b"*40, merge="c"*40)
+
+
+def classify(*paths):
+    return plan.classify(paths, CHECKS)
+
+
+def required(result):
+    return sorted(key for key, status in result["checks"].items() if status == "UNVERIFIED")
+
+
+class Matrix(unittest.TestCase):
+    def test_docs_and_ci(self):
+        result = classify("docs/users/read me.md", "scripts/ci/plan.py", ".github/workflows/pr-plan.yml")
+        self.assertEqual(result, dict(areas=["ci", "documentation"], path_count=3, gaps=[],
+                                     checks={f"{name}/{r['job']}": "NOT_EXPECTED"
+                                             for name, r in CHECKS.items()}))
+        self.assertEqual(plan.verify(result, []), "NO_EXTERNAL_CHECKS")
+        self.assertEqual(required(classify("README.md")), [])
+
+    def test_all_known_workflows_select_themselves(self):
+        self.assertEqual(len(CHECKS), 9)
+        for name, rule in CHECKS.items():
+            self.assertEqual(required(classify(".github/workflows/" + name)), [name + "/" + rule["job"]])
+
+    def test_multiple(self):
+        paths = ["apps/files/frontend/new.ts", "apps/backup/backend/a.go", "core/backend/internal/system/x.go"]
+        result = classify(*paths)
+        self.assertEqual(result, classify(*reversed(paths)))
+        self.assertEqual(required(result), ["backup-smoke.yml/runner-tests", "core-backend.yml/native",
+                                            "files-frontend.yml/files", "storage-frontend.yml/frontend"])
+
+    def test_shared(self):
+        result = classify("packages/manifest/src/index.ts")
+        self.assertEqual(required(result), [
+            "backup-frontend.yml/frontend", "compose-frontend.yml/preview",
+            "core-containers-frontend.yml/browser", "files-frontend.yml/files",
+            "oci-frontend.yml/frontend", "storage-frontend.yml/frontend"])
+        self.assertEqual(result["gaps"], ["manifest:shared-unit-not-proven"])
+
+    def test_trigger_gaps(self):
+        for path in ["internal/database/db.go", "cmd/cloud-core/main.go", "internal/platform/x.go",
+                     "internal/auth/auth.go", "internal/gateway/gateway.go"]:
+            self.assertTrue(classify("core/backend/" + path)["gaps"])
+        self.assertEqual(required(classify("core/backend/internal/auth/auth.go")), ["files-backend.yml/native"])
+        self.assertEqual(required(classify("core/backend/internal/platform/github_preview.go")),
+                         ["core-backend.yml/native"])
+        self.assertFalse(plan.matches("scripts/core-*.py", "scripts/core-build/helper.py"))
+        self.assertTrue(plan.matches("scripts/core-*.py", "scripts/core-build.py"))
+        self.assertTrue(classify(*(f"docs/{i}" for i in range(301)))["gaps"])
+
+    def test_unclassified(self):
+        for paths in [[], ["docs/a", "docs/a"], ["docs/a", "new-service/x"], ["apps/other/app"],
+                      ["packages/unknown/x"], ["docs/../x"], ["docs/a\nfile"], ["/x"]]:
+            with self.assertRaises(ValueError):
+                classify(*paths)
+
+    def test_drift(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for folder in (".github/workflows", "scripts/ci"):
+                shutil.copytree(plan.ROOT / folder, root / folder)
+            workflows = root / ".github/workflows"
+            extra = workflows / "new.yaml"
+            extra.touch()
+            with self.assertRaisesRegex(ValueError, "inventory drift"):
+                plan.load_checks(root)
+            extra.unlink()
+            (workflows / "backup-smoke.yml").write_text("changed")
+            with self.assertRaisesRegex(ValueError, "workflow drift"):
+                plan.load_checks(root)
+
+
+class Evidence(unittest.TestCase):
+    def setUp(self):
+        self.result = {**IDENTITY, **classify("apps/files/frontend/a")}
+        self.rows = [dict(**IDENTITY, check=key, event="pull_request", status="completed",
+                          conclusion="success", run_id=i, attempt=1, job_id=i+42)
+                     for i, key in enumerate(required(self.result), 1)]
+
+    def test_exact(self):
+        self.assertEqual(plan.verify(self.result, self.rows[::-1]), "MATCHED")
+
+    def test_missing_and_reused(self):
+        for rows in [[], self.rows[:1], self.rows*2, [self.rows[0], dict(self.rows[1], run_id=1)]]:
+            with self.assertRaises(ValueError):
+                plan.verify(self.result, rows)
+        with self.assertRaises(ValueError):
+            plan.verify(classify("core/backend/cmd/cloud-core/main.go"), [])
+
+    def test_wrong_evidence(self):
+        for delta in [dict(base="d"*40), dict(head="e"*40), dict(merge="f"*40), dict(repository="elsewhere"),
+                      dict(pr=1), dict(check="frontend"), dict(attempt=True), dict(job_id=0),
+                      dict(event="push"), dict(status="queued"), dict(conclusion="skipped"),
+                      dict(conclusion="cancelled"), dict(conclusion="failure"), dict(conclusion=None)]:
+            with self.assertRaises(ValueError):
+                plan.verify(self.result, [dict(self.rows[0], **delta), self.rows[1]])
+        with self.assertRaises(ValueError):
+            json.loads('{"pr": 5, "pr": 7}', object_pairs_hook=plan.unique)
+
+
+class EntryPoint(unittest.TestCase):
+    def test_rename_delete_and_base_only_change(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env = dict(os.environ, GITHUB_STEP_SUMMARY=str(root / "summary"))
+            for name in ("GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE"):
+                env.pop(name, None)
+
+            def git(*args):
+                return subprocess.check_output(["git", *args], cwd=root, env=env, text=True).strip()
+
+            git("init", "-q", "-b", "main")
+            git("config", "user.name", "Synthetic")
+            git("config", "user.email", "fixture@example.invalid")
+            old = root / "apps/files/frontend/old.ts"
+            deleted = root / "apps/backup/backend/old.go"
+            new = root / "docs/new file.md"
+            for path in (old, deleted):
+                path.parent.mkdir(parents=True)
+                path.write_text(path.name)
+            git("add", ".")
+            git("commit", "-qm", "fixture")
+            git("checkout", "-qb", "topic")
+            new.parent.mkdir()
+            old.rename(new)
+            deleted.unlink()
+            git("add", "-A")
+            git("commit", "-qm", "move")
+            head = git("rev-parse", "HEAD")
+            git("checkout", "-q", "main")
+            (root / "not-on-topic").touch()
+            git("add", ".")
+            git("commit", "-qm", "base only")
+            base = git("rev-parse", "HEAD")
+            git("merge", "--no-ff", "-qm", "fixture merge", "topic")
+            cmd = [sys.executable, "-I", str(plan.ROOT / "scripts/ci/plan.py"),
+                   "--pr", "777", "--base", base, "--head", head]
+            output = subprocess.check_output(cmd, cwd=root, env=env, text=True)
+            expected = dict(IDENTITY, base=base, head=head, merge=git("rev-parse", "HEAD"))
+            expected.update(classify("apps/files/frontend/old.ts", "apps/backup/backend/old.go",
+                                     "docs/new file.md"))
+            self.assertEqual(output, json.dumps(expected, sort_keys=True, indent=2) + "\n")
+            self.assertIn(output, (root / "summary").read_text())
+            evidence = root / "results.json"
+            rows = [dict(**{k: expected[k] for k in IDENTITY}, event="pull_request", check=key,
+                         status="completed", conclusion="success", attempt=1, run_id=i, job_id=i+10)
+                    for i, key in enumerate(required(expected), 1)]
+            evidence.write_text(json.dumps(rows))
+            verify_cmd = cmd + ["--evidence", str(evidence)]
+            checked = subprocess.check_output(verify_cmd, cwd=root, env=env, text=True)
+            self.assertEqual(json.loads(checked)["evidence"], "MATCHED")
+            rows[-1]["conclusion"] = "skipped"
+            evidence.write_text(json.dumps(rows))
+            rejected = subprocess.run(verify_cmd, cwd=root, env=env, capture_output=True, text=True)
+            self.assertNotEqual(rejected.returncode, 0)
+            self.assertIn("job did not succeed", rejected.stderr)
+            cmd[6] = git("rev-parse", "HEAD~2")
+            stale = subprocess.run(cmd, cwd=root, env=env, capture_output=True, text=True)
+            self.assertNotEqual(stale.returncode, 0)
+            self.assertIn("merge parents", stale.stderr)
