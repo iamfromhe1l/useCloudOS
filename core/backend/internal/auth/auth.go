@@ -172,6 +172,7 @@ func (a Auth) Protect(next http.Handler) http.Handler {
 			return
 		}
 		var p Principal
+		var proof sessionProof
 		host, _, _ := net.SplitHostPort(r.RemoteAddr)
 		ip := net.ParseIP(host)
 		requestHost := r.Host
@@ -187,16 +188,18 @@ func (a Auth) Protect(next http.Handler) http.Handler {
 				return
 			}
 			digest := sha256.Sum256([]byte(cookie.Value))
-			err = a.Pool.QueryRow(r.Context(), "SELECT u.id,u.username,u.role,u.family_subject::text FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now() AND s.revoked_at IS NULL AND s.last_seen_at>now()-interval '12 hours' AND u.disabled_at IS NULL", hex.EncodeToString(digest[:])).Scan(&p.ID, &p.Username, &p.Role, &p.FamilySubject)
+			err = a.Pool.QueryRow(r.Context(), `SELECT u.id,u.username,u.role,u.family_subject::text,s.generation`+liveSession+` AND s.token_hash=$1`, hex.EncodeToString(digest[:])).Scan(&p.ID, &p.Username, &p.Role, &p.FamilySubject, &proof.generation)
 			if err != nil {
 				fail(w, 401, "Sign in required")
 				return
 			}
+			proof.pool, proof.principal = a.Pool, p
 			_, _ = a.Pool.Exec(r.Context(), "UPDATE sessions SET last_seen_at=now() WHERE token_hash=$1 AND last_seen_at<now()-interval '5 minutes'", hex.EncodeToString(digest[:]))
 		}
 		r.Header.Del("X-Usecloud-User")
 		r.Header.Del("X-Usecloud-Role")
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), principalKey{}, p)))
+		ctx := context.WithValue(r.Context(), sessionKey{}, proof)
+		next.ServeHTTP(w, r.WithContext(context.WithValue(ctx, principalKey{}, p)))
 	})
 }
 
