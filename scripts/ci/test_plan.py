@@ -48,6 +48,21 @@ class Matrix(unittest.TestCase):
         for path in ["core/frontend/src/widgets/home/Home.tsx", "apps/files/frontend/src/main.tsx"]:
             self.assertNotIn(job, required(classify(path)))
 
+    def test_jellyfin_process_contract(self):
+        job = "store-archive-contract.yml/archive"
+        for path in ["core/frontend/src/features/jellyfin-review/snapshot.ts",
+                     "core/frontend/src/features/catalog-recipes/index.ts",
+                     "core/frontend/src/features/catalog-recipes/upstream.ts",
+                     "core/frontend/src/widgets/store/UpstreamProjects.tsx",
+                     "core/backend/internal/platform/jellyfin.go",
+                     "core/backend/internal/apppackage/upstreamlock/jellyfin_snapshot.go",
+                     "core/frontend/src/features/jellyfin-review/index.tsx",
+                     "core/backend/internal/apppackage/upstreamlock/testdata/jellyfin-12.4/amd64.json.bytes",
+                     "core/backend/internal/apppackage/release_browser_test.go"]:
+            with self.subTest(path=path):
+                self.assertIn(job, required(classify(path)))
+        self.assertNotIn(job, required(classify("core/frontend/tests/jellyfin-response.json")))
+
     def test_archive_pipeline_inputs(self):
         job = "store-archive-contract.yml/archive"
         for path in ["core/backend/migrations/007_session_generation.sql",

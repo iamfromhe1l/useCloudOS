@@ -70,14 +70,17 @@ func TestStoreArchiveBrowser(t *testing.T) {
 	}
 	catalog := t.TempDir()
 	handler := platform.HTTP{Manager: &appmanager.Manager{Repository: db}, Database: db, Auth: a, CatalogRoot: catalog}.Bind(http.NotFoundHandler())
-	login := httptest.NewRequest("POST", origin+"/api/v1/login", strings.NewReader(`{"username":"owner","password":"synthetic-test-only"}`))
-	login.Header.Set("Origin", origin)
-	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, login)
-	if len(rec.Result().Cookies()) != 1 {
-		t.Fatal("login", rec.Code)
+	loginOwner := func() *http.Cookie {
+		login := httptest.NewRequest("POST", origin+"/api/v1/login", strings.NewReader(`{"username":"owner","password":"synthetic-test-only"}`))
+		login.Header.Set("Origin", origin)
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, login)
+		if len(rec.Result().Cookies()) != 1 {
+			t.Fatal("login", rec.Code)
+		}
+		return rec.Result().Cookies()[0]
 	}
-	cookie := rec.Result().Cookies()[0]
+	cookie := loginOwner()
 	f := apppackage.ReviewedImmichFixture(t)
 	sig := f.Signature
 	if err := db.TrustPublisher(ctx, database.Publisher{KeyID: sig.KeyID, PublisherID: sig.PublisherID, Name: sig.PublisherName, PublicKey: sig.PublicKey}); err != nil {
@@ -154,19 +157,46 @@ func TestStoreArchiveBrowser(t *testing.T) {
 		t.Fatal("historical fixture")
 	}
 	scan := bufio.NewScanner(output)
-	checks := 0
+	const candidate = "/api/v1/store/candidates/jellyfin"
+	checks, reads := 0, 0
 	for scan.Scan() {
 		var in struct{ Method, Path, Body, Origin, Media string }
 		if json.Unmarshal(scan.Bytes(), &in) != nil {
 			t.Fatal("invalid browser message")
 		}
 		switch in.Method + " " + in.Path {
-		case "GET /api/v1/session", "GET /api/v1/apps", "GET /api/v1/catalog", "GET /api/v1/permissions", "GET /api/v1/notifications",
+		case "GET " + candidate, "GET /api/v1/session", "GET /api/v1/apps", "GET /api/v1/catalog", "GET /api/v1/permissions", "GET /api/v1/notifications",
 			"GET " + base, "GET " + expired, "GET " + exact, "GET " + exact + "/review/0", "POST " + exact + "/approve", "POST " + exact + "/revoke":
 		default:
 			t.Fatal("unexpected browser request")
 		}
 		w := serve(in.Method, in.Path, in.Body, in.Origin, in.Media)
+		if in.Path == candidate {
+			reads++
+			if in.Body != "" || checks != 0 {
+				t.Fatal("unexpected candidate request")
+			}
+			switch reads {
+			case 1, 2:
+				if w.Code != 200 || w.Header().Get("Cache-Control") != "no-store" {
+					t.Fatal("candidate not confirmed")
+				}
+				if reads == 2 {
+					// The bridge drops this response. Revoke before the explicit retry.
+					if _, err := db.Pool.Exec(ctx, "UPDATE sessions SET revoked_at=now() WHERE revoked_at IS NULL"); err != nil {
+						t.Fatal("revoke session")
+					}
+				}
+			case 3:
+				if w.Code != 401 {
+					t.Fatal("revoked session accepted")
+				}
+				// A fresh production-style login supplies the existing archive journey.
+				cookie = loginOwner()
+			default:
+				t.Fatal("implicit replay")
+			}
+		}
 		if in.Path == exact+"/review/0" {
 			checks++
 			if checks == 1 {
@@ -190,10 +220,17 @@ func TestStoreArchiveBrowser(t *testing.T) {
 		}
 		send(map[string]any{"status": w.Code, "body": w.Body.String(), "type": w.Header().Get("Content-Type")})
 	}
-	if scan.Err() != nil || cmd.Wait() != nil || checks != 2 {
+	if scan.Err() != nil || cmd.Wait() != nil || checks != 2 || reads != 3 {
 		t.Fatal("browser contract failed")
 	}
 	if serve("GET", base, "", "", "").Code != 403 {
 		t.Fatal("ordinary user received decisions")
+	}
+	if serve("GET", candidate, "", "", "").Code != 403 {
+		t.Fatal("ordinary user received candidate")
+	}
+	var clean bool
+	if err := db.Pool.QueryRow(ctx, `SELECT NOT EXISTS(SELECT FROM installed_apps) AND NOT EXISTS(SELECT FROM jobs) AND NOT EXISTS(SELECT FROM trusted_release_pins WHERE app_id='jellyfin')`).Scan(&clean); err != nil || !clean {
+		t.Fatal("unexpected admission")
 	}
 }
