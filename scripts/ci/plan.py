@@ -80,6 +80,8 @@ def category(path):
         return "documentation"
     if path.startswith("scripts/ci/") or re.fullmatch(r"\.github/workflows/[^/]+\.ya?ml", path):
         return "ci"
+    if path == "examples/hello-app/manifest.yaml":
+        return "example-manifest"
     if path in ("go.work", "go.work.sum", "package.json", "package-lock.json",
                 ".npmrc", "eslint.config.mjs", ".prettierrc", ".prettierignore"):
         return "workspace"
@@ -103,13 +105,18 @@ def gaps_for(path, area, selected):
         yield area + ":no-path-trigger"
     if area == "workspace" and path in ("go.work", "go.work.sum"):
         yield "workspace:all-go-modules-not-proven"
-    if area == "packages/manifest":
+    shared = area == "packages/manifest" or path.startswith("core/backend/internal/manifest/")
+    if shared and "storage-frontend.yml" not in selected:
         yield "manifest:shared-unit-not-proven"
     if area == "apps/containers/backend":
         yield "containers:backend-not-proven"
-    if re.match(r"core/backend/internal/(auth|gateway|platform)/", path):
-        if "core-backend.yml" not in selected:
-            yield "core:race-vet-trigger-gap"
+    if area == "core/backend" and "core-backend.yml" not in selected:
+        yield "core:race-vet-trigger-gap"
+    if area == "packages/manifest" and "core-backend.yml" not in selected:
+        yield "manifest:go-contract-not-proven"
+    if path.startswith(("core/backend/cmd/usecloud/", "core/backend/internal/events/",
+                        "core/backend/internal/server/", "core/backend/internal/appmanager/groupreview/")):
+        yield "core:compile-vet-only"
     if re.match(r"core/backend/internal/(registry|registrytest)/", path):
         yield "core:registry-suite-not-proven"
     if path.startswith("scripts/core-apt-registry-"):
