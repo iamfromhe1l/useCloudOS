@@ -105,13 +105,29 @@ func TestSyncthingGUIReview(t *testing.T) {
 		x   SyncthingGUIObservation
 	}
 	for name, change := range map[string]func(*scenario){
-		"empty status":          func(s *scenario) { s.live[0].Status = "" },
-		"stopped":               func(s *scenario) { s.live[0].Status = "stopped" },
-		"unknown":               func(s *scenario) { s.live[0].Status = "unknown" },
-		"passed stopped":        func(s *scenario) { s.rows[0].Status = "stopped" },
-		"missing":               func(s *scenario) { s.live = nil },
-		"duplicate":             func(s *scenario) { s.live = append(s.live, s.live[0]) },
-		"late duplicate":        func(s *scenario) { s.change = func(f *guiFixture) { f.live = append(f.live, f.live[0]) } },
+		"empty status":   func(s *scenario) { s.live[0].Status = "" },
+		"stopped":        func(s *scenario) { s.live[0].Status = "stopped" },
+		"unknown":        func(s *scenario) { s.live[0].Status = "unknown" },
+		"passed stopped": func(s *scenario) { s.rows[0].Status = "stopped" },
+		"missing":        func(s *scenario) { s.live = nil },
+		"duplicate":      func(s *scenario) { s.live = append(s.live, s.live[0]) },
+		"late duplicate": func(s *scenario) { s.change = func(f *guiFixture) { f.live = append(f.live, f.live[0]) } },
+		"late extra grant": func(s *scenario) {
+			s.change = func(f *guiFixture) { f.live[0].Grants = append(f.live[0].Grants, "storage.shared.read") }
+		},
+		"late foreign path": func(s *scenario) { s.change = func(f *guiFixture) { f.live[0].DataPath = f.roots.AppData + "/other" } },
+		"late overlap": func(s *scenario) {
+			s.change = func(f *guiFixture) {
+				other := f.live[0]
+				other.Manifest.Metadata.ID = "other"
+				f.live = append(f.live, other)
+			}
+		},
+		"late publisher": func(s *scenario) { s.change = func(f *guiFixture) { f.live[0].PublisherRevoked = true } },
+		"late nested change": func(s *scenario) {
+			s.live[0].EffectivePermissions = []string{"storage.app-data"}
+			s.change = func(f *guiFixture) { f.live[0].EffectivePermissions[0] = "other" }
+		},
 		"late stop":             func(s *scenario) { s.change = func(f *guiFixture) { f.live[0].Status = "stopped" } },
 		"late revision":         func(s *scenario) { s.change = func(f *guiFixture) { f.live[0].UpdatedAt = s.now } },
 		"late grant withdrawal": func(s *scenario) { s.change = func(f *guiFixture) { f.live[0].Grants = nil } },
@@ -201,6 +217,9 @@ func TestSyncthingGUIReview(t *testing.T) {
 			}
 			if got := p.ReviewGUI(ctx, f.roots, f.rows, clock, observe); got != want {
 				t.Fatalf("got %s want %s", got, want)
+			}
+			if s.change != nil && a.reads != 3 {
+				t.Fatal("expected exactly three authority reads")
 			}
 			if name == "late stop" && (a.reads != 3 || a.live[0].Snapshot() != f.selected.Revision || f.rows[0].Status != "running") {
 				t.Fatal("expected a live stop with unchanged revision and stale caller rows")

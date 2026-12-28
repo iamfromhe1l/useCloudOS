@@ -3,6 +3,7 @@ package groupreview
 import (
 	"context"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"time"
@@ -66,6 +67,37 @@ func (p SyncthingPlan) guiRunning(rows []registry.Application) bool {
 	return found
 }
 
+// Detach mutable registry fields before any further authority calls. A
+// shallow copy would let a reused observation buffer change the baseline.
+// JSON would omit the private paths needed for comparison.
+func guiRegistrySnapshot(rows []registry.Application) []registry.Application {
+	out := slices.Clone(rows)
+	for i := range out {
+		r := &out[i]
+		r.Grants = slices.Clone(r.Grants)
+		r.EffectivePermissions = slices.Clone(r.EffectivePermissions)
+		m := &r.Manifest
+		m.Permissions = slices.Clone(m.Permissions)
+		m.Runtime.Command = slices.Clone(m.Runtime.Command)
+		if m.Runtime.Config != nil {
+			c := *m.Runtime.Config
+			c.Env = maps.Clone(c.Env)
+			m.Runtime.Config = &c
+		}
+		if m.Frontend != nil {
+			f := *m.Frontend
+			f.Styles = slices.Clone(f.Styles)
+			m.Frontend = &f
+		}
+		if m.Backend != nil {
+			b := *m.Backend
+			b.Routes = slices.Clone(b.Routes)
+			m.Backend = &b
+		}
+	}
+	return out
+}
+
 // ReviewGUI compares semantic fixture evidence only. No health, URL, secret,
 // route, request or credential input. No stored positive or admission change.
 func (p SyncthingPlan) ReviewGUI(ctx context.Context, roots g.DataRoots, rows []registry.Application, clock func() time.Time, observe func(context.Context) SyncthingGUIObservation) ReviewState {
@@ -91,8 +123,9 @@ func (p SyncthingPlan) ReviewGUI(ctx context.Context, roots g.DataRoots, rows []
 	l.Folders = slices.Clone(l.Folders)
 	l.Observation.Attached = slices.Clone(l.Observation.Attached)
 	l.Observation.Retained = slices.Clone(l.Observation.Retained)
+	baseline := guiRegistrySnapshot(live)
 	network, err := p.candidate.PlanManagedIngress(p.selection.Instance, p.data)
-	if err != nil || !valid(l, live) {
+	if err != nil || !valid(l, baseline) {
 		return ReviewBlocked
 	}
 	start := clock()
@@ -112,13 +145,14 @@ func (p SyncthingPlan) ReviewGUI(ctx context.Context, roots g.DataRoots, rows []
 		return ReviewBlocked
 	}
 	after, last, live, admin, consent := a.CurrentGUI(ctx)
-	if !admin || !consent || after != s || !reflect.DeepEqual(l, last) || !valid(last, live) {
+	if !admin || !consent || after != s || !reflect.DeepEqual(l, last) || !reflect.DeepEqual(baseline, live) || !valid(last, live) {
 		return ReviewBlocked
 	}
 	// Layout review calls SyncAuthority. Recheck the combined generation after
 	// those potentially blocking reads before the final clock comparison.
 	final, current, live, admin, consent := a.CurrentGUI(ctx)
-	if !p.guiRunning(live) {
+	placement, err := p.data.CheckPlacement(roots, live)
+	if err != nil || p.retained.CheckContinuity(placement) != nil || !p.guiRunning(live) || !reflect.DeepEqual(baseline, live) {
 		return ReviewBlocked
 	}
 	now := clock()
