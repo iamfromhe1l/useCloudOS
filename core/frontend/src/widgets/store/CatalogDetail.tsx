@@ -2,10 +2,11 @@ import { type PackageMetadata, permissionMetadata, type TrustLevel } from '@usec
 import { useEffect, useRef } from 'react'
 
 import { TrustBadge, useApplicationRegistry, useCatalog } from '@/entities/application'
-import { formatBytes } from '@/shared/lib'
+import { formatBytes, useConfirmedRead } from '@/shared/lib'
 import { ErrorState, Icon, InfoRow, PillButton, SettingsSection } from '@/shared/ui'
 
 import { CatalogCard } from './CatalogCard'
+import { UpdateComparison } from './UpdateComparison'
 import { UpdateHistory } from './UpdateHistory'
 
 const trustExplanation: Record<TrustLevel, string> = {
@@ -33,6 +34,20 @@ export function CatalogDetail({
   const m = candidate.manifest
   const catalog = useCatalog()
   const registry = useApplicationRegistry()
+  const registryReady = useConfirmedRead(registry)
+  const catalogReady = useConfirmedRead(catalog)
+  const offers = catalog.data?.applications.filter(
+    (app) => app.manifest.metadata.id === m.metadata.id,
+  )
+  const matching = registry.data?.applications.filter(
+    (app) => app.manifest.metadata.id === m.metadata.id,
+  )
+  const installedConfirmed = registryReady && matching?.length === 1
+  const targetConfirmed =
+    catalogReady &&
+    offers?.length === 1 &&
+    offers[0]?.digest === candidate.digest &&
+    offers[0]?.manifest.metadata.version === m.metadata.version
   const catalogStale = catalog.isError
   const registryState = registry.isError
     ? registry.data
@@ -41,9 +56,7 @@ export function CatalogDetail({
     : registry.data
       ? 'confirmed'
       : 'pending'
-  const installed = registry.data?.applications.find(
-    (app) => app.manifest.metadata.id === m.metadata.id,
-  )
+  const installed = matching?.[0]
   const updating = installed && installed.manifest.metadata.version !== m.metadata.version
   const confirmed = registryState === 'confirmed' && !catalogStale
   const accessDescription = !confirmed
@@ -201,7 +214,20 @@ export function CatalogDetail({
         </SettingsSection>
       </div>
       <div className="space-y-3 sm:order-4">
-        <UpdateHistory id={m.metadata.id} installed={Boolean(installed)} />
+        {updating && (
+          <UpdateComparison
+            key={JSON.stringify([
+              m.metadata.id,
+              installed.digest,
+              installed.updateSnapshot,
+              candidate.digest,
+            ])}
+            installed={installed}
+            candidate={candidate}
+            confirmed={installedConfirmed && targetConfirmed}
+          />
+        )}
+        <UpdateHistory id={m.metadata.id} installed={installedConfirmed} />
         <SettingsSection title="Technical details">
           <details>
             <summary className="cursor-pointer rounded-shape-row text-label-large">

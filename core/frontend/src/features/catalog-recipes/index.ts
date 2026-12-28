@@ -1,4 +1,4 @@
-export { type LocalRecipe, localRecipes } from './local-recipes'
+export { documentedRequirement, type LocalRecipe, localRecipes } from './local-recipes'
 export {
   type CatalogRecipe,
   type RecipeApplication,

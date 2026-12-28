@@ -191,6 +191,8 @@ export function EntryActions({
         <ContextMenuContent onCloseAutoFocus={keepDialogFocus}>{items(true)}</ContextMenuContent>
       </ContextMenu.Root>
       <FilePreviewDialog
+        size={entry.size}
+        modifiedAt={entry.modifiedAt}
         open={previewKind !== null}
         kind={previewKind ?? 'text'}
         onClose={() => setPreviewKind(null)}

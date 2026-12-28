@@ -9,6 +9,8 @@ on:
       - '.github/workflows/files-frontend.yml'
       - '.npmrc'
       - 'apps/files/frontend/**'
+      - 'core/frontend/scripts/check-architecture.mjs'
+      - 'eslint.config.mjs'
       - 'packages/**'
       - 'package.json'
       - 'package-lock.json'
@@ -38,6 +40,8 @@ jobs:
           package-manager-cache: false
       - name: Install locked dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Check Files layer boundaries and runtime imports
+        run: npm run check:architecture -w @usecloud/files
       - name: Build shared packages
         run: npm run build:shared
       - name: Test and build Files

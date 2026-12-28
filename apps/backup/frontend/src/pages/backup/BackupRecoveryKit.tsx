@@ -1,18 +1,21 @@
 import { buttonClassName, Icon, StatusChip } from '@usecloud/ui'
 import type { Ref } from 'react'
 
+import { RecoveryReport } from '@/features/recovery-report'
 import { planRoute } from '@/shared/api'
 
 export function BackupRecoveryKit({
   planId,
   snapshot,
   hasSnapshots,
+  reportDate,
   repositoryBlocked,
   ref,
 }: {
   planId: string
   snapshot: string
   hasSnapshots: boolean
+  reportDate?: string
   repositoryBlocked: boolean
   ref?: Ref<HTMLElement>
 }) {
@@ -72,6 +75,19 @@ export function BackupRecoveryKit({
               <dd className="mt-1 text-sm">Settings → Backup repository</dd>
             </div>
           </dl>
+          {snapshot &&
+            (reportDate && planId && !repositoryBlocked && /^[a-f0-9]{64}$/.test(snapshot) ? (
+              <RecoveryReport
+                key={JSON.stringify([planId, snapshot, reportDate])}
+                planId={planId}
+                snapshot={snapshot}
+                savedAt={reportDate}
+              />
+            ) : (
+              <p className="text-body-small">
+                Inventory check unavailable until Backup confirms this point.
+              </p>
+            ))}
           <details className="text-sm text-on-surface-variant">
             <summary className="cursor-pointer py-3 font-medium">
               What the guide cannot verify

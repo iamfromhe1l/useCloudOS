@@ -33,9 +33,9 @@ export function accessReading(
           ? 'Unconfirmed'
           : 'Signed in at last check',
     advice: http
-      ? 'HTTP does not encrypt this connection. Ask the server owner for the trusted HTTPS address before signing in on another device.'
+      ? 'HTTP does not encrypt this connection. Ask the owner for a trusted HTTPS address.'
       : https && secure === true
-        ? 'This page uses HTTPS. Check the address with the server owner before using it on another device.'
+        ? 'Check this HTTPS address with the owner before using another device.'
         : 'This browser cannot confirm a secure connection. Ask the server owner for the trusted HTTPS address.',
   }
 }
@@ -52,21 +52,26 @@ export function NetworkSettings({ sessionConfirmed }: { sessionConfirmed: boolea
     <div className="min-w-0">
       <h2 className={styles.heading}>Local access</h2>
       <SettingsSection title="This browser">
-        <p className="text-body-medium">{reading.advice}</p>
+        <div className="rounded-shape-medium bg-surface-container-high p-3">
+          <p className="text-title-medium font-semibold">
+            {reading.transport === 'HTTP' ? 'Unencrypted connection' : 'Connection details'}
+          </p>
+          <p className="text-body-small">{reading.advice}</p>
+        </div>
         <dl>
           <InfoRow label="Current address" value={reading.address} mono />
           <InfoRow label="Connection" value={reading.transport} />
-          <InfoRow label="Browser security" value={reading.context} />
+          <InfoRow label="Browser context" value={reading.context} />
           <InfoRow label="Session" value={<span role="status">{reading.session}</span>} />
         </dl>
         <p className="text-body-small text-on-surface-variant">
-          Browsers may allow secure features on localhost even over HTTP. This screen does not
-          verify certificates.
+          A secure context can enable browser features on localhost even over HTTP. It does not
+          encrypt HTTP or verify certificates.
         </p>
       </SettingsSection>
       <SettingsSection title="From another device">
         <p className="text-body-medium">
-          Home network and remote access are unknown. This page does not test or enable either.
+          Home and remote access are untested. Nothing is enabled here.
         </p>
         <details className="mt-2">
           <summary className="min-h-11 cursor-pointer content-center text-label-large text-primary focus-visible:outline-2 focus-visible:outline-focus-ring">
@@ -83,8 +88,8 @@ export function NetworkSettings({ sessionConfirmed }: { sessionConfirmed: boolea
             </li>
           </ol>
           <p className="mt-3 text-body-small">
-            Installation depends on your browser and device. Look for Install or Add to Home Screen
-            in the browser menu. A shortcut still needs a connection to your server.
+            Installation depends on the browser. See Control Center for steps. A shortcut still
+            needs a server connection.
           </p>
         </details>
       </SettingsSection>

@@ -8,6 +8,10 @@ describe('Immich release comparison', () => {
     for (const target of targets)
       for (const location of locations) {
         const result = releaseRequirements(profile, target, location)
+        expect(result.architectureConflict).toBe(['Linux arm64', 'Other'].includes(target))
+        expect(result.storageConflict).toBe(
+          ['Shared with media', 'Network share'].includes(location),
+        )
         expect(result.issues.map((issue) => issue.field)).toEqual([
           'Publisher and readiness',
           'Private network',

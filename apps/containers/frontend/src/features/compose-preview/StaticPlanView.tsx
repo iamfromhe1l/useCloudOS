@@ -1,5 +1,6 @@
 import { Icon, StatusChip } from '@/shared/ui'
 
+import { PortCheck } from './PortCheck'
 import type { StaticPlan } from './staticPlan'
 
 export function StaticPlanView({ plan }: { plan: StaticPlan }) {
@@ -18,6 +19,7 @@ export function StaticPlanView({ plan }: { plan: StaticPlan }) {
         Local subset only · Host, image access, compatibility and permissions unchecked. Nothing
         will be installed.
       </p>
+      <PortCheck plan={plan} />
       {plan.dependencyOrder === null && (
         <p className="flex gap-2 text-body-small">
           <Icon name="info" className="size-5 shrink-0" />

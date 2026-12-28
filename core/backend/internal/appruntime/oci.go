@@ -99,9 +99,16 @@ func (o OCI) version(ctx context.Context) (string, error) {
 }
 
 type containerState struct {
+	HostConfig struct {
+		NetworkMode   string
+		RestartPolicy struct{ Name string }
+		Mounts        []struct{ BindOptions struct{ NonRecursive bool } }
+	}
+	Mounts []observedMount
 	Image  string `json:"Image"`
 	Config struct {
 		Image  string
+		Env    []string
 		Labels map[string]string
 	}
 	State struct {
@@ -163,6 +170,11 @@ func (o OCI) Start(ctx context.Context, a registry.Application) error {
 	if a.Has("network.lan") != a.Has("network.internet") {
 		return errors.New("OCI network policy currently supports none or explicitly granted LAN and Internet together")
 	}
+	target, err := configuredTarget(a)
+	if err != nil {
+		return err
+	}
+	config := a.Manifest.Runtime.Config
 	version, host, err := o.versionAndPlatform(ctx)
 	if err != nil {
 		return err
@@ -227,8 +239,23 @@ func (o OCI) Start(ctx context.Context, a registry.Application) error {
 			}
 			r.Body.Close()
 		}
-		host := ociHostConfig(a.Has("network.lan") && a.Has("network.internet"), a.Has("storage.app-data"), a.DataPath)
-		body := map[string]any{"Image": a.Manifest.Runtime.Image, "Labels": map[string]string{"io.usecloud.app": a.Manifest.Metadata.ID, "io.usecloud.version": a.Manifest.Metadata.Version}, "HostConfig": host}
+		var host map[string]any
+		if config == nil {
+			host = ociHostConfig(a.Has("network.lan") && a.Has("network.internet"), a.Has("storage.app-data"), a.DataPath)
+		} else {
+			if err := o.checkImageVolumes(ctx, version, a.Manifest.Runtime.Image, target); err != nil {
+				return err
+			}
+			host = restrictedHostConfig(a.DataPath, target)
+		}
+		labels := map[string]string{"io.usecloud.app": a.Manifest.Metadata.ID, "io.usecloud.version": a.Manifest.Metadata.Version}
+		body := map[string]any{"Image": a.Manifest.Runtime.Image, "Labels": labels, "HostConfig": host}
+		if config != nil {
+			labels["io.usecloud.package"] = a.Digest
+		}
+		if config != nil && len(config.Env) > 0 {
+			body["Env"] = config.Environment()
+		}
 		if len(a.Manifest.Runtime.Command) > 0 {
 			body["Cmd"] = a.Manifest.Runtime.Command
 		}
@@ -237,10 +264,21 @@ func (o OCI) Start(ctx context.Context, a registry.Application) error {
 			return err
 		}
 		response.Body.Close()
+		if config != nil {
+			state, err = o.inspect(ctx, version, a)
+			if err != nil {
+				return errConfig
+			}
+		}
 	} else if err != nil {
 		return err
 	} else if state.Config.Labels["io.usecloud.version"] != a.Manifest.Metadata.Version {
 		return errors.New("OCI version change requires container replacement")
+	}
+	if config != nil {
+		if err := checkConfiguredContainer(a, state, target); err != nil {
+			return err
+		}
 	}
 	response, err := o.request(ctx, "POST", version+"/containers/"+containerName(a)+"/start", nil)
 	if err != nil {
@@ -293,6 +331,12 @@ func (o OCI) Status(ctx context.Context, a registry.Application) string {
 	state, err := o.inspect(ctx, version, a)
 	if err != nil {
 		return "failed"
+	}
+	if a.Manifest.Runtime.Config != nil {
+		target, err := configuredTarget(a)
+		if err != nil || checkConfiguredContainer(a, state, target) != nil {
+			return "failed"
+		}
 	}
 	if !state.State.Running {
 		return "stopped"

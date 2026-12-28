@@ -1,34 +1,13 @@
-import { type Ref, useLayoutEffect, useRef, useState } from 'react'
+import { type Ref, useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
-import { useApplicationRegistry } from '@/entities/application'
+import { useApplicationRegistry, useRegistryBlock } from '@/entities/application'
 import { MAX_MIGRATION_INVENTORY_APPS } from '@/shared/lib'
 import { EmptyState, LoadingState, PillButton, SettingsSection, StatusChip } from '@/shared/ui'
 
 import { inventoryText, migrationInventory } from './migrationInventory'
-
-const checklist = [
-  [
-    'Save the inventory',
-    'Keep a reference of which applications to reinstall. Obtain compatible packages separately; the list contains no installers.',
-  ],
-  [
-    'Protect your files',
-    'Make a separate backup of your documents, photos and other shared files. Check that you can read a restored copy.',
-  ],
-  [
-    'Protect application data',
-    'Review each app’s own backup and recovery options. Reinstalling a package does not restore its data, accounts or settings.',
-  ],
-  [
-    'Protect the cloud setup',
-    'Arrange a separate supported backup of platform data and configuration. Keep recovery material private and separate.',
-  ],
-  [
-    'Verify the new server',
-    'Confirm that your files and apps work on the new server before retiring the old one. This screen performs no migration.',
-  ],
-] as const
+import { RecoveryInventory } from './RecoveryInventory'
+import { RecoverySteps } from './RecoverySteps'
 
 export function MigrationSettings({
   headingRef,
@@ -39,12 +18,25 @@ export function MigrationSettings({
 }) {
   // Observe existing Shell registry reads. This view performs no fetch of its own.
   const query = useApplicationRegistry({ observeOnly: true })
-  const registry = Array.isArray(query.data?.applications) ? query.data.applications : undefined
+  const block = useRegistryBlock()
+  const registry =
+    !block && Array.isArray(query.data?.applications) ? query.data.applications : undefined
   const inventory = registry ? migrationInventory(registry) : undefined
   const confirmed = query.isSuccess && query.fetchStatus === 'idle' && inventory !== undefined
   const downloadAvailable = confirmed && Boolean(inventory?.apps.length)
+  const storeAvailable =
+    confirmed &&
+    Array.isArray(query.data?.systemApplications) &&
+    query.data.systemApplications.some((a) => a?.id === 'store' && a.route === '/store')
   const [downloadMessage, setDownloadMessage] = useState('')
+  const steps = useRef<HTMLHeadingElement>(null)
   const downloadRef = useRef<HTMLButtonElement>(null)
+  const actions = useCallback(
+    (node: HTMLDivElement | null) => () => {
+      if (node?.contains(document.activeElement)) downloadRef.current?.focus()
+    },
+    [],
+  )
   useLayoutEffect(() => {
     // The warning above the list can shift a focused button out of view.
     // Scroll only if the user is already focused on it; never steal focus.
@@ -90,18 +82,21 @@ export function MigrationSettings({
           Moving to a new server
         </h2>
         <p className="mt-2 text-body-medium text-on-surface-variant">
-          Prepare a reference before moving your home cloud. This is a checklist, not a backup or a
-          migration tool.
+          Registry inventory only. Installation does not confirm a backup.
         </p>
       </header>
-      <SettingsSection
-        title="Installed application inventory"
-        description="Based on the latest successful application registry read. Built-in shell sections are not separate applications."
-      >
+      <SettingsSection title="Installed application inventory">
         <div className="space-y-3">
           {!confirmed && (
             <div role="status" className="space-y-2 text-body-small">
-              {inventory ? (
+              {block ? (
+                <p>
+                  {block === 'denied'
+                    ? 'Registry access denied.'
+                    : 'Registry access could not be verified.'}{' '}
+                  Inventory hidden.
+                </p>
+              ) : inventory ? (
                 <>
                   <StatusChip tone="warning">Last known inventory</StatusChip>
                   <p>
@@ -121,7 +116,8 @@ export function MigrationSettings({
           )}
           {confirmed && (inventory.omitted > 0 || inventory.incomplete > 0) && (
             <p role="status" className="text-body-small text-on-surface-variant">
-              This export is partial. Some application entries or metadata could not be included.
+              This export is partial. Storage review covers only listed apps. Some details may be
+              missing.
               {inventory.limitOmitted &&
                 ' Export limit: ' +
                   MAX_MIGRATION_INVENTORY_APPS +
@@ -131,44 +127,42 @@ export function MigrationSettings({
             </p>
           )}
           <p id="migration-download-note" className="text-body-small text-on-surface-variant">
-            The JSON contains only the app names, IDs and versions shown here. Back up files and
-            settings separately. App names and IDs may be sensitive. Review the file before sharing.
+            JSON only · App names, IDs and versions. App names and IDs may be sensitive. Review
+            before sharing.
           </p>
-          <p className="text-body-small text-on-surface-variant">
-            On the new server, open Store options → Review application inventory and choose this
-            file. Check compatibility before selecting a package.
-          </p>
-          <PillButton
-            ref={downloadRef}
-            tone="primary"
-            aria-disabled={!downloadAvailable || undefined}
-            aria-describedby="migration-download-note"
-            className="scroll-my-3 aria-disabled:cursor-not-allowed aria-disabled:border-outline-variant aria-disabled:bg-surface-container-highest aria-disabled:text-on-surface-variant aria-disabled:focus:outline-2 aria-disabled:focus:outline-offset-3 aria-disabled:focus:outline-primary aria-disabled:focus:outline-solid"
-            onClick={download}
-          >
-            Download application inventory
-          </PillButton>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <PillButton
+              ref={downloadRef}
+              tone="primary"
+              aria-disabled={!downloadAvailable || undefined}
+              aria-describedby="migration-download-note"
+              className="scroll-my-3 aria-disabled:cursor-not-allowed aria-disabled:border-outline-variant aria-disabled:bg-surface-container-highest aria-disabled:text-on-surface-variant aria-disabled:focus:outline-2 aria-disabled:focus:outline-offset-3 aria-disabled:focus:outline-primary aria-disabled:focus:outline-solid"
+              onClick={download}
+            >
+              Download application inventory
+            </PillButton>
+            <PillButton
+              tone="quiet"
+              onClick={() => {
+                steps.current?.focus()
+                steps.current?.scrollIntoView({ block: 'start' })
+              }}
+            >
+              Recovery steps
+            </PillButton>
+          </div>
           <p role="status" className="text-body-small text-on-surface-variant">
             {downloadMessage}
           </p>
           {inventory &&
             (inventory.apps.length ? (
-              <ul
-                aria-label="Installed applications for migration"
-                className="divide-y divide-outline-variant"
-              >
-                {inventory.apps.map((app) => (
-                  <li key={app.id} className="min-w-0 space-y-1 py-3 [overflow-wrap:anywhere]">
-                    <p className="text-title-small font-semibold">
-                      {app.name ?? 'Display name not included'}
-                    </p>
-                    <p className="text-body-small text-on-surface-variant">App ID: {app.id}</p>
-                    <p className="text-body-small text-on-surface-variant">
-                      Version: {app.version ?? 'Not included'}
-                    </p>
-                  </li>
-                ))}
-              </ul>
+              <div ref={actions}>
+                <RecoveryInventory
+                  apps={inventory.apps}
+                  registry={confirmed ? registry : undefined}
+                />
+              </div>
             ) : inventory.omitted ? (
               <p className="text-body-small">
                 No portable application entries could be prepared from the registry.
@@ -185,27 +179,7 @@ export function MigrationSettings({
             ))}
         </div>
       </SettingsSection>
-      <SettingsSection
-        title="Before you move"
-        description="Work through these steps separately. No step is checked automatically."
-      >
-        <ol className="divide-y divide-outline-variant">
-          {checklist.map(([title, description], index) => (
-            <li key={title} className="flex min-w-0 items-start gap-3 py-3 first:pt-0 last:pb-0">
-              <span
-                aria-hidden="true"
-                className="grid size-8 shrink-0 place-items-center rounded-shape-pill bg-secondary-container text-label-large text-on-secondary-container"
-              >
-                {index + 1}
-              </span>
-              <div className="min-w-0">
-                <h4 className="text-title-small font-semibold">{title}</h4>
-                <p className="mt-1 text-body-small text-on-surface-variant">{description}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
-      </SettingsSection>
+      <RecoverySteps steps={steps} storeAvailable={storeAvailable} />
     </div>
   )
 }

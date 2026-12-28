@@ -59,19 +59,23 @@ export function InstallShell() {
             Installation may require HTTPS. Ask the server owner for a secure address.
           </p>
         )}
-        <p>
-          <strong>Safari on iPhone</strong>
-          <br />
-          Choose Share → Add to Home Screen. Turn on Open as Web App if shown, then tap Add.
-        </p>
-        <p>
-          <strong>Chrome</strong>
-          <br />
-          Open the browser menu and look for Install or Add to Home screen. On desktop, check Cast,
-          save, and share → Install page as app.
-        </p>
+        <dl className="space-y-2">
+          <div className="rounded-shape-medium bg-surface-container p-3">
+            <dt className="text-title-small font-semibold">Safari on iPhone</dt>
+            <dd>Share → Add to Home Screen → Add</dd>
+            <dd className="text-on-surface-variant">Enable Open as Web App if shown.</dd>
+          </div>
+          <div className="rounded-shape-medium bg-surface-container p-3">
+            <dt className="text-title-small font-semibold">Chrome on Android</dt>
+            <dd>Menu → Add to Home screen or Install</dd>
+          </div>
+          <div className="rounded-shape-medium bg-surface-container p-3">
+            <dt className="text-title-small font-semibold">Chrome on desktop</dt>
+            <dd>Menu → Cast, save, and share → Install page as app</dd>
+          </div>
+        </dl>
         <p className="text-on-surface-variant">
-          No install option? Bookmark this page. You still need a connection to your server.
+          No option? Bookmark this page. A server connection is still required.
         </p>
       </div>
     </div>

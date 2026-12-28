@@ -4,6 +4,7 @@ import { PortalProvider } from '@usecloud/ui'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 
+import { usePortReadScope } from '@/entities/container'
 import { ContainerDetailsPage } from '@/pages/container-details'
 import { ContainersPage } from '@/pages/containers'
 import { LoadingState } from '@/shared/ui'
@@ -97,6 +98,7 @@ export function ContainersApplication({ portalContainer }: { portalContainer: HT
   const [client] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 5000 } } }),
   )
+  usePortReadScope(client, host.permissions.includes('docker.read'))
   return (
     <PortalProvider container={portalContainer}>
       <QueryClientProvider client={client}>

@@ -14,6 +14,11 @@ on:
     paths:
       - '.github/workflows/storage-frontend.yml'
       - 'core/frontend/**'
+      - 'scripts/ci/home-*.mjs'
+      - 'core/backend/internal/manifest/**'
+      - 'apps/containers/manifest/manifest.yaml'
+      - 'examples/hello-app/manifest.yaml'
+      - 'scripts/ci/contracts.py'
       - 'apps/files/frontend/**'
       - 'apps/files/manifest/manifest.yaml'
       - 'apps/backup/frontend/**'
@@ -50,10 +55,16 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Build shared packages
         run: npm run build:shared
+      - name: Check the shared manifest schema and TypeScript contract
+        run: |
+          npm run test -w @usecloud/manifest -- --reporter=json --outputFile="$RUNNER_TEMP/manifest.json"
+          python3 -I scripts/ci/contracts.py manifest "$RUNNER_TEMP/manifest.json"
       - name: Core frontend checks
         run: npm run check -w @usecloud/core-frontend
       - name: Build Storybook
         run: npm run storybook:build -w @usecloud/core-frontend
+      - name: Test Home evidence integrity
+        run: node --test scripts/ci/home-test.mjs
       - name: Install Chromium
         run: ./node_modules/.bin/playwright install chromium
       - name: Storage browser regression (synthetic HTTP fixtures)
@@ -77,20 +88,26 @@ jobs:
           --workers=2
       - name: Home strict visual regression (synthetic HTTP fixtures)
         id: home-browser
+        env:
+          PLAYWRIGHT_HTML_OPEN: never
         if: success() || steps.home-functional.outcome == 'failure'
         run: >-
           npm run visual:test -w @usecloud/core-frontend --
           tests/home-friendly-ux.spec.ts tests/overflow.spec.ts
           --grep 'visual.*Home |very long system strings'
+          --reporter=list,html,../../scripts/ci/home-reporter.mjs --update-snapshots=none
           --workers=2
       - name: Collect bounded Home visual diagnostics
-        if: failure() && steps.home-browser.outcome == 'failure'
+        if: ${{ !cancelled() && (steps.home-browser.outcome == 'failure' || steps.home-browser.outcome == 'success') }}
         env:
+          HOME_PR_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           HOME_PR_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
+          result=0
           for viewport in compact medium desktop large; do
-            node core/frontend/scripts/collect-home-visual-diagnostics.mjs "$viewport" || exit 1
+            node core/frontend/scripts/collect-home-visual-diagnostics.mjs "$viewport" || result=1
           done
+          exit "$result"
       - name: Upload Home first-attempt compact diagnostics
         if: failure() && steps.home-browser.outcome == 'failure'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

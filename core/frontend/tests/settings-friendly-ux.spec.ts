@@ -9,6 +9,7 @@ import { registerDeveloperVisibilityTests } from './settings-developer-visibilit
 import { registerPausedDeviceTests } from './settings-device-paused'
 import { registerMigrationTests } from './settings-migration'
 import { registerNetworkTests } from './settings-network'
+import { registerRuntimeTests } from './settings-runtime'
 
 async function evidence(page: Page, project: string, theme: string, state: string) {
   await assertShellGeometry(page)
@@ -244,3 +245,4 @@ registerMigrationTests(evidence)
 
 registerAppearanceTests()
 registerNetworkTests()
+registerRuntimeTests(evidence)

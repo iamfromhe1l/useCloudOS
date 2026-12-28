@@ -157,7 +157,8 @@ export function BackupPlan({ planId, reloadPlans, header, pageError }: BackupPla
       )}
       {state?.source && (
         <div className={styles.pane}>
-          {running && (
+          {/* In Activity a legacy running row is historical, not proof of live work. */}
+          {running && (tab !== 'Activity' || state.latestOperation?.status === 'running') && (
             <div className={styles.panel + ' flex flex-wrap items-center gap-3'}>
               <BackupCopyStatus
                 progress={state.copyProgress}
@@ -197,6 +198,7 @@ export function BackupPlan({ planId, reloadPlans, header, pageError }: BackupPla
               state={state}
               readOrder={{ applied: plan?.read ?? 0, started: () => nextRead.current }}
               stateUnconfirmed={stateUnconfirmed}
+              inventoryBlocked={Boolean(pageError)}
               snapshots={snapshots}
               repositoryBlockedReason={repositoryBlockedReason}
               selected={snapshots.some((point) => point.snapshot === selected) ? selected : ''}

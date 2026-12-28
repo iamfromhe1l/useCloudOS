@@ -75,6 +75,33 @@ synthetic journey for the added ready/incomplete states.
 
 See [static plan browser evidence](evidence/compose-static-plan/README.md).
 
+## Compare recently viewed published ports
+
+Open a container's **Ports**, return to the inventory, then use **Compose
+preview** with a prepared sample. The local comparison can use only successful
+list and detail responses still inside the app's freshness window (currently
+five seconds). The list alone has no bindings. If the readings expire while
+you edit or view the plan, the comparison no longer shows those names.
+Leaving preview clears the draft. Keep your original YAML separately.
+
+This optional comparison requires the existing docker.read permission. It
+observes the in-memory query cache without requesting anything. Unopened
+details, identity or state mismatches, pending refreshes, invalidated reads,
+offline state and errors cannot establish a match. A container absent from
+the current list is excluded, even when older details remain cached.
+
+Only fixed host port and protocol pairs retained by the static plan are
+compared. A zero host port cannot identify a published binding. TCP and UDP
+are distinct. The response omits the host address, so an observed match is
+only a possible conflict. No result establishes that a port is free or that
+deployment is possible. No socket, network probe or Engine call is involved.
+
+From apps/containers/frontend after building the app, run
+`playwright test -c acceptance/playwright.ports.config.ts`. The synthetic
+Core fixture fixes the browser clock for the current comparison, then tests
+expiry or withdrawal of read access. Set USECLOUD_PORT_EVIDENCE to an absolute
+directory to capture the [four profiles](../../apps/containers/review/port-check).
+
 ## Local service dependencies
 
 In **Containers → Compose preview**, paste this example and choose **Preview**.
