@@ -32,9 +32,21 @@ class Matrix(unittest.TestCase):
         self.assertEqual(required(classify("README.md")), [])
 
     def test_all_known_workflows_select_themselves(self):
-        self.assertEqual(len(CHECKS), 9)
+        self.assertEqual(len(CHECKS), 10)
         for name, rule in CHECKS.items():
             self.assertEqual(required(classify(".github/workflows/" + name)), [name + "/" + rule["job"]])
+
+    def test_store_archive_contract(self):
+        job = "store-archive-contract.yml/archive"
+        for path in ["core/frontend/src/features/release-review/Review.tsx",
+                     "core/backend/internal/platform/release_archive.go",
+                     "core/backend/internal/auth/generation.go",
+                     "core/backend/internal/database/releasepins/release_pins.go",
+                     "core/backend/internal/apppackage/release_browser_test.go",
+                     "core/frontend/tests/store-archive-contract.mjs"]:
+            self.assertIn(job, required(classify(path)))
+        for path in ["core/frontend/src/widgets/home/Home.tsx", "apps/files/frontend/src/main.tsx"]:
+            self.assertNotIn(job, required(classify(path)))
 
     def test_multiple(self):
         paths = ["apps/files/frontend/new.ts", "apps/backup/backend/a.go", "core/backend/internal/system/x.go"]

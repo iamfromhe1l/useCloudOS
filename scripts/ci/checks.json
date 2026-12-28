@@ -124,5 +124,32 @@
       "package.json",
       "package-lock.json"
     ]
+  },
+  "store-archive-contract.yml": {
+    "job": "archive",
+    "sha256": "6709a63d1ed4554c94c0c12ecdbcd2cf1f5076aa5b248f0d591e1727a072f7da",
+    "paths": [
+      ".github/workflows/store-archive-contract.yml",
+      "scripts/ci/store-archive-contract.sh",
+      "core/frontend/tests/store-archive-contract.mjs",
+      "core/frontend/src/features/release-review/**",
+      "core/frontend/src/widgets/store/StoreApp.tsx",
+      "core/frontend/src/widgets/store/StoreRecipesView.tsx",
+      "core/frontend/src/shared/api/**",
+      "core/backend/internal/platform/release_*",
+      "core/backend/internal/platform/http.go",
+      "core/backend/internal/apppackage/release_*",
+      "core/backend/internal/apppackage/group_evidence.go",
+      "core/backend/internal/apppackage/signature.go",
+      "core/backend/internal/apppackage/immich_preview_test.go",
+      "core/backend/internal/apppackage/testdata/immich-v3.4.2/**",
+      "core/backend/internal/appmanager/groupreview/store_review.go",
+      "core/backend/internal/appmanager/groupreview/projection.go",
+      "core/backend/internal/auth/auth.go",
+      "core/backend/internal/auth/generation.go",
+      "core/backend/internal/database/releasepins/**",
+      "core/backend/internal/database/trust.go",
+      "core/backend/migrations/008_*"
+    ]
   }
 }

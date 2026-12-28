@@ -1,0 +1,60 @@
+name: Store archive contract
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/store-archive-contract.yml'
+      - 'scripts/ci/store-archive-contract.sh'
+      - 'core/frontend/tests/store-archive-contract.mjs'
+      - 'core/frontend/src/features/release-review/**'
+      - 'core/frontend/src/widgets/store/StoreApp.tsx'
+      - 'core/frontend/src/widgets/store/StoreRecipesView.tsx'
+      - 'core/frontend/src/shared/api/**'
+      - 'core/backend/internal/platform/release_*'
+      - 'core/backend/internal/platform/http.go'
+      - 'core/backend/internal/apppackage/release_*'
+      - 'core/backend/internal/apppackage/group_evidence.go'
+      - 'core/backend/internal/apppackage/signature.go'
+      - 'core/backend/internal/apppackage/immich_preview_test.go'
+      - 'core/backend/internal/apppackage/testdata/immich-v3.4.2/**'
+      - 'core/backend/internal/appmanager/groupreview/store_review.go'
+      - 'core/backend/internal/appmanager/groupreview/projection.go'
+      - 'core/backend/internal/auth/auth.go'
+      - 'core/backend/internal/auth/generation.go'
+      - 'core/backend/internal/database/releasepins/**'
+      - 'core/backend/internal/database/trust.go'
+      - 'core/backend/migrations/008_*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store-archive-contract-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  archive:
+    if: github.event.repository.private == false && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build:shared
+      - run: npm run build -w @usecloud/core-frontend
+      - run: ./node_modules/.bin/playwright install chromium
+      - name: Protected Store review with Chromium and private PostgreSQL
+        run: bash scripts/ci/store-archive-contract.sh
