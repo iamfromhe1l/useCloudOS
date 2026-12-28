@@ -39,6 +39,7 @@ type secretState struct {
 	mu                 sync.Mutex
 	purpose            SecretPurpose
 	revision           string
+	network            NetworkID
 	instance           g.Instance
 	retained           g.DataIdentity
 	generation, active *secretMarker
@@ -66,12 +67,15 @@ func (l *Lifecycle) NewSecret(purpose SecretPurpose, revision string, recipients
 	}
 	used := make(map[string]bool, len(recipients))
 	for _, id := range recipients {
+		if l.managed != nil && (l.managed.stopped || l.managed.revision != revision || l.managed.recipients[id] != purpose) {
+			return SecretRef{}, SecretVersion{}, false
+		}
 		if _, duplicate := used[id]; duplicate || l.images[id] == "" {
 			return SecretRef{}, SecretVersion{}, false
 		}
 		used[id] = false
 	}
-	s := &secretState{purpose: purpose, revision: revision, instance: l.instance, retained: l.retained, generation: new(secretMarker), used: used}
+	s := &secretState{network: l.ManagedID(), purpose: purpose, revision: revision, instance: l.instance, retained: l.retained, generation: new(secretMarker), used: used}
 	r := SecretRef{s}
 	return r, SecretVersion{r, s.generation}, true
 }
@@ -166,16 +170,37 @@ func (w SecretSession) Deliver(ctx context.Context, l *Lifecycle, view Inspectio
 	if !w.live() || purpose != s.purpose || !declared || used || to.Instance != s.instance || l.instance != s.instance || l.retained != s.retained {
 		return false
 	}
-	live := l.snapshot(ctx, view, true)
+	if s.network != l.ManagedID() {
+		return false
+	}
+	live := l.snapshot(ctx, &view, true)
 	if live == nil || l.order.Next(g.StartGroup, live) != (g.Step{Action: "start", Service: to.Service}) || ctx.Err() != nil {
 		return false
 	}
-	// As for Advance, the platform serializes observations and registry
-	// changes. A regrant of the same package requires independent review.
-	row, err := l.manager.Repository.Get(ctx, s.instance.App)
-	if err != nil || row.Manifest.Metadata.ID != s.instance.App || row.UpdatedAt.IsZero() || row.Snapshot() != s.revision || ctx.Err() != nil {
-		return false
+	if l.managed != nil {
+		// Preview confirmation without spending the real attempt or its wait budget.
+		probe := *l.attempt
+		if _, seen := l.managed.receipts[to.Service]; seen || l.managed.pending != "" || probe.Advance(live) != (g.Step{Action: "start", Service: to.Service}) {
+			return false
+		}
+	}
+	// Managed snapshot already checked the exact review revision from the
+	// same List as grants and data. Keep the legacy independent lookup.
+	if l.managed == nil {
+		row, err := l.manager.Repository.Get(ctx, s.instance.App)
+		if err != nil || row.Manifest.Metadata.ID != s.instance.App || row.UpdatedAt.IsZero() || row.Snapshot() != s.revision || ctx.Err() != nil {
+			return false
+		}
+		s.used[to.Service] = true
+		return accept(w.version, to)
 	}
 	s.used[to.Service] = true
-	return accept(w.version, to)
+	// An uncertain acknowledgement cannot be replayed with a new reference.
+	l.rememberContainers(view)
+	l.managed.pending = to.Service
+	receipt := delivery{session: w, container: view.Members[to].ContainerID}
+	l.managed.receipts[to.Service] = receipt
+	receipt.accepted = accept(w.version, to)
+	l.managed.receipts[to.Service] = receipt
+	return receipt.accepted
 }

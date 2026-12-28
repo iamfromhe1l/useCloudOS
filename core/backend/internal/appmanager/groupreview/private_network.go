@@ -151,14 +151,9 @@ func (p PrivateProfile) review(ctx context.Context, x *AppExchange, clock func()
 	if ctx == nil || ctx.Err() != nil || clock == nil || sample == nil || s.stopped.Load() {
 		return Unverified
 	}
-	started := clock()
-	v, err := sample(ctx)
-	now := clock()
-	if err != nil || ctx.Err() != nil || v.Network != s.id || !v.Isolated {
-		return Unverified
-	}
-	if started.IsZero() || v.Captured.IsZero() || v.Expires.IsZero() || v.Captured.Before(started) || now.Before(v.Captured) || !now.Before(v.Expires) {
-		return Stale
+	v, now, result := sampleNetwork(ctx, s.id, clock, sample)
+	if result != OfflineMatch {
+		return result
 	}
 	d := s.ingress.group
 	live := d.inspectMembers(v.Inspection, nil)
@@ -219,4 +214,17 @@ func (p PrivateProfile) review(ctx context.Context, x *AppExchange, clock func()
 		return Unverified
 	}
 	return OfflineMatch
+}
+
+func sampleNetwork(ctx context.Context, id NetworkID, clock func() time.Time, sample NetworkSample) (NetworkObservation, time.Time, Finding) {
+	started := clock()
+	v, err := sample(ctx)
+	now := clock()
+	if err != nil || ctx.Err() != nil || v.Network != id || !v.Isolated {
+		return NetworkObservation{}, now, Unverified
+	}
+	if started.IsZero() || v.Captured.IsZero() || v.Expires.IsZero() || v.Captured.Before(started) || now.Before(v.Captured) || !now.Before(v.Expires) {
+		return NetworkObservation{}, now, Stale
+	}
+	return v, now, OfflineMatch
 }
