@@ -28,9 +28,40 @@ The [entrypoint](https://github.com/syncthing/syncthing/blob/4c7658921531133bfcb
 has ownership handling. The [configuration documentation](https://docs.syncthing.net/users/config.html)
 describes sensitive identity files and database placement. The logical
 /config and /data in the offline planner are **not a compatible mount
-recipe**. The current profile cannot express this image layout or confirm
-that initial setup avoids default folders. Do not mount a parent directory,
-change ownership, add capabilities or substitute environment overrides.
+recipe**. The generic profile remains unchanged.
+
+## Experimental image layout review only
+
+`SyncthingPlan.ReviewImageLayout` checks a complete synthetic proposal for
+the pinned image. It accepts exactly two dedicated RW areas.
+
+| Image target | Required evidence |
+| --- | --- |
+| /var/syncthing | Private app-owned HOME covering the declared VOLUME exactly. The config child keeps config.xml, device keys and index-v2 together. |
+| /data | Separate explicitly approved folder in the selected mode. Sole configured folder, never a child of HOME. |
+
+Binding only the config child could leave an implicit anonymous parent.
+No nested mounts, extra volumes, host parent directories, shared or family
+trees are allowed. The fixed HOME target is an image path only. Disjoint
+backing and symlink exclusion are required independent fixture facts.
+Each sample checks the proposed set and the actual modeled attachments
+before projecting onto the existing logical Config and Data roles.
+The original revision, peer isolation and lifecycle checks still apply.
+
+The [location definitions](https://github.com/syncthing/syncthing/blob/4c7658921531133bfcb7f73679bf4263555d5332/lib/locations/locations.go)
+place the default Sync folder under user home. Reject first-run bootstrap,
+unknown or extra folders and any default Sync folder. Require an inspected
+existing configuration on every recreate. The root entrypoint attempts
+capability changes and chown of HOME before switching user. Only the
+non-root branch with pre-existing matching ownership, unchanged entrypoint,
+no overrides, no added capabilities and disabled networking is modeled.
+
+**Runtime HOLD.** No trusted source inspects configuration, identity,
+ownership, links, backing aliases or effective image settings here. Never
+populate samples from a client. The synthetic check cannot authorize a
+mount, establish retention or open the GUI. Preview stays blocked. A future
+adapter must independently establish those facts and prevent later folder
+changes exposing private state before any real use. No keys are inspected.
 
 ## Two independent gates
 
