@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -141,11 +142,14 @@ func TestStoreArchiveBrowser(t *testing.T) {
 	send(map[string]string{"archiveSha256": f.Digest, "contentSha256": sig.Digest, "signerKeyId": sig.KeyID, "expires": time.Now().UTC().Add(time.Hour).Format(time.RFC3339)})
 	const base = "/api/v1/store/releases"
 	const exact = base + "/immich/3.4.2"
-	serve := func(method, path, body, site, media string) *httptest.ResponseRecorder {
+	serve := func(method, path, body, site, media, accept string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, origin+path, strings.NewReader(body)).WithContext(run)
 		req.AddCookie(cookie)
 		req.Header.Set("Origin", site)
 		req.Header.Set("Content-Type", media)
+		if accept != "" {
+			req.Header.Set("Accept", accept)
+		}
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, req)
 		return w
@@ -160,7 +164,7 @@ func TestStoreArchiveBrowser(t *testing.T) {
 	const candidate = "/api/v1/store/candidates/jellyfin"
 	checks, reads := 0, 0
 	for scan.Scan() {
-		var in struct{ Method, Path, Body, Origin, Media string }
+		var in struct{ Method, Path, Body, Origin, Media, Accept string }
 		if json.Unmarshal(scan.Bytes(), &in) != nil {
 			t.Fatal("invalid browser message")
 		}
@@ -170,17 +174,24 @@ func TestStoreArchiveBrowser(t *testing.T) {
 		default:
 			t.Fatal("unexpected browser request")
 		}
-		w := serve(in.Method, in.Path, in.Body, in.Origin, in.Media)
+		w := serve(in.Method, in.Path, in.Body, in.Origin, in.Media, in.Accept)
 		if in.Path == candidate {
 			reads++
-			if in.Body != "" || checks != 0 {
+			if in.Body != "" || checks != 0 || in.Accept != buildProfile {
 				t.Fatal("unexpected candidate request")
+			}
+			// Complement the unmodified browser request with a server-side probe
+			// of the other representation. Only w is delivered to Chromium.
+			probe := serve("GET", candidate, "", in.Origin, "", "application/json")
+			if probe.Code != w.Code {
+				t.Fatal("profile authorization differs")
 			}
 			switch reads {
 			case 1, 2:
 				if w.Code != 200 || w.Header().Get("Cache-Control") != "no-store" {
 					t.Fatal("candidate not confirmed")
 				}
+				checkBuildProfile(t, probe, w)
 				if reads == 2 {
 					// The bridge drops this response. Revoke before the explicit retry.
 					if _, err := db.Pool.Exec(ctx, "UPDATE sessions SET revoked_at=now() WHERE revoked_at IS NULL"); err != nil {
@@ -208,7 +219,7 @@ func TestStoreArchiveBrowser(t *testing.T) {
 		}
 		if in.Path == expired {
 			for _, path := range []string{exact, expired} {
-				stale := serve("GET", path+"/review/0", "", "", "")
+				stale := serve("GET", path+"/review/0", "", "", "", "")
 				var result map[string]string
 				if stale.Code != 200 || json.Unmarshal(stale.Body.Bytes(), &result) != nil || result["package"] != "unknown" || result["production"] != "blocked" {
 					t.Fatal("stale selection confirmed")
@@ -223,14 +234,51 @@ func TestStoreArchiveBrowser(t *testing.T) {
 	if scan.Err() != nil || cmd.Wait() != nil || checks != 2 || reads != 3 {
 		t.Fatal("browser contract failed")
 	}
-	if serve("GET", base, "", "", "").Code != 403 {
+	if serve("GET", base, "", "", "", "").Code != 403 {
 		t.Fatal("ordinary user received decisions")
 	}
-	if serve("GET", candidate, "", "", "").Code != 403 {
+	if serve("GET", candidate, "", "", "", "").Code != 403 || serve("GET", candidate, "", "", "", buildProfile).Code != 403 {
 		t.Fatal("ordinary user received candidate")
 	}
 	var clean bool
 	if err := db.Pool.QueryRow(ctx, `SELECT NOT EXISTS(SELECT FROM installed_apps) AND NOT EXISTS(SELECT FROM jobs) AND NOT EXISTS(SELECT FROM trusted_release_pins WHERE app_id='jellyfin')`).Scan(&clean); err != nil || !clean {
 		t.Fatal("unexpected admission")
+	}
+}
+
+const buildProfile = `application/json; profile="jellyfin-build-v1"`
+
+func checkBuildProfile(t *testing.T, legacy, extended *httptest.ResponseRecorder) {
+	t.Helper()
+	decode := func(r *httptest.ResponseRecorder) map[string]json.RawMessage {
+		t.Helper()
+		var body map[string]json.RawMessage
+		if r.Header().Get("Vary") != "Accept" || r.Header().Get("Cache-Control") != "no-store" || json.Unmarshal(r.Body.Bytes(), &body) != nil {
+			t.Fatal("invalid candidate representation")
+		}
+		return body
+	}
+	old, next := decode(legacy), decode(extended)
+	project := next["projectBuild"]
+	delete(next, "projectBuild")
+	if _, ok := old["projectBuild"]; ok || !reflect.DeepEqual(old, next) {
+		t.Fatal("project profile changed official snapshot")
+	}
+	// Independent expectations from the reviewed source pins and #235 gaps.
+	const expected = `{
+ "candidate":"jellyfin-project-12.4-amd64-v1","platform":"linux/amd64",
+ "server":"83d0d0e7f76e23e2e085c8ff67d28b772d35967d",
+ "web":"0a580ce8df89282dfd120b6d5efb8e106da23bd5",
+ "packaging":"12a5fb713de032ee311b5ec9c2639293aa329665",
+ "dockerfile":"sha256:b56d241c6380884b66132e05e7b0931060312c42088614caee01bc1cc8ed0c25",
+ "status":"HOLD","publisher":null,"outputDigest":null,"package":null,
+ "provenance":"unproven","installation":"blocked",
+ "blockers":["WebBase","ServerBase","RuntimeBase","Node","NPM","Dotnet","FFmpeg",
+ "Recipe","Toolchain","NPMLock","NPMClosure","NuGetClosure","APTSnapshot",
+ "APTClosure","AdditionalDownloads","independentLock"]
+ }`
+	var got, want map[string]any
+	if json.Unmarshal(project, &got) != nil || json.Unmarshal([]byte(expected), &want) != nil || !reflect.DeepEqual(got, want) {
+		t.Fatal("unexpected project build evidence")
 	}
 }

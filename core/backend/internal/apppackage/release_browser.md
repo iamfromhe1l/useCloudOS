@@ -52,3 +52,14 @@ existing role downgrade and reload, the ordinary user has no evidence action
 and the router denies direct access (403). The test checks for unexpected
 installs, jobs and Jellyfin approvals. No Jellyfin image or registry call,
 recorded response, network listener or browser cookie delivery is involved.
+
+The pipe requires and forwards the browser's exact jellyfin-build-v1
+Accept header on every check, including Retry. Chromium expands Build sources
+and compares the visible pins and all four blocker groups with the protected
+response. Loss and denial must remove the project section. For each Jellyfin GET
+the Go test also requests the other representation directly on the same
+protected router and session. Only the original reply goes to Chromium.
+Both representations must agree on authorization, the official snapshot
+and cache boundaries. Only the explicit jellyfin-build-v1 response may
+include projectBuild. Its source pins and ordered 16 blockers are checked
+against independent constants. Neither representation authorizes a build.

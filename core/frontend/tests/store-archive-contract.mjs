@@ -14,6 +14,7 @@ try {
   const base = '/api/v1/store/releases'
   const exact = base + '/immich/3.4.2'
   const candidate = '/api/v1/store/candidates/jellyfin'
+  let project
   const reads = []
   const calls = []
   const origin = 'https://localhost'
@@ -34,6 +35,7 @@ try {
         path,
         body: req.postData() ?? '',
         origin: req.headers().origin ?? '',
+        accept: req.headers().accept ?? '',
         media: req.headers()['content-type'] ?? '',
       }) + '\n',
     )
@@ -41,10 +43,15 @@ try {
     if (path === candidate) {
       assert.equal(method, 'GET')
       assert.equal(req.postData(), null)
+      assert.equal(req.headers().accept, 'application/json; profile="jellyfin-build-v1"')
       reads.push(response.status)
       if (reads.length <= 2) {
         assert.equal(response.status, 200)
         const evidence = JSON.parse(response.body)
+        assert.equal(evidence.projectBuild.status, 'HOLD')
+        assert.equal(evidence.projectBuild.blockers.length, 16)
+        if (reads.length === 1) project = evidence.projectBuild
+        else assert.deepEqual(evidence.projectBuild, project)
         assert.equal(evidence.digest, 'metadata-match-only')
         assert.equal(evidence.provenance, 'unproven')
         assert.equal(evidence.package, null)
@@ -108,6 +115,31 @@ try {
   ]) {
     await expect(dialog.getByText(text, { exact: true })).toBeVisible()
   }
+  const build = dialog.getByRole('region', { name: 'Project build' })
+  await expect(build.getByText('On hold · 16 blockers')).toBeVisible()
+  await expect(build.getByText('No publisher, output digest or package.')).toBeVisible()
+  await expect(build.getByRole('listitem')).toHaveText([
+    /Base images\s*3$/,
+    /Build tools\s*6$/,
+    /Dependencies\s*6$/,
+    /Independent lock\s*1$/,
+  ])
+  await build.getByText('Build sources').press('Enter')
+  await expect(build.getByText(/Origin is unproven/)).toBeVisible()
+  const { candidate: id, platform, server, web, packaging, dockerfile, blockers } = project
+  await expect(build.locator('dd code')).toHaveText([
+    id,
+    platform,
+    server,
+    web,
+    packaging,
+    dockerfile,
+    blockers.slice(0, 3).join(', '),
+    blockers.slice(3, 9).join(', '),
+    blockers.slice(9, 15).join(', '),
+    blockers[15],
+  ])
+  await build.getByText('Build sources').press('Enter')
   await dialog.getByText('Technical details').press('Enter')
   await expect(dialog.getByText('ghcr.io/jellyfin/jellyfin:12.4')).toBeVisible()
   await expect(
@@ -117,12 +149,14 @@ try {
   await button('Check again').click()
   await expect(dialog.getByRole('alert')).toHaveText('Evidence unavailable. Nothing confirmed.')
   await expect(dialog).toHaveAccessibleName('Jellyfin')
+  await expect(build).toHaveCount(0)
   await expect(dialog.getByText('Metadata match only')).toHaveCount(0)
   assert.deepEqual(reads, [200, 200])
   assert.deepEqual(calls, [])
   await button('Retry').click()
   await expect(dialog.getByRole('alert')).toHaveText('Administrator access required.')
   await expect(dialog).toHaveAccessibleName('Jellyfin')
+  await expect(build).toHaveCount(0)
   await expect(button('Retry')).toHaveCount(0)
   await expect(dialog.getByText('Proposed setup')).toHaveCount(0)
   await page.reload()
