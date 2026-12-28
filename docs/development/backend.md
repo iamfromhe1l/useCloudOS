@@ -114,3 +114,33 @@ providers without the field give no placement conclusion. App data paths
 are configurable and Backup selects a destination per plan. Neither is
 reported by this interface. No hardware independence or backup guarantee
 can be derived from these observations.
+
+### One-shot device activity
+
+`GET /api/v1/storage/activity` is a separate, no-store administrator read.
+Opening inventory never starts a measurement. The service admits one
+measurement at a time and uses a three-second context deadline. Busy, missing
+provider, incomplete enumeration and unstable identity return 503. Cancellation
+stops the wait and remaining work at read boundaries. There is no background
+sampler, device selector or stored result.
+
+The Linux reader confines fixed attributes to the existing sysfs root.
+It lists at most 129 class entries per pass (128 devices plus overflow check),
+checks class membership and identity three more times, and reads each stat
+attribute at most twice, with the existing 257-byte read cap. The kernel name,
+class target, directory identity, device number, attributes and parent must
+remain consistent. A partition uses its parent disk sequence. A missing or
+changed sequence, invalid counters, counter regression, layout change,
+unsafe arithmetic, stat read over 50 ms or an interval outside 1–2 seconds
+makes that device's rate null. Missing sequence support can therefore
+produce all unknowns. Internal identity values never enter the response.
+
+For the [Linux block stat ABI](https://docs.kernel.org/block/stat.html)
+the third and seventh counters measure sectors of 512 bytes. Supported layouts
+have 11, 15 or 17 unsigned fields. Each row uses the actual monotonic elapsed
+time between reads around a one-second wait. Rates are whole bytes per
+second rounded down, with elapsed milliseconds for display. The response
+contains only devices with a name and a rate (null or milliseconds, read_bps
+and write_bps). No totals. As the [kernel I/O notes](https://docs.kernel.org/admin-guide/iostats.html)
+explain, these counters can reset. Matching samples cannot exclude changes
+that leave no observable trace between the two reads.

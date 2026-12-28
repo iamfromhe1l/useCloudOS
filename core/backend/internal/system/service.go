@@ -6,12 +6,14 @@ import (
 	"fmt"
 	"math"
 	"runtime"
+	"sync/atomic"
 	"time"
 )
 
 const defaultCPUSampleInterval = 250 * time.Millisecond
 
 type Service struct {
+	measuring      atomic.Bool
 	provider       Provider
 	sampleInterval time.Duration
 }
