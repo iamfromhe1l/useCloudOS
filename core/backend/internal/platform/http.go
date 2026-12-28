@@ -61,6 +61,7 @@ func (h HTTP) bind(system http.Handler, github http.RoundTripper) http.Handler {
 	protected.HandleFunc("POST /api/v1/apps/{id}/{action}", h.action)
 	protected.HandleFunc("DELETE /api/v1/apps/{id}", h.uninstall)
 	protected.HandleFunc("GET /api/v1/catalog", h.catalog)
+	h.bindReleaseReviews(protected)
 	protected.Handle("POST /api/v1/catalog/github/preview", githubPreview(github))
 	protected.HandleFunc("POST /api/v1/catalog/{id}/install", h.catalogInstall)
 	protected.HandleFunc("POST /api/v1/catalog/{id}/update", h.catalogInstall)
