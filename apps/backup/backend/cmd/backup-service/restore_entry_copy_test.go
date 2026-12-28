@@ -100,15 +100,6 @@ func TestEntryCopy(t *testing.T) {
 		}
 	}
 	read(q.Encode(), 200, saved)
-	t.Run("gateway", func(t *testing.T) {
-		write(s.engine, []byte(strings.Replace(contentFixture, "set -eu", "set -eu\necho \"$6\" >> \"$HOME/gateway-calls\"", 1)))
-		defer write(s.engine, []byte(contentFixture))
-		testEntryGateway(t, h, plan)
-		calls, err := os.ReadFile(filepath.Join(p.data, "gateway-calls"))
-		if err != nil || string(calls) != "ls\ndump\n" {
-			t.Fatal("expected staging only for the positive control")
-		}
-	})
 	stale := &entryCopyRecorder{httptest.NewRecorder(), func() {
 		p.mu.Lock()
 		p.retentionEpoch = ""

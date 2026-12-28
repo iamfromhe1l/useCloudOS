@@ -3,12 +3,12 @@
 package gateway
 
 import (
-	"encoding/json"
+	"net"
+	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"os"
 	"path/filepath"
-	"strings"
+	"slices"
 	"testing"
 
 	"usecloudos/backend/internal/auth"
@@ -17,13 +17,30 @@ import (
 	"usecloudos/backend/internal/registrytest"
 )
 
-// Called by Backup's TestEntryCopy against its disposable Unix socket.
-// The test binary runs in this package's directory for manifest lookup.
+// The real manifest gates state and restore differently. Observe exactly what
+// the gateway forwards, leaving entry authorization to Backup's handler tests.
 func TestBackupEntryReadRevocation(t *testing.T) {
-	root := os.Getenv("USECLOUD_TEST_ENTRY_SOCKET_ROOT")
-	if root == "" {
-		t.Skip("requires Backup TestEntryCopy fixture")
+	root := t.TempDir()
+	if err := os.Mkdir(filepath.Join(root, "backup"), 0700); err != nil {
+		t.Fatal(err)
 	}
+	listener, err := net.Listen("unix", filepath.Join(root, "backup", "backup.sock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	service := http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		grants := r.Header.Values("X-Usecloud-Permissions")
+		if len(grants) != 1 || r.Header.Get("X-Usecloud-User") != "development" {
+			t.Error("missing identity or ambiguous permissions")
+			w.WriteHeader(500)
+			return
+		}
+		w.Header().Set("X-Observed-Route", r.URL.RequestURI())
+		w.Header().Set("X-Observed-Grants", grants[0])
+		w.WriteHeader(http.StatusNoContent)
+	})}
+	go service.Serve(listener)
+	defer service.Close()
 	raw, err := os.ReadFile(filepath.Join("../../../../apps/backup/manifest", "manifest.yaml"))
 	if err != nil {
 		t.Fatal(err)
@@ -41,30 +58,30 @@ func TestBackupEntryReadRevocation(t *testing.T) {
 	get := func(path string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest("GET", "http://localhost/api/apps/backup/"+path, nil)
 		r.RemoteAddr = "127.0.0.1:1234"
-		r.Header.Set("X-Usecloud-Permissions", "background.run,storage.shared.read")
+		r.Header.Add("X-Usecloud-Permissions", "background.run,storage.shared.read")
+		r.Header.Add("X-Usecloud-Permissions", "storage.shared.write")
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, r)
 		return w
 	}
-	plan := os.Getenv("USECLOUD_TEST_ENTRY_PLAN")
-	state := get("state?plan=" + url.QueryEscape(plan))
-	var data struct {
-		EntryCopyPoints []struct{ Snapshot, Revision string }
+	check := func(route, want string) {
+		t.Helper()
+		w := get(route)
+		if w.Code != http.StatusNoContent || w.Header().Get("X-Observed-Route") != "/"+route || !slices.Equal(w.Header().Values("X-Observed-Grants"), []string{want}) {
+			t.Fatalf("%s: status %d, observed grants %q, want %q", route, w.Code, w.Header().Values("X-Observed-Grants"), want)
+		}
 	}
-	if state.Code != 200 || json.Unmarshal(state.Body.Bytes(), &data) != nil || len(data.EntryCopyPoints) != 1 {
-		t.Fatal("missing revision", state.Code)
-	}
-	point := data.EntryCopyPoints[0]
-	route := "restore?" + url.Values{"plan": {plan}, "snapshot": {point.Snapshot}, "revision": {point.Revision}, "source": {"source"}, "entry": {"sub/b & c"}, "size": {"6"}, "file": {"."}, "copy": {"entry"}}.Encode()
-	if w := get(route); w.Code != 200 || w.Body.String() != "then\x00\xff" || w.Header().Get("X-Usecloud-Copy-SHA256") == "" {
-		t.Fatal("positive control", w.Code)
-	}
+	const state = "state?plan=example"
+	const restore = "restore?copy=entry&plan=example&revision=cached&entry=sub%2Ffile"
+	check(state, "storage.shared.read,background.run")
+	check(restore, "storage.shared.read,background.run")
 	app.Grants = []string{"background.run"}
 	if err := repo.Save(t.Context(), app); err != nil {
 		t.Fatal(err)
 	}
-	w := get(route)
-	if w.Code != 403 || w.Header().Get("Content-Disposition") != "" || w.Header().Get("X-Usecloud-Copy-SHA256") != "" || strings.Contains(w.Body.String(), "then") {
-		t.Fatalf("revoked read with cached revision: %d", w.Code)
+	if w := get(state); w.Code != http.StatusForbidden || w.Header().Get("X-Observed-Route") != "" {
+		t.Fatalf("revoked state: %d", w.Code)
 	}
+	// Restore still reaches Backup, but without the revoked read grant.
+	check(restore, "background.run")
 }
