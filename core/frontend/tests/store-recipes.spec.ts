@@ -8,6 +8,7 @@ import { parse } from 'yaml'
 import { assertShellGeometry, preparePage } from './helpers'
 import { recipeFixture } from './store-recipe-fixture'
 import { registerRecipeSourceTests } from './store-recipe-source.cases'
+import { checkUpstream } from './store-upstream.cases'
 
 async function localOnly(page: Page, baseURL: string | undefined) {
   const unexpected: string[] = []
@@ -232,3 +233,15 @@ test('Recipe version comparisons remain readable by keyboard at 200% text size',
   await capture(page, 'zoom', 'dark', info.project.name)
   expect(unexpected).toEqual([])
 })
+for (const theme of ['light', 'dark']) {
+  test('Upstream requirements stay local in ' + theme, async ({ page, baseURL }, info) => {
+    test.skip(!['compact', 'desktop'].includes(info.project.name))
+    const unexpected = await localOnly(page, baseURL)
+    await preparePage(page, theme)
+    await recipeFixture(page)
+    await page.goto('/store')
+    await page.getByRole('button', { name: 'Recipes', exact: true }).press('Enter')
+    await checkUpstream(page, theme, info.project.name, check, capture)
+    expect(unexpected).toEqual([])
+  })
+}
