@@ -13,16 +13,23 @@ import (
 // Lifecycle is an offline review of a single verified distribution. No
 // method returns a runtime, host path, credentials or install permission.
 type Lifecycle struct {
-	manager    *appmanager.Manager
-	instance   g.Instance
-	signature  apppackage.Signature
-	data       g.DataPlan
-	retained   g.DataIdentity
+	deployment
 	order      g.GroupPlan
-	images     map[string]string
 	containers map[string]string // observed IDs within one attempt, never permissions
 	attempt    *g.Attempt
 	intent     g.Intent
+}
+
+// deployment is shared by the lifecycle and LAN reviews. Its declaration
+// is parsed once from immutable evidence and never supplied by the request.
+type deployment struct {
+	manager   *appmanager.Manager
+	instance  g.Instance
+	signature apppackage.Signature
+	data      g.DataPlan
+	retained  g.DataIdentity
+	candidate g.GroupCandidate
+	images    map[string]string
 }
 
 // Begin parses only the immutable signed declaration. The platform supplies
@@ -30,38 +37,42 @@ type Lifecycle struct {
 // These are internal inputs, never fields supplied by a manifest or client.
 // An attempt belongs to a single serialized caller. It is not persisted.
 func Begin(m *appmanager.Manager, release apppackage.GroupEvidence, instance g.Instance, owners g.DataOwners, retained g.DataIdentity, intent g.Intent) (*Lifecycle, error) {
+	d, err := bind(m, release, instance, owners, retained)
+	if err != nil {
+		return nil, err
+	}
+	order, err := d.candidate.Plan()
+	if err != nil {
+		return nil, err
+	}
+	attempt, err := d.candidate.Begin(intent)
+	if err != nil {
+		return nil, err
+	}
+	return &Lifecycle{deployment: d, order: order, attempt: attempt, intent: intent}, nil
+}
+
+func bind(m *appmanager.Manager, release apppackage.GroupEvidence, instance g.Instance, owners g.DataOwners, retained g.DataIdentity) (deployment, error) {
 	raw, digest, sig := release.Declaration()
 	if digest == "" || digest != instance.Digest {
-		return nil, errors.New("group archive mismatch")
+		return deployment{}, errors.New("group archive mismatch")
 	}
 	c, err := g.ParseGroupCandidate(raw)
 	if err != nil {
-		return nil, err
+		return deployment{}, err
 	}
 	data, err := c.PlanData(owners)
 	if err != nil {
-		return nil, err
+		return deployment{}, err
 	}
 	if m == nil || m.Repository == nil || !data.MatchesInstance(instance) || retained == (g.DataIdentity{}) {
-		return nil, errors.New("invalid group review identity")
-	}
-	order, err := c.Plan()
-	if err != nil {
-		return nil, err
-	}
-	attempt, err := c.Begin(intent)
-	if err != nil {
-		return nil, err
+		return deployment{}, errors.New("invalid group review identity")
 	}
 	images := map[string]string{}
 	for _, s := range c.Runtime.Group.Services {
 		images[s.ID] = s.Image
 	}
-	return &Lifecycle{
-		manager: m, instance: instance, signature: sig,
-		data: data, retained: retained, order: order,
-		images: images, attempt: attempt, intent: intent,
-	}, nil
+	return deployment{manager: m, instance: instance, signature: sig, data: data, retained: retained, candidate: c, images: images}, nil
 }
 
 // MemberState is normalized inspection evidence. The platform must prove
@@ -116,43 +127,14 @@ func (l *Lifecycle) Advance(ctx context.Context, view Inspection) g.Step {
 }
 
 func (l *Lifecycle) snapshot(ctx context.Context, view Inspection, requireTrust bool) map[string]g.ServiceObservation {
-	roots, members := view.Roots, view.Members
-	if l == nil || l.instance != view.Current || l.manager == nil || l.manager.Repository == nil || ctx.Err() != nil || len(members) != len(l.images) {
+	if l == nil || ctx.Err() != nil {
 		return nil
 	}
-	live := make(map[string]g.ServiceObservation, len(members))
-	seen := map[string]bool{}
-	for id, image := range l.images {
-		member := g.Member{Instance: l.instance, Service: id}
-		s, ok := members[member]
-		if !ok {
-			return nil
-		}
-		live[id] = s.ServiceObservation
-		if s.Execution == g.ExecutionAbsent {
-			if s.ContainerID != "" || s.Image != "" || s.NetworkMode != "" || s.RestartPolicy != "" || s.Volumes != nil {
-				return nil
-			}
-			continue
-		}
-		if s.ContainerID == "" || seen[s.ContainerID] {
-			return nil
-		}
-		seen[s.ContainerID] = true
-		if prior := l.containers[id]; prior != "" && s.ContainerID != prior {
-			return nil
-		}
-		if s.Image != image || s.NetworkMode != "none" || s.RestartPolicy != "no" || s.Volumes == nil {
-			return nil
-		}
-		if target, persistent := l.data.Target(id); persistent {
-			if len(s.Volumes) != 1 || s.Volumes[0] != (Volume{Owner: member, Target: target}) {
-				return nil
-			}
-		} else if len(s.Volumes) != 0 {
-			return nil
-		}
+	live := l.inspectMembers(view, l.containers)
+	if live == nil {
+		return nil
 	}
+	roots := view.Roots
 	rows, err := l.manager.Repository.List(ctx)
 	if err != nil || ctx.Err() != nil {
 		return nil
@@ -187,7 +169,48 @@ func (l *Lifecycle) snapshot(ctx context.Context, view Inspection, requireTrust 
 	return live
 }
 
-func (l *Lifecycle) matches(row registry.Application) bool {
+func (l deployment) matches(row registry.Application) bool {
 	return row.Manifest.Metadata.Version == l.instance.Version && row.Manifest.Runtime.Type == g.GroupCandidateType &&
 		row.Digest == l.instance.Digest && row.ContentDigest == l.signature.Digest && row.PublisherKey == l.signature.KeyID && row.PublisherName == l.signature.PublisherName
+}
+
+func (l deployment) inspectMembers(view Inspection, priorIDs map[string]string) map[string]g.ServiceObservation {
+	members := view.Members
+	if l.instance != view.Current || l.manager == nil || l.manager.Repository == nil || len(members) != len(l.images) {
+		return nil
+	}
+	live := make(map[string]g.ServiceObservation, len(members))
+	seen := map[string]bool{}
+	for id, image := range l.images {
+		member := g.Member{Instance: l.instance, Service: id}
+		s, ok := members[member]
+		if !ok {
+			return nil
+		}
+		live[id] = s.ServiceObservation
+		if s.Execution == g.ExecutionAbsent {
+			if s.ContainerID != "" || s.Image != "" || s.NetworkMode != "" || s.RestartPolicy != "" || s.Volumes != nil {
+				return nil
+			}
+			continue
+		}
+		if s.ContainerID == "" || seen[s.ContainerID] {
+			return nil
+		}
+		seen[s.ContainerID] = true
+		if prior := priorIDs[id]; prior != "" && s.ContainerID != prior {
+			return nil
+		}
+		if s.Image != image || s.NetworkMode != "none" || s.RestartPolicy != "no" || s.Volumes == nil {
+			return nil
+		}
+		if target, persistent := l.data.Target(id); persistent {
+			if len(s.Volumes) != 1 || s.Volumes[0] != (Volume{Owner: member, Target: target}) {
+				return nil
+			}
+		} else if len(s.Volumes) != 0 {
+			return nil
+		}
+	}
+	return live
 }
