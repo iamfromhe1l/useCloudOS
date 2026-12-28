@@ -5,8 +5,8 @@ const manifest = { runtime: { type: 'native' as const } }
 import { checkAttempt, hasPendingUpdate, startUpdate } from './update-attempt'
 
 afterEach(() => {
-  sessionStorage.clear()
   vi.unstubAllGlobals()
+  sessionStorage.clear()
 })
 
 it('checks only the recorded attempt and requires the matching installed package for success', async () => {
@@ -56,4 +56,16 @@ it('only accepts ready for an application without a backend or container runtime
       manifest: { runtime: { type: 'container', image: 'fixture', internalPort: 8080 } },
     }),
   ).toBe('unknown')
+})
+
+it('blocks another submission if the browser denies tab storage', () => {
+  const denied = () => {
+    throw new DOMException('Blocked', 'SecurityError')
+  }
+  const getter = vi.spyOn(window, 'sessionStorage', 'get').mockImplementation(denied)
+  try {
+    expect(hasPendingUpdate('example')).toBe(true)
+  } finally {
+    getter.mockRestore()
+  }
 })

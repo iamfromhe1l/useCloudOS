@@ -19,7 +19,6 @@ export function PackageActions({
   success,
   changed,
   failure,
-  installError,
   submit,
   reconcile,
 }: {
@@ -29,7 +28,6 @@ export function PackageActions({
   success?: string
   changed: boolean
   failure?: ReturnType<typeof describeUpdateFailure>
-  installError?: string
   submit: () => void
   reconcile?: () => void
 }) {
@@ -64,7 +62,6 @@ export function PackageActions({
           before attempting another update.
         </p>
       )}
-      {installError && <ErrorState message={installError} />}
       <div className="flex flex-wrap gap-2">
         {!success && (!failure || failure.allowRetry || failure.kind === 'stale') && (
           <PillButton onClick={submit} disabled={busy}>
