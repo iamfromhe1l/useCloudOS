@@ -119,7 +119,7 @@ export function StorageSettings({ adminId }: { adminId?: string }) {
   return (
     <div className="min-w-0 space-y-4">
       <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 max-[320px]:basis-full">
           <h2 className="text-title-large font-semibold">Storage</h2>
           <p className="mt-1 text-body-small text-on-surface-variant">
             See reported space without changing storage.
