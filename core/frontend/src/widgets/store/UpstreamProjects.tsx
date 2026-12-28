@@ -3,8 +3,12 @@ import { lazy, Suspense, useState } from 'react'
 import { upstreamProjects } from '@/features/catalog-recipes'
 import { Icon, StatusChip } from '@/shared/ui'
 
-const JellyfinReview = lazy(() => import('@/features/jellyfin-review'))
-const SyncthingReview = lazy(() => import('@/features/syncthing-review'))
+const reviews = {
+  Jellyfin: lazy(() => import('@/features/jellyfin-review')),
+  Syncthing: lazy(() => import('@/features/syncthing-review')),
+  'Paperless-ngx': lazy(() => import('@/features/paperless-review')),
+  Immich: null,
+}
 export function UpstreamProjects({ candidateReview }: { candidateReview?: boolean | undefined }) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
   return (
@@ -18,12 +22,7 @@ export function UpstreamProjects({ candidateReview }: { candidateReview?: boolea
       </p>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,21rem),1fr))] items-start gap-2">
         {upstreamProjects.map((project) => {
-          const Review =
-            project.name === 'Jellyfin'
-              ? JellyfinReview
-              : project.name === 'Syncthing'
-                ? SyncthingReview
-                : null
+          const Review = reviews[project.name]
           const source = 'https://github.com/' + project.repository
           return (
             <details

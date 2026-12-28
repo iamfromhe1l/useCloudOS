@@ -76,3 +76,11 @@ revocation. An explicit third GET must receive 401 and a later ordinary-user
 probe must receive 403. Neither candidate may create a release pin, job or
 installation. This process bridge does not exercise TLS,
 cookie delivery, peer traffic, device pairing or upstream downloads.
+
+Paperless uses the published closed JSON example in platform/paperless.md
+only for assertions. The page receives the real protected router response.
+Hold the second reply until the loading state removes the previous evidence,
+then drop it after session revocation. Only explicit Retry may issue the third
+GET. Require denial, fresh login for subsequent journeys and no Paperless
+approval, installation, job or permission writes. Anonymous, ordinary and
+expired probes use the same router directly.

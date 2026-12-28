@@ -25,8 +25,14 @@ function same(actual: unknown, reference: unknown): boolean {
   )
 }
 
+const accept = {
+  jellyfin: 'application/json; profile="jellyfin-build-v1"',
+  syncthing: 'application/json; profile="syncthing-review-v2"',
+  paperless: 'application/json',
+} as const
+
 export async function readCandidate<T>(
-  project: 'jellyfin' | 'syncthing',
+  project: keyof typeof accept,
   signal: AbortSignal,
   contracts: readonly T[],
 ): Promise<T | 'unknown' | 'denied'> {
@@ -35,12 +41,7 @@ export async function readCandidate<T>(
     mode: 'same-origin',
     redirect: 'error',
     cache: 'no-store',
-    headers: {
-      Accept:
-        project === 'syncthing'
-          ? 'application/json; profile="syncthing-review-v2"'
-          : 'application/json; profile="jellyfin-build-v1"',
-    },
+    headers: { Accept: accept[project] },
     signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
   })
   if (reply.status === 401 || reply.status === 403) return 'denied'

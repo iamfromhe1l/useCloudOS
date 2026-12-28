@@ -33,7 +33,7 @@ it('keeps exact upstream tags and license links outside package review', async (
   expect(rows).toHaveLength(4)
   const expected = [
     ['immich-app/immich', 'v4.0.1', 'AGPL-3.0', 'Valkey'],
-    ['paperless-ngx/paperless-ngx', 'v3.6.3', 'GPL-3.0', 'SQLite'],
+    ['paperless-ngx/paperless-ngx', 'v3.6.3', 'GPL-3.0', 'PostgreSQL and Valkey'],
     ['syncthing/syncthing', 'v2.2.0', 'MPL-2.0', 'Device keys'],
     ['jellyfin/jellyfin', 'v12.4', 'GPL-2.0', 'read-only library'],
   ] as const
@@ -42,6 +42,7 @@ it('keeps exact upstream tags and license links outside package review', async (
     await user.click(row.querySelector('summary')!)
     expect(row.open).toBe(true)
     expect(row).toHaveTextContent(requirement)
+    if (repo === 'paperless-ngx/paperless-ngx') expect(row).not.toHaveTextContent('SQLite')
     expect(row).toHaveTextContent(license)
     const root = 'https://github.com/' + repo
     const links = Array.from(row.querySelectorAll('a'))

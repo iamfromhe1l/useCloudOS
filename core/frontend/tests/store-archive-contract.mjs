@@ -1,6 +1,7 @@
 // Driven only by TestStoreArchiveBrowser. The pipe transports actual requests
 // and responses in order. No listener, network fallback or recorded API bodies.
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { chromium, expect } from '@playwright/test'
 
@@ -14,6 +15,18 @@ try {
   const base = '/api/v1/store/releases'
   const exact = base + '/immich/3.4.2'
   const candidate = '/api/v1/store/candidates/jellyfin'
+  const paperPath = '/api/v1/store/candidates/paperless'
+  const paperReads = []
+  // Independent documentation oracle only. Chromium receives the router body.
+  const paperContract = JSON.parse(
+    readFileSync(new URL('../../backend/internal/platform/paperless.md', import.meta.url), 'utf8')
+      .split('```json\n')[1]
+      .split('\n```')[0],
+  )
+  let releasePaper
+  const paperHeld = new Promise((resolve) => {
+    releasePaper = resolve
+  })
   const syncPath = '/api/v1/store/candidates/syncthing'
   const syncReads = []
   let project
@@ -42,6 +55,23 @@ try {
       }) + '\n',
     )
     const response = await receive()
+    if (path === paperPath) {
+      assert.equal(method, 'GET')
+      assert.equal(req.postData(), null)
+      assert.equal(req.headers().accept, 'application/json')
+      paperReads.push(response.status)
+      if (paperReads.length <= 2) {
+        assert.equal(response.status, 200)
+        assert.deepEqual(JSON.parse(response.body), paperContract)
+        if (paperReads.length === 2) {
+          await paperHeld
+          return route.abort('failed')
+        }
+      } else {
+        assert.equal(response.status, 401)
+        assert.doesNotMatch(response.body, /paperless|metadata|sha256:/i)
+      }
+    }
     if (path === syncPath) {
       assert.equal(method, 'GET')
       assert.equal(req.postData(), null)
@@ -174,6 +204,52 @@ try {
   const button = (name) => page.getByRole('button', { name, exact: true })
   await button('Recipes').click()
   const dialog = page.getByRole('dialog')
+  const paperSummary = page.locator('summary').filter({ hasText: 'Paperless' })
+  await paperSummary.press('Enter')
+  const paperTrigger = paperSummary
+    .locator('..')
+    .getByRole('button', { name: 'Check evidence', exact: true })
+  await expect(paperTrigger).toBeVisible()
+  assert.deepEqual(paperReads, [])
+  await paperTrigger.press('Enter')
+  await expect(dialog.getByText('Technical details', { exact: true })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: /install|launch|pair/i })).toHaveCount(0)
+  for (const label of [
+    'PostgreSQL image index unsupported',
+    'Unverified · Language pack unknown',
+    'Isolated folder for disposable copies only',
+    'Recovery not tested',
+    'Origin unproven',
+  ]) {
+    await expect(dialog.getByText(label, { exact: true })).toBeVisible()
+  }
+  await dialog.getByText('Technical details', { exact: true }).click()
+  const { webserver, db, broker } = paperContract.metadata
+  for (const image of [webserver, db, broker]) {
+    await dialog
+      .locator('summary')
+      .filter({ hasText: ' · ' + image.tag })
+      .click()
+    await expect(dialog.getByText(image.manifestDigest, { exact: true })).toBeVisible()
+  }
+  assert.deepEqual(paperReads, [200])
+  await button('Check again').click()
+  try {
+    await expect(dialog.getByRole('status')).toBeVisible()
+    await expect(dialog.getByText('Technical details')).toHaveCount(0)
+  } finally {
+    releasePaper()
+  }
+  await expect(dialog.getByRole('alert')).toHaveText('Evidence unavailable. Nothing confirmed.')
+  await expect(dialog.getByText('Technical details')).toHaveCount(0)
+  assert.deepEqual(paperReads, [200, 200])
+  await button('Retry').click()
+  await expect(dialog.getByRole('alert')).toHaveText('Administrator access required.')
+  await expect(button('Retry')).toHaveCount(0)
+  await expect(dialog.getByText('Technical details')).toHaveCount(0)
+  assert.deepEqual(calls, [])
+  await page.reload()
+  await button('Recipes').click()
   const syncSummary = page.locator('summary').filter({ hasText: 'Syncthing' })
   await syncSummary.press('Enter')
   const trigger = syncSummary
@@ -341,6 +417,7 @@ try {
   await expect(check).toHaveCount(0)
   await queue
   assert.deepEqual(syncReads, [200, 200, 401])
+  assert.deepEqual(paperReads, [200, 200, 401])
   assert.deepEqual(reads, [200, 200, 401])
   assert.deepEqual(calls, [
     'GET ' + base,
