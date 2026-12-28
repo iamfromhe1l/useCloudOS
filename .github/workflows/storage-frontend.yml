@@ -14,6 +14,10 @@ on:
     paths:
       - '.github/workflows/storage-frontend.yml'
       - 'core/frontend/**'
+      - 'core/backend/internal/manifest/**'
+      - 'apps/containers/manifest/manifest.yaml'
+      - 'examples/hello-app/manifest.yaml'
+      - 'scripts/ci/contracts.py'
       - 'apps/files/frontend/**'
       - 'apps/files/manifest/manifest.yaml'
       - 'apps/backup/frontend/**'
@@ -50,6 +54,10 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Build shared packages
         run: npm run build:shared
+      - name: Check the shared manifest schema and TypeScript contract
+        run: |
+          npm run test -w @usecloud/manifest -- --reporter=json --outputFile="$RUNNER_TEMP/manifest.json"
+          python3 -I scripts/ci/contracts.py manifest "$RUNNER_TEMP/manifest.json"
       - name: Core frontend checks
         run: npm run check -w @usecloud/core-frontend
       - name: Build Storybook

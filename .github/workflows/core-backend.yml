@@ -7,19 +7,11 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/core-backend.yml'
-      - 'core/backend/internal/api/**'
-      - 'core/backend/internal/platform/github_preview*.go'
-      - 'core/backend/internal/platform/http.go'
-      - 'core/backend/internal/buildinfo/**'
-      - 'core/backend/internal/system/**'
-      - 'core/backend/internal/manifest/**'
-      - 'core/backend/internal/apppackage/**'
-      - 'core/backend/internal/appruntime/**'
-      - 'core/backend/internal/appmanager/**'
-      - 'core/backend/internal/registry/**'
-      - 'core/backend/internal/registrytest/**'
-      - 'core/backend/go.mod'
-      - 'core/backend/go.sum'
+      - 'core/backend/**'
+      - 'apps/files/manifest/manifest.yaml'
+      - 'packages/manifest/**'
+      - 'scripts/ci/contracts.py'
+      - 'scripts/ci/core-contracts.sh'
       - 'go.work'
       - 'go.work.sum'
       - 'scripts/core-*.py'
@@ -49,18 +41,8 @@ jobs:
         with:
           go-version-file: go.work
           cache: false
-      - name: Test and vet build identity and version contract
-        run: |
-          go test -race ./core/backend/internal/buildinfo/... ./core/backend/internal/system/... ./core/backend/internal/api/...
-          go vet ./core/backend/internal/buildinfo/... ./core/backend/internal/system/... ./core/backend/internal/api/...
-      - name: Test and vet OCI package and lifecycle contracts
-        run: |
-          go test -race ./core/backend/internal/manifest/groupcandidate/... ./core/backend/internal/apppackage/... ./core/backend/internal/appruntime/... ./core/backend/internal/appmanager/...
-          go vet ./core/backend/internal/manifest/groupcandidate/... ./core/backend/internal/apppackage/... ./core/backend/internal/appruntime/... ./core/backend/internal/appmanager/...
-      - name: Check protected Store metadata lookup with fixture transport
-        run: |
-          go test -race ./core/backend/internal/platform ./core/backend/internal/auth ./core/backend/internal/gateway
-          go vet ./core/backend/internal/platform ./core/backend/internal/auth ./core/backend/internal/gateway
+      - name: Test all Core packages with race detection and isolated PostgreSQL, then vet
+        run: bash scripts/ci/core-contracts.sh
       - name: Offline tooling fixture tests
         run: |
           python3 scripts/core-build-check-test.py
