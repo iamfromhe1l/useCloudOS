@@ -71,6 +71,15 @@ class Matrix(unittest.TestCase):
         for path in ["core/frontend/src/widgets/home/Home.tsx", "apps/files/frontend/src/main.tsx"]:
             self.assertNotIn(job, required(classify(path)))
 
+    def test_syncthing_process_contract(self):
+        for path in ["core/frontend/src/features/syncthing-review/index.tsx",
+                     "core/frontend/src/features/syncthing-review/snapshot.ts",
+                     "core/frontend/src/entities/store-candidate/CandidateReview.tsx",
+                     "core/frontend/src/entities/store-candidate/index.ts",
+                     "core/backend/internal/platform/syncthing.go",
+                     "core/backend/internal/apppackage/upstreamlock/syncthing_snapshot.go"]:
+            self.assertIn("store-archive-contract.yml/archive", required(classify(path)))
+
     def test_jellyfin_process_contract(self):
         job = "store-archive-contract.yml/archive"
         for path in ["core/frontend/src/features/jellyfin-review/snapshot.ts",

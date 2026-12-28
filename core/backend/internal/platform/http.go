@@ -64,6 +64,7 @@ func (h HTTP) bind(system http.Handler, github http.RoundTripper) http.Handler {
 	protected.HandleFunc("GET /api/v1/catalog", h.catalog)
 	h.bindReleaseReviews(protected)
 	protected.Handle(jellyfinPath, h.jellyfinEvidence(upstreamlock.JellyfinSnapshot))
+	protected.Handle(syncthingPath, h.syncthingEvidence(upstreamlock.SyncthingSnapshot))
 	protected.Handle("POST /api/v1/catalog/github/preview", githubPreview(github))
 	protected.HandleFunc("POST /api/v1/catalog/{id}/install", h.catalogInstall)
 	protected.HandleFunc("POST /api/v1/catalog/{id}/update", h.catalogInstall)

@@ -27,7 +27,8 @@ func TestJellyfinCandidateHTTP(t *testing.T) {
 	}
 }
 
-func testJellyfinHTTP(t *testing.T, accept string) {
+func withCandidateHTTP(t *testing.T, run func(HTTP, func(string))) {
+	t.Helper()
 	dsn := os.Getenv("USECLOUD_TEST_DATABASE_URL")
 	if dsn == "" {
 		t.Skip("requires disposable PostgreSQL")
@@ -38,7 +39,7 @@ func testJellyfinHTTP(t *testing.T, accept string) {
 		t.Fatal("pool")
 	}
 	defer root.Close()
-	schema := fmt.Sprintf("jellyfin_%d", time.Now().UnixNano())
+	schema := fmt.Sprintf("candidate_%d", time.Now().UnixNano())
 	if _, err = root.Exec(ctx, "CREATE SCHEMA "+schema); err != nil {
 		t.Fatal("schema")
 	}
@@ -71,6 +72,17 @@ func testJellyfinHTTP(t *testing.T, accept string) {
 		t.Fatal("bootstrap")
 	}
 	h := HTTP{Manager: &appmanager.Manager{Repository: db}, Database: db, Auth: a}
+	run(h, exec)
+}
+
+func testJellyfinHTTP(t *testing.T, accept string) {
+	withCandidateHTTP(t, func(h HTTP, exec func(string)) {
+		testJellyfinSession(t, accept, h, exec)
+	})
+}
+
+func testJellyfinSession(t *testing.T, accept string, h HTTP, exec func(string)) {
+	ctx, db, a, origin := t.Context(), h.Database, h.Auth, h.Auth.Origin
 	var handler http.Handler = h.Bind(http.NotFoundHandler())
 	var cookie *http.Cookie
 	login := func() {

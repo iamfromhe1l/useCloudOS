@@ -1,3 +1,4 @@
+import { readCandidate } from '@/entities/store-candidate'
 // Closed display contract for the reviewed #229 snapshot. Never an install pin.
 const expected = {
   metadata: {
@@ -64,49 +65,7 @@ const projectBuild = {
 } as const
 const extended = { ...expected, projectBuild }
 
-function same(actual: unknown, reference: unknown): boolean {
-  if (actual === reference) return true
-  if (Array.isArray(reference))
-    return (
-      Array.isArray(actual) &&
-      actual.length === reference.length &&
-      reference.every((item, i) => same(actual[i], item))
-    )
-  if (
-    !actual ||
-    !reference ||
-    typeof actual !== 'object' ||
-    typeof reference !== 'object' ||
-    Array.isArray(actual)
-  )
-    return false
-  const fields = Object.entries(reference)
-  return (
-    Object.keys(actual).length === fields.length &&
-    fields.every(
-      ([key, value]) =>
-        Object.hasOwn(actual, key) && same((actual as Record<string, unknown>)[key], value),
-    )
-  )
-}
-
-export async function readSnapshot(signal: AbortSignal) {
-  // The shared JSON helper accepts any 2xx, but only a 200 is evidence here.
-  const reply = await fetch('/api/v1/store/candidates/jellyfin', {
-    mode: 'same-origin',
-    redirect: 'error',
-    cache: 'no-store',
-    headers: { Accept: 'application/json; profile="jellyfin-build-v1"' },
-    signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
-  })
-  if (reply.status === 401 || reply.status === 403) return 'denied'
-  if (
-    reply.status !== 200 ||
-    reply.headers.get('content-type')?.split(';')[0] !== 'application/json'
-  )
-    return 'unknown'
-  const result: unknown = await reply.json()
-  if (same(result, expected) || same(result, extended)) return result as Snapshot
-  return 'unknown'
-}
 export type Snapshot = typeof expected & { projectBuild?: typeof projectBuild }
+export function readSnapshot(signal: AbortSignal) {
+  return readCandidate<Snapshot>('jellyfin', signal, [expected, extended])
+}

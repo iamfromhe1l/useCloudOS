@@ -4,8 +4,9 @@ import { upstreamProjects } from '@/features/catalog-recipes'
 import { Icon, StatusChip } from '@/shared/ui'
 
 const JellyfinReview = lazy(() => import('@/features/jellyfin-review'))
+const SyncthingReview = lazy(() => import('@/features/syncthing-review'))
 export function UpstreamProjects({ candidateReview }: { candidateReview?: boolean | undefined }) {
-  const [expanded, setExpanded] = useState(false)
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({})
   return (
     <section aria-label="Upstream projects" className="space-y-3 wrap-anywhere">
       <div className="flex flex-wrap items-center gap-2">
@@ -17,12 +18,23 @@ export function UpstreamProjects({ candidateReview }: { candidateReview?: boolea
       </p>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,21rem),1fr))] items-start gap-2">
         {upstreamProjects.map((project) => {
+          const Review =
+            project.name === 'Jellyfin'
+              ? JellyfinReview
+              : project.name === 'Syncthing'
+                ? SyncthingReview
+                : null
           const source = 'https://github.com/' + project.repository
           return (
             <details
               key={source}
               onToggle={
-                project.name === 'Jellyfin' ? (e) => setExpanded(e.currentTarget.open) : undefined
+                Review
+                  ? (e) => {
+                      const open = e.currentTarget.open
+                      setExpanded((prev) => ({ ...prev, [source]: open }))
+                    }
+                  : undefined
               }
               className="group rounded-shape-row bg-surface-container-high"
             >
@@ -46,9 +58,9 @@ export function UpstreamProjects({ candidateReview }: { candidateReview?: boolea
               </summary>
               <div className="space-y-2 px-3 pb-3 text-body-small">
                 <p className="font-semibold text-on-surface">{project.blocker}</p>
-                {candidateReview && expanded && project.name === 'Jellyfin' && (
+                {candidateReview && expanded[source] && Review && (
                   <Suspense fallback={<span role="status">Loading…</span>}>
-                    <JellyfinReview />
+                    <Review />
                   </Suspense>
                 )}
                 <dl className="space-y-2 text-on-surface-variant">

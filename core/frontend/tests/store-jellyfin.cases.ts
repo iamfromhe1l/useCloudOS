@@ -1,64 +1,20 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page, test } from '@playwright/test'
 
-import { preparePage } from './helpers'
 import projectBuild from './jellyfin-build.json' with { type: 'json' }
 import snapshot from './jellyfin-response.json' with { type: 'json' }
-import { recipeFixture } from './store-recipe-fixture'
+import { openCandidate } from './store-candidate-fixture'
 
 const path = '/api/v1/store/candidates/jellyfin'
 export async function openJellyfin(page: Page, theme: string, role = 'admin') {
-  await preparePage(page, theme)
-  await recipeFixture(page)
-  const state = {
-    id: 'synthetic',
+  return openCandidate(
+    page,
+    theme,
     role,
-    status: 200,
-    body: { ...snapshot, projectBuild } as typeof snapshot & { projectBuild?: typeof projectBuild },
-    hold: undefined as Promise<void> | undefined,
-  }
-  const requests: string[] = []
-  await page.route('**/api/v1/session', (r) =>
-    r.fulfill({ json: { id: state.id, role: state.role, username: 'Test' } }),
+    'Jellyfin',
+    'application/json; profile="jellyfin-build-v1"',
+    { ...snapshot, projectBuild } as typeof snapshot & { projectBuild?: typeof projectBuild },
   )
-  await page.route('**/api/v1/store/candidates/**', async (r) => {
-    const req = r.request()
-    expect(
-      (await req.headersArray())
-        .filter((h) => h.name.toLowerCase() === 'accept')
-        .map((h) => h.value),
-    ).toEqual(['application/json; profile="jellyfin-build-v1"'])
-    requests.push(
-      req.method() +
-        ' ' +
-        new URL(req.url()).pathname +
-        new URL(req.url()).search +
-        ' ' +
-        req.postData(),
-    )
-    await state.hold
-    return r.fulfill({ status: state.status, json: state.body })
-  })
-  const unexpected: string[] = []
-  let origin = ''
-  page.on('request', (r) => {
-    const url = new URL(r.url())
-    if (!origin) origin = url.origin
-    if (
-      r.method() !== 'GET' ||
-      url.pathname.startsWith('/api/v1/store/releases') ||
-      url.origin !== origin
-    )
-      unexpected.push(url.pathname)
-  })
-  await page.goto('/store')
-  await page.getByRole('button', { name: 'Recipes', exact: true }).press('Enter')
-  const summary = page.locator('summary').filter({ hasText: 'Jellyfin' })
-  await summary.press('Enter')
-  const trigger = page.getByRole('button', { name: 'Check evidence' })
-  await expect(page.getByText('Loading…', { exact: true })).toHaveCount(0)
-  const dialog = page.getByRole('dialog')
-  return { state, requests, unexpected, trigger, dialog, summary }
 }
 export async function expectSetupGrid(dialog: ReturnType<Page['locator']>, columns: number) {
   const positions = await dialog
