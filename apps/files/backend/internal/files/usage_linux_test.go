@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -26,6 +27,9 @@ func usageRequest(t *testing.T, s *Service, query string, status int) usageResul
 	var result usageResult
 	if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil {
 		t.Fatal(err)
+	}
+	if !result.Complete && strings.Contains(w.Body.String(), `"totals":`) {
+		t.Fatal("incomplete response included totals")
 	}
 	if result.Complete != (result.Totals != nil) || (!result.Complete && status == 200 && result.Reason == "") {
 		t.Fatal(result)
@@ -149,6 +153,19 @@ func TestFolderUsageIncomplete(t *testing.T) {
 	if scan.recheck(ctx) != "timeout" {
 		t.Fatal("cancelled recheck")
 	}
+}
+
+func TestFolderUsageCancelReleasesSlot(t *testing.T) {
+	s, root := service(t)
+	if err := os.Mkdir(root+"/ok", 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(root+"/ok/file", []byte("abc"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	before := treeChanges(t, root)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
 	r := httptest.NewRequestWithContext(ctx, "GET", "/folder-usage?path=ok", nil)
 	r.Header.Set("X-Usecloud-User", "tester")
 	r.Header.Set("X-Usecloud-Permissions", "storage.shared.read")
@@ -156,6 +173,13 @@ func TestFolderUsageIncomplete(t *testing.T) {
 	s.Handler().ServeHTTP(w, r)
 	if w.Code != 408 || strings.Contains(w.Body.String(), "totals") {
 		t.Fatal(w)
+	}
+	got := usageRequest(t, s, "path=ok", 200)
+	if !got.Complete || got.Totals.Files != 1 || got.Totals.Bytes != 3 {
+		t.Fatalf("next request: %+v", got)
+	}
+	if !reflect.DeepEqual(before, treeChanges(t, root)) {
+		t.Fatal("tree changed")
 	}
 }
 
@@ -179,5 +203,71 @@ func TestFolderUsageRankingAndGrants(t *testing.T) {
 		if w.Code != want || strings.Contains(w.Body.String(), "totals") {
 			t.Fatal(w)
 		}
+	}
+}
+
+func TestFolderUsageDirectoryReplacement(t *testing.T) {
+	s, root := service(t)
+	for _, name := range []string{"selected", "replacement"} {
+		if err := os.Mkdir(root+"/"+name, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Both trees have exactly the same file inode. Only the directory stamp
+	// distinguishes them, even on filesystems with coarse timestamps.
+	if err := os.WriteFile(root+"/selected/file", []byte("abc"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Link(root+"/selected/file", root+"/replacement/file"); err != nil {
+		t.Fatal(err)
+	}
+	before := treeChanges(t, root)
+	dir, err := s.open("selected", unix.O_RDONLY|unix.O_DIRECTORY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dir.Close()
+	scan := usageScan{svc: s, left: usageEntries, pathBudget: 2 << 20}
+	if reason := scan.walk(t.Context(), dir, "selected", 0); reason != "" || scan.Bytes != 3 {
+		t.Fatalf("walk: %q, %d", reason, scan.Bytes)
+	}
+	if !reflect.DeepEqual(before, treeChanges(t, root)) {
+		t.Fatal("walk changed tree")
+	}
+	if err := os.Rename(root+"/selected", root+"/moved"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(root+"/replacement", root+"/selected"); err != nil {
+		t.Fatal(err)
+	}
+	after := treeChanges(t, root)
+	if reason := scan.recheck(t.Context()); reason != "changed" {
+		t.Fatalf("replacement accepted: %q", reason)
+	}
+	if !reflect.DeepEqual(after, treeChanges(t, root)) {
+		t.Fatal("recheck changed tree")
+	}
+}
+
+func TestFolderUsagePathBudget(t *testing.T) {
+	s, root := service(t)
+	// 600 entries of >3600 bytes each exhaust the path budget, while
+	// remaining well within the entry, depth and individual path limits.
+	name := "p" + strings.Repeat("/"+strings.Repeat("x", 240), 15)
+	if err := os.MkdirAll(root+"/"+name, 0700); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 600; i++ {
+		if err := os.WriteFile(root+"/"+name+"/"+strconv.Itoa(i), nil, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before := treeChanges(t, root)
+	got := usageRequest(t, s, "path=p", 200)
+	if got.Complete || got.Reason != "limit" || got.Totals != nil {
+		t.Fatal(got)
+	}
+	if !reflect.DeepEqual(before, treeChanges(t, root)) {
+		t.Fatal("tree changed")
 	}
 }
