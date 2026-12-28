@@ -80,3 +80,13 @@ it('requires every historical review and synthetic control field exactly', async
     }),
   ).toBe('unknown')
 })
+
+it('rejects a v2-labelled legacy response and extra nested claims', async () => {
+  expect(await read({ ...legacy, profile: fixture.profile })).toBe('unknown')
+  expect(await read({ ...fixture, metadata: { ...fixture.metadata, verified: true } })).toBe(
+    'unknown',
+  )
+  expect(await read({ ...fixture, review: { ...fixture.review, statementBytes: '22237' } })).toBe(
+    'unknown',
+  )
+})

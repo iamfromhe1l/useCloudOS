@@ -38,7 +38,7 @@ export async function readCandidate<T>(
     headers: {
       Accept:
         project === 'syncthing'
-          ? 'application/json'
+          ? 'application/json; profile="syncthing-review-v2"'
           : 'application/json; profile="jellyfin-build-v1"',
     },
     signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),

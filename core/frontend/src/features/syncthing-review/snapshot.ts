@@ -1,3 +1,5 @@
+import { readCandidate } from '@/entities/store-candidate'
+
 // Closed offline display contract. No install or trust decision.
 const expected = {
   metadata: {
@@ -16,7 +18,6 @@ const expected = {
   },
   digest: 'metadata-match-only',
   slsaDescriptor: 'linked',
-
   profile: 'syncthing-review-v2',
   statement: 'historical-extract',
   review: {
@@ -58,42 +59,6 @@ const expected = {
 } as const
 export type Snapshot = typeof expected
 
-// This profile contains only nested records and scalar leaves. Reject arrays,
-// omitted fields, unknown fields and changed values regardless of key order.
-function matches(value: unknown, pin: unknown): boolean {
-  if (value === pin) return true
-  if (
-    !value ||
-    typeof value !== 'object' ||
-    Array.isArray(value) ||
-    !pin ||
-    typeof pin !== 'object'
-  )
-    return false
-  const entries = Object.entries(pin)
-  return (
-    Object.keys(value).length === entries.length &&
-    entries.every(
-      ([field, expectedValue]) =>
-        Object.hasOwn(value, field) &&
-        matches((value as Record<string, unknown>)[field], expectedValue),
-    )
-  )
-}
-
-export async function readSnapshot(signal: AbortSignal): Promise<Snapshot | 'denied' | 'unknown'> {
-  const response = await fetch('/api/v1/store/candidates/syncthing', {
-    mode: 'same-origin',
-    redirect: 'error',
-    cache: 'no-store',
-    headers: { Accept: 'application/json; profile="' + expected.profile + '"' },
-    signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
-  })
-  if (response.status === 401 || response.status === 403) return 'denied'
-  if (
-    response.status !== 200 ||
-    response.headers.get('content-type')?.split(';')[0] !== 'application/json'
-  )
-    return 'unknown'
-  return matches(await response.json(), expected) ? expected : 'unknown'
+export function readSnapshot(signal: AbortSignal) {
+  return readCandidate<Snapshot>('syncthing', signal, [expected])
 }
