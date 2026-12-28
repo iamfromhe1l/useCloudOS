@@ -15,7 +15,8 @@ export TMPDIR=$work
 src=$PWD/scripts/ci/snapshot-bridge
 bk=apps/backup/backend/cmd/backup-service
 gw=core/backend/internal/gateway
-printf '{"Replace":{"%s":"%s","%s":"%s"}}' "$PWD/$bk/bridge_test.go" "$src/backup.go.txt" "$PWD/$gw/bridge_test.go" "$src/gateway.go.txt" > "$work/overlay.json"
+fs=apps/files/backend/internal/files
+printf '{"Replace":{"%s":"%s","%s":"%s","%s":"%s"}}' "$PWD/$bk/bridge_test.go" "$src/backup.go.txt" "$PWD/$gw/bridge_test.go" "$src/gateway.go.txt" "$PWD/$fs/bridge_test.go" "$src/usage.go.txt" > "$work/overlay.json"
 go build -o "$work/files" ./apps/files/backend/cmd/files-service
 go test -race -overlay "$work/overlay.json" -c -o "$work/backup" "./$bk"
 # go test exits successfully for both an empty selection and a skipped test.
@@ -30,6 +31,9 @@ require_pass() {
     grep -q "^--- PASS: $name (" "$log" || { echo "Missing PASS: $name" >&2; return 1; }
   done
 }
+go test -race -overlay "$work/overlay.json" -count=1 -v -run '^Test(FolderUsage.*|BridgeUsageBusy)$' "./$fs" | tee "$work/usage"
+require_pass "$work/usage" TestFolderUsage TestFolderUsageIncomplete TestFolderUsageCancelReleasesSlot \
+  TestFolderUsageRankingAndGrants TestFolderUsageDirectoryReplacement TestFolderUsagePathBudget TestBridgeUsageBusy
 go test -race -overlay "$work/overlay.json" -count=1 -v -run '^Test(Selection.*|VerifiedCopySource|EntryCopy)$' "./$bk" | tee "$work/controls"
 require_pass "$work/controls" TestSelectionDownload TestSelectionValidation TestSelectionSimpleFold TestVerifiedCopySource TestEntryCopy
 for app in files backup; do git show "HEAD:apps/$app/manifest/manifest.yaml" > "$work/$app.yaml"; done

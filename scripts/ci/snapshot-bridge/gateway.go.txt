@@ -3,7 +3,6 @@ package gateway
 import (
 	"archive/tar"
 	"bufio"
-
 	"bytes"
 	"crypto/sha256"
 	"encoding/json"
@@ -16,6 +15,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"golang.org/x/sys/unix"
 
 	"usecloudos/backend/internal/auth"
 	"usecloudos/backend/internal/database"
@@ -257,6 +258,7 @@ func TestSnapshotGateway(t *testing.T) {
 	}()
 	scan := bufio.NewScanner(reader)
 	writes, reads := 0, 0
+	usageReads := 0
 	for scan.Scan() {
 		var msg struct {
 			Method, Path, Hash string
@@ -271,6 +273,16 @@ func TestSnapshotGateway(t *testing.T) {
 		}
 		switch msg.Method + " " + r.URL.Path {
 		case "GET /api/apps/backup/state", "GET /api/apps/files/root", "GET /api/apps/files/entries":
+		case "GET /api/apps/files/folder-usage":
+			usageReads++
+			if len(msg.Body) != 0 || msg.Hash != "" {
+				t.Fatal("unexpected measurement payload")
+			}
+			current := ro
+			if r.URL.Query().Get("path") == "Revoked" {
+				current.Grants = nil
+			}
+			must(repo.Save(ctx, current))
 		case "GET /api/apps/backup/restore":
 			if r.URL.Query().Has("copy") {
 				if r.URL.Query().Encode() != q.Encode() {
@@ -293,7 +305,16 @@ func TestSnapshotGateway(t *testing.T) {
 			t.Fatal("unexpected browser request", msg.Method, r.URL.Path)
 		}
 		w := httptest.NewRecorder()
-		h.ServeHTTP(w, r)
+		if r.URL.Path == "/api/apps/files/folder-usage" {
+			check := watchDocuments(t, root)
+			h.ServeHTTP(w, r)
+			check()
+			if w.Code == 200 && w.Header().Get("Cache-Control") != "no-store" {
+				t.Fatal("cacheable usage response")
+			}
+		} else {
+			h.ServeHTTP(w, r)
+		}
 		if r.URL.Query().Get("mode") == "preview" && w.Code == 200 {
 			switch r.URL.Query().Get("target") {
 			case "Recovered/denied.bin":
@@ -319,6 +340,42 @@ func TestSnapshotGateway(t *testing.T) {
 	}
 	must(scan.Err())
 	must(browser.Wait())
+	if usageReads != 6 {
+		t.Fatal("missing measurements")
+	}
+	must(repo.Save(ctx, ro))
+	const usage = "files/folder-usage?path=Documents&hidden=0"
+	for _, q := range []string{"path=../bad", "path=Documents&root=family", "path=Documents&hidden=2", "path=Documents&path=A", "path=Unsupported/link", "path=Documents/.hidden&hidden=0"} {
+		w := request("GET", "files/folder-usage?"+q, nil, "", 400)
+		if strings.Contains(w.Body.String(), "totals") {
+			t.Fatal("invalid measurement leaked totals")
+		}
+	}
+	request("GET", "files/family/folder-usage?path=Documents", nil, "", 403)
+	missing := files
+	missing.Grants = nil
+	must(repo.Save(ctx, missing))
+	spoof := httptest.NewRequest("GET", origin+"/api/apps/"+usage, nil)
+	spoof.AddCookie(cookie)
+	spoof.Header.Set("X-Usecloud-Permissions", "storage.shared.read")
+	denied := httptest.NewRecorder()
+	h.ServeHTTP(denied, spoof)
+	if denied.Code != 403 || strings.Contains(denied.Body.String(), "totals") {
+		t.Fatal("usage after revoked read")
+	}
+	// Simulate a pre-feature manifest. Gateway must not forward an unknown route.
+	legacy := ro
+	backend := *files.Manifest.Backend
+	legacy.Manifest.Backend = &backend
+	legacy.Manifest.Backend.Routes = nil
+	for _, route := range files.Manifest.Backend.Routes {
+		if route.Path != "/folder-usage" {
+			legacy.Manifest.Backend.Routes = append(legacy.Manifest.Backend.Routes, route)
+		}
+	}
+	must(repo.Save(ctx, legacy))
+	request("GET", usage, nil, "", 403)
+	must(repo.Save(ctx, files))
 	if writes != 2 || reads != 4 {
 		t.Fatalf("browser writes=%d reads=%d", writes, reads)
 	}
@@ -351,6 +408,7 @@ func TestSnapshotGateway(t *testing.T) {
 	_, err = db.Pool.Exec(ctx, "UPDATE sessions SET revoked_at=now() WHERE revoked_at IS NULL")
 	must(err)
 	request("POST", dest+"create", verified.Body.Bytes(), sum, 401)
+	request("GET", usage, nil, "", 401)
 	must(in.Close())
 	// A skipped or failing child must not be counted as a successful service.
 	tail, err := io.ReadAll(io.LimitReader(out, 4096))
@@ -358,5 +416,35 @@ func TestSnapshotGateway(t *testing.T) {
 	must(server.Wait())
 	if strings.TrimSpace(string(tail)) != "PASS" {
 		t.Fatal("unconfirmed Backup fixture shutdown")
+	}
+}
+
+// Metadata-only traversal may open directories, but must not consume file contents.
+func watchDocuments(t *testing.T, root string) func() {
+	t.Helper()
+	fd, err := unix.InotifyInit1(unix.IN_NONBLOCK | unix.IN_CLOEXEC)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { unix.Close(fd) })
+	err = filepath.WalkDir(filepath.Join(root, "Documents"), func(name string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		mask := uint32(unix.IN_MODIFY | unix.IN_ATTRIB | unix.IN_CREATE | unix.IN_DELETE | unix.IN_MOVE)
+		if !d.IsDir() {
+			mask |= unix.IN_ACCESS | unix.IN_OPEN
+		}
+		_, err = unix.InotifyAddWatch(fd, name, mask)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return func() {
+		var events [4096]byte
+		if n, err := unix.Read(fd, events[:]); err != unix.EAGAIN || n > 0 {
+			t.Fatal("measurement accessed content or changed tree")
+		}
 	}
 }

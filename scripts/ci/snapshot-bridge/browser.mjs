@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { createInterface } from 'node:readline'
 import { chromium, expect } from '@playwright/test'
 
+import { seedUsageTree, checkUsage } from './usage-tree.mjs'
+
 const responses = createInterface({ input: process.stdin })
 const lines = responses[Symbol.asyncIterator]()
 const browser = await chromium.launch({
@@ -17,6 +19,11 @@ try {
     if (r.status() >= 400) console.error(r.status(), new URL(r.url()).pathname)
   })
   const origin = 'https://localhost'
+  let release
+  const held = new Promise((resolve) => {
+    release = resolve
+  })
+  const measurements = []
   let target
   let queue = Promise.resolve()
   const calls = []
@@ -73,6 +80,29 @@ try {
         })
         queue = reply.then(() => {})
         const { status, headers: raw, body } = await reply
+        if (path === '/api/apps/files/folder-usage') {
+          assert.equal(req.method(), 'GET')
+          const name = u.searchParams.get('path')
+          const hidden = u.searchParams.get('hidden') === '1'
+          assert.equal(u.search, '?path=' + name + '&hidden=' + Number(hidden))
+          const result = JSON.parse(Buffer.from(body, 'base64').toString())
+          if (name === 'Revoked') {
+            assert.equal(status, 403)
+            assert.equal('totals' in result, false)
+          } else {
+            assert.equal(status, 200)
+            if (name === 'Documents') checkUsage(result, hidden)
+            else
+              assert.deepEqual(result, {
+                path: name,
+                hidden,
+                complete: false,
+                reason: name === 'Deep' ? 'limit' : 'unsupported',
+              })
+          }
+          measurements.push(u.search)
+          if (measurements.length === 2) await held
+        }
         if (mode || entry) calls.push([mode || 'read', status])
         if (
           mode === 'create' &&
@@ -118,10 +148,64 @@ try {
       )
     if (name === 'lost') await expect(button('Review copy')).toHaveCount(0)
   }
+  const verify = await seedUsageTree(process.env.TMPDIR + '/shared')
   await page.goto(origin + '/files')
   await button('Recovered').click()
   for (const name of ['created', 'lost']) await expect(button(name + '.bin')).toBeVisible()
   for (const name of ['denied', 'stale']) await expect(button(name + '.bin')).toHaveCount(0)
+  await page.goto(origin + '/files')
+  const panel = page.locator('[data-entry-details]')
+  const act = (name) => panel.getByRole('button', { name, exact: true }).press('Enter')
+  async function measure(folder, count) {
+    await button('Actions for ' + folder).press('Enter')
+    await page.getByRole('menuitem', { name: 'Details', exact: true }).press('Enter')
+    await expect(panel.getByRole('button', { name: 'Calculate size' })).toBeVisible()
+    assert.equal(measurements.length, count)
+    await act('Calculate size')
+  }
+  await measure('Documents', 0)
+  await expect(panel.getByText('217 B', { exact: true })).toBeVisible()
+  await expect(panel.getByText('7 files')).toBeVisible()
+  await act('Recalculate')
+  try {
+    await expect.poll(() => measurements.length).toBe(2)
+    await act('Cancel')
+    await expect(panel.getByText('Calculation cancelled.')).toBeVisible()
+    await act('Close')
+    await button('View').click()
+    await page.getByRole('menuitemcheckbox', { name: 'Show hidden files' }).click()
+    await page.keyboard.press('Escape')
+    await measure('Documents', 2)
+    await expect(panel.getByText('382 B', { exact: true })).toBeVisible()
+  } finally {
+    release()
+  }
+  await expect(panel.getByText('9 files')).toBeVisible()
+  await expect(panel.getByText('217 B', { exact: true })).toHaveCount(0)
+  await act('Close')
+  for (const [name, count, label] of [
+    ['Unsupported', 3, /cannot be counted/],
+    ['Deep', 4, /Too many entries/],
+    ['Revoked', 5, /Access unavailable/],
+  ]) {
+    await measure(name, count)
+    await expect(panel.getByText(label)).toBeVisible()
+    await expect(panel.getByText('Largest subfolders')).toHaveCount(0)
+    await act('Close')
+  }
+  assert.deepEqual(
+    measurements,
+    [
+      'Documents&hidden=0',
+      'Documents&hidden=0',
+      'Documents&hidden=1',
+      'Unsupported&hidden=1',
+      'Deep&hidden=1',
+      'Revoked&hidden=1',
+    ].map((q) => '?path=' + q),
+  )
+  console.error('Explicit folder measurements', measurements)
+  await verify()
   assert.deepEqual(errors, [])
   assert.deepEqual(unexpected, [])
   const ok = [

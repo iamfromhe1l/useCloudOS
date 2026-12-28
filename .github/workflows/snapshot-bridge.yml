@@ -64,6 +64,9 @@ on:
       - 'packages/ui/package.json'
       - 'packages/ui/tsconfig.json'
       - 'packages/ui/src/**'
+      - 'apps/files/frontend/src/features/entry-actions/**'
+      - 'apps/files/frontend/e2e/folder-usage.spec.ts'
+      - 'apps/files/frontend/e2e/folder-usage-zoom.spec.ts'
 
 permissions:
   contents: read
