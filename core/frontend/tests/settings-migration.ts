@@ -5,6 +5,7 @@ import { parse } from 'yaml'
 
 import { openShellApplication } from './compact-shell-fixture'
 import { preparePage } from './helpers'
+import { registerRecoveryTests } from './settings-recovery'
 
 type Evidence = (page: Page, project: string, theme: string, state: string) => Promise<void>
 
@@ -75,6 +76,7 @@ async function registryFixture(page: Page, empty = false) {
 }
 
 export function registerMigrationTests(evidence: Evidence) {
+  registerRecoveryTests(evidence, systemApplications)
   for (const theme of ['light', 'dark']) {
     test(`Settings migration checklist and inventory ${theme}`, async ({ page }, info) => {
       await preparePage(page, theme)

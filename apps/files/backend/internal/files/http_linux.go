@@ -22,6 +22,8 @@ import (
 	"golang.org/x/sys/unix"
 )
 
+const copyBodyLimit = 16384
+
 func jsonResponse(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
@@ -64,6 +66,7 @@ func failure(w http.ResponseWriter, err error) {
 }
 func (s *Service) Handler() http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("POST /archive", s.archive)
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) { jsonResponse(w, 200, map[string]string{"status": "ok"}) })
 	mux.HandleFunc("GET /root", func(w http.ResponseWriter, r *http.Request) {
 		var stat unix.Statfs_t
@@ -147,10 +150,11 @@ func (s *Service) Handler() http.Handler {
 	})
 	mux.HandleFunc("POST /copy", func(w http.ResponseWriter, r *http.Request) {
 		var input struct {
-			Source string `json:"source"`
-			Name   string `json:"name"`
+			Source string  `json:"source"`
+			Name   *string `json:"name"`
+			Folder *string `json:"folder"`
 		}
-		r.Body = http.MaxBytesReader(w, r.Body, 16384)
+		r.Body = http.MaxBytesReader(w, r.Body, copyBodyLimit)
 		decoder := json.NewDecoder(r.Body)
 		decoder.DisallowUnknownFields()
 		if decoder.Decode(&input) != nil || decoder.Decode(new(any)) != io.EOF {
@@ -160,7 +164,16 @@ func (s *Service) Handler() http.Handler {
 		// Leave room for the Core gateway's response-header timeout.
 		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 		defer cancel()
-		if err := s.Copy(ctx, input.Source, input.Name); err != nil {
+		var err error
+		switch {
+		case input.Name != nil && input.Folder == nil:
+			err = s.Copy(ctx, input.Source, *input.Name)
+		case input.Folder != nil && input.Name == nil:
+			err = s.CopyTo(ctx, input.Source, *input.Folder)
+		default:
+			err = ErrPath
+		}
+		if err != nil {
 			failure(w, err)
 			return
 		}
@@ -173,6 +186,7 @@ func (s *Service) Handler() http.Handler {
 		}
 		w.WriteHeader(204)
 	})
+	mux.HandleFunc("POST /restore-copy", s.restoreCopy)
 	mux.HandleFunc("PUT /content", func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, s.MaxUpload+1)
 		if err := s.upload(r.Context(), r.URL.Query().Get("path"), r.Body); err != nil {
@@ -207,12 +221,26 @@ func (s *Service) Handler() http.Handler {
 				return
 			}
 			permission := "storage.shared.read"
-			if r.Method != "GET" {
+			if r.Method != "GET" && !(r.Method == "POST" && r.URL.Path == "/archive") {
 				permission = "storage.shared.write"
 			}
 			grants := strings.Split(r.Header.Get("X-Usecloud-Permissions"), ",")
 			if !slices.Contains(grants, permission) ||
 				(r.Method == "POST" && r.URL.Path == "/copy" && !slices.Contains(grants, "storage.shared.read")) {
+				// The gateway sends headers before the body and closes each Unix
+				// connection. Closing on unread bytes can turn this 403 into EPIPE
+				// at the proxy. Discard only a bounded envelope, never parse it.
+				limit := int64(0)
+				switch r.URL.Path {
+				case "/copy":
+					limit = copyBodyLimit
+				case "/archive":
+					limit = archiveRequestLimit
+				}
+				if r.Method == http.MethodPost && r.ContentLength > 0 && r.ContentLength <= limit &&
+					http.NewResponseController(w).SetReadDeadline(time.Now().Add(time.Second)) == nil {
+					_, _ = io.CopyN(io.Discard, r.Body, r.ContentLength)
+				}
 				failure(w, os.ErrPermission)
 				return
 			}

@@ -1,4 +1,4 @@
-import { StatusChip } from '@/shared/ui'
+import { Icon, StatusChip } from '@/shared/ui'
 
 import type { StaticPlan } from './staticPlan'
 
@@ -6,7 +6,7 @@ export function StaticPlanView({ plan }: { plan: StaticPlan }) {
   return (
     <section
       aria-label="Static import plan"
-      className="min-w-0 space-y-3 rounded-shape-panel border border-outline-variant bg-surface-container p-4 [overflow-wrap:anywhere]"
+      className="min-w-0 space-y-3 rounded-shape-panel bg-surface-container p-4 [overflow-wrap:anywhere]"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-title-medium font-semibold">Static import plan</h4>
@@ -15,28 +15,29 @@ export function StaticPlanView({ plan }: { plan: StaticPlan }) {
         </StatusChip>
       </div>
       <p className="text-body-small text-on-surface-variant">
-        Checked locally against a limited static subset. No host availability, image access,
-        deployment compatibility or permission checks were performed. Nothing will be installed.
+        Local subset only · Host, image access, compatibility and permissions unchecked. Nothing
+        will be installed.
       </p>
       {plan.dependencyOrder === null && (
-        <p className="text-body-medium">
+        <p className="flex gap-2 text-body-small">
+          <Icon name="info" className="size-5 shrink-0" />
           Dependency order unavailable. Review the excluded declarations below.
         </p>
       )}
       {plan.dependencyOrder && (
-        <section
-          aria-label="Service dependencies"
-          className="space-y-2 rounded-shape-medium bg-surface-container-high p-3"
-        >
-          <h5 className="font-medium">One possible dependency order</h5>
+        <section aria-label="Service dependencies" className="space-y-2">
+          <h5 className="flex items-center gap-2 text-title-medium">
+            <Icon name="dns" className="size-5 shrink-0" />
+            One possible dependency order
+          </h5>
           <p className="text-body-small text-on-surface-variant">
-            Based on short depends_on lists only. Independent services may start in another order.
-            This does not check service health or readiness.
+            Short depends_on lists only · Independent services may reorder. Health and readiness
+            unchecked.
           </p>
-          <ol className="list-decimal space-y-1 ps-5 text-body-medium">
+          <ol className="list-inside list-decimal space-y-1 text-body-small marker:font-semibold marker:text-primary">
             {plan.dependencyOrder.map(({ service, requires }) => (
-              <li key={service}>
-                <strong>{service}</strong> —{' '}
+              <li key={service} className="rounded-shape-row bg-surface-container-high px-3 py-2">
+                <strong className="text-label-large">{service}</strong> —{' '}
                 {requires.length
                   ? 'Depends on: ' + requires.join(', ')
                   : 'No declared dependencies'}
@@ -47,8 +48,11 @@ export function StaticPlanView({ plan }: { plan: StaticPlan }) {
       )}
       {plan.services.map((service) => (
         <div key={service.name} className="space-y-1 border-t border-outline-variant pt-2">
-          <h5 className="font-medium">Service: {service.name}</h5>
-          <p className="text-body-small">
+          <h5 className="flex items-center gap-2 text-label-large">
+            <Icon name="deployedCode" className="size-5 shrink-0" />
+            Service: {service.name}
+          </h5>
+          <p className="font-mono text-body-small text-on-surface-variant">
             {service.image ? 'Image reference: ' + service.image : 'Image: not included'}
           </p>
           <ul className="space-y-1 text-body-small">
@@ -72,9 +76,9 @@ export function StaticPlanView({ plan }: { plan: StaticPlan }) {
       {plan.issues.length > 0 && (
         <div className="space-y-2">
           <h5 className="font-medium">Excluded declarations and reasons</h5>
-          <ul className="list-disc space-y-1 pl-5 text-body-small">
+          <ul className="divide-y divide-outline-variant text-body-small">
             {plan.issues.map(({ field, reason }, index) => (
-              <li key={index}>
+              <li key={index} className="py-2">
                 <span className="font-medium">{field}</span>: {reason}
               </li>
             ))}

@@ -31,3 +31,9 @@
     --dock-height: 0px;
   }
 }
+/* Keep three full touch targets above the clock at narrow page zoom. */
+@media (width < 280px) {
+  :root {
+    --system-bar-height: 4.375rem;
+  }
+}
