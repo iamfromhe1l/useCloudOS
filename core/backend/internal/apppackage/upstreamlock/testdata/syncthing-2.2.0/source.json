@@ -1,0 +1,15 @@
+{
+  "release": "v2.2.0",
+  "revision": "4c7658921531133bfcb7f73679bf4263555d5332",
+  "platform": "linux/amd64",
+  "assets": {
+    "release.json": "sha256:3023cecf200ac636d76ea605f0ef8e7f37824ac7d3f8ebf988dc51aa3f360a19"
+  },
+  "images": {
+    "syncthing": {
+      "repository": "ghcr.io/syncthing/syncthing",
+      "tag": "2.2.0",
+      "index": "sha256:49a99e4b6c1304ecd7b726a0fc04c6481a51aa47b5b1cecfb7b595f2ef4f9078"
+    }
+  }
+}
