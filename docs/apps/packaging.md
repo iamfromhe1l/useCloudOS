@@ -45,3 +45,24 @@ data migration hooks and crash recovery are not silently simulated.
 For the DS3 official application release, see the [versioned release checklist
 and acceptance matrix](ds3-release-checklist.md). A new Core theme does not
 replace immutable already-installed application bundles.
+
+## Upstream evidence
+
+Keep the release tag, image digest and signed package identity separate.
+
+1. [Store project notes](../design/evidence/upstream/README.md) describe
+   releases and blockers. They carry no package ID or install action.
+   The Immich v4.0.1 note cannot reuse the [v3.4.2 Linux amd64
+   fixture](../architecture/immich-release-preview.md) or its image pins.
+2. For each service, compare independently reviewed expectations with the
+   supplied lock, OCI index and platform manifest using the [offline
+   verifier](../../core/backend/internal/apppackage/upstreamlock/README.md).
+   Pin the selected platform manifest, never substitute the index digest.
+   A match establishes metadata consistency only. Missing provenance for a
+   dependency remains on hold. Check release assets and service completeness
+   separately.
+3. An installable distribution still needs a supported manifest and its
+   own immutable package bytes. Verify the package digest and signature,
+   current publisher trust, platform compatibility and grants independently.
+   A signed group fixture cannot pass production admission. Successful
+   inspection alone guarantees neither installation nor startup.

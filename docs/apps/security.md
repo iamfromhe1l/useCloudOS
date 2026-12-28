@@ -5,8 +5,10 @@ runs in the shell origin and can execute browser APIs. An untrusted application
 should keep an external UI on a separate origin, with optional sandboxed iframe
 only when explicitly required. There is no default iframe runtime.
 
-Browser traffic goes through Core authentication/authorization and the gateway.
-Applications never receive the user's session cookie upstream. Service sockets
+Browser calls to native app APIs go through Core authentication, authorization
+and the gateway. The gateway strips the user's session cookie before forwarding
+a request. An external launcher provides neither SSO nor Family access. Keep
+Core credentials out of external URLs and isolate app cookies. Service sockets
 are private filesystem endpoints; a manifest cannot redirect Core to an arbitrary
 socket or URL. Native app accounts are not root.
 
