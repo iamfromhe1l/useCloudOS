@@ -81,6 +81,8 @@ try {
       const page = await context.newPage()
       const unexpected = []
       const downloads = []
+      const onDownload = (download) => downloads.push(download.url())
+      page.on('download', onDownload)
       const selections = []
       let trialResponse
       let trialRequests = 0
@@ -183,6 +185,70 @@ try {
       const screenshots = process.env.USECLOUD_BACKUP_SCREENSHOTS
       const sections = page.getByRole('navigation', { name: 'Backup sections' })
 
+      unavailable = false
+      latestOperation = undefined
+      await page.goto(fixture)
+      // Reopen a recorded trial that predates the selected backup after a clock rollback.
+      jobs = [{ ...confirmed, time: '2025-01-01T12:00:00Z' }]
+      trials = [{ snapshot: confirmed.snapshot, status: 'succeeded', time: '2025-01-01T11:59:00Z' }]
+      await page.reload()
+      await freezeMotion(page)
+      const tested = page.getByText('Tested restore', { exact: true })
+      await expect(tested).toBeVisible()
+      await expect(page.getByText('Trial passed', { exact: true })).toHaveCount(0)
+      await expect(page.getByText('Result not confirmed', { exact: true })).toBeVisible()
+      await tested.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+      if (screenshots)
+        await page.screenshot({
+          path: screenshots + '/clock-overview-' + layout + '-' + theme + '.png',
+        })
+      await runAxe(page)
+      await page.getByRole('button', { name: 'Restore readiness' }).press('Enter')
+      const review = page.getByRole('region', { name: 'Restore readiness' })
+      await expect(review.getByText('Result not confirmed')).toBeVisible()
+      await expect(review.getByText(/SHA-256 matches/)).toHaveCount(0)
+      await expect(review.locator('time[datetime="2025-01-01T11:59:00Z"]')).toBeVisible()
+      await review.getByRole('button', { name: /Open Family photos/ }).press('Enter')
+      const restoreTab = sections.getByRole('button', { name: 'Restore', exact: true })
+      await restoreTab.focus()
+      await page.keyboard.press('Enter')
+      await page.getByLabel('Backup date').selectOption('snap-old')
+      const region = page.getByRole('region', { name: 'Trial restore' })
+      await expect(
+        region.getByText(/Latest trial for this version: Result not confirmed/),
+      ).toBeVisible()
+      await expect(region.locator('time[datetime="2025-01-01T11:59:00Z"]')).toBeVisible()
+      await expect(region.getByText(/Trial restore passed|SHA-256 matches/)).toHaveCount(0)
+      await expect(region.getByRole('button', { name: /Go to recovery kit/ })).toHaveCount(0)
+      await region.getByRole('button', { name: 'Run trial restore' }).focus()
+      await expect(region.getByRole('button', { name: 'Run trial restore' })).toBeFocused()
+      await region.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+      if (screenshots)
+        await page.screenshot({
+          path: screenshots + '/clock-restore-' + layout + '-' + theme + '.png',
+        })
+      await runAxe(page)
+      await page.evaluate(() => {
+        globalThis.document.documentElement.style.fontSize = '200%'
+      })
+      expect(
+        await page.evaluate(
+          () => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth,
+        ),
+      ).toBe(true)
+      expect(await region.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+      await page.evaluate(() => {
+        globalThis.document.documentElement.style.fontSize = ''
+      })
+      unavailable = 403
+      await expect(region.getByRole('button', { name: 'Run trial restore' })).toBeDisabled()
+      await expect(region.getByRole('button', { name: /Go to recovery kit/ })).toHaveCount(0)
+      await expect(region.getByText(/Trial restore passed|SHA-256 matches/)).toHaveCount(0)
+      page.off('download', onDownload)
+      expect(downloads).toEqual([])
+      expect(trialRequests).toBe(0)
+      expect(unexpected).toEqual([])
+
       jobs = ['a', 'b'].map((id, i) => ({
         ...confirmed,
         snapshot: id.repeat(64),
@@ -205,8 +271,8 @@ try {
           jobs[1] = { ...jobs[1], time }
         },
       )
-      page.on('download', (download) => downloads.push(download.url()))
 
+      page.on('download', onDownload)
       // Empty Restore tab: the empty state explains what a restore point is and
       // where to create one, instead of leaving a dead end.
       unavailable = false

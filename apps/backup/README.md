@@ -133,6 +133,10 @@ backup” confirms the comparison for the tested version only. “SHA-256 not
 checked” means the trial verified readability and size or archive structure
 only. A failed comparison is a failed trial. A lost response leaves the new
 result unconfirmed, with the saved attempt and its date shown separately.
+A saved `succeeded` attempt without a result is unconfirmed. The service
+checks the snapshot, chronology and result before exposing it in plan lists,
+state or recovery instructions. If a new trial returns 503 because the clock
+moved backwards, check the server time before repeating the trial.
 
 The trial result and its saved history include `contentVerified: true` only
 when that independent comparison passed. Older restore points remain usable:

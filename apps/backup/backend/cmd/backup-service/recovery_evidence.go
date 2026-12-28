@@ -35,7 +35,8 @@ func recoveryEvidence(plan state, snapshot string, now time.Time) kitEvidence {
 				continue
 			}
 			e.tested = a.Time
-			e.trial = kitTrial(a, j, e.folder, now)
+			project := plan.trialProjection(now)
+			e.trial = kitTrial(project(a), j, now)
 			break
 		}
 		break
@@ -43,9 +44,59 @@ func recoveryEvidence(plan state, snapshot string, now time.Time) kitEvidence {
 	return e
 }
 
-func kitTrial(a trialAttempt, j job, folder bool, now time.Time) string {
+// Build once per public read under the plan lock, before removing private
+// digests. Keep the recorded status and date but withhold unsupported results.
+func (p state) trialProjection(now time.Time) func(trialAttempt) trialAttempt {
+	points := make(map[string]job)
+	for _, j := range p.Jobs {
+		if j.Kind != "backup" || j.Status != "succeeded" || j.Snapshot == "" {
+			continue
+		}
+		if _, duplicate := points[j.Snapshot]; duplicate {
+			points[j.Snapshot] = job{}
+			continue
+		}
+		points[j.Snapshot] = j
+	}
+	return func(a trialAttempt) trialAttempt {
+		j := points[a.Snapshot]
+		if a.Status != "succeeded" || !validTrialTime(a.Time, j.Time, now) ||
+			(p.SourceKind != "" && p.SourceKind != "file" && p.SourceKind != directorySource) ||
+			!validTrialResult(a, j, p.SourceKind == directorySource) {
+			a.Result = nil
+		}
+		return a
+	}
+}
+
+func validTrialTime(start, backup, now time.Time) bool {
+	return !backup.IsZero() && !start.IsZero() && !start.Before(backup) && !start.After(now)
+}
+
+func validTrialResult(a trialAttempt, j job, folder bool) bool {
+	r := a.Result
+	if r == nil || r.Folder != folder || r.Bytes < 0 || r.Bytes > maxSource ||
+		r.Files < 0 || r.Dirs < 0 || r.Dirs > maxArchiveEntries || r.Files > maxArchiveEntries-r.Dirs {
+		return false
+	}
+	// Each TAR member needs a header in addition to the two end blocks.
+	if (!folder && (r.Files != 0 || r.Dirs != 0)) ||
+		(folder && (r.Bytes < int64(r.Files+r.Dirs+2)*512 || r.Bytes%512 != 0)) {
+		return false
+	}
+	if !r.ContentVerified {
+		return true
+	}
+	if j.ContentSHA256 == nil || len(*j.ContentSHA256) != 64 {
+		return false
+	}
+	_, err := hex.DecodeString(*j.ContentSHA256)
+	return err == nil
+}
+
+func kitTrial(a trialAttempt, j job, now time.Time) string {
 	const unknown = "Result unconfirmed. Check this version again before relying on it."
-	if a.Time.IsZero() || a.Time.Before(j.Time) || a.Time.After(now) {
+	if !validTrialTime(a.Time, j.Time, now) {
 		return unknown
 	}
 	switch a.Status {
@@ -56,24 +107,11 @@ func kitTrial(a trialAttempt, j job, folder bool, now time.Time) string {
 	case "interrupted":
 		return "Interrupted. Repeat the trial."
 	case "succeeded":
-		r := a.Result
-		if r == nil || r.Folder != folder || r.Bytes < 0 || r.Bytes > maxSource ||
-			r.Files < 0 || r.Dirs < 0 || r.Dirs > maxArchiveEntries || r.Files > maxArchiveEntries-r.Dirs {
+		if a.Result == nil {
 			return unknown
 		}
-		// Each TAR member needs a header in addition to the two end blocks.
-		if (!folder && (r.Files != 0 || r.Dirs != 0)) ||
-			(folder && (r.Bytes < int64(r.Files+r.Dirs+2)*512 || r.Bytes%512 != 0)) {
-			return unknown
-		}
-		if !r.ContentVerified {
+		if !a.Result.ContentVerified {
 			return "Readability only. No snapshot-time SHA-256 match was recorded."
-		}
-		if j.ContentSHA256 == nil || len(*j.ContentSHA256) != 64 {
-			return unknown
-		}
-		if _, err := hex.DecodeString(*j.ContentSHA256); err != nil {
-			return unknown
 		}
 		return "The restored content matched the snapshot-time SHA-256 on this server."
 	default:

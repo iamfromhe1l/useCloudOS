@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 
 import { type PlanList, request } from '@/shared/api'
 
-import { trialEvidence, trialOutcome } from './BackupTrialRestore'
+import { confirmedTrialResult, trialDate, trialEvidence, trialOutcome } from './BackupTrialRestore'
 import { SourceComparison } from './PlanSourceReview'
 import { planLabel } from './planSources'
 import styles from './Workspace.module.css'
@@ -106,10 +106,14 @@ export function RestoreReadiness({
                       }
                     >
                       {plan.latestTrial.status === 'succeeded'
-                        ? trialEvidence(plan.latestTrial.result)
+                        ? trialEvidence(confirmedTrialResult(plan.latestTrial))
                         : trialOutcome[plan.latestTrial.status]}
                     </StatusChip>
-                    <LocalTime value={plan.latestTrial.time} />
+                    {trialDate(plan.latestTrial.time) ? (
+                      <LocalTime value={plan.latestTrial.time} />
+                    ) : (
+                      'Timestamp unavailable'
+                    )}
                     {plan.latestTrial.snapshot !== plan.latestBackup?.snapshot && (
                       <StatusChip tone="warning">
                         Different version from the latest backup.

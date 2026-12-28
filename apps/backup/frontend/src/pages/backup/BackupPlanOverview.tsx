@@ -2,6 +2,7 @@ import type { ComponentProps } from 'react'
 
 import { BackupFirstSteps } from './BackupFirstSteps'
 import { BackupOverview } from './BackupOverview'
+import { confirmedTrialResult } from './BackupTrialRestore'
 
 export function BackupPlanOverview({
   blockedReason,
@@ -22,7 +23,7 @@ export function BackupPlanOverview({
       <BackupOverview {...overview} />
       <BackupFirstSteps
         hasBackup={Boolean(last)}
-        restoreVerified={latestSnapshotTrial?.status === 'succeeded'}
+        restoreVerified={Boolean(confirmedTrialResult(latestSnapshotTrial))}
         schedule={state.schedule}
         stateUnavailable={stateUnavailable}
         blockedReason={blockedReason}

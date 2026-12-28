@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import { render, succeeded } from './testHelpers'
 
+const result = { bytes: 12, files: 0, directories: 0, folder: false }
+
 describe('Backup overview tested restore', () => {
   it('surfaces the completed-backup versus tested-restore distinction at the heading', () => {
     const markup = render({ last: succeeded('2026-12-01T10:00:00Z', 'snap-1') })
@@ -21,7 +23,7 @@ describe('Backup overview tested restore', () => {
   it('reports the tested restore as a passed trial when a trial passed for the latest snapshot', () => {
     const markup = render({
       last: succeeded('2026-12-01T10:00:00Z', 'snap-1'),
-      trials: [{ snapshot: 'snap-1', status: 'succeeded', time: '2026-12-02T10:00:00Z' }],
+      trials: [{ snapshot: 'snap-1', status: 'succeeded', result, time: '2026-12-02T10:00:00Z' }],
     })
     expect(markup).toContain('Tested restore')
     expect(markup).toContain('Trial passed')
@@ -33,7 +35,7 @@ describe('Backup overview tested restore', () => {
   it('states the passed-trial boundary instead of promising a full restore', () => {
     const markup = render({
       last: succeeded('2026-12-01T10:00:00Z', 'snap-1'),
-      trials: [{ snapshot: 'snap-1', status: 'succeeded', time: '2026-12-02T10:00:00Z' }],
+      trials: [{ snapshot: 'snap-1', status: 'succeeded', result, time: '2026-12-02T10:00:00Z' }],
     })
     expect(markup).toContain('could be read on this server at the time of the test')
     expect(markup).toContain('not a guarantee of a full or future restore')
@@ -43,7 +45,7 @@ describe('Backup overview tested restore', () => {
   it('does not treat a trial for an older snapshot as verifying the latest backup', () => {
     const markup = render({
       last: succeeded('2026-12-01T10:00:00Z', 'snap-1'),
-      trials: [{ snapshot: 'snap-old', status: 'succeeded', time: '2026-11-02T10:00:00Z' }],
+      trials: [{ snapshot: 'snap-old', status: 'succeeded', result, time: '2026-11-02T10:00:00Z' }],
     })
     expect(markup).toContain('Not verified yet')
     expect(markup).not.toContain('Trial passed')
@@ -92,18 +94,35 @@ describe('Backup overview tested restore', () => {
     expect(markup).not.toContain('Run a trial restore in the Restore section')
   })
 
-  it('shows a passed trial without a usable timestamp as passed but undated', () => {
+  it('retains the trial date without claiming success when the service withholds evidence', () => {
     const markup = render({
-      last: succeeded('2026-12-01T10:00:00Z', 'snap-1'),
-      trials: [{ snapshot: 'snap-1', status: 'succeeded', time: 'not-a-date' }],
+      last: succeeded('2025-01-01T12:00:00Z', 'snap-1'),
+      trials: [{ snapshot: 'snap-1', status: 'succeeded', time: '2025-01-01T11:59:00Z' }],
     })
-    expect(markup).toContain('Trial passed')
-    expect(markup).not.toContain('Started')
-    expect(markup).toContain('could be read on this server')
+    expect(markup).toContain('Result not confirmed')
+    expect(markup).toContain('2025-01-01T11:59:00.000Z')
+    expect(markup).not.toContain('Trial passed')
+    expect(markup).toContain('Run a trial restore')
   })
 
+  it.each(['not-a-date', '0001-01-01T00:00:00Z'])(
+    'withholds a passed trial with unusable timestamp %s',
+    (time) => {
+      const markup = render({
+        last: succeeded('2026-12-01T10:00:00Z', 'snap-1'),
+        trials: [{ snapshot: 'snap-1', status: 'succeeded', result, time }],
+      })
+      expect(markup).not.toContain('Trial passed')
+      expect(markup).toContain('Result not confirmed')
+      expect(markup).not.toContain('Started')
+      expect(markup).not.toContain('could be read on this server')
+    },
+  )
+
   it('qualifies a cached passed trial as last known when the read fails', () => {
-    const trials = [{ snapshot: 'snap-1', status: 'succeeded', time: '2026-12-02T10:00:00Z' }]
+    const trials = [
+      { snapshot: 'snap-1', status: 'succeeded', result, time: '2026-12-02T10:00:00Z' },
+    ]
     expect(
       render({ last: succeeded('2026-12-01T10:00:00Z', 'snap-1'), trials, stateUnavailable: true }),
     ).toContain('Trial passed (last known)')

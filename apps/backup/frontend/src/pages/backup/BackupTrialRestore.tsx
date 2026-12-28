@@ -9,6 +9,8 @@ import {
   type TrialResult,
 } from '@/shared/api'
 
+import { parseBackupTime } from './backupTime'
+
 export const trialOutcome: Record<TrialAttempt['status'], string> = {
   running: 'In progress',
   succeeded: 'Passed',
@@ -44,6 +46,18 @@ function isTrialResult(value: unknown): value is TrialResult {
       (count) => typeof count === 'number' && Number.isInteger(count) && count >= 0,
     )
   )
+}
+
+// Validate the wire format only. The server owns chronology and snapshot checks.
+export function trialDate(value: string) {
+  return value === '0001-01-01T00:00:00Z' ? null : parseBackupTime(value)
+}
+
+// The service withholds result when saved evidence cannot be confirmed.
+export function confirmedTrialResult(attempt?: TrialAttempt) {
+  return attempt?.status === 'succeeded' && trialDate(attempt.time) && isTrialResult(attempt.result)
+    ? attempt.result
+    : undefined
 }
 
 export function trialEvidence(result: unknown) {
@@ -145,8 +159,8 @@ export function BackupTrialRestore({
     !server || advances || (server.observed && attempt?.time === server.attemptTime)
       ? attempt
       : undefined
-  const savedResult = visibleAttempt?.status === 'succeeded' ? visibleAttempt.result : undefined
-  const confirmedSavedResult = isTrialResult(savedResult) ? savedResult : undefined
+  const started = visibleAttempt && trialDate(visibleAttempt.time)
+  const confirmedSavedResult = confirmedTrialResult(visibleAttempt)
   const verified = stateUnconfirmed
     ? undefined
     : (response?.result ?? (!current || server ? confirmedSavedResult : undefined))
@@ -181,10 +195,13 @@ export function BackupTrialRestore({
               {visibleAttempt.status === 'succeeded' && !confirmedSavedResult
                 ? 'Result not confirmed'
                 : trialOutcome[visibleAttempt.status]}{' '}
-              · Started{' '}
-              <time dateTime={visibleAttempt.time}>
-                {new Date(visibleAttempt.time).toLocaleString()}
-              </time>
+              {started ? (
+                <>
+                  · Started <time dateTime={visibleAttempt.time}>{started.toLocaleString()}</time>
+                </>
+              ) : (
+                '· Timestamp unavailable'
+              )}
               {stateUnconfirmed
                 ? confirmedSavedResult?.contentVerified === true &&
                   ' · SHA-256 matched at that time.'
