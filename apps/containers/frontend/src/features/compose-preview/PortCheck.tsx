@@ -19,7 +19,7 @@ export function PortCheck({ plan }: { plan: StaticPlan }) {
   return (
     <section
       aria-label="Published port comparison"
-      className="space-y-2 rounded-shape-medium bg-surface-container-high p-3 text-body-small"
+      className="space-y-2 rounded-shape-medium bg-surface-container-high p-3 text-body-small max-[240px]:-mx-3 max-[240px]:px-1"
     >
       <h5 className="text-title-medium font-medium">Published ports</h5>
       {!published.length ? (
@@ -92,9 +92,12 @@ function ObservedPorts({ published }: { published: { service: string; key: strin
               return (
                 <li
                   key={key}
-                  className="flex flex-wrap items-center gap-2 rounded-shape-medium bg-surface-container p-3"
+                  className="flex flex-wrap items-center gap-2 rounded-shape-medium bg-surface-container p-3 max-[240px]:px-1"
                 >
-                  <StatusChip tone={names ? 'warning' : 'neutral'}>
+                  <StatusChip
+                    tone={names ? 'warning' : 'neutral'}
+                    className="max-[240px]:rounded-shape-small max-[240px]:px-1"
+                  >
                     {names
                       ? 'Possible conflict with ' + Array.from(names).join(', ')
                       : 'No match in checked details.'}

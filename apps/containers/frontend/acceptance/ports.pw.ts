@@ -54,6 +54,32 @@ for (const theme of ['light', 'dark'] as const) {
           path: evidence + '/' + info.project.name + '-' + theme + '.png',
           animations: 'disabled',
         })
+      // 390px at 200% browser zoom. No overflow alone misses one-letter columns.
+      const viewport = page.viewportSize()
+      if (viewport && info.project.name === 'compact') {
+        await page.setViewportSize({ width: 195, height: 422 })
+        await expect(panel).toBeVisible()
+        await assertShellGeometry(page)
+        const first = rows.first()
+        for (const label of ['Possible', '8088/tcp']) {
+          expect(
+            await first.evaluate((row, text) => {
+              const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT)
+              while (walker.nextNode()) {
+                const node = walker.currentNode
+                const start = node.textContent?.indexOf(text) ?? -1
+                if (start < 0) continue
+                const range = document.createRange()
+                range.setStart(node, start)
+                range.setEnd(node, start + text.length)
+                return range.getClientRects().length
+              }
+              return 0
+            }, label),
+          ).toBe(1)
+        }
+        await page.setViewportSize(viewport)
+      }
       const enlarged = await page.addStyleTag({ content: 'html {font-size:200%}' })
       expect(await panel.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true)
       await enlarged.evaluate((node) => (node as HTMLElement).remove())
