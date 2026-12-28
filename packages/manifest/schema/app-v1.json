@@ -92,9 +92,47 @@
                 "maxLength": 4096,
                 "pattern": "^[^\\u0000]*$"
               }
+            },
+            "config": {
+              "type": "object",
+              "additionalProperties": false,
+              "minProperties": 1,
+              "properties": {
+                "env": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "minProperties": 1,
+                  "maxProperties": 3,
+                  "properties": {
+                    "LANG": {
+                      "enum": ["C", "C.UTF-8", "en_US.UTF-8"]
+                    },
+                    "LOG_LEVEL": {
+                      "enum": ["error", "warn", "info"]
+                    },
+                    "TZ": {
+                      "enum": ["UTC", "Etc/UTC"]
+                    }
+                  }
+                },
+                "dataTarget": {
+                  "enum": ["/data", "/config", "/app/data", "/var/lib/app"]
+                }
+              }
             }
           },
-          "required": ["type", "image", "internalPort"]
+          "required": ["type", "image", "internalPort"],
+          "dependencies": {
+            "config": {
+              "properties": {
+                "image": {
+                  "type": "string",
+                  "maxLength": 512,
+                  "pattern": "^[a-z0-9]+(?:[._-][a-z0-9]+)*(?:/[a-z0-9]+(?:[._-][a-z0-9]+)*)*@sha256:[a-f0-9]{64}$"
+                }
+              }
+            }
+          }
         },
         {
           "type": "object",
@@ -246,5 +284,61 @@
       "uniqueItems": true
     }
   },
-  "required": ["apiVersion", "kind", "metadata", "platform", "runtime", "navigation", "permissions"]
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "platform",
+    "runtime",
+    "navigation",
+    "permissions"
+  ],
+  "if": {
+    "properties": {
+      "runtime": {
+        "type": "object",
+        "required": ["config"],
+        "properties": {
+          "config": {
+            "type": "object",
+            "required": ["dataTarget"]
+          }
+        }
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "permissions": {
+        "type": "array",
+        "contains": {
+          "const": "storage.app-data"
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "runtime": {
+            "type": "object",
+            "required": ["config"]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "permissions": {
+            "type": "array",
+            "items": {
+              "not": {
+                "enum": ["network.lan", "network.internet"]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }

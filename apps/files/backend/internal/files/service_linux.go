@@ -19,11 +19,12 @@ import (
 )
 
 type Service struct {
-	root      *os.File
-	Writable  bool
-	MaxUpload int64
-	uploads   chan struct{}
-	mu        sync.RWMutex
+	root        *os.File
+	Writable    bool
+	MaxUpload   int64
+	uploads     chan struct{}
+	archiveSlot chan struct{}
+	mu          sync.RWMutex
 }
 type Entry struct {
 	Name     string    `json:"name"`
@@ -38,7 +39,7 @@ func New(root string, writable bool, max int64) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Service{root: os.NewFile(uintptr(fd), "storage"), Writable: writable, MaxUpload: max, uploads: make(chan struct{}, 2)}
+	s := &Service{root: os.NewFile(uintptr(fd), "storage"), Writable: writable, MaxUpload: max, uploads: make(chan struct{}, 2), archiveSlot: make(chan struct{}, 1)}
 	probe, err := s.open("", unix.O_RDONLY|unix.O_DIRECTORY, 0)
 	if err != nil {
 		s.Close()

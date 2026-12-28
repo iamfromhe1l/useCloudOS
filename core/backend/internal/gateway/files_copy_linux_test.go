@@ -3,9 +3,13 @@
 package gateway
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -119,6 +123,42 @@ func TestFilesCopyAndSearchThroughGateway(t *testing.T) {
 		return recorder
 	}
 
+	t.Run("restore copy rechecks the write grant", func(t *testing.T) {
+		const route = "/api/apps/files/restore-copy?source=original.txt&target=historical.bin&mode="
+		if w := do("POST", route+"preview", nil); w.Code != 200 {
+			t.Fatalf("preview: %d", w.Code)
+		}
+		create := func(want int) {
+			t.Helper()
+			req := httptest.NewRequest("POST", "http://localhost"+route+"create", bytes.NewBufferString("then"))
+			req.RemoteAddr = "127.0.0.1:1234"
+			req.Header.Set("X-Usecloud-Copy-SHA256", fmt.Sprintf("%x", sha256.Sum256([]byte("usecloud-copy-v1\x00then"))))
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, req)
+			if w.Code != want {
+				t.Fatalf("create got %d want %d", w.Code, want)
+			}
+		}
+		revoked := application
+		revoked.Grants = []string{"storage.shared.read"}
+		if err := repository.Save(ctx, revoked); err != nil {
+			t.Fatal(err)
+		}
+		create(403)
+		if _, err := os.Stat(filepath.Join(storage, "historical.bin")); !os.IsNotExist(err) {
+			t.Fatal("revoked write published")
+		}
+		if err := repository.Save(ctx, application); err != nil {
+			t.Fatal(err)
+		}
+		create(201)
+		if data, err := os.ReadFile(filepath.Join(storage, "historical.bin")); err != nil || string(data) != "then" {
+			t.Fatal("copy differs")
+		}
+		if err := os.Remove(filepath.Join(storage, "historical.bin")); err != nil {
+			t.Fatal(err)
+		}
+	})
 	copyBody := []byte(`{"source":"original.txt","name":"copied.txt"}`)
 	if recorder := do("POST", "/api/apps/files/copy", copyBody); recorder.Code != 204 {
 		t.Fatalf("copy status %d, want 204", recorder.Code)
@@ -171,6 +211,32 @@ func TestFilesCopyAndSearchThroughGateway(t *testing.T) {
 		if err := repository.Save(context.Background(), application); err != nil {
 			t.Fatal(err)
 		}
+		t.Run("archive with "+grant, func(t *testing.T) {
+			body, _ := json.Marshal(map[string]any{"files": []any{map[string]any{"path": "original.txt", "size": len(original)}}})
+			res := do("POST", "/api/apps/files/archive", body)
+			if grant != "storage.shared.read" {
+				if res.Code != 403 {
+					t.Fatalf("archive missing read: %d", res.Code)
+				}
+				return
+			}
+			if res.Code != 200 || res.Header().Get("Content-Type") != "application/zip" || res.Header().Get("X-Archive-CRC32") == "" || res.Header().Get("Content-Length") == "" {
+				t.Fatalf("archive status %d headers %v", res.Code, res.Header())
+			}
+			z, err := zip.NewReader(bytes.NewReader(res.Body.Bytes()), int64(res.Body.Len()))
+			if err != nil || len(z.File) != 1 || z.File[0].Name != "original.txt" {
+				t.Fatal("wrong ZIP")
+			}
+			file, err := z.File[0].Open()
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer file.Close()
+			data, err := io.ReadAll(file)
+			if err != nil || !bytes.Equal(data, original) {
+				t.Fatal("archive changed bytes")
+			}
+		})
 		t.Run("search with "+grant, func(t *testing.T) {
 			recorder := do("GET", "/api/apps/files/entries?q=COPIED&limit=1", nil)
 			if grant == "storage.shared.write" {

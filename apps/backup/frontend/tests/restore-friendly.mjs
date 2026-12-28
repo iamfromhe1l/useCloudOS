@@ -7,6 +7,8 @@ import { readdir } from 'node:fs/promises'
 import AxeBuilder from '@axe-core/playwright'
 import { chromium, expect } from '@playwright/test'
 
+import { restoreCopy } from './restore-copy.mjs'
+
 const app = 'apps/backup/frontend'
 const fixture = 'http://backup.test'
 const dist = new Set(await readdir(app + '/dist'))
@@ -589,6 +591,8 @@ try {
       await page.getByRole('button', { name: 'Clear selection' }).press('Enter')
       await expect(contents).toBeFocused()
       await expect(archive).toHaveCount(0)
+      assert.equal(downloads.length, 1)
+      await restoreCopy(page, fixture, sections, runAxe, screenshots, layout, theme)
       assert.equal(downloads.length, 1)
       assert.deepEqual(unexpected, [], 'unexpected requests were made')
       console.log(layout, theme, 'PASS')
