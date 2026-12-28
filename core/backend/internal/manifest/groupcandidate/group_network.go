@@ -40,8 +40,7 @@ func (c GroupCandidate) PlanNetwork(i Instance, owners DataOwners, private Priva
 	if err != nil {
 		return NetworkPlan{}, err
 	}
-	digest, err := hex.DecodeString(i.Digest)
-	if err != nil || len(digest) != 32 || hex.EncodeToString(digest) != i.Digest || i.Generation == [16]byte{} || i.App != data.app || i.Version != data.version {
+	if !data.MatchesInstance(i) {
 		return NetworkPlan{}, errors.New("invalid installation identity")
 	}
 	order, err := c.Plan()
@@ -161,4 +160,16 @@ func (p NetworkPlan) ReviewHTTPS(site LocalHTTPS, conn DirectTLS, observed map[M
 		return LocalRoute{Member{p.instance, p.data.owners.Media}, p.frontendPort}, nil
 	}
 	return deny("missing registration")
+}
+
+// MatchesInstance checks the platform identity shape, not archive trust.
+func (data DataPlan) MatchesInstance(i Instance) bool {
+	if len(i.Digest) != 64 {
+		return false
+	}
+	digest, err := hex.DecodeString(i.Digest)
+	if err != nil || hex.EncodeToString(digest) != i.Digest || i.Generation == [16]byte{} || i.App != data.app || i.Version != data.version {
+		return false
+	}
+	return data.app != "" && data.version != ""
 }

@@ -1,19 +1,18 @@
 package apppackage
 
 import (
-	"archive/zip"
 	"bytes"
 	"crypto/ed25519"
 	"crypto/sha256"
 	"errors"
 	"fmt"
-	"io"
 	"testing"
 
 	g "usecloudos/backend/internal/manifest/groupcandidate"
 )
 
 type ReviewedRelease struct {
+	Evidence  GroupEvidence
 	Archive   []byte
 	Candidate g.GroupCandidate
 	Signature Signature
@@ -24,29 +23,13 @@ type ReviewedRelease struct {
 // own expected key and archive digest, never an identity read from the ZIP.
 func reviewFixture(data []byte, digest, keyID string) (ReviewedRelease, error) {
 	var empty ReviewedRelease
-	if fmt.Sprintf("%x", sha256.Sum256(data)) != digest {
-		return empty, errors.New("archive mismatch")
+	evidence, err := ReviewGroupEvidence(data, digest, immichContent, keyID)
+	if err != nil {
+		return empty, err
 	}
-	z, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
-	if err != nil || len(z.File) != 3 || z.File[0].Name != "manifest.yaml" || z.File[1].Name != "source.txt" || z.File[2].Name != signaturePath {
-		return empty, errors.New("unexpected fixture layout")
-	}
-	sig, err := verifySignature(z)
-	if err != nil || sig == nil || sig.KeyID != keyID || sig.PublisherID != "test-only" || sig.PublisherName != "Synthetic fixture" {
+	raw, _, sig := evidence.Declaration()
+	if sig.PublisherID != "test-only" || sig.PublisherName != "Synthetic fixture" {
 		return empty, errors.New("unapproved signature")
-	}
-	if sig.Digest != immichContent {
-		return empty, errors.New("unreviewed source or manifest")
-	}
-	// Parse the verified entry, never the pre-signing input or another manifest.
-	entry, err := z.File[0].Open()
-	if err != nil {
-		return empty, err
-	}
-	defer entry.Close()
-	raw, err := io.ReadAll(io.LimitReader(entry, 65537))
-	if err != nil {
-		return empty, err
 	}
 	candidate, err := g.ParseGroupCandidate(raw)
 	if err != nil {
@@ -55,7 +38,7 @@ func reviewFixture(data []byte, digest, keyID string) (ReviewedRelease, error) {
 	if candidate.Metadata.ID != "immich" || candidate.Metadata.Version != "3.4.2" {
 		return empty, errors.New("unexpected release")
 	}
-	return ReviewedRelease{data, candidate, *sig, digest}, nil
+	return ReviewedRelease{evidence, data, candidate, sig, digest}, nil
 }
 
 func TestGroupDistributionBinding(t *testing.T) {
@@ -110,5 +93,30 @@ func TestGroupDistributionBinding(t *testing.T) {
 			data, _ := signFixture(t, changed, source, key, "test-only")
 			reject(t, data, "unreviewed source or manifest")
 		})
+	}
+}
+
+func TestGroupEvidenceBoundaries(t *testing.T) {
+	release := ReviewedImmichFixture(t)
+	raw, digest, sig := release.Evidence.Declaration()
+	expected := bytes.Clone(raw)
+	clear(raw)
+	clear(release.Archive)
+	sig.KeyID = "changed"
+	again, got, identity := release.Evidence.Declaration()
+	if !bytes.Equal(again, expected) || got != digest || identity != release.Signature {
+		t.Fatal("archive or declaration mutation escaped into reviewed evidence")
+	}
+	key := fixtureSigningKey(t)
+	for _, size := range []int{0, 65537} {
+		archive, _ := signFixture(t, expected, make([]byte, size), key, "test-only")
+		signature, err := verifySignature(groupZip(t, archive))
+		if err != nil {
+			t.Fatal(err)
+		}
+		evidence, err := ReviewGroupEvidence(archive, fmt.Sprintf("%x", sha256.Sum256(archive)), signature.Digest, signature.KeyID)
+		if err == nil || evidence != (GroupEvidence{}) {
+			t.Fatalf("signed source size %d accepted", size)
+		}
 	}
 }

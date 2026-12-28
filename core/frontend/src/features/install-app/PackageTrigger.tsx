@@ -70,16 +70,3 @@ export function PackageTrigger({
     </>
   )
 }
-
-export function restorePackageFocus(root: HTMLDivElement | null, success: boolean, event: Event) {
-  const trigger = root?.querySelector('button')
-  const target = success
-    ? (root?.parentElement?.querySelector('a') ??
-      root?.closest('section')?.querySelector<HTMLButtonElement>('[data-catalog-details]') ??
-      trigger)
-    : trigger
-  if (target) {
-    event.preventDefault()
-    target.focus()
-  }
-}
