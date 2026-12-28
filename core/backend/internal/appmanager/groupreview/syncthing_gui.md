@@ -28,10 +28,13 @@ Do not accept review inputs from clients or persist a positive result.
   synthetic inputs. A fresh sample must fall within this review.
 * Both the caller snapshot and every authority read must contain exactly
   one running record for the selected app with the same version, digest,
-  revision and data grant. Status is checked separately because Snapshot
+  revision and data grant. Reject an explicit publisher revocation on every
+  read, including the caller snapshot before observation. The absence of
+  revocation cannot establish publisher trust. The signed publisher and
+  admission checks remain separate. Status is checked separately because Snapshot
   covers only digest and update time. The last check uses the live record
   returned alongside consent after all blocking layout reads. Recheck
-  placement and retained identity locally. The two later registry samples
+  placement and retained identity locally at both boundaries. The two later registry samples
   must exactly match the detached first live sample, including all other
   applications and row order. A reordered sample conservatively blocks
   this comparison. No further authority read is made.

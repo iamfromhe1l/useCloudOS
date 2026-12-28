@@ -105,6 +105,12 @@ func TestSyncthingGUIReview(t *testing.T) {
 		x   SyncthingGUIObservation
 	}
 	for name, change := range map[string]func(*scenario){
+		"caller revoked":      func(s *scenario) { s.rows[0].PublisherRevoked = true },
+		"live revoked":        func(s *scenario) { s.live[0].PublisherRevoked = true },
+		"both revoked":        func(s *scenario) { s.rows[0].PublisherRevoked = true; s.live[0].PublisherRevoked = true },
+		"caller extra grant":  func(s *scenario) { s.rows[0].Grants = append(s.rows[0].Grants, "storage.shared.read") },
+		"caller foreign path": func(s *scenario) { s.rows[0].DataPath = s.roots.AppData + "/other" },
+
 		"empty status":   func(s *scenario) { s.live[0].Status = "" },
 		"stopped":        func(s *scenario) { s.live[0].Status = "stopped" },
 		"unknown":        func(s *scenario) { s.live[0].Status = "unknown" },
@@ -197,7 +203,8 @@ func TestSyncthingGUIReview(t *testing.T) {
 			clock := func() time.Time { return s.now }
 			observe := func(context.Context) SyncthingGUIObservation {
 				switch name {
-				case "empty status", "stopped", "unknown", "passed stopped", "missing", "duplicate":
+				case "caller revoked", "live revoked", "both revoked", "caller extra grant", "caller foreign path",
+					"empty status", "stopped", "unknown", "passed stopped", "missing", "duplicate":
 					t.Fatal("observed despite invalid registry")
 				}
 				return s.x
@@ -224,7 +231,7 @@ func TestSyncthingGUIReview(t *testing.T) {
 			if name == "late stop" && (a.reads != 3 || a.live[0].Snapshot() != f.selected.Revision || f.rows[0].Status != "running") {
 				t.Fatal("expected a live stop with unchanged revision and stale caller rows")
 			}
-			if v := p.Preview(ctx); v.Layout != ReviewBlocked || v.PeerPolicy != ReviewBlocked {
+			if v := p.Preview(ctx); v.Layout != ReviewBlocked || v.PeerPolicy != ReviewBlocked || v.Review.Production != ReviewBlocked || v.Review.Registration != ReviewUnknown || v.Review.Start != ReviewUnknown {
 				t.Fatal("admission changed")
 			}
 		})

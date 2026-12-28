@@ -50,7 +50,8 @@ func (SyncthingGUIObservation) Format(s fmt.State, _ rune) {
 }
 func (SyncthingGUIObservation) MarshalJSON() ([]byte, error) { return []byte("{}"), nil }
 
-// Snapshot covers digest and update time, so check status independently.
+// Snapshot omits status and revocation. A known revocation vetoes even
+// synthetic review. Its absence provides no publisher trust evidence.
 func (p SyncthingPlan) guiRunning(rows []registry.Application) bool {
 	i := p.selection.Instance
 	found := false
@@ -58,13 +59,20 @@ func (p SyncthingPlan) guiRunning(rows []registry.Application) bool {
 		if r.Manifest.Metadata.ID != i.App {
 			continue
 		}
-		if found || r.Status != "running" || r.Manifest.Metadata.Version != i.Version ||
+		if found || r.PublisherRevoked || r.Status != "running" || r.Manifest.Metadata.Version != i.Version ||
 			r.Digest != i.Digest || r.UpdatedAt.IsZero() || r.Snapshot() != p.selection.Revision || !r.Has("storage.app-data") {
 			return false
 		}
 		found = true
 	}
 	return found
+}
+
+// The two boundary snapshots also need placement checks. Intermediate
+// samples go through ReviewImageLayout, which checks placement itself.
+func (p SyncthingPlan) guiRegistryBoundary(roots g.DataRoots, rows []registry.Application) bool {
+	placement, err := p.data.CheckPlacement(roots, rows)
+	return err == nil && p.retained.CheckContinuity(placement) == nil && p.guiRunning(rows)
 }
 
 // Detach mutable registry fields before any further authority calls. A
@@ -102,7 +110,7 @@ func guiRegistrySnapshot(rows []registry.Application) []registry.Application {
 // route, request or credential input. No stored positive or admission change.
 func (p SyncthingPlan) ReviewGUI(ctx context.Context, roots g.DataRoots, rows []registry.Application, clock func() time.Time, observe func(context.Context) SyncthingGUIObservation) ReviewState {
 	a, ok := p.authority.(SyncthingGUIAuthority)
-	if !ok || clock == nil || observe == nil || !p.guiRunning(rows) || !p.current(ctx) {
+	if !ok || clock == nil || observe == nil || !p.guiRegistryBoundary(roots, rows) || !p.current(ctx) {
 		return ReviewBlocked
 	}
 	s, l, live, admin, consent := a.CurrentGUI(ctx)
@@ -151,8 +159,7 @@ func (p SyncthingPlan) ReviewGUI(ctx context.Context, roots g.DataRoots, rows []
 	// Layout review calls SyncAuthority. Recheck the combined generation after
 	// those potentially blocking reads before the final clock comparison.
 	final, current, live, admin, consent := a.CurrentGUI(ctx)
-	placement, err := p.data.CheckPlacement(roots, live)
-	if err != nil || p.retained.CheckContinuity(placement) != nil || !p.guiRunning(live) || !reflect.DeepEqual(baseline, live) {
+	if !p.guiRegistryBoundary(roots, live) || !reflect.DeepEqual(baseline, live) {
 		return ReviewBlocked
 	}
 	now := clock()
