@@ -13,7 +13,10 @@ are placeholders. Matching the name and digest syntax establishes no release
 trust. No upstream metadata, signature or archive decision is generated here.
 
 The existing group parser accepts one persistent jellyfin frontend with a
-named jellyfin/jellyfin digest pin. Only storage.app-data is declared. It
+digest pin for exactly `ghcr.io/jellyfin/jellyfin`. The entire reference must
+match the independent selection. Short names and other registries are rejected
+even for the same digest. The #229 metadata match leaves provenance on HOLD.
+Only storage.app-data is declared. It
 does not authorize reading any library. The library ID is synthetic and
 cannot name a host path. Real selection, authorization, revocation and
 alias-free backing are still required before any attachment.

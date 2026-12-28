@@ -37,7 +37,7 @@ func PlanJellyfin(raw []byte, selection JellyfinSelection, areas []g.ServiceArea
 	}
 	service := c.Runtime.Group.Services[0]
 	if service.ID != jellyfinService || !service.PersistentData || service.InternalPort == nil || *service.InternalPort != jellyfinPort ||
-		service.Image != selection.Image || !strings.HasPrefix(service.Image, "jellyfin/jellyfin@sha256:") {
+		service.Image != selection.Image || !strings.HasPrefix(service.Image, "ghcr.io/jellyfin/jellyfin@sha256:") {
 		return JellyfinPlan{}, invalid
 	}
 	requirements := []g.DataRequirement{

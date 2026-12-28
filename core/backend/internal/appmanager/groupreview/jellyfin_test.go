@@ -25,7 +25,7 @@ func jellyfinFixture(t *testing.T, app string, seed byte) ([]byte, r.JellyfinSel
 	for j, role := range []g.DataRole{g.Config, g.Cache, g.Media} {
 		areas = append(areas, g.ServiceArea{App: app, Generation: i.Generation, Service: "jellyfin", Role: role, Source: g.AreaID{seed, byte(j + 1)}})
 	}
-	return []byte(strings.ReplaceAll(string(raw), "jellyfin-a", app)), r.JellyfinSelection{Instance: i, Image: "jellyfin/jellyfin@sha256:" + strings.Repeat("b", 64), Library: areas[2].Source}, areas
+	return []byte(strings.ReplaceAll(string(raw), "jellyfin-a", app)), r.JellyfinSelection{Instance: i, Image: "ghcr.io/jellyfin/jellyfin@sha256:" + strings.Repeat("b", 64), Library: areas[2].Source}, areas
 }
 
 func TestJellyfinProfile(t *testing.T) {
@@ -47,7 +47,7 @@ func TestJellyfinProfile(t *testing.T) {
 		assertDenied([]byte(strings.Replace(string(raw), pair[0], pair[1], 1)), s, areas)
 	}
 	foreign := s
-	foreign.Image = strings.Replace(s.Image, "jellyfin/jellyfin", "example.invalid/other", 1)
+	foreign.Image = strings.Replace(s.Image, "ghcr.io/jellyfin/jellyfin", "ghcr.io/jellyfin/other", 1)
 	assertDenied([]byte(strings.Replace(string(raw), s.Image, foreign.Image, 1)), foreign, areas)
 	for _, id := range []g.AreaID{{}, {9}, areas[0].Source} {
 		bad := s
@@ -191,5 +191,29 @@ func TestJellyfinOfflineLifecycle(t *testing.T) {
 	encoded, err := json.Marshal(view)
 	if err != nil || strings.ContainsAny(string(encoded), "/[") || strings.Contains(string(encoded), m.Instance.Digest) {
 		t.Fatal("internal details exposed")
+	}
+}
+
+// #229 reviewed only the linux/amd64 metadata. The package stays synthetic.
+func TestJellyfinMetadataPin(t *testing.T) {
+	const pin = "ghcr.io/jellyfin/jellyfin@sha256:7da5184caa38c553f219f6772476540081f392a68049e2b68c923f6daf877f8e"
+	raw, selection, areas := jellyfinFixture(t, "jellyfin-a", 1)
+	check := func(image string, allowed bool) {
+		t.Helper()
+		declaration := []byte(strings.Replace(string(raw), selection.Image, image, 1))
+		expected := selection
+		expected.Image = image
+		p, err := r.PlanJellyfin(declaration, expected, areas)
+		if allowed {
+			if err != nil || p.Preview().Review.Package != r.ReviewCandidate || p.Preview().Review.Production != r.ReviewBlocked {
+				t.Error("expected GHCR candidate only")
+			}
+		} else if err == nil {
+			t.Errorf("accepted alternate repository %s", image)
+		}
+	}
+	check(pin, true)
+	for _, registry := range []string{"", "docker.io/", "registry.example.invalid/"} {
+		check(registry+strings.TrimPrefix(pin, "ghcr.io/"), false)
 	}
 }

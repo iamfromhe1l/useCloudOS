@@ -16,7 +16,7 @@ runtime:
     frontendService: jellyfin
     services:
       - id: jellyfin
-        image: jellyfin/jellyfin@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+        image: ghcr.io/jellyfin/jellyfin@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
         internalPort: 8096
         persistentData: true
 navigation:
