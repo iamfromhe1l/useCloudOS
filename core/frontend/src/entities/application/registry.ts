@@ -1,9 +1,12 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { AppManifest, TrustLevel } from '@usecloud/manifest'
-import { useMemo } from 'react'
+import { useLayoutEffect, useMemo } from 'react'
 
 import { request } from '@/shared/api'
 import { type IconName, isIconName } from '@/shared/ui'
+
+import { applicationKeys, watchRegistryAccess } from './registryAccess'
+export { applicationKeys, useRegistryBlock } from './registryAccess'
 export interface InstalledApplication {
   manifest: AppManifest
   status: string
@@ -36,8 +39,9 @@ interface RegistryResponse {
   applications: InstalledApplication[]
   systemApplications: Application[]
 }
-export const applicationKeys = { all: ['platform', 'applications'] } as const
 export function useApplicationRegistry({ observeOnly = false } = {}) {
+  const cache = useQueryClient().getQueryCache()
+  useLayoutEffect(() => watchRegistryAccess(cache), [cache])
   return useQuery({
     queryKey: applicationKeys.all,
     queryFn: () => request<RegistryResponse>('/api/v1/apps'),

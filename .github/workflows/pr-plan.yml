@@ -1,0 +1,29 @@
+name: PR path plan
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check repository scope
+        env:
+          SAME_PUBLIC_REPO: ${{ !github.event.repository.private && github.event.pull_request.head.repo.full_name == github.repository }}
+        run: test "$SAME_PUBLIC_REPO" = true
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Test path and evidence contracts
+        run: python3 -IB -m unittest discover -s scripts/ci -p 'test_*.py'
+      - name: Plan only · external results unverified
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: python3 -I scripts/ci/plan.py --base "$BASE_SHA" --head "$HEAD_SHA" --pr "$PR_NUMBER"

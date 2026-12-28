@@ -36,6 +36,9 @@ for (const theme of ['dark', 'light']) {
     await expect(guide).toBeFocused()
     await page.keyboard.press('Enter')
     await expect(closeGuide).toHaveAttribute('aria-expanded', 'true')
+    for (const label of ['Safari on iPhone', 'Chrome on Android', 'Chrome on desktop']) {
+      await expect(center.getByText(label, { exact: true })).toBeVisible()
+    }
     await expect(center.getByText(/Share → Add to Home Screen/)).toBeVisible()
     await expect(center.getByText(/Install page as app/)).toBeVisible()
     await expect(center.getByText(/Bookmark this page/)).toBeVisible()

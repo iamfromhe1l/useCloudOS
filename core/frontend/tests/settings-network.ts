@@ -28,6 +28,8 @@ export function registerNetworkTests() {
     await expect(panel).not.toContainText('hidden-value')
     await expect(panel.getByText('HTTP', { exact: true })).toBeVisible()
     await expect(panel.getByText('Secure context', { exact: true })).toBeVisible()
+    await expect(panel.getByText('Unencrypted connection')).toBeVisible()
+    await expect(panel.getByText(/HTTP does not encrypt/)).toBeVisible()
     const before = reads
     const guide = panel.getByText('Connect a phone at home')
     await guide.press('Enter')

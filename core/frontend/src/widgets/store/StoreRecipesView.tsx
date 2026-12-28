@@ -9,6 +9,7 @@ import {
 import { EmptyState, Icon, PillButton, StatusChip } from '@/shared/ui'
 
 import { RecipeReadiness } from './RecipeReadiness'
+import { RecipeSourceReview } from './RecipeSourceReview'
 
 export function StoreRecipesView({
   back,
@@ -81,6 +82,9 @@ export function StoreRecipesView({
               </PillButton>
             )}
           </section>
+          {recipe && result && 'recipe' in result && (
+            <RecipeSourceReview key={recipe.id} entry={recipe} />
+          )}
           <RecipePreview source={recipe ? recipe.source : null} />
         </>
       )}

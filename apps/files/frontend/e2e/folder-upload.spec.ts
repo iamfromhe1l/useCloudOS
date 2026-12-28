@@ -4,6 +4,8 @@ import { join } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
+import { checkUploadReflow } from './upload-reflow'
+
 for (const mode of [
   'success',
   'conflict',
@@ -101,6 +103,7 @@ for (const mode of [
         .analyze()
       expect(scan.violations).toEqual([])
       await page.screenshot({ path: info.outputPath(name + '.png'), animations: 'disabled' })
+      await checkUploadReflow(dialog, name === 'review' ? 'Create and upload' : 'Close')
     }
     if (mode === 'cancel') {
       await page.keyboard.press('Escape')

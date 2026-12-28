@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, type Locator, type Page, test } from '@playwright/test'
 
+import { expectCopyFeedback } from './diagnostic-feedback'
 import { assertShellGeometry, preparePage } from './helpers'
 
 const build = {
@@ -114,6 +115,13 @@ for (const theme of ['light', 'dark'] as const) {
     await page.keyboard.press('Enter')
     await expect(region.getByText('Technical update plan')).toBeVisible()
     await expect(region.getByText('Unknown', { exact: true })).toHaveCount(3)
+    await expect(action).toBeFocused()
+    await expect(region.getByText(/All steps are blocked/)).toBeVisible()
+    await expect(region.getByText(steps[5]![1]!)).toBeHidden()
+    await page.keyboard.press('Shift+Tab')
+    await expect(region.getByText('Review blocked steps')).toBeFocused()
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Tab')
     await expect(region.getByText(steps[5]![1]!)).toBeVisible()
     await expect(region.getByRole('button')).toHaveCount(1)
     await expect(action).toBeFocused()
@@ -214,17 +222,8 @@ test('administrator previews and copies only confirmed Core diagnostics', async 
   await expect(copy).toBeFocused()
   await expect(copy).toBeInViewport({ ratio: 0.95 })
   expect(await original.evaluate((button) => document.activeElement === button)).toBe(true)
-  if (process.env.DIAG_DIR)
-    await page.screenshot({
-      path: resolve(process.env.DIAG_DIR, info.project.name + '-focus-after-response.png'),
-      animations: 'disabled',
-    })
-  await page.keyboard.press('Enter')
-  await expect(page.locator('body')).toHaveAttribute('data-summary', text)
-  await expect(page.getByText('Summary copied.')).toBeVisible()
-  expect(reads).toBe(1)
   const capture = async (state: string) => {
-    await copy.scrollIntoViewIfNeeded()
+    if (state !== 'focus-after-response') await copy.scrollIntoViewIfNeeded()
     await assertShellGeometry(page)
     if (process.env.DIAG_DIR)
       await page.screenshot({
@@ -232,6 +231,11 @@ test('administrator previews and copies only confirmed Core diagnostics', async 
         animations: 'disabled',
       })
   }
+  await capture('focus-after-response')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('body')).toHaveAttribute('data-summary', text)
+  await expectCopyFeedback(copy, page.getByText('Summary copied.'))
+  expect(reads).toBe(1)
   await capture('confirmed')
   const { violations } = await new AxeBuilder({ page }).include('[data-app-window]').analyze()
   expect(violations.filter((v) => ['serious', 'critical'].includes(v.impact ?? ''))).toEqual([])
@@ -247,7 +251,7 @@ test('administrator previews and copies only confirmed Core diagnostics', async 
   if (!(await preview.isVisible())) await disclosure.press('Enter')
   await expect(preview).toBeVisible()
   await copy.press('Space')
-  await expect(page.getByText(/Copy blocked/)).toBeVisible()
+  await expectCopyFeedback(copy, page.getByText(/Copy blocked/))
   await expect(page.locator('body')).toHaveAttribute('data-summary', text)
   expect(reads).toBe(2)
   await capture('stale-denied')

@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -54,6 +53,7 @@ func (h HTTP) bind(system http.Handler, github http.RoundTripper) http.Handler {
 	protected.HandleFunc("POST /api/v1/logout", h.Auth.Logout)
 	protected.HandleFunc("GET /api/v1/apps", h.list)
 	protected.HandleFunc("GET /api/v1/apps/{id}/update-history", h.updateHistory)
+	protected.HandleFunc("GET /api/v1/apps/{id}/install-attempt/{attempt}", h.installAttempt)
 	protected.HandleFunc("GET /api/v1/apps/{id}/update-attempt/{attempt}", h.updateAttempt)
 	protected.HandleFunc("POST /api/v1/apps/inspect", h.inspect)
 	protected.HandleFunc("POST /api/v1/apps/install", h.install)
@@ -178,14 +178,7 @@ func (h HTTP) install(w http.ResponseWriter, r *http.Request) {
 		gateway.Error(w, 400, "INVALID_PACKAGE", err.Error())
 		return
 	}
-	app, err := h.Manager.Install(r.Context(), p, r.URL.Query().Get("confirm") == "1")
-	if err != nil {
-		slog.ErrorContext(r.Context(), "Application install failed", "error", err)
-		gateway.Error(w, 409, "INSTALL_FAILED", "Application install failed. Check package trust, duplicates and platform logs.")
-		return
-	}
-	h.Auth.Audit(r, "app.install", app.Manifest.Metadata.ID, "success")
-	JSON(w, 201, app)
+	h.completeInstall(w, r, p, true)
 }
 func (h HTTP) update(w http.ResponseWriter, r *http.Request) {
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(4 * time.Minute))
@@ -362,13 +355,7 @@ func (h HTTP) catalogInstall(w http.ResponseWriter, r *http.Request) {
 				h.completeUpdate(w, r, p)
 				return
 			}
-			app, err := h.Manager.Install(r.Context(), p, r.URL.Query().Get("confirm") == "1")
-			if err != nil {
-				slog.ErrorContext(r.Context(), "Catalog install failed", "error", err)
-				gateway.Error(w, 409, "INSTALL_FAILED", "Application install failed. Check package trust, duplicates and platform logs.")
-				return
-			}
-			JSON(w, 201, app)
+			h.completeInstall(w, r, p, false)
 			return
 		}
 	}

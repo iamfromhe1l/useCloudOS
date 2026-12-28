@@ -109,6 +109,9 @@ export function registerUnconfirmedDetails(theme: 'light' | 'dark') {
       await expect(card.getByRole('button', { name: 'Update', exact: true })).toBeVisible()
       await expect(page.getByText(/before updating. Existing revoked permissions/)).toBeVisible()
       await expect(unknown).toHaveCount(0)
+      await page.getByRole('button', { name: 'Compare update access' }).click()
+      const comparison = page.getByRole('region', { name: 'Update comparison' })
+      await expect(comparison).toBeVisible()
       registryFails = true
       await page.clock.setFixedTime(new Date('2026-10-14T20:43:10Z'))
       await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
@@ -118,6 +121,9 @@ export function registerUnconfirmedDetails(theme: 'light' | 'dark') {
       await expect(card.getByText(/Last known installed .*Catalog version 9.0.0/)).toBeVisible()
       await checkUnconfirmed()
       await checkAxe()
+      await expect(comparison).toHaveCount(0)
+      await expect(page.getByText(/Comparison unavailable until/)).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Update history' })).toHaveCount(0)
       await capture(page, prefix + '-cached-registry')
       registryFails = false
       await retryRegistry.click()
@@ -133,6 +139,8 @@ export function registerUnconfirmedDetails(theme: 'light' | 'dark') {
       await expect(page.getByText(/Last known result: The package signature/)).toBeVisible()
       await checkUnconfirmed()
       await checkAxe()
+      await expect(comparison).toHaveCount(0)
+      await expect(page.getByText(/Comparison unavailable until/)).toBeVisible()
       await capture(page, prefix + '-cached-catalog')
       await page
         .getByRole('heading', { name: 'Publisher and package trust' })
@@ -145,6 +153,7 @@ export function registerUnconfirmedDetails(theme: 'light' | 'dark') {
       await expect(page.getByText('Last known verification status', { exact: true })).toHaveCount(0)
       await expect(unknown).toHaveCount(0)
       await checkAxe()
+      await expect(comparison).toBeVisible()
       await capture(page, prefix + '-recovered')
       await page.getByRole('button', { name: 'All applications' }).click()
       await expect(card.locator('[data-catalog-details]')).toBeFocused()

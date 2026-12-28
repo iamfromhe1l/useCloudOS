@@ -64,6 +64,7 @@ function SharedBrowser({ portal }: { portal: HTMLElement }) {
   const { root, entries, visible, checkingFavorite, capacity, sidebar, compactFavorites } =
     useSharedFolders(view, navigation, inbox)
   const canWrite = usePermission('storage.shared.write')
+  const currentFolder = canPinInbox(path, search, offset, root, entries)
   const uploadProps = { path, portal, max: root.data?.maxUploadBytes ?? 0 }
   const writable = canWrite && !!root.data?.writable && !checkingFavorite
   // Unknown storage (root pending or failed) must not be described as read-only.
@@ -149,11 +150,9 @@ function SharedBrowser({ portal }: { portal: HTMLElement }) {
               Select items
             </PillButton>
             <FileViewMenu
-              pinInbox={
-                !inbox && canPinInbox(path, search, offset, root, entries)
-                  ? () => setInbox(path)
-                  : undefined
-              }
+              pinInbox={!inbox && currentFolder ? () => setInbox(path) : undefined}
+              planFolder={canWrite && currentFolder && !selection ? path : undefined}
+              portal={portal}
               layout={layout}
               setLayout={setLayout}
               sort={sort}
