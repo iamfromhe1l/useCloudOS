@@ -14,10 +14,12 @@ import (
 
 const maxDevices = 128
 
-var kernelName = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.+-]{0,62}$`)
 var devNumber = regexp.MustCompile(`^(0|[1-9][0-9]*):(0|[1-9][0-9]*)$`)
 
 func (p *linuxProvider) Inventory(ctx context.Context) (Inventory, error) {
+	return p.readInventory(ctx, nil)
+}
+func (p *linuxProvider) readInventory(ctx context.Context, check *healthRequest) (Inventory, error) {
 	if err := ctx.Err(); err != nil {
 		return Inventory{}, err
 	}
@@ -32,7 +34,7 @@ func (p *linuxProvider) Inventory(ctx context.Context) (Inventory, error) {
 		mounts, _ = parseMountInfo(ctx, f)
 		f.Close()
 	}
-	result, err := inventory(ctx, root, mounts)
+	result, err := sampleInventory(ctx, root, mounts, check)
 	if err != nil {
 		return Inventory{}, err
 	}
@@ -145,6 +147,9 @@ func observe(ctx context.Context, root sysfsReader, name string) (BlockDevice, s
 }
 
 func inventory(ctx context.Context, root *os.Root, mounts []mountInfo) (Inventory, error) {
+	return sampleInventory(ctx, root, mounts, nil)
+}
+func sampleInventory(ctx context.Context, root *os.Root, mounts []mountInfo, check *healthRequest) (Inventory, error) {
 	if err := ctx.Err(); err != nil {
 		return Inventory{}, err
 	}
@@ -190,6 +195,9 @@ func inventory(ctx context.Context, root *os.Root, mounts []mountInfo) (Inventor
 		if !kernelName.MatchString(entry.Name()) {
 			out.Partial = true
 			continue
+		}
+		if check != nil && entry.Name() == check.name {
+			check.seq = sequence(ctx, root, "class/block/"+entry.Name())
 		}
 		info, statErr := root.Stat("class/block/" + entry.Name())
 		d, n, dir, ok := observe(ctx, root, entry.Name())
@@ -239,6 +247,9 @@ func inventory(ctx context.Context, root *os.Root, mounts []mountInfo) (Inventor
 		for i := range out.Devices {
 			out.Devices[i].Parent = ""
 		}
+	}
+	if check != nil {
+		check.attach(ctx, root, &out, keys)
 	}
 	sort.Slice(out.Devices, func(i, j int) bool { return out.Devices[i].Name < out.Devices[j].Name })
 	return out, ctx.Err()

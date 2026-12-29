@@ -19,6 +19,7 @@ type SystemService interface {
 
 type API struct {
 	systemService SystemService
+	healthAuth    *auth.Auth
 	logger        *slog.Logger
 	version       buildinfo.Info
 }
@@ -40,6 +41,7 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("/api/v1/system/resources", a.getOnly(a.systemResources))
 	mux.HandleFunc("/api/v1/storage/filesystems", a.getOnly(a.filesystems))
 	mux.HandleFunc("/api/v1/storage/devices", a.getOnly(a.devices))
+	mux.HandleFunc("/api/v1/storage/devices/health", a.getOnly(a.deviceHealth))
 	mux.HandleFunc("/api/v1/storage/activity", a.getOnly(a.activity))
 	mux.HandleFunc("/api/v1/", func(writer http.ResponseWriter, _ *http.Request) {
 		writeError(writer, http.StatusNotFound, "NOT_FOUND", "API endpoint not found")

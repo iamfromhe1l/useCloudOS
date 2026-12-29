@@ -1,0 +1,125 @@
+package api
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+	"usecloudos/backend/internal/auth"
+	"usecloudos/backend/internal/buildinfo"
+	"usecloudos/backend/internal/database"
+	"usecloudos/backend/internal/system"
+)
+
+type healthFake struct {
+	fakeSystemService
+	calls  int
+	during func()
+}
+
+func (f *healthFake) HealthInventory(ctx context.Context, name string) (system.Inventory, error) {
+	f.calls++
+	if name != "sda" {
+		return system.Inventory{}, nil
+	}
+	now := time.Now()
+	if f.during != nil {
+		f.during()
+	}
+	return system.Inventory{Devices: []system.BlockDevice{{Kind: "disk", Name: "sda", Health: &system.DeviceHealth{Status: "passed", ObservedAt: &now}}}}, nil
+}
+func TestHealthSession(t *testing.T) {
+	f := &healthFake{}
+	target := "http://localhost/api/v1/storage/devices/health?device=sda"
+	request := func(t *testing.T, h http.Handler, cookie *http.Cookie, status int) {
+		t.Helper()
+		r := httptest.NewRequest("GET", target, nil)
+		r.RemoteAddr = "127.0.0.1:1234"
+		r.Header.Set("X-Usecloud-Role", "admin")
+		if cookie != nil {
+			r.AddCookie(cookie)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != status || strings.Contains(w.Body.String(), "passed") != (status == 200) || status == 200 && w.Header().Get("Cache-Control") != "no-store" {
+			t.Fatal(w.Code, w.Body.String())
+		}
+	}
+	a := auth.Auth{Development: true}
+	request(t, newTestHandler(f), nil, 403)
+	request(t, a.Protect(newTestHandler(f)), nil, 503)
+	request(t, a.Protect(New(f, nil, buildinfo.Info{}).WithHealthAuth(a).Handler()), nil, 403)
+	if f.calls != 0 {
+		t.Fatal("unverified")
+	}
+	if dsn := os.Getenv("USECLOUD_TEST_DATABASE_URL"); dsn != "" {
+		t.Run("protected", func(t *testing.T) {
+			ctx := t.Context()
+			must := func(err error) {
+				t.Helper()
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			pool, err := pgxpool.New(ctx, dsn)
+			must(err)
+			defer pool.Close()
+			schema := fmt.Sprintf("health_%d", time.Now().UnixNano())
+			_, err = pool.Exec(ctx, "CREATE SCHEMA "+schema)
+			must(err)
+			defer func() { _, err := pool.Exec(ctx, "DROP SCHEMA "+schema+" CASCADE"); must(err) }()
+			u, err := url.Parse(dsn)
+			must(err)
+			query := u.Query()
+			query.Set("search_path", schema)
+			u.RawQuery = query.Encode()
+			db, err := database.Open(ctx, u.String())
+			must(err)
+			defer db.Pool.Close()
+			a := auth.Auth{Pool: db.Pool, Origin: "http://localhost"}
+			must(a.Bootstrap(ctx, "synthetic-only"))
+			login := func(old *http.Cookie) *http.Cookie {
+				r := httptest.NewRequest("POST", "http://localhost/", strings.NewReader(`{"username":"owner","password":"synthetic-only"}`))
+				if old != nil {
+					r.AddCookie(old)
+				}
+				w := httptest.NewRecorder()
+				a.Login(w, r)
+				if w.Code != 200 {
+					t.Fatal("login", w.Code)
+				}
+				return w.Result().Cookies()[0]
+			}
+			cookie := login(nil)
+			h := a.Protect(New(f, nil, buildinfo.Info{}).WithHealthAuth(a).Handler())
+			request(t, h, nil, 401)
+			request(t, h, cookie, 200)
+			original := target
+			for _, suffix := range []string{"&device=sda", "&other=1", "/../sdb", "%zz"} {
+				target = original + suffix
+				request(t, h, cookie, 400)
+			}
+			target = original
+			target = "http://localhost/api/v1/storage/devices/health?device=missing"
+			request(t, h, cookie, 404)
+			target = original
+			sql := func(query string) { _, err := db.Pool.Exec(ctx, query); must(err) }
+			f.during = func() { sql("UPDATE sessions SET revoked_at=now()") }
+			request(t, h, cookie, 403)
+			cookie = login(nil)
+			f.during = func() { sql("UPDATE users SET role='user'") }
+			request(t, h, cookie, 403)
+			request(t, h, cookie, 403)
+			if f.calls != 4 {
+				t.Fatal(f.calls)
+			}
+		})
+	}
+}

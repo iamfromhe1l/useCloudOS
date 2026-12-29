@@ -12,7 +12,7 @@ import (
 	"syscall"
 )
 
-type linuxProvider struct{}
+type linuxProvider struct{ health HealthCollector }
 
 func NewLinuxProvider() (Provider, error) {
 	return &linuxProvider{}, nil

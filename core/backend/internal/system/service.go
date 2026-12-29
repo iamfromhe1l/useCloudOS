@@ -14,6 +14,7 @@ const defaultCPUSampleInterval = 250 * time.Millisecond
 
 type Service struct {
 	measuring      atomic.Bool
+	checkingHealth atomic.Bool
 	provider       Provider
 	sampleInterval time.Duration
 }
