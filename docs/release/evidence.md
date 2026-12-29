@@ -116,7 +116,7 @@ cloud environment. The full two-profile/native protocol below remains unmeasured
 The hypothesis is that clean Core remains responsive with constrained resources
 and that independent app loading avoids paying all UI costs at initial boot.
 Existing [bundle budgets](../design/performance.md#enforced-bundle-budgets) are
-150 KiB initial JS, 40 KiB initial CSS, 150 KiB required font subsets and
+175 KiB initial JS, 40 KiB initial CSS, 150 KiB required font subsets and
 200 KiB per JS chunk. PR #47 reports 144.1 KiB initial JS, 12.1 KiB CSS and
 73.0 KiB fonts at its tested head. Transfer sizes are **not** RAM, CPU, or
 latency measurements.

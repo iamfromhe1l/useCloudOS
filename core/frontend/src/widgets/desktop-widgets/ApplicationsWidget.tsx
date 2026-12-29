@@ -31,10 +31,7 @@ export function ApplicationsWidget() {
             <div className="space-y-2">
               {apps.slice(0, 3).map((app) => (
                 <div key={app.manifest.metadata.id} className="flex min-w-0 items-center gap-2">
-                  <AppIcon
-                    application={toApplication(app)}
-                    className="!size-8 !rounded-shape-small [&>span]:!size-4"
-                  />
+                  <AppIcon application={toApplication(app)} size="widget" />
                   <span className="min-w-0 flex-1 truncate text-label-large">
                     {app.manifest.metadata.name}
                   </span>

@@ -50,7 +50,7 @@ Establish shared shape/spacing/type/feedback first; add lazy public overlay
 primitives with Shadow DOM portals. Then shell/window/desktop, Files, Store,
 Containers, Settings and auth. Preserve API/security/runtime boundaries.
 Baseline Core: initial JS 141.2 KiB gzip, CSS 10.1 KiB, fonts 73.0 KiB.
-Budgets remain 150/40/150 KiB. Review three real-browser rounds, record the five
+See the [current bundle budgets](performance.md#enforced-bundle-budgets). Review three real-browser rounds, record the five
 largest issues each round, then approve responsive/light/dark snapshots.
 
 ## Reference study
