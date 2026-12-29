@@ -17,6 +17,7 @@ import { Switch } from '@/shared/ui/selection'
 import { BuildInfoCopy } from './BuildInfoCopy'
 import { CoreUpdateSettings } from './CoreUpdateSettings'
 import { buildReading } from './DiagnosticSummary'
+import { PowerEvidence } from './PowerEvidence'
 import { SettingRow } from './SettingRow'
 import styles from './Settings.module.css'
 export function ComingLater({ title }: { title: string }) {
@@ -32,7 +33,7 @@ function readDeveloperVisibility() {
   }
 }
 
-export function SystemSettings() {
+export function SystemSettings({ adminId }: { adminId?: string | undefined } = {}) {
   const [developerVisibility, setDeveloperVisibility] = useState(readDeveloperVisibility)
   function changeDeveloperVisibility(enabled: boolean) {
     setDeveloperVisibility(enabled)
@@ -123,6 +124,7 @@ export function SystemSettings() {
           </div>
         </div>
       )}
+      {adminId && <PowerEvidence key={adminId} />}
     </div>
   )
 }
