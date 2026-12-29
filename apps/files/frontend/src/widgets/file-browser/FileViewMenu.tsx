@@ -39,11 +39,14 @@ export function FileViewMenu({
       <Menu.Trigger asChild>
         <PillButton
           ref={trigger}
+          className="files-tool files-view"
+          aria-label="View"
+          title="View"
           tone="neutral"
           shape="pill"
           icon={<Icon name="tune" className="size-5" />}
         >
-          View
+          <span className="files-tool-label">View</span>
         </PillButton>
       </Menu.Trigger>
       <MenuContent

@@ -1,6 +1,6 @@
-import { Icon } from '@usecloud/ui'
+import { ExpressiveSurface, Icon } from '@usecloud/ui'
 
-import { formatBytes } from '@/entities/file-entry'
+import { type FileEntry, formatBytes } from '@/entities/file-entry'
 
 import { formatAvailablePercent, type StorageCapacity } from './storage-capacity'
 
@@ -10,15 +10,21 @@ export function FileStorageLocations({
   navigate,
   capacity,
   children,
+  areas,
+  page = [],
 }: {
+  areas?: React.ReactNode
+  page?: FileEntry[]
   children?: React.ReactNode
   path: string
   capacity: StorageCapacity
   navigate: (path: string) => void
 }) {
+  const folders = page.filter((entry) => entry.kind === 'directory').length
+  const files = page.filter((entry) => entry.kind === 'file').length
   return (
     <aside className="files-rail" aria-label="Storage locations">
-      <p className="text-label-medium text-on-surface-variant">Storage</p>
+      <p className="text-title-large font-semibold">Files</p>
       <button
         type="button"
         aria-label="Open Shared storage root"
@@ -29,15 +35,31 @@ export function FileStorageLocations({
         <Icon name="hardDrive" className="size-5 shrink-0" />
         <span className="wrap-anywhere">Shared storage</span>
       </button>
+      {areas}
       {path && (
         <div className="min-w-0 space-y-1 px-3 py-2">
           <p className="text-label-medium text-on-surface-variant">Current folder</p>
           <p className="text-body-medium wrap-anywhere">{path}</p>
         </div>
       )}
+      {page.length > 0 && (
+        <section aria-label="On this page" className="files-summary">
+          <h3 className="text-label-medium text-on-surface-variant">On this page</h3>
+          <dl className="flex flex-wrap gap-1">
+            <div>
+              <dt>Folders</dt>
+              <dd>{folders}</dd>
+            </div>
+            <div>
+              <dt>Files</dt>
+              <dd>{files}</dd>
+            </div>
+          </dl>
+        </section>
+      )}
       {children}
       {capacity.status !== 'unknown' ? (
-        <div className="files-capacity">
+        <ExpressiveSurface shape="callout" className="files-capacity">
           <p className="text-label-medium text-on-surface-variant">
             {capacity.status === 'last-known'
               ? 'Last known shared storage'
@@ -74,7 +96,7 @@ export function FileStorageLocations({
           <p className="text-body-small">
             {formatBytes(capacity.availableBytes)} of {formatBytes(capacity.totalBytes)} available
           </p>
-        </div>
+        </ExpressiveSurface>
       ) : (
         <p className="files-capacity text-body-small">Storage capacity unknown</p>
       )}

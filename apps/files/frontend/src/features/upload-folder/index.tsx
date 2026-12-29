@@ -1,9 +1,11 @@
+import actionIcon from '@material-symbols/svg-400/rounded/drive_folder_upload.svg'
 import { useQueryClient } from '@tanstack/react-query'
 import { PillButton } from '@usecloud/ui'
 import { Dialog } from '@usecloud/ui/overlays'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { fileKeys, formatBytes } from '@/entities/file-entry'
+import { CommandSymbol } from '@/shared/ui/CommandSymbol'
 import { UploadDestination } from '@/shared/ui/UploadDestination'
 
 import { FolderContents } from './FolderContents'
@@ -19,8 +21,16 @@ export function UploadFolder({ path, portal, disabled, max }: Props) {
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger asChild>
-        <PillButton disabled={disabled} tone="neutral" shape="pill">
-          Upload folder
+        <PillButton
+          disabled={disabled}
+          tone="neutral"
+          shape="pill"
+          className="files-tool"
+          aria-label="Upload folder"
+          title="Upload folder"
+          icon={<CommandSymbol source={actionIcon} />}
+        >
+          <span className="files-tool-label">Upload folder</span>
         </PillButton>
       </Dialog.Trigger>
       {open && (

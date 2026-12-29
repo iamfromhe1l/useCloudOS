@@ -1,5 +1,5 @@
 import { usePermission } from '@usecloud/app-sdk/react'
-import { ActionGroup, AppLayout, Button } from '@usecloud/ui'
+import { ActionGroup, AppLayout, Button, Icon } from '@usecloud/ui'
 import { useState } from 'react'
 
 import { ConnectedFamilySpace } from '@/widgets/family-space'
@@ -16,9 +16,34 @@ export function FilesPage({ portal }: { portal: HTMLElement }) {
   const storage = usePermission('storage.shared.read')
   const [familyPending, setFamilyPending] = useState(false)
   const [area, setArea] = useState<(typeof areas)[number]['value']>(storage ? 'storage' : 'mine')
-  // Keep current Shared storage UI exactly as before when family is not offered.
   if (!family) return <FileBrowser portal={portal} />
   const current = area === 'storage' && !storage ? 'mine' : area
+  if (current === 'storage')
+    return (
+      <FileBrowser
+        portal={portal}
+        areas={
+          <ActionGroup aria-label="File area" className="files-areas">
+            {areas.slice(1).map((item) => (
+              <Button
+                key={item.value}
+                icon={
+                  <Icon
+                    name={item.value === 'mine' ? 'folder' : 'cloud'}
+                    className="size-5 shrink-0"
+                  />
+                }
+                tone="quiet"
+                disabled={familyPending}
+                onClick={() => setArea(item.value)}
+              >
+                {item.label}
+              </Button>
+            ))}
+          </ActionGroup>
+        }
+      />
+    )
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col">
       <header className="shrink-0 px-3 py-2">
@@ -47,17 +72,13 @@ export function FilesPage({ portal }: { portal: HTMLElement }) {
         )}
       </header>
       <div className="min-h-0 flex-1">
-        {current === 'storage' ? (
-          <FileBrowser portal={portal} />
-        ) : (
-          <AppLayout bodyLabel={familyPending ? 'Family change progress' : 'Family content'}>
-            <ConnectedFamilySpace
-              key={current}
-              section={current}
-              onPendingChange={setFamilyPending}
-            />
-          </AppLayout>
-        )}
+        <AppLayout bodyLabel={familyPending ? 'Family change progress' : 'Family content'}>
+          <ConnectedFamilySpace
+            key={current}
+            section={current}
+            onPendingChange={setFamilyPending}
+          />
+        </AppLayout>
       </div>
     </div>
   )

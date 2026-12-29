@@ -1,10 +1,12 @@
+import checklist from '@material-symbols/svg-400/rounded/checklist.svg'
 import { usePermission } from '@usecloud/app-sdk/react'
 import { ActionGroup, ErrorState, PillButton } from '@usecloud/ui'
-import { useRef, useState } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 
 import { CreateFolder } from '@/features/create-folder'
 import { UploadFile } from '@/features/upload-file'
 import { UploadFolder } from '@/features/upload-folder'
+import { CommandSymbol } from '@/shared/ui/CommandSymbol'
 
 import { FileList } from './FileList'
 import { FileLocationRow } from './FileLocationRow'
@@ -17,52 +19,27 @@ import { useFolderNavigation } from './use-folder-navigation'
 import { useFolderView } from './use-folder-view'
 import { useSharedFolders } from './use-shared-folders'
 
-export function FileBrowser({ portal }: { portal: HTMLElement }) {
+type BrowserProps = { portal: HTMLElement; areas?: ReactNode }
+export function FileBrowser({ portal, areas }: BrowserProps) {
   const canRead = usePermission('storage.shared.read')
   if (!canRead)
     return (
       <ErrorState message="Shared storage permission is required. Ask an administrator to review Files permissions." />
     )
-  return <SharedBrowser portal={portal} />
+  return <SharedBrowser portal={portal} areas={areas} />
 }
 
-function SharedBrowser({ portal }: { portal: HTMLElement }) {
+function SharedBrowser({ portal, areas }: BrowserProps) {
   const view = useFolderView()
   const navigation = useFolderNavigation(view.resetFolderView)
-  const {
-    sort,
-    hidden,
-    setSort,
-    setHidden,
-    offset,
-    setOffset,
-    draft,
-    setDraft,
-    search,
-    submitSearch,
-    clearSearch,
-    searchInput,
-    selection,
-    setSelection,
-    toggleEntry,
-    resetFolderView,
-  } = view
+  const { sort, hidden, offset, draft, search, searchInput, selection, setSelection } = view
   const [inbox, setInbox] = useState('')
-  const {
-    path,
-    canGoBack,
-    canGoForward,
-    navigate,
-    navigateFromEntry,
-    stepHistory,
-    up,
-    locationRef,
-  } = navigation
+  const { path, navigateFromEntry, stepHistory, locationRef } = navigation
   const [layout, setLayout] = useState<'list' | 'grid'>('list')
   const dropTarget = useRef<HTMLDivElement>(null)
   const selectionToggle = useRef<HTMLButtonElement>(null)
   const { root, entries, visible, checkingFavorite, capacity, sidebar, compactFavorites } =
-    useSharedFolders(view, navigation, inbox)
+    useSharedFolders(view, navigation, inbox, areas)
   const canWrite = usePermission('storage.shared.write')
   const currentFolder = canPinInbox(path, search, offset, root, entries)
   const uploadProps = { path, portal, max: root.data?.maxUploadBytes ?? 0 }
@@ -75,10 +52,10 @@ function SharedBrowser({ portal }: { portal: HTMLElement }) {
   const selected = selection ? visible.filter((entry) => selection.has(entry.path)) : []
   return (
     <FileList
-      context={JSON.stringify([path, search, sort, hidden, offset])}
+      context={JSON.stringify([path, search, sort, hidden, offset, !!selection])}
       hidden={hidden}
       usageAvailable={!root.isError && !!root.data && !selection}
-      stale={selectionDisabled}
+      stale={selectionDisabled || root.isError}
       fallback={locationRef}
       layout={layout}
       selection={
@@ -86,7 +63,7 @@ function SharedBrowser({ portal }: { portal: HTMLElement }) {
           ? {
               paths: selection,
               onToggle: (path) => {
-                if (!selectionDisabled) toggleEntry(path)
+                if (!selectionDisabled) view.toggleEntry(path)
               },
               disabled: selectionDisabled,
             }
@@ -100,27 +77,23 @@ function SharedBrowser({ portal }: { portal: HTMLElement }) {
       workspace={dropTarget}
       busy={entries.isFetching}
       startSidebar={sidebar}
+      areas={areas}
       compactFavorites={compactFavorites}
       bodyHeader={
         <header className="files-toolbar">
           <FileLocationRow
             navigation={{
               portal,
-              path,
-              navigate,
-              canGoBack,
-              canGoForward,
+              ...navigation,
               back: () => stepHistory('back'),
               forward: () => stepHistory('forward'),
-              up,
-              locationRef,
             }}
             search={{
               draft,
               activeQuery: search,
-              onDraftChange: setDraft,
-              onSearch: (query) => submitSearch(query, entries.refetch),
-              onClear: () => clearSearch(entries.refetch),
+              onDraftChange: view.setDraft,
+              onSearch: (query) => view.submitSearch(query, entries.refetch),
+              onClear: () => view.clearSearch(entries.refetch),
               inputRef: searchInput,
             }}
           />
@@ -143,13 +116,17 @@ function SharedBrowser({ portal }: { portal: HTMLElement }) {
             <CreateFolder path={path} disabled={!writable} portal={portal} />
             <PillButton
               ref={selectionToggle}
+              className="files-tool"
+              aria-label="Select items"
+              title="Select items"
+              icon={<CommandSymbol source={checklist} />}
               tone="neutral"
               shape="pill"
               aria-pressed={selection !== null}
               disabled={selection === null && (visible.length === 0 || selectionDisabled)}
               onClick={() => setSelection((current) => (current ? null : new Set()))}
             >
-              Select items
+              <span className="files-tool-label">Select items</span>
             </PillButton>
             <FileViewMenu
               pinInbox={!inbox && currentFolder ? () => setInbox(path) : undefined}
@@ -158,9 +135,9 @@ function SharedBrowser({ portal }: { portal: HTMLElement }) {
               layout={layout}
               setLayout={setLayout}
               sort={sort}
-              setSort={setSort}
+              setSort={view.setSort}
               hidden={hidden}
-              setHidden={setHidden}
+              setHidden={view.setHidden}
             />
           </ActionGroup>
         </header>
@@ -196,7 +173,7 @@ function SharedBrowser({ portal }: { portal: HTMLElement }) {
             offset={offset}
             busy={entries.isFetching}
             onChange={(next) => {
-              setOffset(next)
+              view.setOffset(next)
               setSelection(null)
             }}
           />
@@ -211,7 +188,7 @@ function SharedBrowser({ portal }: { portal: HTMLElement }) {
           review={() => {
             if (inbox !== path) navigateFromEntry(inbox)
             else {
-              resetFolderView()
+              view.resetFolderView()
               locationRef.current?.focus()
               if (!search && !offset) void entries.refetch()
             }
@@ -227,11 +204,14 @@ function SharedBrowser({ portal }: { portal: HTMLElement }) {
           Showing last known entries; the current folder contents are not confirmed.
         </p>
       )}
-      {!checkingFavorite && !writable && root.data && (
-        <p role="status" className="py-3 text-body-small text-on-surface-variant">
-          Read-only storage. Write permission is required to change files.
-        </p>
-      )}
+      {!checkingFavorite &&
+        !writable &&
+        root.data &&
+        (visible.length > 0 || !!search || offset > 0 || entries.isError) && (
+          <p role="status" className="py-3 text-body-small text-on-surface-variant">
+            Read-only storage. Write permission is required to change files.
+          </p>
+        )}
       {root.isError && <ErrorState message={root.error.message} />}
       {entries.isPending && <FolderLoadingState searching={!!search} />}
       {entries.isError && (
@@ -241,13 +221,13 @@ function SharedBrowser({ portal }: { portal: HTMLElement }) {
         />
       )}
       {entries.data && !checkingFavorite && !entries.isError && visible.length === 0 && (
-        <div className="py-12">
+        <div className="files-empty py-4">
           <FolderEmptyState
             offset={offset}
             search={search}
             storageState={storageState}
             onRetry={() => void root.refetch()}
-            onClearSearch={() => clearSearch(entries.refetch)}
+            onClearSearch={() => view.clearSearch(entries.refetch)}
           />
         </div>
       )}
