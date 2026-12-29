@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -56,9 +57,13 @@ func TestProtectedDuplicateInsights(t *testing.T) {
 	must(err)
 	m, err := manifest.Parse(raw)
 	must(err)
-	// Fixture works before and after the Files manifest gains the public route.
-	if _, ok := m.RequiredPermission("GET", duplicatePublic); !ok {
-		m.Backend.Routes = append(m.Backend.Routes, manifest.Route{Method: "GET", Path: duplicatePublic, Permission: duplicateRead})
+	if m.Backend == nil {
+		t.Fatal("missing Files backend")
+	}
+	want := manifest.Route{Method: "GET", Path: "/duplicate-insights", Permission: "storage.shared.read"}
+	index := slices.Index(m.Backend.Routes, want)
+	if permission, ok := m.RequiredPermission(want.Method, want.Path); index < 0 || !ok || permission != want.Permission {
+		t.Fatal("missing or incorrect Files duplicate insights route")
 	}
 	if _, ok := m.RequiredPermission("GET", duplicatePrivate); ok {
 		t.Fatal("private route reachable by legacy gateway")
@@ -66,6 +71,13 @@ func TestProtectedDuplicateInsights(t *testing.T) {
 	app := registry.Application{Manifest: m, Status: "running", Trust: "verified", Digest: "fixture", ContentDigest: "contents", PublisherKey: "fixture", Grants: []string{duplicateRead, "storage.shared.write"}, InstalledAt: time.Now(), UpdatedAt: time.Now()}
 	if !duplicateApplication(app) {
 		t.Fatal("valid Files fixture denied")
+	}
+	missingRoute := app
+	withoutRoute := *m.Backend
+	withoutRoute.Routes = slices.Delete(slices.Clone(m.Backend.Routes), index, index+1)
+	missingRoute.Manifest.Backend = &withoutRoute
+	if duplicateApplication(missingRoute) {
+		t.Fatal("accepted Files manifest without duplicate insights route")
 	}
 	for _, route := range []manifest.Route{
 		{Method: "GET", Path: duplicatePrivate, Permission: duplicateRead},
