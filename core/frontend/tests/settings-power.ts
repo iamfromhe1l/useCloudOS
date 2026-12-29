@@ -153,8 +153,22 @@ export function registerPowerTests(evidence: Evidence) {
     await expect(panel.locator('time')).toHaveCount(0)
     await button.press('Enter')
     await expect(panel.getByText('On battery')).toBeVisible()
-    await page.getByRole('tab', { name: 'Appearance', exact: true }).press('Enter')
-    await page.getByRole('tab', { name: 'Device info', exact: true }).press('Enter')
+    // A route request can precede the Radix panel commit. Confirm departure
+    // before sending the return keypress to the previously selected tab.
+    const appearance = page.getByRole('tab', { name: 'Appearance', exact: true })
+    const device = page.getByRole('tab', { name: 'Device info', exact: true })
+    await appearance.press('Enter')
+    await expect(appearance).toHaveAttribute('aria-selected', 'true')
+    await expect(page).toHaveURL(/section=appearance$/)
+    await expect(page.getByRole('tabpanel', { name: 'Appearance' })).toBeVisible()
+    await expect(
+      page.getByRole('region', { name: 'Backup power', includeHidden: true }),
+    ).toHaveCount(0)
+    await device.press('Enter')
+    await expect(device).toHaveAttribute('aria-selected', 'true')
+    await expect(page).toHaveURL(/section=system$/)
+    await expect(page.getByRole('tabpanel', { name: 'Device info' })).toBeVisible()
+    await expect(panel.locator('time')).toHaveCount(0)
     await expect(panel.getByText(/No live monitoring/)).toBeVisible()
     expect(state.requests).toBe(2)
   })
