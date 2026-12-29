@@ -101,7 +101,7 @@ export function SnapshotBrowser({ planId, snapshot, copy, compare }: BrowserProp
   const segments = folder ? folder.split('/') : []
   return (
     <section className="grid min-w-0 gap-3" aria-label="Snapshot contents">
-      <h3 ref={heading} tabIndex={-1} className="text-base font-medium">
+      <h3 ref={heading} tabIndex={-1} className="text-title-medium font-medium">
         Snapshot contents
       </h3>
       {picked && copy && (
@@ -125,7 +125,7 @@ export function SnapshotBrowser({ planId, snapshot, copy, compare }: BrowserProp
       )}
       <div hidden={!!picked && !!copy}>
         <div className="grid min-w-0 gap-3">
-          <p className="text-sm text-on-surface-variant">
+          <p className="text-body-small text-on-surface-variant">
             Select up to 32 files (8 MiB total) across folders for one TAR download.
           </p>
           {selectionError && (

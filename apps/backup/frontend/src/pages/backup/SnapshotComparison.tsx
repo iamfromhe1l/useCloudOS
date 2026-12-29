@@ -96,7 +96,10 @@ export function useSnapshotComparison(
                   : 'File sizes only. No files will be changed.'))}
           </span>
         </div>
-        <Button tone="neutral" onClick={() => (state.pending ? cancel() : void start(page))}>
+        <Button
+          tone={state.pending ? 'outlined' : 'tonal'}
+          onClick={() => (state.pending ? cancel() : void start(page))}
+        >
           {state.pending
             ? 'Cancel comparison'
             : state.rows

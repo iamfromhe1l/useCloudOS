@@ -2,6 +2,7 @@
   container-type: inline-size;
   color: var(--uc-on-window-surface, var(--uc-on-surface));
   background: transparent;
+  font: var(--type-body-md);
 }
 .body {
   display: grid;
@@ -24,17 +25,6 @@
   margin-inline-end: auto;
   min-width: 0;
 }
-.planSelect {
-  min-width: 0;
-  min-height: 2.75rem;
-  max-width: 100%;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--uc-outline);
-  border-radius: var(--shape-control);
-  background: var(--uc-glass-pane, var(--uc-surface-container, var(--uc-surface)));
-  color: var(--uc-on-surface);
-  font: var(--type-title-md);
-}
 .sections,
 .pane,
 .facts,
@@ -55,7 +45,7 @@
   word-break: normal;
 }
 .sectionButton {
-  border-radius: var(--shape-row);
+  border-radius: var(--shape-pill);
   flex-direction: column;
   gap: 0.25rem;
   padding: 0.4rem;
@@ -67,7 +57,8 @@
 }
 .panel {
   min-width: 0;
-  padding: clamp(0.875rem, 2.2cqi, 1.5rem);
+  padding: clamp(0.875rem, 2cqi, 1.25rem);
+  color: var(--uc-on-surface);
   border-radius: var(--shape-panel);
   background: var(--uc-surface-container-low);
 }
@@ -92,13 +83,8 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .copy {
-  background: var(--uc-glass-pane, var(--uc-surface-container, var(--uc-surface)));
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  border: 1px solid var(--uc-outline-variant);
   display: grid;
-  align-content: start;
+  align-content: center;
   gap: 0.625rem;
   min-width: 0;
   padding: clamp(1rem, 2cqi, 1.5rem);
@@ -117,8 +103,8 @@
 }
 .copyTime {
   display: grid;
-  gap: 0.125rem;
-  font: var(--type-heading);
+  gap: 0.25rem;
+  font: var(--type-title-lg);
   color: inherit;
   overflow-wrap: anywhere;
 }
@@ -152,8 +138,8 @@
   padding: 0.625rem 0.875rem;
   border: 0;
   border-radius: var(--shape-row);
-  background: var(--uc-glass-pane, var(--uc-surface-container, var(--uc-surface)));
-  box-shadow: inset 0 0 0 1px var(--uc-glass-edge, var(--uc-outline-variant));
+  background: var(--uc-surface-container-low);
+  color: var(--uc-on-surface);
   min-width: 0;
 }
 .planFacts dd {
@@ -182,12 +168,7 @@
 @container uc-app-layout (min-width: 52.5rem) {
   .body,
   .overview {
-    gap: 0.75rem;
-  }
-  .planLabel {
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    gap: 0.75rem;
+    gap: 0.5rem;
   }
   .planPicker {
     padding-block-end: 0.625rem;
@@ -212,7 +193,7 @@
     text-align: end;
   }
   .facts:has(.recovery) {
-    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .copy,
   .recovery {
@@ -228,8 +209,11 @@
   .recovery > :not(.recoveryEmblem) {
     grid-column: 2;
   }
+  .recovery > p:last-child {
+    grid-column: 1 / -1;
+  }
   .copyTime {
-    font: var(--type-display);
+    font: var(--type-display-sm);
   }
   .planFacts {
     grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr);
@@ -251,7 +235,7 @@
   }
   .sectionButton {
     flex-direction: row;
-    min-height: 2.75rem;
+    min-height: 3rem;
   }
   .sectionButton > [aria-hidden='true'] {
     display: none;
@@ -273,54 +257,23 @@
   .recovery > :not(.recoveryEmblem) {
     grid-column: 2;
   }
+  .recovery > p:last-child {
+    grid-column: 1 / -1;
+  }
   .copyClock {
     font: var(--type-title-md);
-  }
-}
-
-.copyArtwork {
-  position: absolute;
-  z-index: -1;
-  pointer-events: none;
-  inset: 0 0 0 auto;
-  inline-size: 35%;
-  overflow: hidden;
-}
-.copyArtwork i {
-  position: absolute;
-  display: block;
-  inline-size: 6rem;
-  block-size: 11rem;
-  border-radius: 50%;
-  background: var(--uc-secondary-container);
-  transform: rotate(-35deg);
-  opacity: 0.75;
-}
-.copyArtwork i:first-child {
-  inset: -28% 0 auto auto;
-}
-.copyArtwork i:last-child {
-  inset: 47% 35% auto auto;
-}
-@container uc-app-layout (max-width: 52.49rem) {
-  .copyArtwork {
-    display: none;
-  }
-}
-@media (forced-colors: active) {
-  .copyArtwork {
-    display: none;
   }
 }
 
 .planTitle {
   flex: 1 1 14rem;
   min-width: 0;
-  font: var(--type-heading);
+  font: var(--type-title-lg);
   overflow-wrap: anywhere;
 }
 .planFacts dt {
-  font: var(--type-label-lg);
+  font: var(--type-body-sm);
+  color: var(--uc-on-surface-variant);
 }
 .overviewActions > [role='group'] {
   gap: 0.625rem;
@@ -336,7 +289,7 @@
   display: none;
   margin-block-start: auto;
   padding-block-start: 1rem;
-  border-block-start: 1px solid var(--uc-glass-edge, var(--uc-outline-variant));
+  border-block-start: 1px solid var(--uc-outline-variant);
 }
 @container uc-app-layout (min-width: 52.5rem) {
   .sectionContext {

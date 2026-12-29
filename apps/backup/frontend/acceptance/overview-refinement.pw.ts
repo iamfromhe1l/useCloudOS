@@ -221,7 +221,13 @@ for (const theme of ['dark', 'light']) {
       })
     }
     stale = true
-    await expect(page.getByText('Last known', { exact: true })).toBeVisible()
+    const overview = page.getByRole('region', { name: 'Restore point available', exact: true })
+    const schedule = page
+      .getByRole('region', { name: 'First protection steps' })
+      .getByRole('listitem')
+      .filter({ hasText: 'Regular backups (optional)' })
+    await expect(overview.getByText('Last known', { exact: true })).toBeVisible()
+    await expect(schedule.getByText('Last known', { exact: true })).toBeVisible()
     if (info.project.name === 'desktop')
       await expect(rail.getByLabel('Plan context')).toContainText('Last known plan source')
     await expect(backup).toBeDisabled()

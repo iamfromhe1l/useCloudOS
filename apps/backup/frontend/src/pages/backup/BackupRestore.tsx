@@ -1,4 +1,4 @@
-import { buttonClassName } from '@usecloud/ui'
+import { buttonClassName, SelectField } from '@usecloud/ui'
 import { useRef } from 'react'
 
 import { RestoreCopy } from '@/features/restore-copy'
@@ -70,7 +70,7 @@ export function BackupRestore({
 
   return (
     <section className={surface + ' grid gap-4'}>
-      <h2 className="text-xl font-medium">Restore points</h2>
+      <h2 className="text-title-large font-semibold">Restore points</h2>
       {!snapshots.length && (
         <div className="grid gap-1">
           {repositoryBlockedReason ? (
@@ -81,7 +81,7 @@ export function BackupRestore({
           ) : (
             <>
               <p>Run a backup to create your first restore point.</p>
-              <p className="text-sm text-on-surface-variant">
+              <p className="text-body-small text-on-surface-variant">
                 A restore point is a saved version of your files that you can restore later. Create
                 one from the Overview tab.
               </p>
@@ -90,21 +90,18 @@ export function BackupRestore({
         </div>
       )}
       {snapshots.length > 0 && (
-        <label className="grid gap-2">
-          Backup date
-          <select
-            className="min-w-0 rounded-shape-control border border-[var(--uc-outline)] bg-[var(--uc-surface)] p-3"
-            value={selected}
-            onChange={(event) => setSelected(event.target.value)}
-          >
-            <option value="">Choose a restore point</option>
-            {snapshots.map((point) => (
-              <option key={point.snapshot} value={point.snapshot}>
-                {new Date(point.time).toLocaleString()}
-              </option>
-            ))}
-          </select>
-        </label>
+        <SelectField
+          label="Backup date"
+          value={selected}
+          onChange={(event) => setSelected(event.target.value)}
+        >
+          <option value="">Choose a restore point</option>
+          {snapshots.map((point) => (
+            <option key={point.snapshot} value={point.snapshot}>
+              {new Date(point.time).toLocaleString()}
+            </option>
+          ))}
+        </SelectField>
       )}
       {selected && (
         <div className="grid gap-3">
@@ -119,7 +116,7 @@ export function BackupRestore({
                 </p>
               )}
               {state.sourceKind === 'directory' && eligible && !copy && (
-                <p role="status" className="text-sm text-on-surface-variant">
+                <p role="status" className="text-body-small text-on-surface-variant">
                   This browser can’t verify copies here. Use HTTPS with Web Crypto or download the
                   file.
                 </p>

@@ -46,8 +46,8 @@ export function RestoreReadiness({
 
   return (
     <section className="grid gap-4" aria-label="Restore readiness">
-      <h2 className="text-xl font-medium">Restore readiness</h2>
-      <p className="text-sm text-on-surface-variant">
+      <h2 className="text-title-large font-semibold">Restore readiness</h2>
+      <p className="text-body-small text-on-surface-variant">
         Trials apply to the tested version on this server. Open a plan for repository details.
       </p>
       {error && (
@@ -64,7 +64,7 @@ export function RestoreReadiness({
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             {error && <StatusChip tone="warning">Last known</StatusChip>}
-            <h3 className="min-w-0 text-lg font-semibold [overflow-wrap:anywhere]">
+            <h3 className="min-w-0 text-title-medium font-semibold [overflow-wrap:anywhere]">
               {planLabel(plan, catalog.plans)}
             </h3>
             <Button
@@ -78,7 +78,7 @@ export function RestoreReadiness({
           </div>
           <SourceComparison plan={plan} plans={catalog.plans} stale={Boolean(error)} />
           <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-2 [overflow-wrap:anywhere]">
-            <div className="rounded-shape-medium bg-surface p-3">
+            <div className="rounded-shape-row bg-surface-container-high p-3">
               <dt className="mb-2 text-label-medium text-on-surface-variant">
                 Last successful backup
               </dt>
@@ -86,7 +86,7 @@ export function RestoreReadiness({
                 {plan.latestBackup ? <LocalTime value={plan.latestBackup.time} /> : 'None yet'}
               </dd>
             </div>
-            <div className="rounded-shape-medium bg-surface p-3">
+            <div className="rounded-shape-row bg-surface-container-high p-3">
               <dt className="mb-2 text-label-medium text-on-surface-variant">
                 Latest trial restore
               </dt>
@@ -125,7 +125,7 @@ export function RestoreReadiness({
                 )}
               </dd>
             </div>
-            <div className="rounded-shape-medium bg-surface p-3">
+            <div className="rounded-shape-row bg-surface-container-high p-3">
               <dt className="mb-2 text-label-medium text-on-surface-variant">
                 Next scheduled backup
               </dt>

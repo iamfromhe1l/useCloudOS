@@ -1,4 +1,4 @@
-import { Button } from '@usecloud/ui'
+import { Button, InfoRow } from '@usecloud/ui'
 
 import { type Job, planRoute } from '@/shared/api'
 
@@ -35,7 +35,7 @@ export function BackupRepositorySettings({
   const started = check && new Date(check.time)
   return (
     <section className={className + ' grid gap-4'} aria-label="Backup repository">
-      <h2 className="text-xl font-medium">Backup repository</h2>
+      <h2 className="text-title-large font-semibold">Backup repository</h2>
       <p>
         {external
           ? 'Backup stores encrypted snapshots on the configured drive.'
@@ -50,30 +50,20 @@ export function BackupRepositorySettings({
       <div className="grid gap-2">
         <div role="status">
           <dl className="grid gap-2">
-            <div>
-              <dt className="font-medium">Latest repository check</dt>
-              <dd>{repositoryCheckOutcome(check)}</dd>
-            </div>
+            <InfoRow label="Latest repository check" value={repositoryCheckOutcome(check)} />
             {started && Number.isFinite(started.getTime()) && started.getUTCFullYear() > 1 && (
-              <div>
-                <dt className="font-medium">Check started</dt>
-                <dd>
-                  <time dateTime={started.toISOString()}>{started.toLocaleString()}</time>
-                </dd>
-              </div>
+              <InfoRow
+                label="Check started"
+                value={<time dateTime={started.toISOString()}>{started.toLocaleString()}</time>}
+              />
             )}
           </dl>
         </div>
-        <p className="text-sm text-on-surface-variant">
+        <p className="text-body-small text-on-surface-variant">
           Restic checks repository structure and reads all stored data packs. A restore drill is a
           separate test.
         </p>
-        <Button
-          className="w-fit rounded-shape-control"
-          tone="neutral"
-          disabled={disabled}
-          onClick={runCheck}
-        >
+        <Button className="w-fit" tone="outlined" disabled={disabled} onClick={runCheck}>
           Check repository integrity
         </Button>
       </div>

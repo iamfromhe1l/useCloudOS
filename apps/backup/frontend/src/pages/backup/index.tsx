@@ -1,4 +1,4 @@
-import { AppLayout, Button, Skeleton } from '@usecloud/ui'
+import { AppLayout, Button, SelectField, Skeleton } from '@usecloud/ui'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { CopySession } from '@/features/restore-copy'
@@ -83,11 +83,10 @@ function Workspace() {
       {selectedPlan && !readiness && !creating && (
         <h2 className={styles.planTitle}>{selectedPlan.name}</h2>
       )}
-      <label className={styles.planLabel}>
-        <span className="text-label-medium text-on-surface-variant">Backup plan</span>
-        <select
+      <div className={styles.planLabel}>
+        <SelectField
+          label="Backup plan"
           ref={planControl}
-          className={styles.planSelect}
           value={planId}
           onChange={(event) => {
             restoreHeaderFocus.current = 'plan'
@@ -103,11 +102,11 @@ function Workspace() {
               {planLabel(plan, catalog.plans)}
             </option>
           ))}
-        </select>
-      </label>
+        </SelectField>
+      </div>
       <Button
         ref={readinessControl}
-        tone={readiness ? 'primary' : 'quiet'}
+        tone={readiness ? 'tonal' : 'quiet'}
         disabled={pending}
         aria-pressed={readiness}
         onClick={() => {
@@ -120,7 +119,7 @@ function Workspace() {
       </Button>
       <Button
         ref={addControl}
-        tone="neutral"
+        tone="outlined"
         disabled={pending}
         onClick={() => {
           restoreHeaderFocus.current = 'add'
@@ -152,14 +151,19 @@ function Workspace() {
       header={header}
     >
       {error && (
-        <p role="alert" className="text-error">
+        <p
+          role="alert"
+          className="rounded-shape-row bg-error-container p-3 text-body-medium text-on-error-container"
+        >
           {error}
         </p>
       )}
       {!catalog &&
         (error ? (
           <div>
-            <Button onClick={() => void loadPlans()}>Retry</Button>
+            <Button tone="primary" onClick={() => void loadPlans()}>
+              Retry
+            </Button>
           </div>
         ) : (
           <Skeleton className="h-48 w-full rounded-shape-panel" />

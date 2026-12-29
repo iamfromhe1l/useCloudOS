@@ -1,4 +1,4 @@
-import { Button } from '@usecloud/ui'
+import { Button, SelectField, TextField } from '@usecloud/ui'
 import { useId, useState } from 'react'
 
 import { planRoute, request, type RetentionPoint, type RetentionValidation } from '@/shared/api'
@@ -47,7 +47,7 @@ export function BackupRetentionSettings({
 
   return (
     <section className={styles.panel + ' grid gap-4'} aria-labelledby={id}>
-      <h2 className="text-xl font-medium" id={id}>
+      <h2 className="text-title-large font-semibold" id={id}>
         Retention preview
       </h2>
       <p>This preview uses Backup history. Saving a policy leaves the repository untouched.</p>
@@ -58,35 +58,35 @@ export function BackupRetentionSettings({
           void save(limited ? count : 0)
         }}
       >
-        <label className="grid gap-2">
-          Retention policy
-          <select
-            className="rounded-shape-control border border-outline bg-surface p-3"
-            value={limited ? 'latest' : 'all'}
-            disabled={pending}
-            onChange={(event) => setLimited(event.target.value === 'latest')}
-          >
-            <option value="all">Keep all</option>
-            <option value="latest">Keep latest</option>
-          </select>
-        </label>
+        <SelectField
+          label="Retention policy"
+          value={limited ? 'latest' : 'all'}
+          disabled={pending}
+          onChange={(event) => setLimited(event.target.value === 'latest')}
+        >
+          <option value="all">Keep all</option>
+          <option value="latest">Keep latest</option>
+        </SelectField>
+
         {limited && (
-          <label className="grid gap-2">
-            Restore points to keep
-            <input
-              className="w-full max-w-48 rounded-shape-control border border-outline bg-surface p-3"
-              type="number"
-              min="1"
-              max="1000"
-              step="1"
-              required
-              value={Number.isNaN(count) ? '' : count}
-              disabled={pending}
-              onChange={(event) => setCount(event.target.valueAsNumber)}
-            />
-          </label>
+          <TextField
+            variant="filled"
+            label="Restore points to keep"
+            type="number"
+            min="1"
+            max="1000"
+            step="1"
+            required
+            value={Number.isNaN(count) ? '' : count}
+            disabled={pending}
+            onChange={(event) => setCount(event.target.valueAsNumber)}
+          />
         )}
-        <Button type="submit" disabled={pending || (limited ? count === keepLast : keepLast === 0)}>
+        <Button
+          tone="tonal"
+          type="submit"
+          disabled={pending || (limited ? count === keepLast : keepLast === 0)}
+        >
           Save retention policy
         </Button>
       </form>
@@ -126,7 +126,7 @@ export function BackupRetentionSettings({
                 <time dateTime={point.time}>{new Date(point.time).toLocaleString()}</time>
                 <span>{point.keep ? 'Keep' : 'Eligible for removal'}</span>
                 {current && (
-                  <span className="basis-full text-sm text-on-surface-variant">
+                  <span className="basis-full text-body-small text-on-surface-variant">
                     {missing.has(point.snapshot)
                       ? 'Missing from repository'
                       : 'Present in repository'}
