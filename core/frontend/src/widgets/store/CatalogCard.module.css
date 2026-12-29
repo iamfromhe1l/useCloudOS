@@ -1,133 +1,119 @@
-/* The catalog is a list of destinations, not a dashboard. The sole featured
-   application uses the same identity and actions on a distinct tonal surface. */
 .card {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.75rem;
   min-width: 0;
-  padding: 0.85rem 1rem;
+  gap: 0.625rem;
+  overflow-wrap: anywhere;
 }
-.card:not(.featured) {
-  border-radius: var(--shape-panel-inner);
-  border-block-end: 1px solid var(--uc-outline-variant);
+.row {
+  height: 100%;
+  padding: 1rem;
+  border-radius: var(--shape-panel);
+  background: var(--uc-surface-container);
+  grid-template-rows: 1fr auto;
 }
-.information {
+.information,
+.actions {
   min-width: 0;
 }
 .identity {
   display: flex;
   width: 100%;
-  min-width: 0;
   align-items: center;
-  gap: 0.75rem;
   text-align: left;
+  gap: 0.75rem;
   border-radius: var(--shape-row);
 }
 .identity > :first-child {
   flex: none;
 }
 .description {
-  margin-top: 0.2rem;
+  margin-top: 0.5rem;
+  max-width: 58ch;
   font: var(--type-body-md);
-  overflow-wrap: anywhere;
 }
-.metadata {
-  margin-top: 0.25rem;
-}
+.metadata,
 .actions {
   display: flex;
-  min-width: 0;
-  max-width: 100%;
+  align-items: center;
   flex-wrap: wrap;
   gap: 0.5rem;
-  align-items: center;
-  justify-content: flex-end;
+}
+.metadata {
+  margin-top: 0.5rem;
+}
+.actions {
+  align-self: center;
+  justify-content: flex-start;
 }
 .featured {
-  background: var(--uc-glass-pane);
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  padding: 1.5rem;
-  min-block-size: 12rem;
-  border: 1px solid var(--uc-outline-variant);
+  padding: 1rem;
 }
-.featuredLabel {
-  font: var(--type-label-lg);
-  margin-bottom: 0.75rem;
+.detail {
+  gap: 0.5rem;
 }
-.featured .description {
-  margin-block: 0.75rem 0.5rem;
-  font: var(--type-body-md);
-  max-width: 38rem;
-}
-.card.detail {
+.detail .information {
+  background: var(--uc-secondary-container);
+  color: var(--uc-on-secondary-container);
+  padding: 1rem;
   border-radius: var(--shape-panel);
 }
-@container catalog (max-width: 40rem) {
-  .card {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.65rem;
-    padding: 0.75rem;
-  }
-  .actions {
-    justify-content: flex-start;
+@container catalog (min-width:40rem) {
+  .featured,
+  .detail {
+    grid-template-columns: minmax(0, 1fr) minmax(8rem, 16rem);
+    align-items: start;
   }
   .featured {
-    min-block-size: 0;
-    padding: 1rem;
+    padding: 1.5rem;
   }
-}
-
-@container catalog (min-width: 56rem) {
-  .card:not(.detail):not(.featured) .information {
+  .featured .information {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, auto);
+    grid-template-columns: minmax(13rem, 1fr) minmax(0, 1.25fr);
+    column-gap: 1.25rem;
     align-items: center;
-    gap: 0.75rem;
   }
-  .card:not(.detail):not(.featured) .description,
-  .card:not(.detail):not(.featured) .metadata {
-    margin-top: 0;
+  .featured .identity {
+    grid-row: span 2;
+  }
+  .featured .description {
+    margin: 0;
+  }
+  .detail .information {
+    grid-row: 1;
+    grid-column: 1/-1;
+    padding-inline-end: 18rem;
+  }
+  .detail .actions {
+    margin-inline-end: 1rem;
+    grid-row: 1;
+    grid-column: 2;
+    max-width: 16rem;
+  }
+  .actions {
+    justify-content: flex-end;
   }
 }
-
-.heroArtwork {
-  position: absolute;
-  pointer-events: none;
-  z-index: -1;
-  inset: 0 0 0 auto;
-  inline-size: 40%;
-  overflow: hidden;
-}
-.heroArtwork i {
-  position: absolute;
-  display: block;
-  inline-size: 10rem;
-  block-size: 15rem;
-  border-radius: 50%;
-  background: var(--uc-secondary-container);
-  transform: rotate(35deg);
-  opacity: 0.65;
-}
-.heroArtwork i:nth-child(1) {
-  inset: -45% 4% auto auto;
-}
-.heroArtwork i:nth-child(2) {
-  inset: 20% 29% auto auto;
-}
-.heroArtwork i:nth-child(3) {
-  inset: 42% -10% auto auto;
-  background: var(--uc-tertiary-container);
-}
-@container catalog (max-width: 56rem) {
-  .heroArtwork {
-    display: none;
+@container catalog (max-width:22rem) {
+  .featured,
+  .row,
+  .detail .information {
+    padding: 0.75rem;
+  }
+  .description {
+    font: var(--type-body-sm);
+  }
+  .identity {
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .identity > span:nth-child(2) {
+    flex: 1 1 7rem;
   }
 }
 @media (forced-colors: active) {
-  .heroArtwork {
-    display: none;
+  .row,
+  .featured,
+  .detail .information {
+    border: 1px solid CanvasText;
   }
 }

@@ -13,8 +13,8 @@ export function InstallDecisionSummary({
 }) {
   const { manifest, sizeBytes } = selected
   return (
-    <section aria-label="Package and resources" className="min-w-0 space-y-2">
-      <dl>
+    <section aria-label="Package and resources" className="min-w-0 space-y-2 wrap-anywhere">
+      <dl className="rounded-shape-panel bg-surface-container-high px-3 [&>div]:py-2">
         <InfoRow label="Source" value={local ? 'Selected .usecloud file' : 'Store catalog'} />
         <InfoRow label="Declared author" value={manifest.metadata.author} />
         <InfoRow
@@ -35,8 +35,8 @@ export function InstallDecisionSummary({
         )}
       </dl>
       <p className="text-body-small text-on-surface-variant">
-        The author is declared in package metadata; verification applies to the signing key.
-        Installed disk space, memory and CPU requirements are not reported by this package format.
+        Author declared by package. Verification covers the signing key. Installed disk space,
+        memory and CPU requirements unknown.
       </p>
     </section>
   )

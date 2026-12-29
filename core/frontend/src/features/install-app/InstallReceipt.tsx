@@ -99,13 +99,16 @@ export function InstallReceipt({
           : 'Installation reference unavailable. Check Installed applications with an administrator.'}
       </Dialog.Description>
       {showUnavailable && (
-        <p role="alert">
+        <p
+          role="alert"
+          className="rounded-shape-row bg-error-container p-3 text-on-error-container"
+        >
           Service is temporarily unavailable. The installation may still have been registered.
         </p>
       )}
       <div role="status" className="grid gap-1 text-body-medium">
         {ref && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-surface-container-high p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-shape-panel bg-surface-container-high p-3">
             <span className="text-label-large">
               Version <bdi className="font-mono">{ref.version}</bdi>
             </span>
@@ -114,7 +117,7 @@ export function InstallReceipt({
             </StatusChip>
           </div>
         )}
-        <div className="grid gap-1 rounded-2xl bg-surface-container-high p-3">
+        <div className="grid gap-1 rounded-shape-panel bg-surface-container-high p-3">
           <span className="text-label-medium text-on-surface-variant">
             Installed applications · Last check
           </span>
@@ -133,7 +136,12 @@ export function InstallReceipt({
       </div>
       <div className="flex flex-wrap gap-2">
         {ref && (
-          <PillButton ref={checkButton} aria-disabled={busy} onClick={() => void check()}>
+          <PillButton
+            tone="primary"
+            ref={checkButton}
+            aria-disabled={busy}
+            onClick={() => void check()}
+          >
             Check installation
           </PillButton>
         )}

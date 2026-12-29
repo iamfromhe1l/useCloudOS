@@ -1,4 +1,4 @@
-import { PillButton } from '@/shared/ui'
+import { ActionGroup, PillButton } from '@/shared/ui'
 
 import { describeNoResults, describeResultCount } from './catalog-count'
 import styles from './CatalogFilters.module.css'
@@ -11,12 +11,9 @@ export function CatalogFilters({
   onChange: (value: boolean) => void
 }) {
   return (
-    <div
-      role="group"
-      aria-label="Filter catalog"
-      className={styles.filters + ' flex flex-wrap gap-2'}
-    >
+    <ActionGroup aria-label="Filter catalog" className={styles.filters + ' p-1'}>
       <PillButton
+        className="px-3"
         tone={installedOnly ? 'quiet' : 'primary'}
         aria-pressed={!installedOnly}
         onClick={() => onChange(false)}
@@ -24,13 +21,14 @@ export function CatalogFilters({
         All apps
       </PillButton>
       <PillButton
+        className="px-3"
         tone={installedOnly ? 'primary' : 'quiet'}
         aria-pressed={installedOnly}
         onClick={() => onChange(true)}
       >
         Installed
       </PillButton>
-    </div>
+    </ActionGroup>
   )
 }
 
@@ -50,7 +48,7 @@ export function CatalogResultCount({
     <p
       role="status"
       data-catalog-count
-      className="ml-auto min-w-0 text-body-small [overflow-wrap:anywhere] text-on-surface-variant"
+      className="ml-auto min-w-0 px-1 text-body-small [overflow-wrap:anywhere] text-on-surface-variant"
     >
       {count > 0
         ? describeResultCount(count, search, installedOnly)

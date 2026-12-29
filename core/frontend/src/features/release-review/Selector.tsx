@@ -15,7 +15,7 @@ export function Selector({
   return (
     <>
       <form
-        className="space-y-3"
+        className="space-y-3 rounded-shape-panel bg-surface-container p-3"
         autoComplete="off"
         onSubmit={(event) => {
           event.preventDefault()
@@ -50,7 +50,7 @@ export function Selector({
         {screen.rows.map((row) => (
           <PillButton
             key={row.app + '@' + row.version}
-            className="w-full flex-wrap justify-between"
+            className="w-full flex-wrap justify-between wrap-anywhere"
             onClick={() => choose({ app: row.app, version: row.version })}
           >
             <span>

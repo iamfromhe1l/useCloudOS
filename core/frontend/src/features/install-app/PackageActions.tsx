@@ -35,7 +35,7 @@ export function PackageActions({
     <>
       {busy && (
         <OperationProgress
-          className="text-body-medium"
+          className="rounded-shape-row bg-surface-container-high p-3 text-body-medium"
           label={
             pending
               ? updating
@@ -46,12 +46,18 @@ export function PackageActions({
         />
       )}
       {success && (
-        <p role="status" className="text-body-medium">
+        <p
+          role="status"
+          className="rounded-shape-row bg-surface-container-high p-3 text-body-medium"
+        >
           Update complete. Installed version {success}.
         </p>
       )}
       {changed && (
-        <p role="status" className="text-body-medium">
+        <p
+          role="status"
+          className="rounded-shape-row bg-surface-container-high p-3 text-body-medium"
+        >
           Review this package before confirming again.
         </p>
       )}
@@ -62,14 +68,14 @@ export function PackageActions({
           before attempting another update.
         </p>
       )}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {!success && (!failure || failure.allowRetry || failure.kind === 'stale') && (
-          <PillButton onClick={submit} disabled={busy}>
+          <PillButton tone="primary" onClick={submit} disabled={busy}>
             {failure ? 'Review current package' : 'Confirm and grant requested permissions'}
           </PillButton>
         )}
         {reconcile && (
-          <PillButton disabled={busy} onClick={reconcile}>
+          <PillButton tone="primary" disabled={busy} onClick={reconcile}>
             Check update outcome
           </PillButton>
         )}

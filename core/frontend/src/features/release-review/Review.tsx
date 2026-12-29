@@ -81,7 +81,7 @@ export default function Review({ checking }: { checking: boolean }) {
           : screen.target.app + ' · ' + screen.target.version
   return (
     <div className="space-y-3">
-      <h2 tabIndex={-1} ref={anchor} className="text-title-medium font-semibold">
+      <h2 tabIndex={-1} ref={anchor} className="text-title-large font-semibold">
         {title}
       </h2>
       {screen.kind === 'busy' && <p role="status">Waiting for this server…</p>}
@@ -160,15 +160,13 @@ function Detail({
   const { pin, note, match, action } = screen
   return (
     <>
-      <Approval pin={pin} note={note} />
-      {action ? (
-        <fieldset disabled={checking} className="min-w-0">
-          {checking && <p role="status">Checking session…</p>}
-          <DecisionForm action={action} pin={pin} submit={submit} cancel={() => edit()} />
-        </fieldset>
-      ) : (
-        <>
-          <div className="space-y-1" role="status">
+      <div className="grid [grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-2">
+        <Approval pin={pin} note={note} />
+        {!action && (
+          <div
+            className="space-y-2 rounded-shape-panel bg-surface-container p-3 text-body-small"
+            role="status"
+          >
             <p className="flex items-start gap-2 font-semibold">
               <Icon name={match ? 'checkCircle' : 'info'} className="size-5 shrink-0" />
               {match === undefined
@@ -179,6 +177,15 @@ function Detail({
             </p>
             <p className="text-on-surface-variant">Runtime, network and backups unknown.</p>
           </div>
+        )}
+      </div>
+      {action ? (
+        <fieldset disabled={checking} className="min-w-0">
+          {checking && <p role="status">Checking session…</p>}
+          <DecisionForm action={action} pin={pin} submit={submit} cancel={() => edit()} />
+        </fieldset>
+      ) : (
+        <>
           <div className="flex flex-wrap items-center gap-2">
             {!pin && (
               <PillButton tone="primary" onClick={() => edit('approve')}>

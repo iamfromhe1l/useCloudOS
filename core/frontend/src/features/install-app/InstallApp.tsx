@@ -220,12 +220,12 @@ export function InstallApp({ candidate }: { candidate?: PackageMetadata }) {
         }}
       >
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-40 bg-scrim/60" />
+          <Dialog.Overlay className="uc-dialog-backdrop" />
           <Dialog.Content
             onCloseAutoFocus={(event) => focus.restore(event, first.confirmed)}
-            className="fixed top-1/2 left-1/2 z-50 max-h-[80dvh] w-[min(90vw,560px)] -translate-x-1/2 -translate-y-1/2 space-y-4 overflow-auto rounded-shape-overlay border border-outline-variant bg-surface-container-high p-4 text-on-surface sm:p-6"
+            className="uc-dialog-frame fixed top-1/2 left-1/2 z-[101] max-h-[90dvh] w-[min(94vw,38rem)] -translate-x-1/2 -translate-y-1/2 overflow-auto rounded-shape-overlay bg-surface-container wrap-anywhere text-on-surface"
           >
-            <Dialog.Title className="text-title-large font-semibold">
+            <Dialog.Title className="text-title-large font-semibold sm:text-headline-small">
               {first.receipt ? 'Installation check' : updating ? 'Update' : 'Install'}{' '}
               {selected?.manifest.metadata.name}
             </Dialog.Title>
