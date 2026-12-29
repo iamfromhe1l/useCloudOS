@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"golang.org/x/sys/unix"
+	d "usecloudos/apps/files/internal/duplicateinsights"
 )
 
 func duplicateFixture(t *testing.T) (*Service, string) {
@@ -32,23 +33,10 @@ func duplicateFixture(t *testing.T) (*Service, string) {
 	return s, root + "/p"
 }
 
-// Synthetic grouping fixture for a single known repeated payload.
-func markerGroup(_ context.Context, c []duplicateCandidate) ([][]int, error) {
-	var indices []int
-	for i, item := range c {
-		if item.digest == sha256.Sum256([]byte("marker")) {
-			indices = append(indices, i)
-		}
-	}
-	if len(indices) < 2 {
-		return nil, nil
-	}
-	return [][]int{indices}, nil
-}
 func duplicateHTTP(t *testing.T, h http.Handler, query string, status int) string {
 	t.Helper()
-	r := httptest.NewRequest("GET", "/duplicate-insights?"+query, nil)
-	r.Header.Set("X-Usecloud-User", "spoof")
+	r := httptest.NewRequest("GET", duplicateInternal+"?"+query, nil)
+	r.Header.Set("X-Usecloud-User", "synthetic")
 	r.Header.Set("X-Usecloud-Permissions", "storage.shared.read")
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
@@ -70,14 +58,28 @@ func TestDuplicateInsightsBoundary(t *testing.T) {
 	if err := os.WriteFile(dir+"/unique", []byte("longer payload"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	allow := func(context.Context) bool { return true }
-	h := s.duplicateInsights(allow, markerGroup)
-	duplicateHTTP(t, s.Handler(), "path=p", 404)
-	duplicateHTTP(t, s.duplicateInsights(nil, markerGroup), "path=p", 403)
-	calls := 0
-	duplicateHTTP(t, s.duplicateInsights(func(context.Context) bool { calls++; return calls == 1 }, markerGroup), "path=p", 403)
-	if calls != 2 {
-		t.Fatal("no final check")
+	h := s.Handler()
+	for _, tc := range []struct {
+		path, user, grant string
+		code              int
+	}{
+		{"/duplicate-insights", "synthetic", "storage.shared.read", 404},
+		{duplicateInternal, "", "storage.shared.read", 401},
+		{duplicateInternal, "synthetic", "storage.shared.write", 403},
+		{duplicateInternal, "synthetic", "storage.shared.read,storage.shared.write", 403},
+		{duplicateInternal, "synthetic", "storage.shared.read", 403},
+	} {
+		r := httptest.NewRequest("GET", tc.path+"?path=p", nil)
+		r.Header.Set("X-Usecloud-User", tc.user)
+		r.Header.Set("X-Usecloud-Permissions", tc.grant)
+		if tc.path == duplicateInternal && tc.user != "" && tc.grant == "storage.shared.read" {
+			r.Header.Add("X-Usecloud-User", "second")
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != tc.code || strings.Contains(w.Body.String(), "totals") {
+			t.Fatal(w.Code, w.Body.String())
+		}
 	}
 	for _, q := range []string{"", "path=", "path=.", "path=../p", "path=/p", "path=p&path=x", "path=p&root=family", "path=p&hidden=2", "path=p/.hidden", "path=p/.upload-x&hidden=1", "path=p%00"} {
 		duplicateHTTP(t, h, q, 400)
@@ -94,7 +96,7 @@ func TestDuplicateInsightsBoundary(t *testing.T) {
 		}
 	}
 	opened := 0
-	result, err := s.findDuplicates(t.Context(), "p", false, markerGroup, func(ctx context.Context, f *os.File) (*os.File, error) {
+	result, err := s.findDuplicates(t.Context(), "p", false, func(ctx context.Context, f *os.File) (*os.File, error) {
 		opened++
 		return reopenPinned(ctx, f)
 	})
@@ -118,7 +120,6 @@ func TestDuplicateInsightsLimitsAndUnsafe(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			group := duplicateGrouping(markerGroup)
 			want := "limit"
 			switch kind {
 			case "symlink":
@@ -137,15 +138,19 @@ func TestDuplicateInsightsLimitsAndUnsafe(t *testing.T) {
 					must(os.WriteFile(fmt.Sprintf("%s/%d", dir, i), nil, 0600))
 				}
 			case "groups":
-				group = func(context.Context, []duplicateCandidate) ([][]int, error) { return make([][]int, 51), nil }
+				for i := 0; i < 51; i++ {
+					for j := 0; j < 2; j++ {
+						must(os.WriteFile(fmt.Sprintf("%s/g%d-%d", dir, i, j), []byte{byte(i)}, 0600))
+					}
+				}
 			case "path":
 				scan := usageScan{svc: s, left: usageEntries, pathBudget: 1}
-				if totals, reason := scan.duplicateReview(t.Context(), "p", group, reopenPinned); totals != nil || reason != "limit" {
+				if totals, reason := scan.duplicateReview(t.Context(), "p", reopenPinned); totals != nil || reason != "limit" {
 					t.Fatal(reason)
 				}
 				return
 			default:
-				size := int64(duplicateReadBytes/2 + 1)
+				size := int64(d.MaxHashBytes/2 + 1)
 				if kind == "empty" {
 					size = 0
 				}
@@ -156,26 +161,29 @@ func TestDuplicateInsightsLimitsAndUnsafe(t *testing.T) {
 					must(os.Truncate(dir+file, size))
 				}
 				if kind != "bytes" {
-					group = func(context.Context, []duplicateCandidate) ([][]int, error) { return [][]int{{0, 1}}, nil }
+
 					want = ""
 				}
 			}
 			opened := 0
-			out, err := s.findDuplicates(t.Context(), "p", false, group, func(ctx context.Context, f *os.File) (*os.File, error) { opened++; return reopenPinned(ctx, f) })
+			out, err := s.findDuplicates(t.Context(), "p", false, func(ctx context.Context, f *os.File) (*os.File, error) { opened++; return reopenPinned(ctx, f) })
 			if err != nil || out.Reason != want || out.Complete != (want == "") || (out.Totals == nil) != (want != "") {
 				t.Fatal(err, out)
 			}
 			if want != "" && kind != "groups" && opened != 0 {
 				t.Fatal("read before eligibility", opened)
 			}
-			if kind == "exact" && out.Totals.DuplicateBytes != duplicateReadBytes/2 {
+			if kind == "empty" && (opened != 0 || len(out.Totals.Groups) != 0) {
+				t.Fatal(out)
+			}
+			if kind == "exact" && out.Totals.DuplicateBytes != d.MaxHashBytes/2 {
 				t.Fatal(out)
 			}
 		})
 	}
 }
 func TestDuplicateInsightsChange(t *testing.T) {
-	for _, kind := range []string{"sameSize", "directory", "link", "replace", "short", "reopen", "mixed"} {
+	for _, kind := range []string{"sameSize", "directory", "link", "replace", "short", "reopen"} {
 		t.Run(kind, func(t *testing.T) {
 			s, dir := duplicateFixture(t)
 			reopen := reopenPinned
@@ -192,26 +200,26 @@ func TestDuplicateInsightsChange(t *testing.T) {
 					return real, err
 				}
 			}
-			if kind == "mixed" {
-				if err := os.WriteFile(dir+"/other", []byte("differ"), 0600); err != nil {
-					t.Fatal(err)
+			if kind != "short" && kind != "reopen" {
+				calls := 0
+				reopen = func(ctx context.Context, f *os.File) (*os.File, error) {
+					calls++
+					if calls == 2 {
+						switch kind {
+						case "sameSize":
+							mutateErr = os.WriteFile(dir+"/a", []byte("edited"), 0600)
+						case "directory":
+							mutateErr = os.Rename(dir, dir+"-moved")
+						case "link":
+							mutateErr = os.Link(dir+"/a", dir+"/../after")
+						case "replace":
+							mutateErr = os.Rename(dir+"/.hidden", dir+"/a")
+						}
+					}
+					return reopenPinned(ctx, f)
 				}
 			}
-			out, err := s.findDuplicates(t.Context(), "p", false, func(ctx context.Context, c []duplicateCandidate) ([][]int, error) {
-				switch kind {
-				case "sameSize":
-					mutateErr = os.WriteFile(dir+"/a", []byte("edited"), 0600)
-				case "directory":
-					mutateErr = os.Rename(dir, dir+"-moved")
-				case "link":
-					mutateErr = os.Link(dir+"/a", dir+"/../after")
-				case "replace":
-					mutateErr = os.Rename(dir+"/.hidden", dir+"/a")
-				case "mixed":
-					return [][]int{{0, 1, 2}}, nil
-				}
-				return markerGroup(ctx, c)
-			}, reopen)
+			out, err := s.findDuplicates(t.Context(), "p", false, reopen)
 			if mutateErr != nil || err != nil || out.Complete || out.Totals != nil || out.Reason == "" {
 				t.Fatal(err, mutateErr, out)
 			}
@@ -225,11 +233,11 @@ func TestDuplicateInsightsCancel(t *testing.T) {
 	defer cancel()
 	done := make(chan error, 1)
 	go func() {
-		_, err := s.findDuplicates(ctx, "p", false, func(context.Context, []duplicateCandidate) ([][]int, error) {
+		_, err := s.findDuplicates(ctx, "p", false, func(ctx context.Context, probe *os.File) (*os.File, error) {
 			close(entered)
 			<-release
-			return nil, nil
-		}, reopenPinned)
+			return reopenPinned(ctx, probe)
+		})
 		done <- err
 	}()
 	select {
@@ -241,7 +249,7 @@ func TestDuplicateInsightsCancel(t *testing.T) {
 	if !errors.Is(<-done, context.Canceled) {
 		t.Fatal("cancel")
 	}
-	h := s.duplicateInsights(func(context.Context) bool { return true }, markerGroup)
+	h := s.Handler()
 	duplicateHTTP(t, h, "path=p", 429)
 	close(release)
 	deadline := time.Now().Add(time.Second)
@@ -259,14 +267,17 @@ func TestDuplicateResponseBoundAndDeadline(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	h := s.duplicateInsights(func(context.Context) bool { return true }, markerGroup)
+	h := s.Handler()
 	if got := duplicateHTTP(t, h, "path=p", 200); got != `{"path":"p","hidden":false,"complete":false,"reason":"limit"}` {
 		t.Fatal("unbounded or incomplete result")
 	}
 	ctx, cancel := context.WithDeadline(t.Context(), time.Now().Add(-time.Second))
 	defer cancel()
 	w := httptest.NewRecorder()
-	h.ServeHTTP(w, httptest.NewRequestWithContext(ctx, "GET", "/duplicate-insights?path=p", nil))
+	r := httptest.NewRequestWithContext(ctx, "GET", duplicateInternal+"?path=p", nil)
+	r.Header.Set("X-Usecloud-User", "synthetic")
+	r.Header.Set("X-Usecloud-Permissions", "storage.shared.read")
+	h.ServeHTTP(w, r)
 	if w.Code != 504 || strings.Contains(w.Body.String(), "totals") {
 		t.Fatal(w.Code, w.Body.String())
 	}
