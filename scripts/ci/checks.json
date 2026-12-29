@@ -293,11 +293,12 @@
   },
   "store-archive-contract.yml": {
     "job": "archive",
-    "sha256": "18f9525c805c192bc9199a6721bfbaf11236a30a9e72dc8c3c52fa6da48b6769",
+    "sha256": "9c4cc5ae4ddf5b74e1abd40463d2fd3abd4a59d5bbf39457ed91820b77aeef43",
     "paths": [
       ".github/workflows/store-archive-contract.yml",
       "scripts/ci/store-archive-contract.sh",
       "core/frontend/tests/store-archive-contract.mjs",
+      "core/frontend/tests/store-supply.cases.ts",
       "core/frontend/src/features/release-review/**",
       "core/frontend/src/features/jellyfin-review/**",
       "core/frontend/src/features/syncthing-review/**",
@@ -316,6 +317,9 @@
       "core/frontend/src/widgets/store/StoreRecipesView.tsx",
       "core/frontend/src/shared/api/**",
       "core/backend/internal/platform/release_*",
+      "core/backend/internal/platform/supply_*",
+      "core/backend/internal/supplychain/**",
+      "core/backend/internal/platform/jellyfin_test.go",
       "core/backend/internal/platform/http.go",
       "core/backend/internal/apppackage/release_*",
       "core/backend/internal/apppackage/group_evidence.go",

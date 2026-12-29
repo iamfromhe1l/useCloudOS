@@ -17,6 +17,13 @@ try {
   const candidate = '/api/v1/store/candidates/jellyfin'
   const paperPath = '/api/v1/store/candidates/paperless'
   const paperReads = []
+  const reports = []
+  let resumed = false
+  let leaked = false
+  const sensitive = /REDACT-ME|synthetic-private-descriptor|ignoredMatches|appliedIgnoreRules/
+  page.on('console', (message) => {
+    if (sensitive.test(message.text())) leaked = true
+  })
   // Independent documentation oracle only. Chromium receives the router body.
   const paperContract = JSON.parse(
     readFileSync(new URL('../../backend/internal/platform/paperless.md', import.meta.url), 'utf8')
@@ -55,7 +62,30 @@ try {
       }) + '\n',
     )
     const response = await receive()
-    if (path === paperPath) {
+    if (path.startsWith(paperPath + '/evidence/')) {
+      const service = path.split('/').at(-1)
+      assert.equal(method, 'GET')
+      assert.equal(req.postData(), null)
+      assert.ok(!sensitive.test(response.body))
+      if (response.status === 200) {
+        const data = JSON.parse(response.body)
+        assert.equal(data.service, service)
+        assert.equal(data.manifestDigest, paperContract.metadata[service].manifestDigest)
+        assert.equal(data.platform, 'linux/amd64')
+        assert.equal(data.origin, 'unproven')
+        if (data.status === 'unknown') assert.ok(!Object.hasOwn(data, 'report'))
+        reports.push([service, data.status])
+      } else {
+        assert.equal(response.status, 403)
+        assert.ok(!/manifestDigest|report|sha256:/.test(response.body))
+        reports.push([service, 'denied'])
+      }
+    }
+    if (path === paperPath && reports.length === 7 && !resumed) {
+      assert.equal(response.status, 200)
+      assert.deepEqual(JSON.parse(response.body), paperContract)
+      resumed = true
+    } else if (path === paperPath) {
       assert.equal(method, 'GET')
       assert.equal(req.postData(), null)
       assert.equal(req.headers().accept, 'application/json')
@@ -212,6 +242,62 @@ try {
   await expect(paperTrigger).toBeVisible()
   assert.deepEqual(paperReads, [])
   await paperTrigger.press('Enter')
+  const card = dialog.getByRole('region', { name: 'Components and known risks' })
+  const select = card.getByLabel('Service image')
+  const reportButton = card.getByRole('button')
+  await expect(reportButton).toHaveText('View report')
+  assert.deepEqual(reports, [])
+  await reportButton.press('Enter')
+  await expect(card.getByText('31', { exact: true })).toBeVisible()
+  await expect(card.getByText('Matches 0 · Fix known for 0')).toBeVisible()
+  await expect(card.getByText(/Zero matches do not establish safety/)).toBeVisible()
+  await expect(card.getByText('Incomplete coverage')).toBeVisible()
+  await expect(card.getByText(/Publisher unverified. Installation blocked/)).toBeVisible()
+  for (const [index, name] of ['db', 'broker', 'webserver'].entries()) {
+    await select.selectOption(name)
+    await expect(reportButton).toHaveText('View report')
+    await expect(card.locator('dd')).toHaveCount(0)
+    assert.equal(reports.length, index + 1)
+    await reportButton.press('Enter')
+    await expect(
+      card.getByText(
+        name === 'webserver'
+          ? 'SBOM linked. Report counts unknown.'
+          : 'No linked report. Counts unknown.',
+      ),
+    ).toBeVisible()
+    await expect(card.locator('dd')).toHaveCount(0)
+  }
+  await reportButton.press('Enter')
+  await expect(card.getByText('Historical counts')).toBeVisible()
+  await expect(card.getByText('Matches 2 · Fix known for 1')).toBeVisible()
+  await reportButton.press('Enter')
+  await expect(reportButton).toHaveText('Refresh report')
+  await expect(card.getByText('Historical counts')).toHaveCount(0)
+  await expect(card.getByText('Matches 2 · Fix known for 1')).toBeVisible()
+  await expect(card.getByText('Incomplete coverage')).toBeVisible()
+  await card.locator('summary').press('Enter')
+  await expect(card.locator('time')).toHaveCount(2)
+  await expect(dialog.getByRole('button', { name: /install|update|trust|approve/i })).toHaveCount(0)
+  assert.ok(!sensitive.test(await dialog.innerText()))
+  await reportButton.press('Enter')
+  await expect(dialog.getByText('Administrator access required.')).toBeVisible()
+  await expect(card).toHaveCount(0)
+  await expect(dialog.getByText('Technical details')).toHaveCount(0)
+  await expect(dialog.getByRole('heading')).toBeFocused()
+  assert.deepEqual(reports, [
+    ['webserver', 'available'],
+    ['db', 'unknown'],
+    ['broker', 'unknown'],
+    ['webserver', 'unknown'],
+    ['webserver', 'stale'],
+    ['webserver', 'available'],
+    ['webserver', 'denied'],
+  ])
+  await page.keyboard.press('Escape')
+  await paperTrigger.press('Enter')
+  await expect(card.getByRole('button')).toHaveText('View report')
+  await expect(card.locator('dd')).toHaveCount(0)
   await expect(dialog.getByText('Technical details', { exact: true })).toBeVisible()
   await expect(dialog.getByRole('button', { name: /install|launch|pair/i })).toHaveCount(0)
   for (const label of [
@@ -417,6 +503,7 @@ try {
   await expect(check).toHaveCount(0)
   await queue
   assert.deepEqual(syncReads, [200, 200, 401])
+  assert.ok(resumed && !leaked)
   assert.deepEqual(paperReads, [200, 200, 401])
   assert.deepEqual(reads, [200, 200, 401])
   assert.deepEqual(calls, [
