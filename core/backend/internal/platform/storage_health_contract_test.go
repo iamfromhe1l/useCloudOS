@@ -26,12 +26,18 @@ import (
 // TestHealthIdentity. Never construct a provider that opens the host's sysfs.
 type healthSource struct {
 	system.Provider
-	calls  atomic.Int32
-	adjust func(*system.Inventory)
-	read   func(context.Context) (system.DeviceHealth, error)
+	calls          atomic.Int32
+	inventory      func() (system.Inventory, error)
+	inventoryCalls atomic.Int32
+	adjust         func(*system.Inventory)
+	read           func(context.Context) (system.DeviceHealth, error)
 }
 
-func (*healthSource) Inventory(context.Context) (system.Inventory, error) {
+func (s *healthSource) Inventory(context.Context) (system.Inventory, error) {
+	s.inventoryCalls.Add(1)
+	if s.inventory != nil {
+		return s.inventory()
+	}
 	size := uint64(128 << 30)
 	return system.Inventory{Devices: []system.BlockDevice{
 		{Name: "sda", Kind: "disk", Transport: "USB", Mount: "read-only", Size: &size},
@@ -54,6 +60,40 @@ func (s *healthSource) HealthInventory(ctx context.Context, name string) (system
 		s.adjust(&inv)
 	}
 	return inv, err
+}
+
+// Each step replaces the entire observation, never a name-based join.
+func backingInventory(step string) (system.Inventory, error) {
+	inv := system.Inventory{
+		RootMountRelation: "different",
+		Devices: []system.BlockDevice{
+			{Name: "sda", Kind: "disk", Mount: "not-observed"},
+			{Name: "sda1", Kind: "partition", Parent: "sda", Mount: "read-only", SystemMount: true},
+			{Name: "sda2", Kind: "partition", Parent: "sda", Mount: "not-observed"},
+			{Name: "md0", Kind: "virtual", Mount: "not-observed"},
+			{Name: "dm-0", Kind: "virtual", Mount: "read-write", DataMount: true},
+		},
+		Backing: map[string][]string{"sda": {}, "md0": {"sda2"}, "dm-0": {"md0"}},
+	}
+	switch step {
+	case "same", "bind":
+		inv.Devices[4].DataMount = false
+		inv.Devices[4].Mount = "not-observed"
+		if step == "same" {
+			inv.RootMountRelation = "same"
+		} else {
+			inv.Devices[1].DataMount = true
+		}
+	case "leaf":
+		inv.Backing["md0"] = []string{}
+	case "missing":
+		inv.Backing = nil
+	case "partial":
+		inv.Partial = true
+	case "unavailable":
+		return system.Inventory{}, errors.New("private-marker")
+	}
+	return inv, nil
 }
 
 func TestStorageHealthContract(t *testing.T) {
@@ -155,9 +195,20 @@ func TestStorageHealthContract(t *testing.T) {
 			in := bufio.NewScanner(os.Stdin)
 			out := json.NewEncoder(os.Stdout)
 			fmt.Println("protected storage ready")
-			for _, step := range []string{"inventory", "unavailable", "passed", "partial", "failed", "stale", "replaced", "timeout", "malformed", "denied", "session"} {
+			steps := []string{"inventory", "unavailable", "passed", "partial", "failed", "stale", "replaced", "timeout", "malformed", "denied", "session"}
+			backing := os.Getenv("USECLOUD_BACKING_PIPE") == "1"
+			if backing {
+				steps = []string{"shared", "same", "bind", "leaf", "missing", "partial", "shared", "unavailable", "shared", "session"}
+			}
+			for _, step := range steps {
 				path, code := check, 200
-				if step == "inventory" {
+				if backing {
+					path = devices
+					src.inventory = func() (system.Inventory, error) { return backingInventory(step) }
+					if step == "unavailable" {
+						code = 503
+					}
+				} else if step == "inventory" {
 					path = devices
 				}
 				if !in.Scan() || in.Text() != path {
@@ -190,7 +241,17 @@ func TestStorageHealthContract(t *testing.T) {
 					}
 				}
 				before := src.calls.Load()
+				inventoryBefore := src.inventoryCalls.Load()
 				w := get(t.Context(), admin, path)
+				if backing {
+					wantInventory := int32(1)
+					if code == 401 || code == 403 {
+						wantInventory = 0
+					}
+					if src.inventoryCalls.Load()-inventoryBefore != wantInventory {
+						t.Fatal("unexpected inventory reads", step)
+					}
+				}
 				assertResponse(w, code)
 				wantCalls := int32(1)
 				if path == devices || code != 200 {
