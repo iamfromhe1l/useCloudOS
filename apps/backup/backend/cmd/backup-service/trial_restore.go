@@ -13,6 +13,7 @@ import (
 	"strings"
 )
 
+var errTreeLimit = errors.Join(errInvalidArchive, errors.New("archive tree exceeds limits"))
 var errContentMismatch = errors.New("restored content does not match the backup checksum")
 
 // A nil digest denotes a legacy restore point. Never backfill from a restore.
@@ -96,7 +97,10 @@ func verifyTrialBounded(ctx context.Context, source io.Reader, size int64, folde
 			}
 			break
 		}
-		if err != nil || len(entries) >= maxArchiveEntries {
+		if err == nil && len(entries) >= maxArchiveEntries {
+			return trialRestoreResult{}, errTreeLimit
+		}
+		if err != nil {
 			return trialRestoreResult{}, errInvalidArchive
 		}
 		name, entry, err := snapshotArchiveEntry(header)
@@ -104,7 +108,10 @@ func verifyTrialBounded(ctx context.Context, source io.Reader, size int64, folde
 			return trialRestoreResult{}, err
 		}
 		depth := strings.Count(name, "/") + 1
-		if depth > maxArchiveDepth || entry.Directory && (depth >= maxArchiveDepth || entry.Size != 0) {
+		if depth > maxArchiveDepth || entry.Directory && depth >= maxArchiveDepth {
+			return trialRestoreResult{}, errTreeLimit
+		}
+		if entry.Directory && entry.Size != 0 {
 			return trialRestoreResult{}, errInvalidArchive
 		}
 		for component := range strings.SplitSeq(name, "/") {

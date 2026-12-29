@@ -18,8 +18,9 @@ import (
 )
 
 var (
-	errStagingSpace    = errors.New("not enough space in Backup app storage. Free space there or choose a smaller source or restore point")
-	errRepositorySpace = errors.New("not enough space in the backup repository. Free space on the selected destination and retry")
+	errSnapshotTooLarge = errors.New("stored snapshot exceeds size limit")
+	errStagingSpace     = errors.New("not enough space in Backup app storage. Free space there or choose a smaller source or restore point")
+	errRepositorySpace  = errors.New("not enough space in the backup repository. Free space on the selected destination and retry")
 )
 
 const repositoryWriteAllowance = 64 << 10
@@ -183,8 +184,11 @@ func (s *service) snapshotSize(ctx context.Context, media *os.File, snapshot, st
 	if err := cmd.Wait(); err != nil {
 		return 0, diagnostics.classify(err)
 	}
-	if scanner.Err() != nil || reader.N == 0 || size == nil || *size < 0 || *size > maxSource {
+	if scanner.Err() != nil || reader.N == 0 || size == nil || *size < 0 {
 		return 0, errors.New("could not determine the stored snapshot size")
+	}
+	if *size > maxSource {
+		return 0, errSnapshotTooLarge
 	}
 	return *size, nil
 }
