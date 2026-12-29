@@ -3,22 +3,21 @@ import { Link } from 'react-router-dom'
 
 import { containerStatusTone, useContainers } from '@/entities/container'
 import {
-  ContainerFilters,
-  ContainerSearch,
-  ContainerSort,
   discoveryToSearchParams,
   displayName,
   useContainerDiscovery,
 } from '@/features/container-discovery'
-import { Icon, LoadingState, PillButton, RetryAction, StatusChip } from '@/shared/ui'
+import { Icon, LoadingState, RetryAction, StatusChip } from '@/shared/ui'
 
 import styles from './ContainersApp.module.css'
+import { DiscoveryBar } from './DiscoveryBar'
 
 export function useContainerNavigator(selected: string, enabled: boolean) {
   const inventory = useContainers(enabled)
   const search = useRef<HTMLInputElement>(null)
-  const { conditions, visible, hasConditions, setQuery, setFilter, setSort, reset } =
-    useContainerDiscovery(inventory.data?.containers ?? [])
+  const discovery = useContainerDiscovery(inventory.data?.containers ?? [])
+  const { conditions, visible, hasConditions } = discovery
+  const saved = inventory.isError || inventory.isPaused || inventory.isFetching
   const navigation = (
     <div className={styles.destinationRail}>
       <nav className={styles.navigator} aria-label="Container views">
@@ -42,7 +41,7 @@ export function useContainerNavigator(selected: string, enabled: boolean) {
       {inventory.data && (
         <div className={styles.destinationContext}>
           <p className="text-label-medium text-on-surface-variant">
-            {inventory.isError ? 'Last loaded inventory' : 'Inventory'}
+            {saved ? 'Last loaded inventory' : 'Inventory'}
           </p>
           <p className="text-body-medium font-semibold">
             {inventory.data.containers.length}{' '}
@@ -55,18 +54,16 @@ export function useContainerNavigator(selected: string, enabled: boolean) {
   const list = (
     <nav aria-label="Container inventory" className={styles.navigator}>
       <h2>Inventory</h2>
-      <ContainerSearch
-        compact
-        value={conditions.query}
-        onChange={(value) => {
-          setQuery(value)
-          if (!value) search.current?.focus()
-        }}
-        inputRef={search}
-      />
-      <ContainerFilters value={conditions.filter} onChange={setFilter} />
-      <ContainerSort value={conditions.sort} onChange={setSort} />
-      {inventory.isPending && <LoadingState />}
+      {inventory.isFetching && inventory.data && (
+        <p className="text-body-small">Refreshing · Last loaded inventory</p>
+      )}
+      <DiscoveryBar discovery={discovery} search={search} sidebar />
+      {inventory.isPaused && (
+        <p role="status">
+          Offline. {inventory.data ? 'Last loaded inventory.' : 'Inventory unavailable.'}
+        </p>
+      )}
+      {inventory.isPending && !inventory.isPaused && <LoadingState />}
       {inventory.isError && (
         <div role="alert">
           {inventory.data
@@ -77,17 +74,6 @@ export function useContainerNavigator(selected: string, enabled: boolean) {
       )}
       {inventory.data && !visible.length && (
         <p>{hasConditions ? 'No matches' : 'No containers found'}</p>
-      )}
-      {hasConditions && (
-        <PillButton
-          tone="quiet"
-          onClick={() => {
-            reset()
-            search.current?.focus()
-          }}
-        >
-          Reset all
-        </PillButton>
       )}
       <ul>
         {visible.map((container) => (
@@ -105,7 +91,9 @@ export function useContainerNavigator(selected: string, enabled: boolean) {
                 {displayName(container)}
                 <small>{container.image}</small>
               </span>
-              <StatusChip tone={containerStatusTone(container.state)}>{container.state}</StatusChip>
+              <StatusChip tone={saved ? 'neutral' : containerStatusTone(container.state)}>
+                {container.state || 'Unknown'}
+              </StatusChip>
             </Link>
           </li>
         ))}

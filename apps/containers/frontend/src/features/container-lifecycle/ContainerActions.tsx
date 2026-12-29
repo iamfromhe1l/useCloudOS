@@ -115,7 +115,7 @@ export function ContainerActions({ id, name, state, children, navigationState }:
       <div
         ref={group}
         tabIndex={-1}
-        className="flex gap-2"
+        className="flex flex-wrap gap-2"
         role="group"
         aria-label={'Actions for ' + name}
       >
@@ -157,13 +157,10 @@ export function ContainerActions({ id, name, state, children, navigationState }:
         <div
           role="group"
           aria-label={'Confirm ' + confirm}
-          className="max-w-80 space-y-2 rounded-shape-panel bg-surface-container-high p-3 text-body-small"
+          className="mt-2 max-w-80 space-y-2 rounded-shape-panel bg-warning-container p-3 text-body-small text-on-warning-container"
         >
           <p className="flex items-center gap-2 text-title-medium font-semibold">
-            <Icon
-              name={confirm === 'stop' ? 'stop' : 'restartAlt'}
-              className="size-6 shrink-0 text-error"
-            />
+            <Icon name={confirm === 'stop' ? 'stop' : 'restartAlt'} className="size-6 shrink-0" />
             {confirm === 'stop' ? 'Stop' : 'Restart'} {name}?
           </p>
           <p>
