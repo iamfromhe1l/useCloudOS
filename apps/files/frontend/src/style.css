@@ -239,9 +239,6 @@
 .files-capacity .uc-progress-track {
   background: var(--uc-surface-container-lowest);
 }
-.files-command-set .files-view {
-  margin-inline-start: auto;
-}
 .files-tool[aria-pressed='true'] {
   background: var(--uc-secondary-container);
   color: var(--uc-on-secondary-container);
@@ -253,12 +250,13 @@
 .files-search label {
   border-radius: var(--shape-pill);
 }
-@container files-toolbar (max-width: 44rem) {
+/* Labelled commands take 733px with the default type scale. */
+@container files-toolbar (max-width: 47rem) {
   .files-tool-label {
     display: none;
   }
   .files-command-set .files-tool {
-    inline-size: 2.75rem;
+    inline-size: max(44px, 2.75rem);
     padding-inline: 0;
     flex-shrink: 0;
   }
@@ -267,8 +265,19 @@
   }
 }
 @container files-toolbar (max-width: 22rem) {
-  .files-command-set > button:first-of-type {
+  .files-command-set > .files-upload > button {
     padding-inline: 0.625rem;
+  }
+}
+@container files-toolbar (max-width: 21rem) {
+  .files-command-set .files-upload {
+    flex-basis: 100%;
+  }
+  .files-upload > button {
+    width: 100%;
+  }
+  .files-command-set .files-tool {
+    inline-size: max(44px, 1.5rem);
   }
 }
 .files-list-item:not([data-selected='true']):has([data-file-tone='primary']) {
@@ -277,10 +286,10 @@
 .files-list-item:not([data-selected='true']):hover {
   background: var(--uc-surface-container-high);
 }
-.files-list-item [data-file-tone='primary'] {
+:is(.files-list-item, .files-grid) [data-file-tone='primary'] {
   border-radius: var(--shape-panel-inner) var(--shape-panel-inner) var(--shape-row) var(--shape-row);
 }
-.files-list-item [data-file-tone='tertiary'] {
+:is(.files-list-item, .files-grid) [data-file-tone='tertiary'] {
   border-radius: 50%;
 }
 .files-list-item[data-selected='true'] [data-file-tone] {
@@ -288,7 +297,7 @@
   color: var(--uc-on-surface);
 }
 .files-grid {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr));
 }
 .files-grid [data-file-tone] {
   width: 3.5rem;

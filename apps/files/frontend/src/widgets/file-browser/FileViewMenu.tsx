@@ -39,7 +39,7 @@ export function FileViewMenu({
       <Menu.Trigger asChild>
         <PillButton
           ref={trigger}
-          className="files-tool files-view"
+          className="files-tool"
           aria-label="View"
           title="View"
           tone="neutral"
