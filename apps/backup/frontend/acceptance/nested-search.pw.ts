@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { chromium, expect, test } from '@playwright/test'
+import { chromium, expect, type Page, test } from '@playwright/test'
 
 import { setup } from './diff-fixture'
 for (const theme of ['light', 'dark'] as const)
@@ -82,6 +82,8 @@ for (const theme of ['light', 'dark'] as const)
         await expect(trigger).toBeFocused()
         await shot('forced')
         expect(requests).toHaveLength(1)
+        await page.emulateMedia({ forcedColors: 'none' })
+        await checkSearchFocus(page)
       } finally {
         await ctx.close()
       }
@@ -184,3 +186,42 @@ test('decomposed literal opens the original path without reading or writing', as
   await expect(trigger).toBeFocused()
   expect(requests).toEqual(['GET /api/apps/backup/restore'])
 })
+
+async function checkSearchFocus(page: Page) {
+  const field = page.getByLabel('Name or path')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const cancel = button('Cancel search')
+  const area = page.getByRole('region', { name: 'Snapshot search' })
+  for (const step of ['cancel', '413', 'move', 'network']) {
+    let release!: () => void
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let started!: () => void
+    const sent = new Promise<void>((resolve) => {
+      started = resolve
+    })
+    await page.route(
+      '**/api/apps/backup/restore?*search=1*',
+      async (r) => {
+        started()
+        await held
+        if (step === 'network') await r.abort()
+        else await r.fulfill({ status: 413, json: {} })
+      },
+      { times: 1 },
+    )
+    await button('Search').press('Enter')
+    await sent
+    await expect(cancel).toBeVisible()
+    if (step === 'cancel') await cancel.press('Enter')
+    if (step === 'move') await button('Notes').focus()
+    if (step === 'network') await cancel.focus()
+    release()
+    await expect(cancel).toHaveCount(0)
+    if (step !== 'cancel') await expect(area.getByRole('alert')).toBeVisible()
+    await expect
+      .soft(step === 'move' ? button('Notes') : field, step)
+      .toBeFocused({ timeout: 1000 })
+  }
+}

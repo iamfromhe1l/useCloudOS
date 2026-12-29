@@ -40,15 +40,23 @@ function SearchPanel({ scope, time, canCopy, busy, open }: Props) {
   const active = useRef<AbortController | undefined>(undefined)
   const valid = !!searchRoute(scope, query)
   useEffect(() => () => active.current?.abort(), [])
+  const field = useRef<HTMLInputElement>(null)
+  const cancel = useRef<HTMLButtonElement>(null)
+  function finishPending() {
+    // The user may have tabbed outside the form while the request was in flight.
+    if (cancel.current?.matches(':focus')) field.current?.focus()
+    setPending(false)
+  }
   function clear() {
     active.current?.abort()
     active.current = undefined
     setRows(undefined)
-    setPending(false)
+    finishPending()
     setError('')
   }
   async function search() {
     if (!valid || active.current) return
+    field.current?.focus()
     clear()
     const controller = new AbortController()
     active.current = controller
@@ -68,7 +76,7 @@ function SearchPanel({ scope, time, canCopy, busy, open }: Props) {
       clearTimeout(timeout)
       if (!controller.signal.aborted) {
         active.current = undefined
-        setPending(false)
+        finishPending()
       }
     }
   }
@@ -90,6 +98,7 @@ function SearchPanel({ scope, time, canCopy, busy, open }: Props) {
       >
         <div className="min-w-0 flex-1 basis-48">
           <TextField
+            ref={field}
             variant="filled"
             label="Name or path"
             autoComplete="off"
@@ -104,7 +113,7 @@ function SearchPanel({ scope, time, canCopy, busy, open }: Props) {
           Search
         </Button>
         {pending && (
-          <Button type="button" onClick={clear}>
+          <Button ref={cancel} type="button" onClick={clear}>
             Cancel search
           </Button>
         )}
