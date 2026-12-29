@@ -132,6 +132,25 @@ tests revocation while a request is outstanding, without claiming a specific
 disk-read timing. The old proxy check sends the unchanged public path over
 the private socket. No previous Core binary is required.
 
+## Comparing Shared folders
+
+The compatibility check needs pre-comparison Core commit
+`d0155db8419465b17b18efdf7dfd94387dea6039` locally or in
+`.legacy-folder-compare`. It exercises today's Files service and manifest.
+The old gateway must return 404 for the public path and 403 for both private
+path spellings. The current gateway tests use isolated database schemas and
+require the reader and owner checks, cancellation and five late denials.
+
+Chromium drives the built Files inspector through six explicit GETs. The
+bridge passes browser requests to Auth.Protect over stdio and uses the
+PostgreSQL-backed gateway and the actual Files Unix socket. It checks both
+directions, opt-in content reads, a cancelled reply delivered after a mode
+change, an unsupported hard link and revocation after the last response is
+buffered. The browser checks the exact JSON and visible results. It compares
+the two synthetic trees before and after, excluding access times. Observations
+cover the check interval only. The runner requires the exact browser marker
+and the gateway independently counts requests.
+
 ## Recovering a version from snapshot comparison
 
 The diff browser chooses From and To versions of the same four-byte file

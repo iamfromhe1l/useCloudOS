@@ -6,11 +6,17 @@ import { type FileEntry, useEntries } from './queries'
 
 export function Destination({
   action = 'move',
+  comparison,
   inbox,
   items,
   review,
 }: {
   action?: 'copy' | 'move'
+  comparison?: {
+    hidden: boolean
+    safe: (path: string) => boolean
+    separate: (path: string) => boolean
+  }
   inbox?: string
   items: readonly FileEntry[]
   review: (folder: string) => void
@@ -18,7 +24,7 @@ export function Destination({
   const [folder, setFolder] = useState(parent(items[0]?.path ?? ''))
   const [offset, setOffset] = useState(0)
   const location = useRef<HTMLParagraphElement>(null)
-  const page = useEntries(folder, 'name', false, offset, '', true)
+  const page = useEntries(folder, 'name', comparison?.hidden ?? false, offset, '', true)
   const ready =
     page.isSuccess &&
     page.isFetchedAfterMount &&
@@ -26,7 +32,13 @@ export function Destination({
     page.fetchStatus === 'idle'
   const folders = ready
     ? page.data.entries.filter(
-        (entry) => entry.kind === 'directory' && !items.some((item) => item.path === entry.path),
+        (entry) =>
+          entry.kind === 'directory' &&
+          (!comparison ||
+            (comparison.safe(entry.path) &&
+              entry.path === (folder ? folder + '/' : '') + entry.name &&
+              !entry.name.includes('/'))) &&
+          !items.some((item) => item.path === entry.path),
       )
     : []
   function navigate(next: string, start = 0) {
@@ -37,7 +49,7 @@ export function Destination({
   return (
     <>
       <p ref={location} tabIndex={-1} className="text-title-medium wrap-anywhere">
-        Shared storage / {folder}
+        Shared storage / {comparison ? <bdi className="whitespace-pre-wrap">{folder}</bdi> : folder}
       </p>
       <div className="flex flex-wrap gap-2">
         {inbox && folder !== inbox && allowed(items, inbox) && (
@@ -73,7 +85,10 @@ export function Destination({
       ) : !ready ? (
         <p role="status">Checking folder…</p>
       ) : folders.length ? (
-        <ul aria-label="Destination folders" className="divide-y divide-outline-variant">
+        <ul
+          aria-label={comparison ? 'Shared folders' : 'Destination folders'}
+          className="divide-y divide-outline-variant"
+        >
           {folders.map((entry) => (
             <li key={entry.path}>
               <PillButton
@@ -81,7 +96,7 @@ export function Destination({
                 className="max-w-full wrap-anywhere whitespace-normal"
                 onClick={() => navigate(entry.path)}
               >
-                {entry.name}
+                {comparison ? <bdi className="whitespace-pre-wrap">{entry.name}</bdi> : entry.name}
               </PillButton>
             </li>
           ))}
@@ -89,8 +104,11 @@ export function Destination({
       ) : (
         <p>No other folders on this page.</p>
       )}
-      <PillButton disabled={!ready || !allowed(items, folder)} onClick={() => review(folder)}>
-        Review {action} here
+      <PillButton
+        disabled={!ready || !(comparison ? comparison.separate(folder) : allowed(items, folder))}
+        onClick={() => review(folder)}
+      >
+        {comparison ? 'Use this folder' : 'Review ' + action + ' here'}
       </PillButton>
     </>
   )

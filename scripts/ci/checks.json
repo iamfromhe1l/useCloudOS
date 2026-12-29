@@ -124,7 +124,7 @@
   },
   "snapshot-bridge.yml": {
     "job": "snapshot",
-    "sha256": "02c7dd4c83b9c3ca3fc1b31887ba6f0e58cc04d127fadd059d40c6037b3f3bae",
+    "sha256": "effb975434c3437fe3e0454dbb7c7b0fff46182e56b7999c76736795f984c337",
     "paths": [
       ".github/workflows/snapshot-bridge.yml",
       "scripts/ci/snapshot-bridge/**",
@@ -203,6 +203,9 @@
       "apps/files/frontend/e2e/folder-usage.spec.ts",
       "apps/files/frontend/e2e/folder-usage-zoom.spec.ts",
       "apps/files/frontend/src/features/download-selection/**",
+      "apps/files/frontend/src/entities/file-entry/**",
+      "apps/files/frontend/e2e/compare-fixture.ts",
+      "apps/files/frontend/e2e/folder-compare.spec.ts",
       "apps/files/frontend/e2e/duplicate-insights.spec.ts",
       "apps/files/frontend/src/style.css",
       "core/backend/internal/platform/files_duplicate_test.go",
@@ -219,7 +222,7 @@
   },
   "storage-frontend.yml": {
     "job": "frontend",
-    "sha256": "c4a39a9a1b1342d09f1365e8f1fcfbc4c1cb11f720066a58e194f21f2a26c7bc",
+    "sha256": "cfef95fc6e73ff1aa0762d0833a64437bc8b0d52b602871d6975984141f38c11",
     "paths": [
       ".github/workflows/storage-frontend.yml",
       "core/frontend/**",

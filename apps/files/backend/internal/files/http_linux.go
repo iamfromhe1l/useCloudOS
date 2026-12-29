@@ -78,6 +78,7 @@ func (s *Service) Handler() http.Handler {
 	})
 	mux.HandleFunc("GET /folder-usage", s.folderUsage)
 	mux.HandleFunc("GET "+duplicateInternal, s.duplicateInsights)
+	mux.HandleFunc("GET "+compareInternal, s.folderCompare)
 	mux.HandleFunc("GET /entries", func(w http.ResponseWriter, r *http.Request) {
 		q, err := url.ParseQuery(r.URL.RawQuery)
 		rawMatch := q.Get("q")

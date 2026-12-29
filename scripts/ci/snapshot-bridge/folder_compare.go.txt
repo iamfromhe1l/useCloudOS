@@ -1,0 +1,283 @@
+package gateway
+
+import (
+	"context"
+	"fmt"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"net/http/httputil"
+	"net/url"
+	"os"
+	process "os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+	"usecloudos/backend/internal/auth"
+	"usecloudos/backend/internal/database"
+	"usecloudos/backend/internal/manifest"
+	"usecloudos/backend/internal/registry"
+)
+
+const compareRoute = "/api/apps/files/folder-compare"
+const compareQuery = "?left=Photos&right=Photos-copy&hidden=0&mode=content"
+
+func TestFolderCompareBridge(t *testing.T) {
+	legacy := os.Getenv("COMPARE_CORE") == "legacy"
+	dsn := os.Getenv("USECLOUD_TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Fatal("requires disposable PostgreSQL")
+	}
+	ctx := t.Context()
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	pool, err := pgxpool.New(ctx, dsn)
+	must(err)
+	defer pool.Close()
+	schema := fmt.Sprintf("compare_%d", time.Now().UnixNano())
+	_, err = pool.Exec(ctx, "CREATE SCHEMA "+schema)
+	must(err)
+	defer func() { _, err := pool.Exec(ctx, "DROP SCHEMA "+schema+" CASCADE"); must(err) }()
+	u, err := url.Parse(dsn)
+	must(err)
+	q := u.Query()
+	q.Set("search_path", schema)
+	u.RawQuery = q.Encode()
+	db, err := database.Open(ctx, u.String())
+	must(err)
+	defer db.Pool.Close()
+	exec := func(sql string, args ...any) { t.Helper(); _, err := db.Pool.Exec(ctx, sql, args...); must(err) }
+	a := auth.Auth{Pool: db.Pool, Origin: "http://localhost"}
+	must(a.Bootstrap(ctx, "synthetic-test-only"))
+	exec("INSERT INTO users(id,username,password_hash,role) SELECT 'reader','reader',password_hash,'user' FROM users WHERE id='owner'")
+	actor := "reader"
+	login := func(name string) *http.Cookie {
+		actor = name
+		r := httptest.NewRequest("POST", a.Origin+"/api/v1/login", strings.NewReader(`{"username":"`+name+`","password":"synthetic-test-only"}`))
+		r.Header.Set("Origin", a.Origin)
+		w := httptest.NewRecorder()
+		a.Login(w, r)
+		if len(w.Result().Cookies()) != 1 {
+			t.Fatal("login", w.Code)
+		}
+		return w.Result().Cookies()[0]
+	}
+	exec("INSERT INTO publisher_keys(key_id,publisher_id,publisher_name,public_key,trusted,source) VALUES ('fixture','sample','sample','synthetic',true,'test')")
+	raw, err := os.ReadFile(os.Getenv("COMPARE_MANIFEST"))
+	must(err)
+	m, err := manifest.Parse(raw)
+	must(err)
+	app := registry.Application{Manifest: m, Status: "running", Trust: "verified", Digest: "fixture", ContentDigest: "contents", PublisherKey: "fixture", Grants: []string{duplicateRead, "storage.shared.write"}, InstalledAt: time.Now(), UpdatedAt: time.Now()}
+	must(db.Save(ctx, app))
+	root, err := os.MkdirTemp("", "fc-")
+	must(err)
+	defer os.RemoveAll(root)
+	must(os.Mkdir(root+"/files", 0700))
+
+	storage := t.TempDir()
+	for _, dir := range []string{"Photos/a", "Photos/e", "Photos/shared", "Photos-copy/shared"} {
+		must(os.MkdirAll(filepath.Join(storage, dir), 0700))
+	}
+	for path, content := range map[string]string{"Photos-copy/b": "", "Photos/c": "", "Photos-copy/c": "z", "Photos/d": "x", "Photos-copy/d": "y", "Photos-copy/e": "", "Photos/zero": "", "Photos-copy/zero": "", "Photos/.ignored": "private"} {
+		must(os.WriteFile(filepath.Join(storage, path), []byte(content), 0600))
+	}
+	socket := filepath.Join(root, "upstream.sock")
+	cmd := process.CommandContext(ctx, os.Getenv("USECLOUD_TEST_FILES_SERVICE"))
+	cmd.Env = []string{"USECLOUD_STORAGE_ROOT=" + storage, "USECLOUD_APP_SOCKET=" + socket}
+	cmd.Stderr = os.Stderr
+	must(cmd.Start())
+	defer func() {
+		cmd.Process.Signal(os.Interrupt)
+		if err := cmd.Wait(); err != nil {
+			t.Error(err)
+		}
+	}()
+	until := time.Now().Add(5 * time.Second)
+	for {
+		c, err := net.Dial("unix", socket)
+		if err == nil {
+			c.Close()
+			break
+		}
+		if time.Now().After(until) {
+			t.Fatal(err)
+		}
+		time.Sleep(time.Millisecond * 5)
+	}
+	// Count actual socket requests independently of browser events and Core authorization calls.
+	witness := observeCompare(t, root, socket)
+	g := Gateway{Repository: db, FilesDB: db, SocketRoot: root, KeyAllowed: db.KeyAllowed}
+	const target = compareRoute + compareQuery
+	const private = "/api/apps/files/_internal/folder-compare"
+	cookie := login("reader")
+	check := func(probe Gateway, route string, status int, want string) {
+		t.Helper()
+		r := httptest.NewRequest("GET", a.Origin+route, nil)
+		r.AddCookie(cookie)
+		r.Header.Set("X-Usecloud-User", "forged")
+		r.Header.Set("X-Usecloud-Permissions", "storage.shared.write")
+		w := httptest.NewRecorder()
+		witness.actor.Store(actor)
+		witness.query.Store(r.URL.Query().Encode())
+		before := witness.calls.Load()
+		a.Protect(probe).ServeHTTP(w, r)
+		expected := int32(1)
+		if !strings.HasPrefix(route, compareRoute+"?") {
+			expected = 0
+		}
+		if w.Code != status || witness.calls.Load()-before != expected {
+			t.Fatalf("status %d want %d, calls %d want %d", w.Code, status, witness.calls.Load()-before, expected)
+		}
+		if status == 200 {
+			if w.Body.String() != want || w.Header().Get("Cache-Control") != "no-store" {
+				t.Fatal("incorrect projection or cache policy")
+			}
+		} else if strings.Contains(w.Body.String(), "Photos") || strings.Contains(w.Body.String(), "summary") || strings.Contains(w.Body.String(), "differences") {
+			t.Fatal("denial leaked results")
+		}
+	}
+	check(g, private+compareQuery, 403, "")
+	check(g, strings.Replace(private, "_internal/", "_internal%2F", 1)+compareQuery, 403, "")
+	if legacy {
+		check(g, target, 404, "")
+		t.Log("Legacy folder compare: public 404, private 403, encoded 403")
+		return
+	}
+	const folderEcho = `{"left":"Photos","right":"Photos-copy","hidden":false,"mode":"content",`
+	const folderJSON = folderEcho + `"complete":true,"summary":{"onlyLeft":1,"onlyRight":1,"sizeChanged":1,"contentChanged":1,"typeChanged":1,"sameContent":1,"sameSize":0,"sameDirectory":1},"differences":[` +
+		`{"path":"a","status":"onlyLeft","leftKind":"directory","leftSize":0},` +
+		`{"path":"b","status":"onlyRight","rightKind":"file","rightSize":0},` +
+		`{"path":"c","status":"sizeChanged","leftSize":0,"rightSize":1},` +
+		`{"path":"d","status":"contentChanged","leftSize":1,"rightSize":1},` +
+		`{"path":"e","status":"typeChanged","leftKind":"directory","leftSize":0,"rightKind":"file","rightSize":0}]}`
+
+	metadata := strings.NewReplacer(`"mode":"content"`, `"mode":"metadata"`, `"contentChanged":1,"typeChanged":1,"sameContent":1,"sameSize":0`, `"contentChanged":0,"typeChanged":1,"sameContent":0,"sameSize":2`, `{"path":"d","status":"contentChanged","leftSize":1,"rightSize":1},`, "").Replace(folderJSON)
+	hidden := strings.NewReplacer(`"hidden":false`, `"hidden":true`, `"onlyLeft":1`, `"onlyLeft":2`, `"differences":[`, `"differences":[{"path":".ignored","status":"onlyLeft","leftKind":"file","leftSize":7},`).Replace(folderJSON)
+	const reverse = `{"left":"Photos-copy","right":"Photos",` + `"hidden":false,"mode":"content","complete":true,"summary":{"onlyLeft":1,"onlyRight":1,"sizeChanged":1,"contentChanged":1,"typeChanged":1,"sameContent":1,"sameSize":0,"sameDirectory":1},"differences":[` +
+		`{"path":"a","status":"onlyRight","rightKind":"directory","rightSize":0},` +
+		`{"path":"b","status":"onlyLeft","leftKind":"file","leftSize":0},` +
+		`{"path":"c","status":"sizeChanged","leftSize":1,"rightSize":0},` +
+		`{"path":"d","status":"contentChanged","leftSize":1,"rightSize":1},` +
+		`{"path":"e","status":"typeChanged","leftKind":"file","leftSize":0,"rightKind":"directory","rightSize":0}]}`
+	for _, name := range []string{"owner", "reader"} {
+		cookie = login(name)
+		check(g, compareRoute+"?left=Photos-copy&right=Photos&hidden=0&mode=content", 200, reverse)
+		check(g, target, 200, folderJSON)
+		check(g, strings.Replace(target, "content", "metadata", 1), 200, metadata)
+		check(g, strings.Replace(target, "hidden=0", "hidden=1", 1), 200, hidden)
+	}
+	// A second explicit observation sees changes. No atomic snapshot or cached result.
+	must(os.Symlink("d", storage+"/Photos/link"))
+	check(g, target, 200, folderEcho+`"complete":false,"reason":"unsupported"}`)
+	must(os.Remove(storage + "/Photos/link"))
+	must(os.Mkdir(storage+"/Photos/many", 0700))
+	for i := 0; i < 257; i++ {
+		must(os.WriteFile(fmt.Sprintf("%s/Photos/many/%d", storage, i), nil, 0600))
+	}
+	check(g, target, 200, folderEcho+`"complete":false,"reason":"limit"}`)
+	must(os.RemoveAll(storage + "/Photos/many"))
+	check(g, target, 200, folderJSON)
+	for _, c := range []struct{ name, sql string }{
+		{"read", "UPDATE app_permissions SET granted=false WHERE permission='storage.shared.read'"},
+		{"reinstall", "UPDATE installed_apps SET record=record"},
+		{"rotation", "UPDATE sessions SET generation=gen_random_uuid()"},
+		{"publisher", "UPDATE publisher_keys SET trusted=false"},
+		{"logout", "UPDATE sessions SET revoked_at=now()"},
+	} {
+		cookie = login("reader")
+		calls := 0
+		probe := g
+		probe.KeyAllowed = func(ctx context.Context, k string) bool {
+			calls++
+			ok := db.KeyAllowed(ctx, k)
+			if calls == 3 {
+				exec(c.sql)
+			}
+			return ok
+		}
+		check(probe, target, 403, "")
+		if calls != 3 {
+			t.Fatal("late authorization not reached")
+		}
+		t.Log(c.name, "403 after buffer")
+		exec("UPDATE publisher_keys SET trusted=true")
+		must(db.Save(ctx, app))
+	}
+	cookie = login("reader")
+	cancelCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	// Hold the private hop before forwarding, then observe Core cancel the Unix request.
+	witness.hold.Store(true)
+	r := httptest.NewRequestWithContext(cancelCtx, "GET", a.Origin+target, nil)
+	r.AddCookie(cookie)
+	witness.actor.Store(actor)
+	witness.query.Store(r.URL.Query().Encode())
+	before := witness.calls.Load()
+	done := make(chan struct{})
+	w := httptest.NewRecorder()
+	go func() { defer close(done); a.Protect(g).ServeHTTP(w, r) }()
+	wait := func(ch <-chan struct{}) {
+		select {
+		case <-ch:
+		case <-time.After(5 * time.Second):
+			t.Fatal("cancellation timeout")
+		}
+	}
+	wait(witness.started)
+	cancel()
+	wait(done)
+	wait(witness.cancelled)
+	if w.Code == 200 || strings.Contains(w.Body.String(), "Photos") || witness.calls.Load() != before+1 {
+		t.Fatal("cancelled comparison released or replayed")
+	}
+	t.Log("Protected folder compare: two roles, two modes, hidden, unsupported, limit, five late denials, cancellation")
+}
+
+type compareWitness struct {
+	actor, query       atomic.Value
+	calls              atomic.Int32
+	hold               atomic.Bool
+	started, cancelled chan struct{}
+}
+
+func observeCompare(t *testing.T, root, socket string) *compareWitness {
+	w := &compareWitness{started: make(chan struct{}, 1), cancelled: make(chan struct{}, 1)}
+	tr := &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, "unix", socket)
+	}}
+	proxy := &httputil.ReverseProxy{Transport: tr, Rewrite: func(p *httputil.ProxyRequest) { p.Out.URL.Scheme = "http"; p.Out.URL.Host = "application" }}
+	ln, err := net.Listen("unix", filepath.Join(root, "files", "files.sock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := &http.Server{Handler: http.HandlerFunc(func(out http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/_internal/folder-compare" || r.URL.Path == "/folder-compare" {
+			w.calls.Add(1)
+			if r.URL.Path == "/_internal/folder-compare" {
+				user := r.Header.Values("X-Usecloud-User")
+				if r.Method != "GET" || len(user) != 1 || user[0] != w.actor.Load() || r.URL.RawQuery != w.query.Load() || !slices.Equal(r.Header.Values("X-Usecloud-Permissions"), []string{"storage.shared.read"}) || r.Header.Get("Cookie") != "" || r.Header.Get("Authorization") != "" {
+					t.Error("invalid private identity or grant")
+				}
+			}
+			if w.hold.Load() {
+				w.started <- struct{}{}
+				<-r.Context().Done()
+				w.cancelled <- struct{}{}
+				return
+			}
+		}
+		proxy.ServeHTTP(out, r)
+	})}
+	go srv.Serve(ln)
+	t.Cleanup(func() { srv.Close(); tr.CloseIdleConnections() })
+	return w
+}

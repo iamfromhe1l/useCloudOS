@@ -23,6 +23,14 @@ import (
 )
 
 func TestProtectedDuplicateInsights(t *testing.T) {
+	protectedFilesCheck(t, filesCheck{public: duplicatePublic, private: duplicatePrivate}, duplicateURL, duplicateJSON, partialJSON)
+}
+
+func TestProtectedFolderCompare(t *testing.T) {
+	protectedFilesCheck(t, filesCheck{public: folderComparePublic, private: folderComparePrivate}, folderURL, folderJSON, folderIncomplete)
+}
+
+func protectedFilesCheck(t *testing.T, profile filesCheck, target, complete, partial string) {
 	dsn := os.Getenv("USECLOUD_TEST_DATABASE_URL")
 	if dsn == "" {
 		t.Skip("requires disposable PostgreSQL")
@@ -60,35 +68,37 @@ func TestProtectedDuplicateInsights(t *testing.T) {
 	if m.Backend == nil {
 		t.Fatal("missing Files backend")
 	}
-	want := manifest.Route{Method: "GET", Path: "/duplicate-insights", Permission: "storage.shared.read"}
+	want := manifest.Route{Method: "GET", Path: profile.public, Permission: "storage.shared.read"}
 	index := slices.Index(m.Backend.Routes, want)
 	if permission, ok := m.RequiredPermission(want.Method, want.Path); index < 0 || !ok || permission != want.Permission {
-		t.Fatal("missing or incorrect Files duplicate insights route")
+		t.Fatal("missing or incorrect Files read route")
 	}
-	if _, ok := m.RequiredPermission("GET", duplicatePrivate); ok {
+	if _, ok := m.RequiredPermission("GET", profile.private); ok {
 		t.Fatal("private route reachable by legacy gateway")
 	}
 	app := registry.Application{Manifest: m, Status: "running", Trust: "verified", Digest: "fixture", ContentDigest: "contents", PublisherKey: "fixture", Grants: []string{duplicateRead, "storage.shared.write"}, InstalledAt: time.Now(), UpdatedAt: time.Now()}
-	if !duplicateApplication(app) {
+	if !profile.application(app) {
 		t.Fatal("valid Files fixture denied")
 	}
 	missingRoute := app
 	withoutRoute := *m.Backend
 	withoutRoute.Routes = slices.Delete(slices.Clone(m.Backend.Routes), index, index+1)
 	missingRoute.Manifest.Backend = &withoutRoute
-	if duplicateApplication(missingRoute) {
-		t.Fatal("accepted Files manifest without duplicate insights route")
+	if profile.application(missingRoute) {
+		t.Fatal("accepted Files manifest without expected read route")
 	}
 	for _, route := range []manifest.Route{
-		{Method: "GET", Path: duplicatePrivate, Permission: duplicateRead},
-		{Method: "GET", Path: duplicatePublic, Permission: duplicateRead},
+		{Method: "GET", Path: profile.private, Permission: duplicateRead},
+		{Method: "GET", Path: profile.public, Permission: duplicateRead},
 		{Method: "GET", Path: "/*", Permission: duplicateRead},
+		{Method: "GET", Path: "/_internal/*", Permission: duplicateRead},
+		{Method: "GET", Path: profile.public, Permission: "storage.shared.write"},
 	} {
 		bad := app
 		backend := *app.Manifest.Backend
 		backend.Routes = append(backend.Routes, route)
 		bad.Manifest.Backend = &backend
-		if duplicateApplication(bad) {
+		if profile.application(bad) {
 			t.Fatal("ambiguous manifest")
 		}
 	}
@@ -103,7 +113,7 @@ func TestProtectedDuplicateInsights(t *testing.T) {
 	}
 	stages := make(chan stage, 1)
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET "+duplicatePrivate, func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET "+profile.private, func(w http.ResponseWriter, r *http.Request) {
 		var st stage
 		select {
 		case st = <-stages:
@@ -112,7 +122,7 @@ func TestProtectedDuplicateInsights(t *testing.T) {
 			w.WriteHeader(500)
 			return
 		}
-		if r.Method != "GET" || r.URL.Path != duplicatePrivate || r.URL.RawQuery != "hidden=0&path=Photos" || len(r.Header.Values("X-Usecloud-User")) != 1 || r.Header.Get("X-Usecloud-User") != st.actor || len(r.Header.Values("X-Usecloud-Permissions")) != 1 || r.Header.Get("X-Usecloud-Permissions") != duplicateRead {
+		if r.Method != "GET" || r.URL.Path != profile.private || r.URL.RawQuery != httptest.NewRequest("GET", target, nil).URL.Query().Encode() || len(r.Header.Values("X-Usecloud-User")) != 1 || r.Header.Get("X-Usecloud-User") != st.actor || len(r.Header.Values("X-Usecloud-Permissions")) != 1 || r.Header.Get("X-Usecloud-Permissions") != duplicateRead {
 			t.Error("unexpected private request")
 		}
 		for _, k := range []string{"Cookie", "Authorization", "X-Usecloud-Role", "X-Usecloud-Family-Identity", "X-Spoof", "X-Forwarded-For"} {
@@ -140,28 +150,49 @@ func TestProtectedDuplicateInsights(t *testing.T) {
 		case "early":
 			w.WriteHeader(103)
 		case "partial":
-			_, _ = w.Write([]byte(partialJSON))
+			_, _ = w.Write([]byte(partial))
 			return
 		case "trailer":
 			w.Header().Set("Trailer", "X-Leak")
 			w.(http.Flusher).Flush()
-			_, _ = w.Write([]byte(duplicateJSON))
+			_, _ = w.Write([]byte(complete))
 			w.Header().Set("X-Leak", "late")
 			return
 		case "stream":
 			w.(http.Flusher).Flush()
 			_, _ = w.Write([]byte(strings.Repeat("a", duplicateMaxBody+1)))
 			return
+		case "timeout":
+			http.Error(w, "private", 504)
+			return
+		case "old":
+			http.NotFound(w, r)
+			return
+		case "encoded":
+			w.Header().Set("Content-Encoding", "identity")
+		case "partial-status":
+			w.WriteHeader(206)
+		case "range":
+			w.Header().Set("Content-Range", "bytes 0-1/2")
+		case "wrong-type":
+			w.Header().Set("Content-Type", "text/plain")
+		case "wrong-scope":
+			_, _ = w.Write([]byte(strings.Replace(complete, "Photos", "private", 1)))
+			return
+		case "truncated":
+			w.Header().Set("Content-Length", strconv.Itoa(len(complete)+1))
+			_, _ = w.Write([]byte(complete))
+			return
 		case "actual":
-			_, _ = w.Write([]byte(strings.Replace(duplicateJSON, `"size":12,"paths":["Photos/a","Photos/b"]`, `"paths":["Photos/a","Photos/b"],"size":12`, 1)))
+			_, _ = w.Write([]byte(strings.Replace(complete, `"size":12,"paths":["Photos/a","Photos/b"]`, `"paths":["Photos/a","Photos/b"],"size":12`, 1)))
 			return
 		case "chunked":
 			w.(http.Flusher).Flush()
-			_, _ = w.Write([]byte(duplicateJSON))
+			_, _ = w.Write([]byte(complete))
 			return
 		}
-		w.Header().Set("Content-Length", strconv.Itoa(len(duplicateJSON)))
-		_, _ = w.Write([]byte(duplicateJSON[:20]))
+		w.Header().Set("Content-Length", strconv.Itoa(len(complete)))
+		_, _ = w.Write([]byte(complete[:20]))
 		w.(http.Flusher).Flush()
 		close(st.ready)
 		select {
@@ -171,7 +202,7 @@ func TestProtectedDuplicateInsights(t *testing.T) {
 		case <-time.After(5 * time.Second):
 			return
 		}
-		_, _ = w.Write([]byte(duplicateJSON[20:]))
+		_, _ = w.Write([]byte(complete[20:]))
 	})
 	server := http.Server{Handler: mux}
 	go server.Serve(l)
@@ -192,7 +223,7 @@ func TestProtectedDuplicateInsights(t *testing.T) {
 	}
 	check := func(t *testing.T, w *httptest.ResponseRecorder, status int, body string) {
 		t.Helper()
-		if w.Code != status || w.Header().Get("X-Leak") != "" || w.Header().Get("Set-Cookie") != "" || w.Header().Get("Location") != "" || status != 401 && w.Header().Get("Cache-Control") != "no-store" || status == 200 && w.Body.String() != body || status != 200 && (strings.Contains(w.Body.String(), "Photos") || strings.Contains(w.Body.String(), "private") || strings.Contains(w.Body.String(), "groups")) {
+		if w.Code != status || w.Header().Get("X-Leak") != "" || w.Header().Get("Set-Cookie") != "" || w.Header().Get("Location") != "" || status != 401 && w.Header().Get("Cache-Control") != "no-store" || status == 200 && w.Body.String() != body || status != 200 && (strings.Contains(w.Body.String(), "Photos") || strings.Contains(w.Body.String(), "private") || strings.Contains(w.Body.String(), "groups") || strings.Contains(w.Body.String(), "differences") || strings.Contains(w.Body.String(), "summary")) {
 			t.Fatalf("unexpected response %d want %d or disclosure", w.Code, status)
 		}
 	}
@@ -205,45 +236,54 @@ func TestProtectedDuplicateInsights(t *testing.T) {
 	// A legacy gateway passes the manifest path through unchanged.
 	// This private-only service must not respond to that path.
 	old := httptest.NewRecorder()
-	mux.ServeHTTP(old, httptest.NewRequest("GET", duplicatePublic+"?path=Photos", nil))
+	mux.ServeHTTP(old, httptest.NewRequest("GET", profile.public+"?"+httptest.NewRequest("GET", target, nil).URL.RawQuery, nil))
 	if old.Code != 404 {
 		t.Fatal("legacy public path disclosed results")
 	}
 	missing := g
 	missing.FilesDB = nil
-	check(t, request(a.Protect(missing), duplicateURL, token), 403, "")
-	check(t, request(g, duplicateURL, token), 403, "")
+	check(t, request(a.Protect(missing), target, token), 403, "")
+	check(t, request(g, target, token), 403, "")
 	exec("UPDATE publisher_keys SET trusted=false")
-	check(t, request(a.Protect(g), duplicateURL, token), 403, "")
+	check(t, request(a.Protect(g), target, token), 403, "")
 	exec("UPDATE publisher_keys SET trusted=true")
 	exec("UPDATE app_permissions SET granted=false WHERE permission='storage.shared.read'")
-	check(t, request(a.Protect(g), duplicateURL, token), 403, "")
+	check(t, request(a.Protect(g), target, token), 403, "")
 	exec("UPDATE app_permissions SET granted=true WHERE permission='storage.shared.read'")
-	check(t, request(a.Protect(g), duplicateURL, ""), 401, "")
+	check(t, request(a.Protect(g), target, ""), 401, "")
 	dev := a
 	dev.Development = true
-	check(t, request(dev.Protect(g), duplicateURL, token), 403, "")
-	check(t, request(a.Protect(g), "/api/apps/files"+duplicatePrivate, token), 403, "")
-	check(t, request(a.Protect(g), duplicateURL+"&role=admin", token), 400, "")
+	check(t, request(dev.Protect(g), target, token), 403, "")
+	check(t, request(a.Protect(g), "/api/apps/files"+profile.private, token), 403, "")
+	check(t, request(a.Protect(g), target+"&role=admin", token), 400, "")
 	other, err := pgxpool.New(ctx, u.String())
 	must(err)
 	defer other.Close()
 	foreign := g
 	foreign.FilesDB = &database.Database{Pool: other}
-	check(t, request(a.Protect(foreign), duplicateURL, token), 403, "")
-	for _, tc := range []struct {
+	check(t, request(a.Protect(foreign), target, token), 403, "")
+	type responseCase struct {
 		mode string
 		code int
-	}{{"ok", 200}, {"partial", 200}, {"redirect", 503}, {"large", 503}, {"bad", 503}, {"busy", 429}, {"early", 503}, {"stream", 503}, {"trailer", 503}, {"actual", 200}, {"chunked", 200}} {
+	}
+	responses := []responseCase{{"ok", 200}, {"partial", 200}, {"redirect", 503}, {"large", 503}, {"bad", 503}, {"busy", 429}, {"early", 503}, {"stream", 503}, {"trailer", 503}, {"chunked", 200}}
+	if profile.public == folderComparePublic {
+		responses = append(responses, responseCase{"timeout", 504}, responseCase{"old", 503}, responseCase{"encoded", 503}, responseCase{"range", 503}, responseCase{"partial-status", 503}, responseCase{"wrong-type", 503}, responseCase{"wrong-scope", 503}, responseCase{"truncated", 503})
+		check(t, request(a.Protect(g), "/api/apps/files/_internal%2Ffolder-compare", token), 403, "")
+		check(t, request(a.Protect(g), "/api/apps/files/%66older-compare?left=A&right=B&hidden=0&mode=content", token), 400, "")
+	} else {
+		responses = append(responses, responseCase{"actual", 200})
+	}
+	for _, tc := range responses {
 		t.Run(tc.mode, func(t *testing.T) {
 			st := stage{"reader", tc.mode, make(chan struct{}), make(chan struct{})}
 			close(st.release)
 			stages <- st
-			body := duplicateJSON
+			body := complete
 			if tc.mode == "partial" {
-				body = partialJSON
+				body = partial
 			}
-			check(t, request(a.Protect(g), duplicateURL, token), tc.code, body)
+			check(t, request(a.Protect(g), target, token), tc.code, body)
 		})
 	}
 	for _, tc := range []struct{ name, sql string }{
@@ -278,7 +318,7 @@ func TestProtectedDuplicateInsights(t *testing.T) {
 			st := stage{actor, "ok", make(chan struct{}), make(chan struct{})}
 			stages <- st
 			done := make(chan *httptest.ResponseRecorder, 1)
-			go func() { done <- request(a.Protect(g), duplicateURL, token) }()
+			go func() { done <- request(a.Protect(g), target, token) }()
 			select {
 			case <-st.ready:
 			case <-time.After(4 * time.Second):
@@ -288,7 +328,7 @@ func TestProtectedDuplicateInsights(t *testing.T) {
 				exec(tc.sql)
 			}
 			close(st.release)
-			check(t, <-done, code, duplicateJSON)
+			check(t, <-done, code, complete)
 			exec("UPDATE users SET username='reader',disabled_at=NULL,role='user' WHERE id='reader';UPDATE publisher_keys SET trusted=true,revoked_at=NULL")
 			must(db.Save(ctx, app))
 		})

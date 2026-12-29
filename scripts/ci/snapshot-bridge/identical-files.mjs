@@ -41,7 +41,7 @@ export async function seedIdenticalFiles(root) {
   return async () => assert(isDeepStrictEqual(before, await snapshot()), 'Synthetic source changed')
 }
 
-async function identity(path) {
+export async function identity(path) {
   const s = await lstat(path, { bigint: true })
   const stamp = [s.ino, s.mode, s.nlink, s.size, s.ctimeNs, s.mtimeNs]
   if (s.isFile()) return [...stamp, await readFile(path)]
