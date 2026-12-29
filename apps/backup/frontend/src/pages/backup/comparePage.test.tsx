@@ -103,10 +103,11 @@ it.each([400, 401, 403, 408, 409, 422, 504])(
 
 const selection = new Map<string, number>()
 function Probe({ id }: { id: typeof identity }) {
-  const { controls, rows } = useSnapshotComparison({ ...page, identity: id }, selection)
+  const { controls, rows, content } = useSnapshotComparison({ ...page, identity: id }, selection)
   return (
     <>
       {controls}
+      {content?.(entries[2]!)}
       <span>{rows?.get('scan')?.status}</span>
     </>
   )
@@ -146,5 +147,46 @@ it.each([...Object.keys(identity), 'read', 'run'])(
     await act(async () => finish(Response.json(result)))
     expect(screen.queryByText('size_changed')).toBeNull()
     expect(request).toHaveBeenCalledTimes(1)
+  },
+)
+
+it.each([...Object.keys(identity), 'read', 'run', 'unmount'])(
+  'cancels an active byte check on %s change',
+  async (key) => {
+    let finish!: (response: Response) => void
+    const request = vi
+      .fn(
+        (_url: string, _init: RequestInit) =>
+          new Promise<Response>((done) => {
+            finish = done
+          }),
+      )
+      .mockResolvedValueOnce(Response.json(result))
+    vi.stubGlobal('fetch', request)
+    const ui = render(view())
+    fireEvent.click(screen.getByText('Compare with Shared'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Check contents: empty' }))
+    const signal = request.mock.calls[1]![1].signal
+    if (key === 'unmount') ui.unmount()
+    else
+      ui.rerender(
+        key === 'read' || key === 'run'
+          ? view(identity, [key === 'read' ? 'background.run' : 'storage.shared.read'])
+          : view({ ...identity, [key]: key === 'revision' ? 'b'.repeat(64) : 'changed' }),
+      )
+    expect(signal?.aborted).toBe(true)
+    if (key !== 'unmount') ui.rerender(view())
+    await act(async () =>
+      finish(
+        Response.json({
+          ...identity,
+          name: 'empty',
+          status: 'match',
+          observedAt: '2026-10-14T20:43:00Z',
+        }),
+      ),
+    )
+    expect(screen.queryByText('Contents match')).toBeNull()
+    expect(request).toHaveBeenCalledTimes(2)
   },
 )

@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test'
 
 import { openSnapshot } from './nested-fixture'
 
-export async function compareFixture(page: Page, theme: 'dark' | 'light') {
+export async function compareFixture(page: Page, theme: 'dark' | 'light', sameSize = false) {
   const calls: string[] = []
   page.on('request', (req) => {
     if (req.url().includes('compare=1')) calls.push(req.url())
@@ -14,7 +14,11 @@ export async function compareFixture(page: Page, theme: 'dark' | 'light') {
   ]
   const identity = { plan: 'family', folder: 'Scans', after: '', source: 'Documents', ...point }
   const files = [
-    { name: 'Receipt.pdf', status: 'size_changed', currentSize: 125 },
+    {
+      name: 'Receipt.pdf',
+      status: sameSize ? 'same_size' : 'size_changed',
+      currentSize: sameSize ? 3 : 125,
+    },
     { name: 'Video.mp4', status: 'same_size', currentSize: 9000000 },
   ]
   const flow = { mode: 'success' }
@@ -39,5 +43,5 @@ export async function compareFixture(page: Page, theme: 'dark' | 'light') {
   const trigger = button('Compare with Shared')
   await expect(trigger).toBeVisible()
   expect(calls).toHaveLength(0)
-  return { button, calls, flow, release, trigger }
+  return { identity, button, calls, flow, release, trigger }
 }
