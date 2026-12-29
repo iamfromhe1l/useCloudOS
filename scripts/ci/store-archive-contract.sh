@@ -19,7 +19,13 @@ trap cleanup EXIT
 export USECLOUD_TEST_DATABASE_URL="postgres:///postgres?host=$work&sslmode=disable"
 export USECLOUD_STORE_BROWSER=1
 go test -tags storebrowser -race -count=1 -timeout 2m -v \
-  -run '^TestStoreArchiveBrowser$' ./core/backend/internal/apppackage | tee "$work/result"
+  -run '^Test(StoreArchiveBrowser|StoreSupplyEvidence|SupplyHTTP|SupplyAdapter|SupplyBrowserFixture|SupplyLeaf|SupplyProjection)$' ./core/backend/internal/{apppackage,platform} 2>&1 |
+  awk '/REDACT-ME|synthetic-private-descriptor/ { leak=1; next } { print } END { if (leak) exit 1 }' |
+  tee "$work/result"
 # A missing build tag, renamed test or skip must not silently pass.
-grep -q '^--- PASS: TestStoreArchiveBrowser (' "$work/result"
+for name in StoreArchiveBrowser StoreSupplyEvidence SupplyHTTP SupplyAdapter SupplyBrowserFixture SupplyLeaf SupplyProjection; do
+  grep -q "^--- PASS: Test$name (" "$work/result"
+done
+grep -q 'SUPPLY_BROWSER_PASS$' "$work/result"
+if grep -q -- '--- SKIP:' "$work/result"; then exit 1; fi
 go vet -tags storebrowser ./core/backend/internal/apppackage

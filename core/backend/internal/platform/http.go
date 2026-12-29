@@ -23,6 +23,7 @@ import (
 )
 
 type HTTP struct {
+	supplySource            supplySource
 	Manager                 *appmanager.Manager
 	Auth                    auth.Auth
 	Database                *database.Database
@@ -63,6 +64,7 @@ func (h HTTP) bind(system http.Handler, github http.RoundTripper) http.Handler {
 	protected.HandleFunc("DELETE /api/v1/apps/{id}", h.uninstall)
 	protected.HandleFunc("GET /api/v1/catalog", h.catalog)
 	h.bindReleaseReviews(protected)
+	protected.Handle(supplyPath, h.supplyEvidence(candidateImage))
 	protected.Handle(jellyfinPath, h.jellyfinEvidence(upstreamlock.JellyfinSnapshot))
 	protected.Handle(syncthingPath, h.syncthingEvidence(upstreamlock.SyncthingSnapshot))
 	protected.Handle(paperlessPath, h.paperlessEvidence(upstreamlock.PaperlessSnapshot))

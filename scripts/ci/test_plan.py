@@ -118,6 +118,27 @@ class Matrix(unittest.TestCase):
         for path in ["core/frontend/src/widgets/home/Home.tsx", "apps/files/frontend/src/main.tsx"]:
             self.assertNotIn(job, required(classify(path)))
 
+    def test_supply_evidence_contract(self):
+        for path in ["core/frontend/tests/store-supply.cases.ts",
+                     "core/frontend/src/entities/store-candidate/SupplyEvidence.tsx",
+                     "core/frontend/src/entities/store-candidate/supply.ts",
+                     "core/frontend/src/entities/store-candidate/supply.test.ts"]:
+            with self.subTest(path=path):
+                self.assertIn("store-archive-contract.yml/archive", required(classify(path)))
+
+        for name in ["supply_evidence.go", "supply_evidence_linux_test.go",
+                     "supply_evidence_test.go", "supply_browser_fixture.go",
+                     "supply_browser_fixture_test.go", "supply_adapter.go",
+                     "supply_adapter_test.go", "jellyfin_test.go"]:
+            with self.subTest(name=name):
+                self.assertIn("store-archive-contract.yml/archive",
+                              required(classify("core/backend/internal/platform/" + name)))
+
+        for name in ["native.go", "report.go", "testdata/grype.json", "testdata/syft.json"]:
+            with self.subTest(name=name):
+                self.assertIn("store-archive-contract.yml/archive",
+                              required(classify("core/backend/internal/supplychain/" + name)))
+
     def test_store_candidate_process_contract(self):
         for path in ["core/frontend/src/features/syncthing-review/index.tsx",
                      "core/frontend/src/features/syncthing-review/snapshot.ts",
