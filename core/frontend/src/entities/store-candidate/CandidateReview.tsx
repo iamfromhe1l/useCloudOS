@@ -9,7 +9,7 @@ type Candidate = { metadata: { release: string } }
 type ReviewProps<T extends Candidate> = {
   name: string
   read: (signal: AbortSignal) => Promise<T | 'unknown' | 'denied'>
-  Evidence: React.ComponentType<{ value: T }>
+  Evidence: React.ComponentType<{ value: T; onDenied: () => void }>
 }
 export function CandidateReview<T extends Candidate>(props: ReviewProps<T>) {
   const session = useQuery<{ id: string; role: string }>({
@@ -106,7 +106,15 @@ function Check<T extends Candidate>({
           {result === 'loading' && <p role="status">Checking local evidence…</p>}
           {result === 'denied' && <p role="alert">Administrator access required.</p>}
           {result === 'unknown' && <p role="alert">Evidence unavailable. Nothing confirmed.</p>}
-          {result && typeof result === 'object' && <Evidence value={result} />}
+          {result && typeof result === 'object' && (
+            <Evidence
+              value={result}
+              onDenied={() => {
+                set('denied')
+                title.current?.focus()
+              }}
+            />
+          )}
           {result && result !== 'loading' && result !== 'denied' && (
             <PillButton tone="primary" onClick={check}>
               {result === 'unknown' ? 'Retry' : 'Check again'}

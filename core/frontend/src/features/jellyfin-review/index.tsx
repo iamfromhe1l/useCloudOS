@@ -1,4 +1,4 @@
-import { CandidateReview } from '@/entities/store-candidate'
+import { CandidateReview, SupplyEvidence } from '@/entities/store-candidate'
 import { StatusChip } from '@/shared/ui'
 
 import { ProjectBuild } from './ProjectBuild'
@@ -7,7 +7,7 @@ import { readSnapshot, type Snapshot } from './snapshot'
 export default function JellyfinReview() {
   return <CandidateReview name="Jellyfin" read={readSnapshot} Evidence={Evidence} />
 }
-function Evidence({ value }: { value: Snapshot }) {
+function Evidence({ value, onDenied }: { value: Snapshot; onDenied: () => void }) {
   const m = value.metadata
   return (
     <>
@@ -22,6 +22,7 @@ function Evidence({ value }: { value: Snapshot }) {
           Snapshot committed 28 Dec 2026 UTC. Capture time and current registry state unknown.
         </p>
       </div>
+      <SupplyEvidence image={{ app: 'jellyfin', metadata: m }} onDenied={onDenied} />
       <ProjectBuild build={value.projectBuild} />
       <h3 className="text-title-medium font-semibold">Proposed setup</h3>
       <dl

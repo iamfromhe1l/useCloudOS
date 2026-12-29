@@ -1,4 +1,4 @@
-import { CandidateReview } from '@/entities/store-candidate'
+import { CandidateReview, SupplyEvidence } from '@/entities/store-candidate'
 import { StatusChip } from '@/shared/ui'
 
 import { readSnapshot, type Snapshot } from './snapshot'
@@ -6,7 +6,7 @@ import { readSnapshot, type Snapshot } from './snapshot'
 export default function SyncthingReview() {
   return <CandidateReview name="Syncthing" read={readSnapshot} Evidence={Evidence} />
 }
-function Evidence({ value }: { value: Snapshot }) {
+function Evidence({ value, onDenied }: { value: Snapshot; onDenied: () => void }) {
   const m = value.metadata
   return (
     <>
@@ -23,6 +23,7 @@ function Evidence({ value }: { value: Snapshot }) {
       <p className="text-on-surface-variant">
         No package, publisher or approval. Current registry state unknown.
       </p>
+      <SupplyEvidence image={{ app: 'syncthing', metadata: m }} onDenied={onDenied} />
       <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,max(9rem,45%)),1fr))] gap-2">
         {[
           ['Storage layout', 'Blocked · Synthetic plan only'],
