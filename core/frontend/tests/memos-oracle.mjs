@@ -22,52 +22,56 @@ export const memosMetadata = Object.freeze({
   descriptor: 'slsa-v1-linked',
 })
 
-// Provisional QA expectations until the platform's wire keys are published.
-export function memosOracle(contract) {
-  assert.deepEqual(contract.metadata, memosMetadata)
-  assert.equal(contract.digest, 'metadata-match-only')
-  assert.equal(contract.provenance, 'unproven')
-  assert.equal(contract.signature, 'not-verified')
-  assert.equal(contract.package, null)
-  assert.equal(contract.publisher, null)
-  assert.equal(contract.approval, 'none')
-  assert.equal(contract.installation, 'blocked')
-  assert.equal(contract.runtime, 'unknown')
-  assert.equal(contract.backup, 'unknown')
-  assert.equal(contract.proposed.dataTarget, '/var/opt/memos')
-  assert.equal(contract.proposed.port, 5230)
-  assert.equal(contract.proposed.login, 'upstream')
-  assert.equal(contract.proposed.lan, 'default-off')
-  assert.equal(contract.proposed.egress, 'default-off')
-  assert.equal(contract.proposed.filesMount, false)
-  assert.equal(contract.proposed.familyMount, false)
-  assert.equal(contract.proposed.data, 'sqlite-private')
-  assert.equal(contract.proposed.exposure, 'internal-only')
-  assert.equal(contract.layout, 'blocked')
-  assert.equal(contract.startupPermissions, 'unverified')
-  const reference = structuredClone(contract)
-  return (request, response, expected) => {
-    assert.equal(request.url(), 'https://localhost' + memosPath)
-    assert.equal(request.method(), 'GET')
-    assert.ok(request.postData() === null, 'unexpected request body')
-    assert.equal(request.headers().accept, 'application/json')
-    assert.equal(response.status, expected)
-    if (expected !== 200) {
-      assert.ok([401, 403, 503].includes(expected))
-      assert.ok(
-        !/sha256:|metadata|09a8745|26\.11\.3|ghcr\.io|\/var\/opt|REDACT-ME/i.test(response.body),
-        'evidence leaked on error',
-      )
-      return
-    }
-    assert.equal(response.type.split(';')[0], 'application/json')
-    // Don't print a potentially sensitive unexpected body in assertion errors.
-    let value
-    try {
-      value = JSON.parse(response.body)
-    } catch {
-      assert.fail('invalid Memos JSON')
-    }
-    assert.ok(isDeepStrictEqual(value, reference), 'Memos closed contract mismatch')
+const reference = {
+  metadata: memosMetadata,
+  digest: 'metadata-match-only',
+  statement: 'unread',
+  provenance: 'unproven',
+  signature: 'not-verified',
+  package: null,
+  publisher: null,
+  approval: 'none',
+  installation: 'blocked',
+  proposed: {
+    services: 1,
+    dataTarget: '/var/opt/memos',
+    database: 'sqlite',
+    port: 5230,
+    lan: 'default-off',
+    login: 'upstream-own',
+    sharedMount: false,
+    familyMount: false,
+    egress: 'default-off',
+  },
+  placement: 'unsupported-target',
+  startup: 'unverified-capability',
+  network: 'unknown',
+  runtime: 'unknown',
+  backup: 'unknown',
+  recoveryTrial: 'not-performed',
+}
+
+export function checkMemos(request, response, expected) {
+  assert.equal(request.url(), 'https://localhost' + memosPath)
+  assert.equal(request.method(), 'GET')
+  assert.ok(request.postData() === null, 'unexpected request body')
+  assert.equal(request.headers().accept, 'application/json')
+  assert.equal(response.status, expected)
+  if (expected !== 200) {
+    assert.ok([401, 403, 503].includes(expected))
+    assert.ok(
+      !/sha256:|metadata|09a8745|26\.11\.3|ghcr\.io|\/var\/opt|REDACT-ME/i.test(response.body),
+      'evidence leaked on error',
+    )
+    return
   }
+  assert.equal(response.type.split(';')[0], 'application/json')
+  // Don't print a potentially sensitive unexpected body in assertion errors.
+  let value
+  try {
+    value = JSON.parse(response.body)
+  } catch {
+    assert.fail('invalid Memos JSON')
+  }
+  assert.ok(isDeepStrictEqual(value, reference), 'Memos closed contract mismatch')
 }

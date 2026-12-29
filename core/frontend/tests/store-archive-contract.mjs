@@ -5,6 +5,9 @@ import { readFileSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { chromium, expect } from '@playwright/test'
 
+import { memosBrowser } from './memos-browser.mjs'
+import { memosPath } from './memos-oracle.mjs'
+
 const lines = createInterface({ input: process.stdin })[Symbol.asyncIterator]()
 const receive = async () => JSON.parse((await lines.next()).value)
 const fields = await receive()
@@ -16,6 +19,7 @@ try {
   const exact = base + '/immich/3.4.2'
   const candidate = '/api/v1/store/candidates/jellyfin'
   const paperPath = '/api/v1/store/candidates/paperless'
+  const memos = memosBrowser(page)
   const paperReads = []
   const reports = []
   let resumed = false
@@ -62,6 +66,7 @@ try {
       }) + '\n',
     )
     const response = await receive()
+    if (path === memosPath) return memos.dispatch(route, response)
     if (path.startsWith(paperPath + '/evidence/')) {
       const service = path.split('/').at(-1)
       assert.equal(method, 'GET')
@@ -234,6 +239,7 @@ try {
   const button = (name) => page.getByRole('button', { name, exact: true })
   await button('Recipes').click()
   const dialog = page.getByRole('dialog')
+  await memos.admin()
   const paperSummary = page.locator('summary').filter({ hasText: 'Paperless' })
   await paperSummary.press('Enter')
   const paperTrigger = paperSummary
@@ -499,6 +505,7 @@ try {
   await button('Recipes').click()
   await expect(page.getByText('Explore projects')).toBeVisible()
   await expect(button('Review releases')).toHaveCount(0)
+  await memos.member()
   await summary.press('Enter')
   await expect(check).toHaveCount(0)
   await queue

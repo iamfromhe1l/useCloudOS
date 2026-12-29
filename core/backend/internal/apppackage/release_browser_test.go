@@ -330,6 +330,9 @@ func TestStoreArchiveBrowser(t *testing.T) {
 		{"webserver", "zero", 200}, {"db", "zero", 200}, {"broker", "zero", 200},
 		{"webserver", "unknown", 200}, {"webserver", "stale", 200}, {"webserver", "available", 200}, {"webserver", "available", 403},
 	}
+	const memos = "/api/v1/store/candidates/memos"
+	memosReads := 0
+	memosCodes := []int{200, 200, 503, 200, 403, 401}
 	supplyReads := 0
 	paperReads := 0
 	const syncPath = "/api/v1/store/candidates/syncthing"
@@ -338,6 +341,40 @@ func TestStoreArchiveBrowser(t *testing.T) {
 		var in struct{ Method, Path, Body, Origin, Media, Accept string }
 		if json.Unmarshal(scan.Bytes(), &in) != nil {
 			t.Fatal("invalid browser message")
+		}
+		if in.Path == memos {
+			if memosReads >= len(memosCodes) || in.Method != "GET" || in.Body != "" || in.Media != "" || in.Accept != "application/json" {
+				t.Fatal("unexpected Memos request")
+			}
+			code := memosCodes[memosReads]
+			h := handler
+			switch code {
+			case 503:
+				h = router.MemosBrowserFault(nil)
+			case 403:
+				h = router.MemosBrowserFault(func() {
+					tag, err := db.Pool.Exec(run, "UPDATE sessions SET revoked_at=now() WHERE revoked_at IS NULL")
+					if err != nil || tag.RowsAffected() != 1 {
+						t.Fatal("Memos session revocation")
+					}
+				})
+			}
+			req := httptest.NewRequestWithContext(run, in.Method, origin+in.Path, nil)
+			req.AddCookie(cookie)
+			req.Header.Set("X-Usecloud-Role", "admin")
+			req.Header.Set("Accept", in.Accept)
+			req.Header.Set("Origin", in.Origin)
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, req)
+			if w.Code != code || w.Header().Get("Cache-Control") != "no-store" || strings.Contains(w.Body.String(), "REDACT-ME") {
+				t.Fatal("unexpected Memos evidence", memosReads, w.Code)
+			}
+			memosReads++
+			if code == 401 {
+				cookie = loginUser("owner")
+			}
+			send(map[string]any{"status": w.Code, "body": w.Body.String(), "type": w.Header().Get("Content-Type")})
+			continue
 		}
 		if strings.HasPrefix(in.Path, supplyPrefix) {
 			if supplyReads >= len(steps) || paperReads != 1 || in.Method != "GET" || in.Accept != "application/json" || in.Body != "" {
@@ -466,10 +503,13 @@ func TestStoreArchiveBrowser(t *testing.T) {
 		}
 		send(map[string]any{"status": w.Code, "body": w.Body.String(), "type": w.Header().Get("Content-Type"), "legacySync": legacySync})
 	}
-	if scan.Err() != nil || cmd.Wait() != nil || checks != 2 || reads != 3 || syncReads != 3 || paperReads != 3 || supplyReads != len(steps)+1 {
+	if scan.Err() != nil || cmd.Wait() != nil || memosReads != len(memosCodes) || checks != 2 || reads != 3 || syncReads != 3 || paperReads != 3 || supplyReads != len(steps)+1 {
 		t.Fatal("browser contract failed")
 	}
 	t.Log("SUPPLY_BROWSER_PASS")
+	if serve("GET", memos, "", "", "", "application/json").Code != 403 {
+		t.Fatal("member received Memos")
+	}
 	if serve("GET", base, "", "", "", "").Code != 403 {
 		t.Fatal("ordinary user received decisions")
 	}
@@ -491,9 +531,10 @@ func TestStoreArchiveBrowser(t *testing.T) {
 		t.Fatal("expired Paperless session accepted")
 	}
 	var clean bool
-	if err := db.Pool.QueryRow(ctx, `SELECT NOT EXISTS(SELECT FROM installed_apps) AND NOT EXISTS(SELECT FROM jobs) AND NOT EXISTS(SELECT FROM trusted_release_pins WHERE app_id IN ('jellyfin','syncthing','paperless')) AND NOT EXISTS(SELECT FROM app_permissions)`).Scan(&clean); err != nil || !clean {
+	if err := db.Pool.QueryRow(ctx, `SELECT NOT EXISTS(SELECT FROM installed_apps) AND NOT EXISTS(SELECT FROM jobs) AND NOT EXISTS(SELECT FROM trusted_release_pins WHERE app_id IN ('jellyfin','syncthing','paperless','memos')) AND NOT EXISTS(SELECT FROM app_permissions)`).Scan(&clean); err != nil || !clean {
 		t.Fatal("unexpected admission")
 	}
+	t.Log("MEMOS_BROWSER_PASS")
 }
 
 const syncProfile = `application/json; profile="syncthing-review-v2"`

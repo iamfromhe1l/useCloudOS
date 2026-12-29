@@ -2,17 +2,16 @@
 // Intercept only delivery timing, never substitute candidate data.
 import assert from 'node:assert/strict'
 import { expect } from '@playwright/test'
-import { memosMetadata, memosOracle, memosPath } from './memos-oracle.mjs'
+import { memosMetadata, checkMemos, memosPath } from './memos-oracle.mjs'
 
-export function memosBrowser(page, contract) {
-  const check = memosOracle(contract)
+export function memosBrowser(page) {
   const steps = [200, 200, 503, 200, 403, 401]
   const seen = []
   const pending = Promise.withResolvers()
   const resume = Promise.withResolvers()
   const delivered = Promise.withResolvers()
   let allowed = 0
-  const summary = page.locator('summary').filter({ hasText: /\bMemos\b/ })
+  const summary = page.locator('summary').filter({ has: page.getByText('Memos', { exact: true }) })
   const trigger = summary.locator('..').getByRole('button', { name: 'Check evidence', exact: true })
   const dialog = page.getByRole('dialog')
   const button = (name) => dialog.getByRole('button', { name, exact: true })
@@ -23,7 +22,7 @@ export function memosBrowser(page, contract) {
     const request = route.request()
     assert.equal(new URL(request.url()).pathname, memosPath)
     assert.ok(seen.length < allowed, 'unexpected or repeated Memos request')
-    check(request, response, steps[seen.length])
+    checkMemos(request, response, steps[seen.length])
     seen.push(response.status)
     if (seen.length === 1) {
       pending.resolve()
@@ -44,17 +43,42 @@ export function memosBrowser(page, contract) {
     await control.press('Enter')
   }
   async function confirmed() {
-    await expect(dialog).toHaveAccessibleName('Memos · ' + contract.metadata.release)
+    await expect(dialog).toHaveAccessibleName('Memos · ' + memosMetadata.release)
     for (const label of [
       'Offline snapshot · Installation blocked',
       'Metadata match only',
       'Origin unproven',
+      'Signature not verified. No package, publisher or approval.',
+      'Startup permissions are unverified.',
+      'Runtime, network and backup unknown. Recovery untested.',
     ]) {
       await expect(dialog.getByText(label, { exact: true })).toBeVisible()
     }
     await expect(unsafe).toHaveCount(0)
+    await expect(dialog.getByRole('listitem').filter({ hasText: '/var/opt/memos' })).toHaveText(
+      'Private storage at /var/opt/memos is unsupported.',
+    )
+    await expect(dialog.locator('p').filter({ hasText: 'Proposed setup' })).toHaveText(
+      'Proposed setup · Private SQLite data and a separate Memos login. No Shared or Family mounts.',
+    )
     await details.click()
+    await expect(
+      dialog.getByText(
+        'One proposed service on port 5230. LAN and outbound access off by default.',
+        { exact: true },
+      ),
+    ).toBeVisible()
+    await expect(
+      dialog.getByText('SLSA descriptor linked. Statement unread.', { exact: true }),
+    ).toBeVisible()
+    await expect(dialog.getByRole('link')).toHaveAttribute(
+      'href',
+      memosMetadata.source + '/tree/' + memosMetadata.revision,
+    )
     for (const pin of [
+      memosMetadata.platform,
+      memosMetadata.publishedAt,
+      memosMetadata.repository + ':' + memosMetadata.tag,
       memosMetadata.indexDigest,
       memosMetadata.manifestDigest,
       memosMetadata.linkedDigest,
