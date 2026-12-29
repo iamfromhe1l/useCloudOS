@@ -129,7 +129,7 @@
   }
 }
 
-/* Measure compact content after text scaling. Keep desktop InfoRow queries on their original container. */
+/* Measure the compact panel after padding and root text scaling. */
 @container controls (width < 18rem) {
   .header {
     gap: 0.25rem;

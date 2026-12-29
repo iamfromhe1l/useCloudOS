@@ -24,7 +24,7 @@ function SignIn() {
     },
   })
   return (
-    <main className="grid min-h-dvh grid-cols-1 place-items-center p-[clamp(0.375rem,calc(15vw-1.125rem),1.25rem)]">
+    <main className="grid min-h-dvh place-items-center p-[clamp(0.375rem,calc(15vw-1.125rem),1.25rem)]">
       <section className="w-full max-w-sm min-w-0 space-y-7 rounded-shape-extra-large border border-outline-variant bg-surface-container-low px-[clamp(0.625rem,calc(20vw-1.375rem),1.75rem)] py-7 wrap-anywhere shadow-[var(--elevation-window)] sm:p-8">
         <header>
           <span className="mb-4 grid size-14 place-items-center rounded-shape-large bg-primary-container text-on-primary-container">
