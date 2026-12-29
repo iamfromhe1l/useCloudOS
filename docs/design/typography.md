@@ -24,7 +24,9 @@ The heading alias remains 24/1.25, caption 13/1.4, monospace 13–14/1.5
 and metrics 34/1.1 or 48/1.05. Allow technical properties to wrap, retain full
 accessible names on truncated rows and give logs their own two-axis scrolling.
 
-`packages/theme/styles/type-scale.css` owns the dimensions.
+`packages/theme/styles/typography.css` owns the dimensions. Run
+`node packages/theme/scripts/sync-type-scale.mjs` after editing the scale to keep
+the standalone Tailwind entry in sync without additional browser requests.
 `typography.css` exposes complete font shorthands and `tokens.css` maps the same
 dimensions to Tailwind utilities. Existing utilities keep their line heights.
 The CSS label large shorthand moves from 1.4 to 1.35 to match its utility.

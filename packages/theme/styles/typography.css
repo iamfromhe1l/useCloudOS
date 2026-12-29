@@ -1,4 +1,37 @@
-@import './type-scale.css';
+/* Desktop web scale. The same dimensions drive font shorthands and utilities. */
+:root,
+:host {
+  --type-display-lg-size: 2.5rem;
+  --type-display-lg-line: 1.15;
+  --type-display-md-size: 2.25rem;
+  --type-display-md-line: 1.15;
+  --type-display-sm-size: 2rem;
+  --type-display-sm-line: 1.2;
+  --type-headline-lg-size: 2rem;
+  --type-headline-lg-line: 1.15;
+  --type-headline-md-size: 1.65rem;
+  --type-headline-md-line: 1.2;
+  --type-headline-sm-size: 1.35rem;
+  --type-headline-sm-line: 1.25;
+  --type-title-lg-size: 1.25rem;
+  --type-title-lg-line: 1.35;
+  --type-title-md-size: 1.125rem;
+  --type-title-md-line: 1.4;
+  --type-title-sm-size: 1rem;
+  --type-title-sm-line: 1.4;
+  --type-body-lg-size: 1.0625rem;
+  --type-body-lg-line: 1.5;
+  --type-body-md-size: 1rem;
+  --type-body-md-line: 1.5;
+  --type-body-sm-size: 0.9375rem;
+  --type-body-sm-line: 1.45;
+  --type-label-lg-size: 0.9375rem;
+  --type-label-lg-line: 1.35;
+  --type-label-md-size: 0.875rem;
+  --type-label-md-line: 1.35;
+  --type-label-sm-size: 0.8125rem;
+  --type-label-sm-line: 1.4;
+}
 
 :root {
   --type-tracking-title: -0.015em;

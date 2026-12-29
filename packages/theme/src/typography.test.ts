@@ -8,9 +8,11 @@ function stylesheet(name: string) {
 }
 
 it('keeps all fifteen semantic roles aligned across CSS and Tailwind', () => {
-  const scale = stylesheet('type-scale')
-  const utilities = stylesheet('tokens')
   const fonts = stylesheet('typography')
+  const scale = fonts.slice(0, fonts.indexOf('}') + 1)
+  const utilities = stylesheet('tokens')
+  expect(utilities).toContain(scale)
+  for (const css of [stylesheet('theme'), utilities, fonts]) expect(css).not.toMatch(/@import/i)
   for (const family of ['display', 'headline', 'title', 'body', 'label']) {
     for (const [size, key] of Object.entries({ large: 'lg', medium: 'md', small: 'sm' })) {
       const token = '--type-' + family + '-' + key
