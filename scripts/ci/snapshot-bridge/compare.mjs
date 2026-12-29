@@ -13,6 +13,22 @@ export function comparison(page) {
     finished.push(index)
   }
   async function run(button) {
+    const transfers = []
+    const onDownload = () => transfers.push('download')
+    const onRequest = (request) => {
+      const url = new URL(request.url())
+      if (!url.pathname.startsWith('/api/')) return
+      if (request.method() !== 'GET' || request.postDataBuffer() !== null)
+        transfers.push('write or body')
+      if (
+        url.pathname === '/api/apps/backup/restore' &&
+        (url.searchParams.get('browse') !== '1' ||
+          ['copy', 'file', 'pick', 'trial'].some((key) => url.searchParams.has(key)))
+      )
+        transfers.push('restore or download')
+    }
+    page.on('request', onRequest)
+    page.on('download', onDownload)
     const region = page.getByRole('region', { name: 'Snapshot contents' })
     const trigger = button('Compare with Shared')
     const click = async (name) => button(name).press('Enter')
@@ -68,6 +84,9 @@ export function comparison(page) {
     await expect(trigger).toHaveCount(0)
     await expect(button('Compare again')).toHaveCount(0)
     assert.deepEqual(received, [200, 403, 200, 200, 200, 200])
+    page.off('request', onRequest)
+    page.off('download', onDownload)
+    assert.deepEqual(transfers, [])
     console.error('Protected comparison: 6 explicit requests, 2 late replies, 2 pages')
   }
   return { respond, run }

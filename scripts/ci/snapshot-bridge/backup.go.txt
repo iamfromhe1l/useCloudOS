@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -38,7 +39,14 @@ func TestSnapshotServer(t *testing.T) {
 	sock, err := net.Listen("unix", os.Getenv("BRIDGE_SOCKET"))
 	must(err)
 	defer sock.Close()
-	server := http.Server{Handler: h}
+	// Simulate a legacy service ignoring verify. Return its real metadata page.
+	server := http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if q := r.URL.Query(); q.Get("verify") == "legacy" {
+			q.Del("verify")
+			r.URL.RawQuery = q.Encode()
+		}
+		h.ServeHTTP(w, r)
+	})}
 	go server.Serve(sock)
 	defer server.Close()
 	fmt.Println(dir, a, single, b)
@@ -51,6 +59,37 @@ func TestSnapshotServer(t *testing.T) {
 	current.retentionEpoch += "changed"
 	current.mu.Unlock()
 	fmt.Println("rotated")
+	// Hold the synthetic dump after the first TAR block. This synchronizes
+	// revision loss during archive staging, not during a Shared file read.
+	if _, err := fmt.Scanln(&command); err != nil || command != "arm" {
+		t.Fatal("missing revision probe")
+	}
+	split := strings.Replace(contentFixture, `dump) cat "$HOME/payload"`, `dump)
+ if test -p "$HOME/started"; then
+   head -c 512 "$HOME/payload"
+   echo started > "$HOME/started"
+   read ack < "$HOME/resume"
+   tail -c +513 "$HOME/payload"
+ else
+   cat "$HOME/payload"
+ fi`, 1)
+	must(os.WriteFile(s.engine, []byte(split), 0700))
+	started, resume := filepath.Join(current.data, "started"), filepath.Join(current.data, "resume")
+	must(syscall.Mkfifo(started, 0600))
+	must(syscall.Mkfifo(resume, 0600))
+	fmt.Println("armed")
+	signal, err := os.ReadFile(started)
+	must(err)
+	if string(signal) != "started\n" {
+		t.Fatal("missing dump barrier")
+	}
+	current.mu.Lock()
+	current.retentionEpoch += "rotated during dump"
+	current.mu.Unlock()
+	must(os.Remove(started))
+	must(os.WriteFile(resume, []byte("resume\n"), 0600))
+	must(os.Remove(resume))
+	fmt.Println("changed")
 	if _, err := fmt.Scanln(&command); err != nil || command != "corrupt" {
 		t.Fatal("missing corruption probe")
 	}

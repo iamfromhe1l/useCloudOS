@@ -84,3 +84,20 @@ The Python oracle checks each page against known snapshot bytes and expected
 metadata, including two different four-byte values. It watches current files
 for reads and mutations during requests. Fingerprints are taken outside that
 interval. The locked directory case requires a non-root Linux runner.
+
+### Selected content checks
+
+The gateway probes a single file through the same authenticated HTTP handler
+and private Backup socket. The independent Album fixture has equal-length
+different data, a hidden match, an empty match, a difference at the final byte
+of 8 MiB, and an oversize entry. A selected regular file must be opened and,
+unless empty, accessed. No other current file may be opened or read. The
+original metadata-only checks still allow no file opens. Both checks monitor
+mutations and compare before/after fingerprints outside the watch interval.
+
+The synthetic server drops the verify parameter for the legacy case, so a real
+metadata response must be rejected. Each grant and the session are revoked
+separately after staging and before the final SQL read. A FIFO pauses the
+synthetic dump after one TAR block for revision rotation. This tests archive
+staging, not revocation during the current file read. An invalid archive must
+also fail without returning file data. No real backup repository is involved.
