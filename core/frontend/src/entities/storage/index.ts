@@ -11,5 +11,6 @@ export const useFilesystems = () =>
   })
 export { type ActivityRow, measureActivity } from './activity'
 export { type Inventory, type StorageDevice, useStorageDevices } from './devices'
+export { readDiskHealth } from './health'
 export { placement } from './placement'
 export { deviceLinks } from './topology'

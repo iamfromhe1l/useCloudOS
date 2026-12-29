@@ -5,6 +5,7 @@ import { formatBytes } from '@/shared/lib'
 import { Icon, PillButton, StatusChip } from '@/shared/ui'
 
 import { DeviceActivity } from './DeviceActivity'
+import { DeviceHealth } from './DeviceHealth'
 import { DeviceLinks } from './DeviceLinks'
 import { StoragePlacement } from './StoragePlacement'
 
@@ -71,6 +72,10 @@ function Reading({ adminId }: { adminId: string }) {
   const busy = query.fetchStatus !== 'idle'
   const stale = busy || query.isError
   const devices = data?.devices ?? []
+  function deny(focused: boolean) {
+    if (focused) refresh.current?.focus()
+    query.deny()
+  }
   const primaryRows = devices.filter((d) => d.kind !== 'virtual')
   const virtual = devices.filter((d) => d.kind === 'virtual')
   const row = (d: StorageDevice) => <DeviceRow key={d.name} device={d} />
@@ -141,12 +146,15 @@ function Reading({ adminId }: { adminId: string }) {
         </details>
       )}
       {data && !stale && devices.length > 0 && (
-        <DeviceActivity
-          onDenied={(focused) => {
-            if (focused) refresh.current?.focus()
-            query.deny()
-          }}
-        />
+        <>
+          <DeviceActivity key={query.dataUpdatedAt} onDenied={deny} />
+          <DeviceHealth
+            key={query.data?.generation}
+            replaceInventory={query.replaceInventory}
+            devices={devices}
+            onDenied={deny}
+          />
+        </>
       )}
       <p className="text-body-small text-on-surface-variant">
         Direct mounts only. Device sizes overlap and do not indicate free space or drive health.
