@@ -209,7 +209,8 @@ export function FamilySpace(props: FamilySpaceProps) {
                 Close sharing
               </PillButton>
               <FamilySharingPanel
-                key={selected.folder.id}
+                key={JSON.stringify([selected.folder.id, selected.folder.name])}
+                folderName={selected.folder.name}
                 state={selected.sharing}
                 busy={props.changePending}
                 error={props.changeError}

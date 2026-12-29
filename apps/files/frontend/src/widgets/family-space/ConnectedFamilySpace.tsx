@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { familyApi, familyAttachmentURL } from '@/shared/api/family'
 
 import { confirmed, viewState } from './family-query-state'
-import { entrySummary, folderSummary } from './family-view-adapter'
+import { distinctLabels, entrySummary, folderSummary } from './family-view-adapter'
 import { FamilySharingPanel } from './FamilySharingPanel'
 import { FamilySpace } from './FamilySpace'
 import { SharedByMe } from './SharedByMe'
@@ -37,10 +37,18 @@ export function ConnectedFamilySpace({
     staleTime: 0,
     gcTime: 0,
   })
+  // Query notifications may arrive after the next paint. Hide the old
+  // report in the same event that requests a fresh owner list.
+  const [refreshing, setRefreshing] = useState(false)
+  const refreshReport = () => {
+    if (refreshing) return
+    setRefreshing(true)
+    void folders.refetch().finally(() => setRefreshing(false))
+  }
   const list = viewState(
     folders,
     (value) =>
-      (section === 'mine' ? value.myFolders : value.sharedWithMe).flatMap(
+      (section === 'mine' ? distinctLabels(value.myFolders) : value.sharedWithMe).flatMap(
         (folder) => folderSummary(folder) ?? [],
       ),
     unavailable,
@@ -118,6 +126,8 @@ export function ConnectedFamilySpace({
     return (
       <SharedByMe
         folders={folders}
+        refreshing={refreshing}
+        onRefresh={refreshReport}
         folderId={folderId}
         selected={selected}
         busy={busy}
@@ -126,7 +136,7 @@ export function ConnectedFamilySpace({
           if (busy) return
           if (folderId) {
             move(undefined)
-            void folders.refetch()
+            refreshReport()
           } else {
             setOverview(false)
             requestAnimationFrame(() => trigger.current?.focus())
@@ -135,7 +145,7 @@ export function ConnectedFamilySpace({
       >
         {selected?.canShare && sharing && (
           <FamilySharingPanel
-            key={selected.id}
+            folderName={selected.name}
             state={sharing}
             busy={sharePending}
             error={shareError}
@@ -155,7 +165,7 @@ export function ConnectedFamilySpace({
           disabled={busy}
           onClick={() => {
             setOverview(true)
-            void folders.refetch()
+            refreshReport()
           }}
         >
           Shared by me

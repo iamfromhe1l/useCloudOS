@@ -3,7 +3,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ContentChange, SharedAccess } from './types'
 
 type Refresh = () => Promise<{ isSuccess: boolean }>
-type ConfirmedShare = { member: string; access?: SharedAccess }
+type ConfirmedShare = {
+  folderId: string
+  folderName: string
+  member: string
+  access?: SharedAccess
+}
 const idle: ContentChange = { status: 'idle' }
 
 // State belongs to the current visible location; asynchronous responses from

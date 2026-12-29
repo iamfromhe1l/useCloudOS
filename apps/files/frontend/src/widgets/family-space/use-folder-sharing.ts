@@ -43,7 +43,11 @@ export function useFolderSharing(
         ? { status: 'ready', value: sharingSummary(members.data.members, grants.data.grants) }
         : { status: 'loading' }
   const sharingConfirmation =
-    shareSuccess && sharing?.status === 'ready' && grants.data
+    shareSuccess &&
+    selected?.id === shareSuccess.folderId &&
+    selected.name === shareSuccess.folderName &&
+    sharing?.status === 'ready' &&
+    grants.data
       ? confirmSharingChange(
           sharing.value.members,
           grants.data.grants,
@@ -81,7 +85,9 @@ export function useFolderSharing(
           member,
           access,
         )
-        return message ? { member, access } : undefined
+        return message
+          ? { folderId: selected.id, folderName: selected.name, member, access }
+          : undefined
       },
     )
   }
