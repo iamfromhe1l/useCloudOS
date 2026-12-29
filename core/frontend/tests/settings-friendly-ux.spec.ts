@@ -4,7 +4,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page, test } from '@playwright/test'
 
 import { assertShellGeometry, preparePage } from './helpers'
-import { registerAppearanceTests } from './settings-appearance.cases'
+import { registerAppearanceTests, registerWorkspacePreviewTests } from './settings-appearance.cases'
 import { registerDeveloperVisibilityTests } from './settings-developer-visibility'
 import { registerPausedDeviceTests } from './settings-device-paused'
 import { registerMigrationTests } from './settings-migration'
@@ -244,5 +244,6 @@ registerDeveloperVisibilityTests(evidence)
 registerMigrationTests(evidence)
 
 registerAppearanceTests()
+registerWorkspacePreviewTests()
 registerNetworkTests()
 registerRuntimeTests(evidence)

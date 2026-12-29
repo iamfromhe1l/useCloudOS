@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 
 import { request } from '@/shared/api'
 import { useConfirmedRead } from '@/shared/lib'
-import { ErrorState, LoadingState, PillButton } from '@/shared/ui'
+import { ErrorState, ExpressiveSurface, LoadingState, PillButton } from '@/shared/ui'
 
 import { readSessions, withinLimits } from './session-list'
 import { SessionListView } from './SessionListView'
@@ -83,29 +83,36 @@ export function SessionSecurity() {
   return (
     <section aria-label="Account security" className="space-y-3">
       <h2 className="text-title-large">Account security</h2>
-      <div className="flex flex-wrap gap-2 text-label-large">
-        <span className="rounded-shape-control bg-surface-container-high px-3 py-2">
-          Expires after 24 h
-        </span>
-        <span className="rounded-shape-control bg-surface-container-high px-3 py-2">
-          Or after 12 h idle
-        </span>
-      </div>
+      <ExpressiveSurface
+        shape="callout"
+        tone="secondary"
+        className="flex flex-wrap items-center justify-between gap-3 p-4"
+      >
+        <div className="grid gap-1 text-label-large">
+          {account && (account.role === 'admin' || account.role === 'user') && (
+            <strong className="text-title-large">
+              {account.role === 'admin' ? 'Administrator' : 'User'}
+            </strong>
+          )}
+          <span className="text-body-medium">Expires after 24 h</span>
+          <span className="text-body-medium">Or after 12 h idle</span>
+        </div>
+        <PillButton
+          tone="neutral"
+          aria-disabled={!account || sessions.isFetching || mutation.isPending || undefined}
+          onClick={() => {
+            if (account && !sessions.isFetching && !mutation.isPending) {
+              mutation.reset()
+              void sessions.refetch()
+            }
+          }}
+        >
+          Refresh sessions
+        </PillButton>
+      </ExpressiveSurface>
       <p className="text-body-small text-on-surface-variant">
         Device time at last check. Last seen can lag by five minutes.
       </p>
-      <PillButton
-        tone="neutral"
-        aria-disabled={!account || sessions.isFetching || mutation.isPending || undefined}
-        onClick={() => {
-          if (account && !sessions.isFetching && !mutation.isPending) {
-            mutation.reset()
-            void sessions.refetch()
-          }
-        }}
-      >
-        Refresh sessions
-      </PillButton>
       {list ? (
         <SessionListView list={list} />
       ) : sessions.isError || session.isError ? (

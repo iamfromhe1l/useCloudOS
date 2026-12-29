@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-import { InfoRow, SettingsSection } from '@/shared/ui'
+import { ExpressiveSurface, Icon, InfoRow, SettingsSection } from '@/shared/ui'
 
 import styles from './Settings.module.css'
 
@@ -22,6 +22,7 @@ export function accessReading(
   const https = origin.startsWith('https://')
   const http = origin.startsWith('http://')
   return {
+    protection: http ? 'unencrypted' : https && secure === true ? 'https' : 'unknown',
     address: https || http ? origin : 'Unknown',
     transport: https ? 'HTTPS' : http ? 'HTTP' : 'Unknown',
     context:
@@ -49,15 +50,32 @@ export function NetworkSettings({ sessionConfirmed }: { sessionConfirmed: boolea
     sessionConfirmed,
   )
   return (
-    <div className="min-w-0">
+    <div className={styles.pair}>
       <h2 className={styles.heading}>Local access</h2>
+      <ExpressiveSurface
+        shape="callout"
+        tone={reading.protection === 'https' ? 'tertiary' : 'neutral'}
+        className={
+          reading.protection === 'unencrypted'
+            ? `${styles.notice} bg-warning-container text-on-warning-container`
+            : styles.notice
+        }
+      >
+        <p className="text-headline-small font-semibold">
+          {reading.protection === 'unencrypted' ? (
+            <>
+              <Icon name="info" className="mr-2 inline-block size-6 align-middle" />
+              Unencrypted connection
+            </>
+          ) : reading.protection === 'https' ? (
+            'HTTPS connection'
+          ) : (
+            'Connection security unknown'
+          )}
+        </p>
+        <p className="text-body-small">{reading.advice}</p>
+      </ExpressiveSurface>
       <SettingsSection title="This browser">
-        <div className="rounded-shape-medium bg-surface-container-high p-3">
-          <p className="text-title-medium font-semibold">
-            {reading.transport === 'HTTP' ? 'Unencrypted connection' : 'Connection details'}
-          </p>
-          <p className="text-body-small">{reading.advice}</p>
-        </div>
         <dl>
           <InfoRow label="Current address" value={reading.address} mono />
           <InfoRow label="Connection" value={reading.transport} />

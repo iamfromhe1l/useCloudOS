@@ -1,7 +1,7 @@
 .palette {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 3.75rem), 1fr));
-  gap: 0.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 4rem), 1fr));
+  gap: 0.25rem;
 }
 .item {
   display: flex;
@@ -14,8 +14,8 @@
   overflow-wrap: anywhere;
   padding: 0.25rem;
   border: 1px solid transparent;
-  border-radius: var(--shape-medium);
-  background: transparent;
+  border-radius: var(--shape-small);
+  background: var(--uc-surface-container-high);
   color: var(--uc-on-surface);
   font: var(--type-caption);
 }
@@ -31,4 +31,16 @@
   place-items: center;
   border-radius: var(--shape-pill);
   color: var(--uc-scrim);
+}
+.item[data-state='checked'] .swatch {
+  border-radius: var(--shape-small);
+}
+.item:focus-visible {
+  outline: 2px solid var(--uc-primary);
+  outline-offset: 1px;
+}
+@media (forced-colors: active) {
+  .item[data-state='checked'] {
+    border: 2px solid Highlight;
+  }
 }

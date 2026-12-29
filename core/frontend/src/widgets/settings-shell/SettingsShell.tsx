@@ -53,22 +53,45 @@ export function SettingsShell({ sections }: { sections: Record<string, ReactNode
     setParams({ section })
   }
   useEffect(() => {
-    if (!compact) return
-    // Reflow must not scroll the selected tab over a focused pane control.
+    const list = navigation.current
+    if (!list) return
+    // Keep the tab in its own scrollport without moving focus out of the panel.
+    const reveal = () => {
+      const tab = list.querySelector<HTMLElement>('[aria-selected="true"]')
+      if (!tab) return
+      const rect = tab.getBoundingClientRect()
+      const port = compact ? list : list.parentElement
+      if (!port) return
+      const bounds = port.getBoundingClientRect()
+      if (compact) {
+        if (rect.left < bounds.left) port.scrollLeft += rect.left - bounds.left
+        else if (rect.right > bounds.right) port.scrollLeft += rect.right - bounds.right
+      } else {
+        if (rect.top < bounds.top) port.scrollTop += rect.top - bounds.top
+        else if (rect.bottom > bounds.bottom) port.scrollTop += rect.bottom - bounds.bottom
+      }
+    }
+    // Browser history can leave focus on the previous tab. Move it only
+    // within the tablist, never out of an independently focused panel.
+    if (list.contains(document.activeElement)) {
+      list.querySelector<HTMLElement>('[aria-selected="true"]')?.focus({ preventScroll: true })
+    }
+    reveal()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(reveal)
+    observer.observe(list)
+    if (list.parentElement) observer.observe(list.parentElement)
+    return () => observer.disconnect()
+  }, [compact, selected])
+  useLayoutEffect(() => {
     const focused = document.activeElement
     if (
       focused instanceof HTMLElement &&
       layout.current?.contains(focused) &&
       focused.closest('[role="tabpanel"]')
-    ) {
+    )
       focused.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-      return
-    }
-    navigation.current?.querySelector('[data-state="active"]')?.scrollIntoView({
-      block: 'nearest',
-      inline: 'nearest',
-    })
-  }, [compact, selected])
+  }, [compact])
   return (
     <AppWindow appId="settings">
       <Tabs.Root

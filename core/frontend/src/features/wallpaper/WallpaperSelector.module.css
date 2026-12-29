@@ -1,26 +1,9 @@
 .selector {
   position: relative;
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   gap: 0.5rem;
   min-width: 0;
-}
-.preview {
-  position: relative;
-  display: grid;
-  aspect-ratio: 16 / 6.5;
-  min-height: 5rem;
-  max-height: 7rem;
-  overflow: hidden;
-  place-items: center;
-  border: 1px solid var(--uc-outline-variant);
-  border-radius: var(--shape-medium);
-  background: var(--uc-surface-container-lowest);
-}
-.preview img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
 }
 .name {
   font: var(--type-body-sm);
@@ -39,14 +22,4 @@
   justify-content: space-between;
   gap: 0.75rem;
   font: var(--type-label-lg);
-}
-
-/* The preview's minimum height transfers a 197px minimum through its aspect ratio. */
-@media (width < 320px) {
-  .selector {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .preview {
-    max-inline-size: 100%;
-  }
 }
