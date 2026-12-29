@@ -44,7 +44,7 @@ func TestHealthIdentity(t *testing.T) {
 				if _, ok := ctx.Deadline(); !ok {
 					t.Fatal("missing deadline")
 				}
-				o := HealthObservation{id, time.Now(), "passed"}
+				o := HealthObservation{Identity: id, ObservedAt: time.Now(), Status: "passed"}
 				switch tc.mode {
 				case "reuse":
 					set("diskseq", "99572")
@@ -89,6 +89,9 @@ func TestHealthIdentity(t *testing.T) {
 				}
 			}
 			for _, d := range inv.Devices {
+				if d.Name == "sda" && (d.Size == nil || *d.Size != 4096) {
+					t.Fatal("capacity changed", d)
+				}
 				if d.Name != "sda" || tc.want == "" {
 					if d.Health != nil {
 						t.Fatal(string(raw))
@@ -140,4 +143,33 @@ func TestHealthSlot(t *testing.T) {
 		}
 		time.Sleep(time.Millisecond)
 	}
+}
+
+func TestHealthWire(t *testing.T) {
+	id := DiskIdentity{"sda", "8:0", 31}
+	now := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	warning, zero := true, 0
+	o := HealthObservation{Identity: id, ObservedAt: now, Status: "passed", HistoryWarning: &warning, TemperatureC: &zero}
+	check := func(h DeviceHealth, want string) {
+		t.Helper()
+		raw, err := json.Marshal(h)
+		if err != nil || string(raw) != want {
+			t.Fatal(string(raw), err)
+		}
+	}
+	project := func() DeviceHealth { return projectHealth(id, o, now, now) }
+	h := project()
+	check(h, `{"current_verdict":"passed","history_warning":true,"temperature_c":0,"status":"passed","observed_at":"2026-01-02T03:04:05Z"}`)
+	check(h.ForResponse(now, now.Add(4*time.Second), false), `{"status":"stale"}`)
+	check(h.ForResponse(now, now, true), `{"status":"partial"}`)
+	o.Status = "denied"
+	check(project(), `{"status":"denied"}`)
+	o.Status = "standby"
+	check(project(), `{"status":"standby","observed_at":"2026-01-02T03:04:05Z"}`)
+	o.TemperatureC = nil
+	o.HistoryWarning = nil
+	o.Status = "failed"
+	check(project(), `{"current_verdict":"failed","status":"failed","observed_at":"2026-01-02T03:04:05Z"}`)
+	h.CurrentVerdict = "failed"
+	check(h.ForResponse(now, now, false), `{"status":"unknown"}`)
 }

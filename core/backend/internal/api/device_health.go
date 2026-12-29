@@ -69,23 +69,10 @@ func (a *API) deviceHealth(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 404, "DISK_NOT_FOUND", "Disk not observed")
 		return
 	}
-	if inv.Partial || inv.Truncated {
-		if selected.Status != "unknown" {
-			*selected = system.DeviceHealth{Status: "partial"}
-		}
-	} else {
-		switch selected.Status {
-		case "passed", "failed":
-			at := selected.ObservedAt
-			if at == nil || at.After(now) || at.IsZero() {
-				*selected = system.DeviceHealth{Status: "unknown"}
-			} else if at.Before(start) || now.Sub(*at) > 3*time.Second {
-				*selected = system.DeviceHealth{Status: "stale"}
-			}
-		case "denied", "unsupported", "timeout", "unavailable", "partial", "stale", "unknown":
-			selected.ObservedAt = nil
-		default:
-			*selected = system.DeviceHealth{Status: "unknown"}
+	safe := selected.ForResponse(start, now, inv.Partial || inv.Truncated)
+	for i := range inv.Devices {
+		if inv.Devices[i].Health != nil {
+			inv.Devices[i].Health = &safe
 		}
 	}
 	writeJSON(w, 200, inv)

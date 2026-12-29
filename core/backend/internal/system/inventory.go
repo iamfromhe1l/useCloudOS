@@ -48,8 +48,11 @@ var kernelName = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.+-]{0,62}$`)
 func ValidDeviceName(name string) bool { return kernelName.MatchString(name) }
 
 type DeviceHealth struct {
-	Status     string     `json:"status"`
-	ObservedAt *time.Time `json:"observed_at,omitempty"`
+	CurrentVerdict string     `json:"current_verdict,omitempty"`
+	HistoryWarning *bool      `json:"history_warning,omitempty"`
+	TemperatureC   *int       `json:"temperature_c,omitempty"`
+	Status         string     `json:"status"`
+	ObservedAt     *time.Time `json:"observed_at,omitempty"`
 }
 
 // Kernel-local correlation only. Never serialize an observation or accept
@@ -59,9 +62,11 @@ type DiskIdentity struct {
 	Sequence     uint64
 }
 type HealthObservation struct {
-	Identity   DiskIdentity
-	ObservedAt time.Time
-	Status     string
+	Identity       DiskIdentity
+	HistoryWarning *bool
+	TemperatureC   *int
+	ObservedAt     time.Time
+	Status         string
 }
 
 // HealthCollector must independently identify its target and return only a
@@ -100,4 +105,52 @@ func (s *Service) HealthInventory(ctx context.Context, name string) (Inventory, 
 		}
 		return r.inv, nil
 	}
+}
+
+// ForResponse applies the same freshness rule at collection and after the
+// final session check. Only current, complete observations can carry a verdict.
+// Absence of history evidence or temperature never implies false or zero.
+func (h DeviceHealth) ForResponse(start, end time.Time, partial bool) DeviceHealth {
+	unknown := DeviceHealth{Status: "unknown"}
+	if partial {
+		if h.Status == "unknown" {
+			return unknown
+		}
+		return DeviceHealth{Status: "partial"}
+	}
+	switch h.Status {
+	case "denied", "unsupported", "partial", "unavailable", "timeout", "stale":
+		return DeviceHealth{Status: h.Status}
+	case "passed", "failed":
+		if h.CurrentVerdict != h.Status {
+			return unknown
+		}
+	case "standby":
+		if h.CurrentVerdict != "" {
+			return unknown
+		}
+	default:
+		return unknown
+	}
+	at := h.ObservedAt
+	if at == nil || at.IsZero() || at.After(end) || end.Before(start) {
+		return unknown
+	}
+	if at.Before(start) || end.Sub(*at) > 3*time.Second {
+		return DeviceHealth{Status: "stale"}
+	}
+	utc := at.UTC()
+	out := DeviceHealth{Status: h.Status, ObservedAt: &utc, CurrentVerdict: h.CurrentVerdict}
+	if h.Status == "standby" {
+		return out
+	}
+	if h.HistoryWarning != nil {
+		v := *h.HistoryWarning
+		out.HistoryWarning = &v
+	}
+	if h.TemperatureC != nil {
+		v := *h.TemperatureC
+		out.TemperatureC = &v
+	}
+	return out
 }

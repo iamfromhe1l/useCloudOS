@@ -69,22 +69,12 @@ func (q *healthRequest) attach(ctx context.Context, root *os.Root, out *Inventor
 }
 
 func projectHealth(id DiskIdentity, o HealthObservation, start, end time.Time) DeviceHealth {
-	unknown := DeviceHealth{Status: "unknown"}
 	if o.Identity != id {
-		return unknown
+		return DeviceHealth{Status: "unknown"}
 	}
-	switch o.Status {
-	case "unsupported", "denied", "partial", "unavailable", "timeout":
-		return DeviceHealth{Status: o.Status}
-	case "passed", "failed":
-		if o.ObservedAt.IsZero() || o.ObservedAt.After(end) || end.Before(start) {
-			return unknown
-		}
-		if o.ObservedAt.Before(start) || end.Sub(o.ObservedAt) > 3*time.Second {
-			return DeviceHealth{Status: "stale"}
-		}
-		at := o.ObservedAt.UTC()
-		return DeviceHealth{Status: o.Status, ObservedAt: &at}
+	h := DeviceHealth{Status: o.Status, ObservedAt: &o.ObservedAt, HistoryWarning: o.HistoryWarning, TemperatureC: o.TemperatureC}
+	if o.Status == "passed" || o.Status == "failed" {
+		h.CurrentVerdict = o.Status
 	}
-	return unknown
+	return h.ForResponse(start, end, false)
 }

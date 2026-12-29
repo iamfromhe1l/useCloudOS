@@ -33,7 +33,7 @@ func (f *healthFake) HealthInventory(ctx context.Context, name string) (system.I
 	if f.during != nil {
 		f.during()
 	}
-	return system.Inventory{Devices: []system.BlockDevice{{Kind: "disk", Name: "sda", Health: &system.DeviceHealth{Status: "passed", ObservedAt: &now}}}}, nil
+	return system.Inventory{Devices: []system.BlockDevice{{Kind: "disk", Name: "sda", Health: &system.DeviceHealth{Status: "passed", CurrentVerdict: "passed", ObservedAt: &now}}}}, nil
 }
 func TestHealthSession(t *testing.T) {
 	f := &healthFake{}
@@ -48,6 +48,9 @@ func TestHealthSession(t *testing.T) {
 		}
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, r)
+		if status != 200 && strings.Contains(w.Body.String(), `"devices"`) {
+			t.Fatal("inventory disclosed")
+		}
 		if w.Code != status || strings.Contains(w.Body.String(), "passed") != (status == 200) || status == 200 && w.Header().Get("Cache-Control") != "no-store" {
 			t.Fatal(w.Code, w.Body.String())
 		}
@@ -111,13 +114,30 @@ func TestHealthSession(t *testing.T) {
 			request(t, h, cookie, 404)
 			target = original
 			sql := func(query string) { _, err := db.Pool.Exec(ctx, query); must(err) }
-			f.during = func() { sql("UPDATE sessions SET revoked_at=now()") }
+			// Hold the observation while a separate connection revokes its session.
+			started := make(chan struct{})
+			revoked := make(chan error, 1)
+			go func() {
+				select {
+				case <-started:
+				case <-ctx.Done():
+					return
+				}
+				_, err := db.Pool.Exec(ctx, "UPDATE sessions SET revoked_at=now()")
+				revoked <- err
+			}()
+			f.during = func() { close(started); must(<-revoked) }
+			request(t, h, cookie, 403)
+			cookie = login(nil)
+			f.during = func() { sql("UPDATE sessions SET generation=gen_random_uuid()") }
+			request(t, h, cookie, 403)
+			f.during = func() { sql("UPDATE sessions SET expires_at=now()-interval '1 minute'") }
 			request(t, h, cookie, 403)
 			cookie = login(nil)
 			f.during = func() { sql("UPDATE users SET role='user'") }
 			request(t, h, cookie, 403)
 			request(t, h, cookie, 403)
-			if f.calls != 4 {
+			if f.calls != 6 {
 				t.Fatal(f.calls)
 			}
 		})
