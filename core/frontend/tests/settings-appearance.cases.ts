@@ -26,6 +26,9 @@ export function registerAppearanceTests() {
           name: name === 'Network' ? 'Local access' : name,
           exact: true,
         }),
+        ...(name === 'Accessibility'
+          ? [page.getByRole('heading', { name: 'Interaction', exact: true })]
+          : []),
         ...(name === 'Network' ? [page.getByText('Unencrypted connection', { exact: true })] : []),
       ]) {
         await expect(label).toBeVisible()

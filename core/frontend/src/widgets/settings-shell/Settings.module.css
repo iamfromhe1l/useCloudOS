@@ -226,7 +226,7 @@
   padding: 1.25rem clamp(0.5rem, 50% - 4.25rem, 1.25rem);
 }
 .identity {
-  padding: 1.25rem;
+  padding: 1.25rem clamp(0.5rem, 50% - 3.25rem, 1.25rem);
 }
 .identity dt {
   color: inherit;
