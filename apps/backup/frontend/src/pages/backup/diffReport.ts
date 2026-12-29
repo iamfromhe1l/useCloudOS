@@ -1,6 +1,8 @@
 import { validCopyPath } from '@/features/restore-copy'
 import { planRoute } from '@/shared/api'
 
+import { precedes, snapshotJson } from './snapshotJson'
+
 export type Pair = {
   plan: string
   source: string
@@ -36,10 +38,6 @@ function exact(value: unknown, keys: string[]): asserts value is Record<string, 
 const count = (n: unknown) => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0
 function side(kind: unknown, size: unknown) {
   return (kind === 'file' && count(size)) || (kind === 'directory' && size === 0)
-}
-function precedes(left: Uint8Array, right: Uint8Array) {
-  const i = left.findIndex((v, i) => v !== right[i])
-  return i < 0 ? left.length < right.length : i < right.length && left[i]! < right[i]!
 }
 export function decodeDiff(value: unknown, pair: Pair): Report {
   exact(value, [...Object.keys(pair), 'complete', 'summary', 'changes'])
@@ -110,35 +108,20 @@ const errors: Record<number, string> = {
 export async function compareSnapshots(pair: Pair, signal: AbortSignal) {
   const { plan, ...rest } = pair
   const route = planRoute('restore', plan, { diff: '1', ...rest, file: '.', pick: '.' })
-  const response = await fetch('/api/apps/backup/' + route, {
-    signal,
-    redirect: 'error',
-    credentials: 'same-origin',
-    cache: 'no-store',
-    headers: { Accept: 'application/json' },
-  })
-  if (response.status !== 200)
-    throw new Invalid(errors[response.status] ?? 'Comparison unavailable.')
-  requireValid(
-    response.headers.get('content-type')?.split(';')[0]?.trim() === 'application/json' &&
-      response.body,
+  return decodeDiff(
+    await snapshotJson(
+      route,
+      signal,
+      512 * 1024,
+      (status) =>
+        new Invalid(
+          status === 0
+            ? 'Comparison could not be verified.'
+            : (errors[status] ?? 'Comparison unavailable.'),
+        ),
+    ),
+    pair,
   )
-  const reader = response.body.getReader()
-  const decoder = new TextDecoder('utf-8', { fatal: true })
-  let left = 512 * 1024
-  let text = ''
-  try {
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
-      left -= value.byteLength
-      requireValid(left >= 0)
-      text += decoder.decode(value, { stream: true })
-    }
-    return decodeDiff(JSON.parse(text + decoder.decode()), pair)
-  } finally {
-    void reader.cancel().catch(() => undefined)
-  }
 }
 export function diffError(error: unknown) {
   return error instanceof Invalid ? error.message : 'Comparison unavailable.'

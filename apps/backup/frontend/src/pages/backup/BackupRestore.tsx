@@ -140,6 +140,7 @@ export function BackupRestore({
                 <SnapshotBrowser
                   key={JSON.stringify([planId, selected, copy?.source, copy?.time, copy?.revision])}
                   compare={eligible ? { source: state.source, revision } : undefined}
+                  searchTime={reportDate}
                   copy={copy}
                   planId={planId}
                   snapshot={selected}
