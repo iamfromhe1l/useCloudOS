@@ -15,6 +15,9 @@ export function ContainerItem({
   actions?: ReactNode
 }) {
   const name = container.name || container.id.slice(0, 12)
+  // Keep verbose engine messages out of the narrow time column. The
+  // disclosure follows the controls so expanding it never separates them.
+  const verbose = container.status?.length > 32
   return (
     // tabIndex -1 keeps the row out of the tab order but lets the list restore
     // focus to the activated container after returning from details.
@@ -41,9 +44,25 @@ export function ContainerItem({
         <OverflowText text={container.image} />
       </p>
       <div className={styles.foot}>
-        <p className={styles.meta}>{container.status}</p>
+        {!verbose && <p className={styles.meta}>{container.status}</p>}
         <div className={styles.actions}>{actions}</div>
       </div>
+      {verbose && (
+        <details className={styles.reading}>
+          <summary>
+            Full status and identifiers
+            <span aria-hidden="true">{container.status}</span>
+          </summary>
+          <dl>
+            <dt>Status</dt>
+            <dd>{container.status}</dd>
+            <dt>Name</dt>
+            <dd>{container.name || container.id}</dd>
+            <dt>Image</dt>
+            <dd>{container.image}</dd>
+          </dl>
+        </details>
+      )}
     </article>
   )
 }

@@ -134,3 +134,39 @@ test('inventory separates stale counts from an empty or unavailable engine', asy
   await expect(summary).toHaveCount(0)
   await capture('unavailable')
 })
+
+test('verbose status keeps controls in view and exposes complete values by keyboard', async ({
+  page,
+}) => {
+  await preparePage(page, 'dark')
+  const long = 'very-long-unbroken-value-'.repeat(18)
+  const name = 'name-' + long
+  const image = 'image-' + long
+  const status = 'status-' + long
+  await page.route('**/api/apps/containers/containers', (r) =>
+    r.fulfill({ json: { containers: [{ ...container, name, image, status }] } }),
+  )
+  await page.goto('/apps/containers')
+  const row = page.locator('[data-container-id="container-123"]')
+  await expect(row.getByRole('heading', { name, exact: true })).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  await expect(row).toBeInViewport({ ratio: 1 })
+  const stop = row.getByRole('button', { name: 'Stop ' + name, exact: true })
+  await expect(stop).toBeInViewport({ ratio: 1 })
+  const offset = () =>
+    stop.evaluate(
+      (e) => e.getBoundingClientRect().top - e.closest('article')!.getBoundingClientRect().top,
+    )
+  const top = await offset()
+  const summary = row.locator('summary')
+  await row.getByRole('link').press('Tab')
+  await expect(summary).toBeFocused()
+  await summary.press('Enter')
+  await expect(summary).toBeFocused()
+  await expect(row.locator('dd')).toHaveText([status, name, image])
+  expect(await row.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true)
+  expect(await offset()).toBeCloseTo(top, 1)
+  await summary.press('Space')
+  await expect(summary).toBeFocused()
+  await expect(row.locator('dl')).toBeHidden()
+})
