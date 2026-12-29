@@ -8,7 +8,7 @@ function Route({ title, path }: { title: string; path: Paths['system'] }) {
     <div className="grid min-w-0 content-start gap-1 rounded-shape-control bg-surface-container p-2 @max-[10rem]:px-1">
       <h5 className="text-label-large font-semibold">
         {title}
-        {path.disks.length + path.unresolved.length > 1 && (
+        {path.chain.length > 1 && (
           <span className="text-body-small font-normal text-on-surface-variant">
             {' '}
             · Example path
@@ -49,7 +49,9 @@ export function StoragePaths({ reading, stale }: { reading: Inventory; stale: bo
         <span className="font-semibold">Disk paths</span>
         <span className="mt-1 flex min-w-0 items-start gap-2 text-body-small">
           {!!common.length && (
-            <Icon name="hardDrive" className="mt-0.5 size-4 shrink-0 @max-[10rem]:hidden" />
+            <span className="hidden shrink-0 @min-[14rem]:flex">
+              <Icon name="hardDrive" className="mt-0.5 size-4" />
+            </span>
           )}
           <span>
             {common.length ? (

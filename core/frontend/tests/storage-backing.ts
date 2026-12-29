@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test'
+import { expect, type Locator, type Page, test } from '@playwright/test'
 
 import { preparePage } from './helpers'
 import { zoom } from './storage-health'
@@ -18,10 +18,10 @@ const reading = {
   ],
   backing: { sda: [], sdb: [], md0: ['sdb', 'sda2'], 'dm-0': ['md0'] },
 }
-async function open(page: Page, theme: 'light' | 'dark') {
+async function open(page: Page, theme: 'light' | 'dark', initial: object = reading) {
   await preparePage(page, theme)
   const calls: string[] = []
-  let next: object = reading
+  let next: object = initial
   let code = 200
   let release!: () => void
   const held = new Promise<void>((done) => {
@@ -61,6 +61,28 @@ export function registerBackingTest(
   accessible: (page: Page) => Promise<void>,
   capture: (page: Page, state: string, project: string, theme: string) => Promise<void>,
 ) {
+  test('Storage backing diamond ' + theme, async ({ page }, info) => {
+    const { panel, calls } = await open(page, theme, {
+      ...reading,
+      devices: [...reading.devices, { ...device('sda3', 'partition'), parent: 'sda' }],
+      backing: { ...reading.backing, md0: ['sda2', 'sda3'] },
+    })
+    const control = panel.locator('summary')
+    await control.press('Enter')
+    await expect(control).toBeFocused()
+    await expect(panel.getByText('dm-0 → md0 → sda2 → sda', { exact: true })).toBeVisible()
+    await expect(panel).toContainText('Shared disk · sda')
+    await panel.evaluate((e) => e.scrollIntoView({ block: 'center' }))
+    await capture(page, 'paths-diamond', info.project.name, theme)
+    await expect(
+      panel.getByRole('heading', { name: 'Data · Example path', exact: true }),
+    ).toBeVisible()
+    await expect(
+      panel.getByRole('heading', { name: 'System · Example path', exact: true }),
+    ).toBeVisible()
+    await accessible(page)
+    expect(calls).toEqual(['GET /api/v1/storage/devices'])
+  })
   test('Storage backing paths ' + theme, async ({ page }, info) => {
     const { panel, button, respond, release, calls } = await open(page, theme)
     const control = panel.locator('summary')
@@ -148,7 +170,7 @@ export function registerBackingTest(
   for (const [mode, runner] of [
     ['root', test],
     ['zoom', zoom],
-  ] as const)
+  ] as const) {
     runner('Storage backing narrow ' + mode + ' ' + theme, async ({ page }, info) => {
       const width = info.project.name === 'compact' ? 320 : 390
       await page.setViewportSize({ width, height: 844 })
@@ -165,22 +187,65 @@ export function registerBackingTest(
       await control.evaluate((e) => e.scrollIntoView({ block: 'start' }))
       expect(await panel.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1)
       await capture(page, 'paths-' + mode, info.project.name, theme)
-      expect(
-        await panel.locator('details').evaluate((node) => {
-          const text = document.createTreeWalker(node, NodeFilter.SHOW_TEXT)
-          const broken: string[] = []
-          while (text.nextNode()) {
-            const t = text.currentNode
-            for (const match of t.textContent!.matchAll(/[A-Za-z]+/g)) {
-              const word = document.createRange()
-              word.setStart(t, match.index)
-              word.setEnd(t, match.index + match[0].length)
-              if (word.getClientRects().length > 1) broken.push(match[0])
-            }
-          }
-          return broken
-        }),
-      ).toEqual([])
+      await wholeWords(panel)
       expect(calls).toHaveLength(1)
     })
+
+    runner('Storage backing incomplete ' + mode + ' ' + theme, async ({ page }, info) => {
+      const width = info.project.name === 'compact' ? 320 : 390
+      await page.setViewportSize({ width, height: 844 })
+      const { panel, calls } = await open(page, theme, {
+        ...reading,
+        devices: [
+          device('nvme0n1'),
+          device('loop0', 'virtual'),
+          {
+            ...device('p1', 'partition'),
+            parent: 'nvme0n1',
+            system_mount: true,
+            mount: 'read-only',
+          },
+          reading.devices[5],
+        ],
+        backing: { nvme0n1: [], loop0: [], 'dm-0': ['nvme0n1', 'loop0'] },
+      })
+      if (mode === 'root')
+        await page.evaluate(() => {
+          document.documentElement.style.fontSize = '200%'
+        })
+      expect(await page.evaluate(() => innerWidth)).toBe(mode === 'root' ? width : width / 2)
+      const control = panel.locator('summary')
+      await control.press('Enter')
+      await expect(control).toBeFocused()
+      await expect(control).toContainText('Shared disk · nvme0n1 · Incomplete paths')
+      await expect(panel).toContainText('Unknown beyond loop0')
+      await control.evaluate((e) => e.scrollIntoView({ block: 'start' }))
+      for (const forcedColors of ['none', 'active'] as const) {
+        await page.emulateMedia({ forcedColors })
+        if (forcedColors === 'none') await accessible(page)
+        await capture(page, 'paths-' + mode + '-' + forcedColors, info.project.name, theme)
+        expect(await panel.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1)
+        await wholeWords(panel)
+      }
+      expect(calls).toHaveLength(1)
+    })
+  }
+}
+async function wholeWords(panel: Locator) {
+  expect(
+    await panel.locator('details').evaluate((node) => {
+      const text = document.createTreeWalker(node, NodeFilter.SHOW_TEXT)
+      const broken: string[] = []
+      while (text.nextNode()) {
+        const t = text.currentNode
+        for (const match of t.textContent!.matchAll(/[A-Za-z0-9]+/g)) {
+          const word = document.createRange()
+          word.setStart(t, match.index)
+          word.setEnd(t, match.index + match[0].length)
+          if (word.getClientRects().length > 1) broken.push(match[0])
+        }
+      }
+      return broken
+    }),
+  ).toEqual([])
 }
