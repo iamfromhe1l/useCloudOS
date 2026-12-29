@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"mime"
 	"net/http"
 	"net/http/httptrace"
 	"net/textproto"
@@ -44,7 +45,7 @@ func subtreePath(name string) bool {
 	return true
 }
 
-func validRestoreEnvelope(r *http.Request, q url.Values, fields int) bool {
+func restoreFields(r *http.Request, q url.Values, fields int) bool {
 	if r.Method != "GET" || r.URL.EscapedPath() != "/api/apps/backup/restore" ||
 		len(r.URL.RawQuery) > 8192 || strings.Count(r.URL.RawQuery, "&") != fields-1 || r.ContentLength != 0 || len(r.TransferEncoding) != 0 ||
 		len(r.Trailer) != 0 || len(q) != fields {
@@ -64,8 +65,12 @@ func validRestoreEnvelope(r *http.Request, q url.Values, fields int) bool {
 			return false
 		}
 	}
+	return true
+}
+
+func validRestoreEnvelope(r *http.Request, q url.Values, fields int) bool {
 	// Both sentinels deliberately fail legacy file and multi-file selection.
-	return q.Get("file") == "." && q.Get("pick") == "." &&
+	return restoreFields(r, q, fields) && q.Get("file") == "." && q.Get("pick") == "." &&
 		subtreePlan.MatchString(q.Get("plan")) && subtreePath(q.Get("source"))
 }
 
@@ -144,6 +149,7 @@ func validSubtreeArchive(ctx context.Context, body []byte, root string) bool {
 type stagedRestore struct {
 	route, media, code, message string
 	limit                       int64
+	entrySize                   *int64 // only copy=entry permits a zero-length response
 	validate                    func(context.Context, []byte) bool
 }
 
@@ -160,7 +166,7 @@ func (g Gateway) backupSubtree(w http.ResponseWriter, r *http.Request, q url.Val
 	})
 }
 
-// Only private restore handlers use this boundary. Nothing from the staged
+// Only explicitly selected restore modes use this boundary. Nothing from the staged
 // body is released before both validation and the second live authority check.
 func (g Gateway) serveStagedRestore(w http.ResponseWriter, r *http.Request, q url.Values, pin registry.Application, tr *http.Transport, mode stagedRestore) {
 	w.Header().Set("Cache-Control", "no-store")
@@ -195,14 +201,19 @@ func (g Gateway) serveStagedRestore(w http.ResponseWriter, r *http.Request, q ur
 	if status := res.StatusCode; status != http.StatusOK {
 		if slices.Contains([]int{400, 403, 409, 413, 422, 504}, status) ||
 			mode.route == diffInternal && status == 401 ||
-			mode.route == subtreeInternal && slices.Contains([]int{404, 408, 429}, status) {
+			(mode.route == subtreeInternal || mode.entrySize != nil) && slices.Contains([]int{404, 408, 429}, status) {
 			fail(status)
 		} else {
 			fail(503)
 		}
 		return
 	}
-	if res.ContentLength <= 0 || res.ContentLength > mode.limit || len(res.TransferEncoding) != 0 || len(res.Trailer) != 0 || !slices.Equal(res.Header.Values("Content-Type"), []string{mode.media}) {
+	validLength := res.ContentLength > 0 && res.ContentLength <= mode.limit
+	if mode.entrySize != nil {
+		validLength = res.ContentLength == *mode.entrySize && res.ContentLength >= 0 && res.ContentLength <= mode.limit
+	}
+	if !validLength || len(res.TransferEncoding) != 0 || len(res.Trailer) != 0 ||
+		!slices.Equal(res.Header.Values("Content-Type"), []string{mode.media}) {
 		fail(503)
 		return
 	}
@@ -213,7 +224,18 @@ func (g Gateway) serveStagedRestore(w http.ResponseWriter, r *http.Request, q ur
 		}
 	}
 	body := make([]byte, res.ContentLength)
-	if _, err := io.ReadFull(res.Body, body); err != nil || !mode.validate(ctx, body) {
+	if _, err := io.ReadFull(res.Body, body); err != nil {
+		fail(503)
+		return
+	}
+	var checksum string
+	if mode.entrySize != nil {
+		checksum = entryDigest(body)
+		if !slices.Equal(res.Header.Values(entryChecksum), []string{checksum}) {
+			fail(503)
+			return
+		}
+	} else if !mode.validate(ctx, body) {
 		fail(503)
 		return
 	}
@@ -225,6 +247,10 @@ func (g Gateway) serveStagedRestore(w http.ResponseWriter, r *http.Request, q ur
 	w.Header().Set("Content-Type", mode.media)
 	w.Header().Set("Content-Length", strconv.Itoa(len(body)))
 	w.Header().Set("X-Content-Type-Options", "nosniff")
+	if mode.entrySize != nil {
+		w.Header().Set(entryChecksum, checksum)
+		w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": path.Base(q.Get("entry"))}))
+	}
 	if mode.route == subtreeInternal {
 		w.Header().Set("Content-Disposition", "attachment; filename=snapshot-folder.tar")
 	}

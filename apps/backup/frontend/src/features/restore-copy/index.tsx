@@ -5,8 +5,9 @@ import { useCopySession } from './CopySession'
 import { valid } from './paths'
 import { type CopyPoint, CopyRefused, createCopy, reviewCopy } from './transfer'
 
-export { CopySession } from './CopySession'
+export { CopySession, useCopyEditor } from './CopySession'
 export { valid as validCopyPath } from './paths'
+export { entryCopyPoint } from './transfer'
 
 type Step = 'closed' | 'edit' | 'checking' | 'review' | 'reading' | 'writing' | 'done' | 'uncertain'
 
@@ -59,11 +60,12 @@ export function RestoreCopy({
       return
     }
     const controller = new AbortController()
+    const operation = write ? session.begin(controller.signal) : undefined
+    if (write && !operation) return
     active.current = controller
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(60000)])
     setError('')
     setStep(write ? 'reading' : 'checking')
-    const operation = write ? session.begin(controller.signal) : undefined
     try {
       if (write)
         await createCopy(selection, signal, () => {
@@ -107,7 +109,7 @@ export function RestoreCopy({
     )
   return (
     <section
-      className="@container grid min-w-0 gap-3 rounded-shape-large bg-surface-container p-3 [overflow-wrap:anywhere]"
+      className="@container grid min-w-0 gap-3 rounded-shape-large bg-surface-container p-3 [overflow-wrap:anywhere] @max-[12rem]:px-1"
       ref={section}
       tabIndex={-1}
       aria-label="Restore as a copy"
@@ -118,9 +120,9 @@ export function RestoreCopy({
         {step === 'uncertain' && <StatusChip tone="warning">Not confirmed</StatusChip>}
       </header>
       <div className="grid min-w-0 gap-2 @min-[32rem]:grid-cols-[1fr_auto_1fr]">
-        <div className="grid min-w-0 content-center gap-1 rounded-shape-large bg-surface-container-high p-4">
+        <div className="grid min-w-0 content-center gap-1 rounded-shape-large bg-surface-container-high p-4 @max-[12rem]:px-1">
           <span className="flex items-center gap-2 text-label-medium text-on-surface-variant">
-            <Icon name="backup" className="size-5 shrink-0" />{' '}
+            <Icon name="backup" className="size-5 shrink-0 @max-[12rem]:hidden" />{' '}
             {point.file ? 'Saved file' : 'Historical file'}
           </span>
           <strong>
@@ -134,9 +136,9 @@ export function RestoreCopy({
           name="arrowBack"
           className="size-5 -rotate-90 place-self-center text-on-surface-variant @min-[32rem]:rotate-180"
         />
-        <div className="grid min-w-0 content-center gap-2 rounded-shape-large bg-secondary-container p-4 text-on-secondary-container">
+        <div className="grid min-w-0 content-center gap-2 rounded-shape-large bg-secondary-container p-4 text-on-secondary-container @max-[12rem]:px-1">
           <span className="flex items-center gap-2 text-label-medium">
-            <Icon name="folder" className="size-5 shrink-0" /> New copy
+            <Icon name="folder" className="size-5 shrink-0 @max-[12rem]:hidden" /> New copy
           </span>
           {step === 'edit' ? (
             <>
@@ -194,7 +196,7 @@ export function RestoreCopy({
           Copy created in Shared. The original was not changed.
         </p>
       )}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2 @max-[12rem]:[&>button]:px-1">
         {step === 'edit' && (
           <Button disabled={locked || !folder || !filename} onClick={() => void run(false)}>
             Review copy

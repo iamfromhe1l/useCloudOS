@@ -1,7 +1,9 @@
 package gateway
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"fmt"
 	"net"
 	"net/http"
@@ -44,16 +46,21 @@ func TestBackupComparisonBoundary(t *testing.T) {
 	if dsn := os.Getenv("USECLOUD_TEST_DATABASE_URL"); dsn != "" {
 		t.Run("protected", func(t *testing.T) { protectedComparison(t, dsn, compareURL) })
 		t.Run("protected-verify", func(t *testing.T) { protectedComparison(t, dsn, compareURL+"&verify=private") })
+		t.Run("protected-entry", func(t *testing.T) { protectedComparison(t, dsn, entryURL) })
 		t.Run("protected-diff", func(t *testing.T) { protectedComparison(t, dsn, diffURL) })
 		t.Run("protected-subtree", func(t *testing.T) { protectedComparison(t, dsn, subtreeURL) })
 	}
 }
 
 func protectedComparison(t *testing.T, dsn, target string) {
+	entry := target == entryURL
 	subtree := target == subtreeURL
 	verify := strings.Contains(target, "&verify=")
 	internal := compareInternal
 	var archive, outside, badPadding []byte
+	if entry {
+		internal = "/restore"
+	}
 	diff := target == diffURL
 	if diff {
 		internal = diffInternal
@@ -92,6 +99,9 @@ func protectedComparison(t *testing.T, dsn, target string) {
 	login := func(old *http.Cookie) *http.Cookie {
 		r := httptest.NewRequest("POST", "http://localhost/", strings.NewReader(`{"username":"owner","password":"synthetic-only"}`))
 		// The login limiter is process-wide, even across isolated test databases.
+		if entry {
+			r.RemoteAddr = "192.0.2.62:12345"
+		}
 		if diff {
 			r.RemoteAddr = "192.0.2.61:12345"
 		}
@@ -128,15 +138,28 @@ func protectedComparison(t *testing.T, dsn, target string) {
 	}
 	stages := make(chan stage, 1)
 	srv := http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/restore" {
+		if r.URL.Path == "/restore" && (!entry || r.URL.Query().Get("copy") != "entry") {
 			w.WriteHeader(204)
 			return
 		}
 		if r.URL.Path != internal || r.Header.Get("Cookie") != "" || r.Header.Get("X-Usecloud-User") != "owner" || r.Header.Get("X-Usecloud-Permissions") != "storage.shared.read,background.run" || r.Header.Get("X-Spoof") != "" {
 			t.Error("invalid rewritten request")
 		}
-		if (subtree || diff) && (r.URL.RawQuery != httptest.NewRequest("GET", target, nil).URL.Query().Encode() || r.Header.Get("Authorization") != "" || len(r.Header.Values("X-Usecloud-Permissions")) != 1) {
+		expected := httptest.NewRequest("GET", target, nil).URL.Query()
+		if entry && (r.URL.Query().Get("size") == "0" || r.URL.Query().Get("size") == "8388608") {
+			expected.Set("size", r.URL.Query().Get("size"))
+		}
+		if (subtree || diff || entry) && (r.URL.RawQuery != expected.Encode() || r.Header.Get("Authorization") != "" || len(r.Header.Values("X-Usecloud-Permissions")) != 1) {
 			t.Error("unexpected staged request")
+		}
+		if entry && expected.Get("size") != "7" {
+			size, _ := strconv.Atoi(expected.Get("size"))
+			payload := bytes.Repeat([]byte{0xab}, size)
+			w.Header().Set("Content-Length", strconv.Itoa(size))
+			w.Header().Set("Content-Type", "application/octet-stream")
+			w.Header().Set(entryChecksum, fmt.Sprintf("%x", sha256.Sum256(append([]byte("usecloud-copy-v1\x00"), payload...))))
+			w.Write(payload)
+			return
 		}
 		var st stage
 		select {
@@ -144,6 +167,21 @@ func protectedComparison(t *testing.T, dsn, target string) {
 		default:
 			t.Error("unexpected staging")
 			w.WriteHeader(500)
+			return
+		}
+		if st.mode == "cancel" {
+			w.Header().Set("Content-Length", "7")
+			w.Header().Set("Content-Type", "application/octet-stream")
+			w.Header().Set(entryChecksum, entryDigest([]byte("private")))
+			w.Write([]byte("priv"))
+			w.(http.Flusher).Flush()
+			close(st.ready)
+			select {
+			case <-r.Context().Done():
+			case <-time.After(5 * time.Second):
+				t.Error("upstream still running")
+			}
+			close(st.release)
 			return
 		}
 		close(st.ready)
@@ -156,6 +194,10 @@ func protectedComparison(t *testing.T, dsn, target string) {
 		}
 		w.Header().Set("X-Leak", "private")
 		w.Header().Set("Content-Type", "application/json")
+		if entry {
+			w.Header().Set("Content-Type", "application/octet-stream")
+			w.Header().Set(entryChecksum, entryDigest([]byte("private")))
+		}
 		if subtree {
 			w.Header().Set("Content-Type", "application/x-tar")
 			if st.mode != "stream" && st.mode != "trailer" && st.mode != "old" && st.mode != "redirect" {
@@ -172,7 +214,18 @@ func protectedComparison(t *testing.T, dsn, target string) {
 			w.WriteHeader(206)
 		case "encoded":
 			w.Header().Set("Content-Encoding", "identity")
+		case "bad-checksum":
+			w.Header().Set(entryChecksum, compareRevision)
+		case "double-checksum":
+			w.Header().Add(entryChecksum, entryDigest([]byte("private")))
+		case "wrong-length":
+			w.Write([]byte("private!"))
+			return
 		case "wrong-type":
+			if entry {
+				w.Header().Set("Content-Type", "text/plain")
+				break
+			}
 			w.Header().Set("Content-Type", "application/octet-stream")
 		case "truncated":
 			w.Header().Set("Content-Length", strconv.Itoa(len(archive)+512))
@@ -217,6 +270,10 @@ func protectedComparison(t *testing.T, dsn, target string) {
 			_, _ = w.Write([]byte("{}"))
 			return
 		}
+		if entry {
+			w.Write([]byte("private"))
+			return
+		}
 		if subtree {
 			_, _ = w.Write(archive)
 			return
@@ -249,6 +306,20 @@ func protectedComparison(t *testing.T, dsn, target string) {
 	}
 	check := func(t *testing.T, w *httptest.ResponseRecorder, want int) {
 		t.Helper()
+		if entry && want != 204 {
+			if want == 200 && w.Header().Get("Cache-Control") != "no-store" {
+				t.Fatal("cacheable entry")
+			}
+			if want == 200 {
+				if w.Code != 200 || w.Body.String() != "private" || w.Header().Get(entryChecksum) != entryDigest(w.Body.Bytes()) || w.Header().Get("X-Leak") != "" {
+					t.Fatal("bad entry", w.Code)
+				}
+				return
+			}
+			if len(w.Header().Values(entryChecksum)) != 0 || w.Header().Get("Content-Disposition") != "" || strings.Contains(w.Body.String(), "private") {
+				t.Fatal("entry leaked")
+			}
+		}
 		if diff && want == 200 {
 			if w.Code != 200 || w.Body.String() != diffJSON || w.Header().Get("Content-Type") != "application/json" || w.Header().Get("Content-Length") != strconv.Itoa(len(diffJSON)) || w.Header().Get("X-Content-Type-Options") != "nosniff" || w.Header().Get("Cache-Control") != "no-store" || w.Header().Get("Content-Disposition") != "" || w.Header().Get("X-Leak") != "" {
 				t.Fatal("invalid diff", w.Code)
@@ -275,6 +346,54 @@ func protectedComparison(t *testing.T, dsn, target string) {
 		for _, extra := range []string{"snapshot=snap", "subtree=Photos", "compare=1", "diff=1"} {
 			check(t, do(a.Protect(g), target+"&"+extra, cookie), 400)
 		}
+	}
+	if entry {
+		// A live ordinary user can read state but never exercise background.run.
+		_, err := db.Pool.Exec(ctx, "UPDATE users SET role='user' WHERE id='owner'")
+		must(err)
+		denied := do(a.Protect(g), target, cookie)
+		check(t, denied, 403)
+		if denied.Header().Get("Cache-Control") != "no-store" {
+			t.Fatal("cacheable refusal")
+		}
+		_, err = db.Pool.Exec(ctx, "UPDATE users SET role='admin' WHERE id='owner'")
+		must(err)
+		for _, size := range []int{0, maxEntryBytes} {
+			w := do(a.Protect(g), strings.Replace(target, "size=7", "size="+strconv.Itoa(size), 1), cookie)
+			if w.Code != 200 || w.Header().Get("Content-Length") != strconv.Itoa(size) || w.Header().Get(entryChecksum) != entryDigest(w.Body.Bytes()) || !bytes.Equal(w.Body.Bytes(), bytes.Repeat([]byte{0xab}, size)) {
+				t.Fatal("entry boundary", size, w.Code)
+			}
+		}
+		t.Run("cancel", func(t *testing.T) {
+			ctx, cancel := context.WithCancel(ctx)
+			defer cancel()
+			r := httptest.NewRequestWithContext(ctx, "GET", "http://localhost"+target, nil)
+			r.AddCookie(cookie)
+			w := httptest.NewRecorder()
+			st := stage{make(chan struct{}), make(chan struct{}), "cancel"}
+			stages <- st
+			done := make(chan struct{})
+			go func() { defer close(done); a.Protect(g).ServeHTTP(w, r) }()
+			await := func(ch chan struct{}) {
+				t.Helper()
+				select {
+				case <-ch:
+				case <-time.After(6 * time.Second):
+					t.Fatal("cancel timeout")
+				}
+			}
+			await(st.ready)
+			cancel()
+			await(done)
+			await(st.release)
+			check(t, w, 503)
+			if bytes.Contains(w.Body.Bytes(), []byte("priv")) {
+				t.Fatal("partial response")
+			}
+		})
+		check(t, do(a.Protect(g), target+"&copy=1", cookie), 400)
+		check(t, do(a.Protect(g), "/api/apps/backup/restore?plan=default&source=docs&snapshot=snap&copy=1", cookie), 204)
+		check(t, do(a.Protect(g), strings.Replace(target, "size=7", "size=8388609", 1), cookie), 413)
 	}
 	if subtree {
 		for _, route := range []string{subtreeInternal, "/internal%2Frestore-subtree-v1", "/%69nternal/restore-subtree-v1"} {
@@ -364,6 +483,9 @@ func protectedComparison(t *testing.T, dsn, target string) {
 		})
 	}
 	modes := []string{"ok", "old", "redirect", "early", "stream", "trailer", "oversize", "malformed", "read", "run", "reinstall", "publisher", "revision", "repository", "role", "expired", "rotate", "logout", "db"}
+	if entry {
+		modes = append([]string{"bad-checksum", "double-checksum", "wrong-length", "wrong-type", "partial", "encoded", "truncated", "error-409", "error-413", "error-422"}, modes...)
+	}
 	if subtree {
 		modes = append([]string{"partial", "encoded", "wrong-type", "outside", "truncated", "pax-padding", "trailing"}, modes...)
 	}
@@ -402,7 +524,7 @@ func protectedComparison(t *testing.T, dsn, target string) {
 				if diff {
 					want = 503
 				}
-			case "total-over", "empty-change", "partial", "encoded", "wrong-type", "outside", "truncated", "pax-padding", "trailing", "legacy-page", "redirect", "early", "stream", "trailer", "oversize", "malformed":
+			case "bad-checksum", "double-checksum", "wrong-length", "total-over", "empty-change", "partial", "encoded", "wrong-type", "outside", "truncated", "pax-padding", "trailing", "legacy-page", "redirect", "early", "stream", "trailer", "oversize", "malformed":
 				want = 503
 			case "read":
 				changed.Grants = []string{"background.run"}

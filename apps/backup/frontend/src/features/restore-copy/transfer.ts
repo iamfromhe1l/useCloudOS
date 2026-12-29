@@ -1,5 +1,7 @@
 import { planRoute } from '@/shared/api'
 
+import { valid } from './paths'
+
 type SnapshotFile = {
   size: number
   entry: string
@@ -49,8 +51,7 @@ export async function reviewCopy(selection: Selection, signal: AbortSignal) {
     throw new Error('Files did not confirm this destination.')
 }
 
-async function verifiedFile({ plan, snapshot, source, file }: Selection, signal: AbortSignal) {
-  signal.throwIfAborted()
+function restoreRoute({ plan, snapshot, source, file }: CopyPoint) {
   const params: Record<string, string> = file
     ? {
         snapshot,
@@ -62,7 +63,28 @@ async function verifiedFile({ plan, snapshot, source, file }: Selection, signal:
         revision: file.revision,
       }
     : { snapshot, source, copy: '1' }
-  const response = await fetch('/api/apps/backup/' + planRoute('restore', plan, params), {
+  return planRoute('restore', plan, params)
+}
+
+export function entryCopyPoint(plan: string, snapshot: string, file: SnapshotFile) {
+  const source = file.directory + '/' + file.entry
+  if (
+    !Number.isSafeInteger(file.size) ||
+    file.size < 0 ||
+    file.size > 8 * 1024 * 1024 ||
+    !valid(source)
+  )
+    return
+  const point = { plan, snapshot, source, file }
+  // URLSearchParams emits ASCII. The gateway bounds RawQuery without the '?'.
+  const route = restoreRoute(point)
+  return route.slice(route.indexOf('?') + 1).length <= 8192 ? point : undefined
+}
+
+async function verifiedFile(selection: Selection, signal: AbortSignal) {
+  signal.throwIfAborted()
+  const { file } = selection
+  const response = await fetch('/api/apps/backup/' + restoreRoute(selection), {
     ...options,
     signal,
   })

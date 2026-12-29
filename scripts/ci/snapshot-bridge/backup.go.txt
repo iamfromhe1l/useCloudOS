@@ -4,9 +4,11 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"testing"
 )
@@ -40,7 +42,26 @@ func TestSnapshotServer(t *testing.T) {
 	must(err)
 	defer sock.Close()
 	// Simulate a legacy service ignoring verify. Return its real metadata page.
+	var entries atomic.Int32
 	server := http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if q := r.URL.Query(); q.Get("copy") == "entry" {
+			entries.Add(1)
+			if q.Get("entry") == "Verify/legacy" {
+				// Preserve the real status, length and bytes; corrupt only the digest.
+				rec := httptest.NewRecorder()
+				h.ServeHTTP(rec, r)
+				if rec.Code != 200 || rec.Body.String() != "old" || len(rec.Header().Get("X-Usecloud-Copy-SHA256")) != 64 {
+					t.Error("missing entry checksum control")
+				}
+				for k, v := range rec.Header() {
+					w.Header()[k] = v
+				}
+				w.Header().Set("X-Usecloud-Copy-SHA256", strings.Repeat("0", 64))
+				w.WriteHeader(rec.Code)
+				_, _ = w.Write(rec.Body.Bytes())
+				return
+			}
+		}
 		if q := r.URL.Query(); q.Get("verify") == "legacy" {
 			q.Del("verify")
 			r.URL.RawQuery = q.Encode()
@@ -109,6 +130,11 @@ func TestSnapshotServer(t *testing.T) {
 	must(os.WriteFile(filepath.Join(plans.plans[dir].data, "payload"), []byte("broken"), 0600))
 	fmt.Println("corrupted")
 	fmt.Scanln(&command)
+	// Four invalid selections reach Backup, then two bounds, one bad digest,
+	// one direct copy, five late denials, three UI reads and one corrupt archive.
+	if n := entries.Load(); n != 17 {
+		t.Fatalf("unexpected entry socket count: %d", n)
+	}
 }
 
 // Run only when explicitly supplied with the pre-feature checkout.

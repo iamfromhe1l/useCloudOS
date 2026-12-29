@@ -1,3 +1,4 @@
+import { recovery } from './diff-recovery.mjs'
 import assert from 'node:assert/strict'
 import { createInterface } from 'node:readline'
 import { chromium, expect } from '@playwright/test'
@@ -20,11 +21,22 @@ try {
   let calls = 0
   let permitted = 0
   let queue = Promise.resolve()
+  const copy = recovery(page)
+  function send(message) {
+    const reply = queue.then(async () => {
+      console.log(JSON.stringify(message))
+      return JSON.parse((await lines.next()).value)
+    })
+    queue = reply.then(() => {})
+    return reply
+  }
   await page.route('**/*', async (route) => {
     const req = route.request()
     const u = new URL(req.url())
     const path = u.pathname
     assert.equal(u.origin, origin)
+    if (path === '/api/apps/files/restore-copy' || u.searchParams.has('copy'))
+      return copy.dispatch(route, send)
     assert.equal(req.method(), 'GET')
     assert.equal(req.postDataBuffer(), null)
     if (path === '/backup')
@@ -39,12 +51,7 @@ try {
     const diff = u.searchParams.has('diff')
     const index = diff ? ++calls : 0
     if (diff) assert.equal(index, permitted)
-    const reply = queue.then(async () => {
-      console.log(JSON.stringify(path + u.search))
-      return JSON.parse((await lines.next()).value)
-    })
-    queue = reply.then(() => {})
-    const { status, contentType, body } = await reply
+    const { status, contentType, body } = await send(path + u.search)
     if (index === 3) {
       arrived.resolve()
       await held.promise
@@ -111,6 +118,7 @@ try {
       reverse ? 'Folder → 3 B' : '3 B → Folder',
     ])
     await expect(region.locator('dd')).toHaveText(['2', '2', '2', '1', '3'])
+    if (!reverse) await copy.exercise(list)
   }
   await run('Compare again')
   await expect(button('Cancel')).toBeVisible()

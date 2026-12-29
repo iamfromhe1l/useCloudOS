@@ -59,8 +59,16 @@ for app in files backup; do git show "HEAD:apps/$app/manifest/manifest.yaml" > "
 "$bin/pg_ctl" -D "$work/data" -l "$work/postgres.log" -o "-c listen_addresses='' -k $work" -w -t 30 start
 export BRIDGE_BIN=$work
 bash "$src/folder-compare.sh"
-USECLOUD_TEST_DATABASE_URL="postgres:///postgres?host=$work&sslmode=disable" go test -race -count=1 -v -run '^Test(ProtectedDuplicateInsights|DuplicateWire|BackupComparisonBoundary|Subtree.*|DiffQuery|DiffProjection)$' "./$gw" | tee "$work/gate"
+USECLOUD_TEST_DATABASE_URL="postgres:///postgres?host=$work&sslmode=disable" go test -race -count=1 -v -run '^Test(EntryEnvelope|BackupEntryReadRevocation|ProtectedDuplicateInsights|DuplicateWire|BackupComparisonBoundary|Subtree.*|DiffQuery|DiffProjection)$' "./$gw" | tee "$work/gate"
 require_pass "$work/gate" TestProtectedDuplicateInsights TestDuplicateWire TestSubtreeSeparators TestSubtreeRequest TestSubtreeArchive TestSubtreeHiddenPAXPadding TestBackupComparisonBoundary TestDiffQuery TestDiffProjection
+require_pass "$work/gate" TestEntryEnvelope TestBackupEntryReadRevocation
+grep -Eq '^[[:space:]]+--- PASS: TestBackupComparisonBoundary/protected-entry [(]' "$work/gate"
+for fault in ok bad-checksum double-checksum wrong-length cancel read run reinstall publisher rotate logout \
+  during-session-{unchanged,read,run,revision,publisher,session,blocked-registry} \
+  wrong-type partial encoded truncated error-409 error-413 error-422 old redirect early stream trailer \
+  oversize malformed revision repository role expired db; do
+  grep -Eq "^[[:space:]]+--- PASS: TestBackupComparisonBoundary/protected-entry/$fault [(]" "$work/gate"
+done
 grep -Eq '^[[:space:]]+--- PASS: TestBackupComparisonBoundary/protected-diff [(]' "$work/gate"
 for fault in total-over empty-change; do
   grep -Eq "^[[:space:]]+--- PASS: TestBackupComparisonBoundary/protected-diff/$fault [(]" "$work/gate"
@@ -75,6 +83,7 @@ python3 -IB "$src/subtree_fixture.py" seed "$work/shared/Album"
 python3 -IB "$src/subtree_fixture.py" fingerprint "$work/shared/Album" > "$work/before"
 go test -race -overlay "$work/overlay.json" -count=1 -timeout 90s -v -run '^TestSnapshotGateway$' "./$gw" | tee "$work/gateway"
 require_pass "$work/gateway" TestSnapshotGateway
+grep -Fq 'Protected entry: 0, 6, 8388608 bytes, stale revision, checksum and five late denials verified' "$work/gateway"
 python3 -IB "$src/subtree_fixture.py" fingerprint "$work/shared/Album" > "$work/after"
 cmp "$work/before" "$work/after"
 grep -Fxq "Protected subtree: 5 explicit requests, 2 verified downloads, cancelled, denied, stale" "$work/gateway"

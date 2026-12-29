@@ -45,3 +45,4 @@ DIFF_VECTORS="$work/vectors" go test -race -count=1 -v -overlay "$work/diff-over
 require_test "$work/diff" TestProtectedDiffBridge
 grep -Fq 'Protected snapshot diff: both directions, stale pair, separators, integrity, bounds and five late denials verified' "$work/diff"
 grep -Fq 'Protected diff UI: 5 explicit comparisons, both directions, cancelled, stale, denied' "$work/diff"
+grep -Fq 'Protected diff recovery: 5 previews, 4 confirmed reads, 2 creates, collision, cancel, late denial and lost response' "$work/diff"
