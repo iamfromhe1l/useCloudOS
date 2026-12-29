@@ -81,6 +81,29 @@ func TestDuplicateInsightsBoundary(t *testing.T) {
 			t.Fatal(w.Code, w.Body.String())
 		}
 	}
+	for _, tc := range []struct {
+		name, path, header, value string
+		code                      int
+	}{
+		{"family identity", duplicateInternal, "X-Usecloud-Family-Identity", "synthetic", 403},
+		{"duplicate permissions", duplicateInternal, "X-Usecloud-Permissions", "storage.shared.read", 403},
+		{"encoded private path", "/%5Finternal/duplicate-insights", "", "", 400},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := httptest.NewRequest("GET", tc.path+"?path=p", nil)
+			r.Header.Set("X-Usecloud-User", "synthetic")
+			r.Header.Set("X-Usecloud-Permissions", "storage.shared.read")
+			if tc.header != "" {
+				r.Header.Add(tc.header, tc.value)
+			}
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, r)
+			body := w.Body.String()
+			if w.Code != tc.code || w.Header().Get("Cache-Control") != "no-store" || strings.Contains(body, "totals") || strings.Contains(body, "groups") || strings.Contains(body, "p/sub/b") {
+				t.Fatal(w.Code, body)
+			}
+		})
+	}
 	for _, q := range []string{"", "path=", "path=.", "path=../p", "path=/p", "path=p&path=x", "path=p&root=family", "path=p&hidden=2", "path=p/.hidden", "path=p/.upload-x&hidden=1", "path=p%00"} {
 		duplicateHTTP(t, h, q, 400)
 	}
