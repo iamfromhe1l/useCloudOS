@@ -63,7 +63,7 @@ func (g Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		defer cancel()
 		r = r.WithContext(ctx)
 	}
-	if parts[0] == "backup" && (requestPath == compareInternal || requestPath == subtreeInternal) {
+	if parts[0] == "backup" && (requestPath == compareInternal || requestPath == subtreeInternal || requestPath == diffInternal) {
 		Error(w, 403, "PERMISSION_DENIED", "Private route")
 		return
 	}
@@ -151,6 +151,10 @@ func (g Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		q, err := url.ParseQuery(r.URL.RawQuery)
 		if err != nil {
 			Error(w, 400, "INVALID_QUERY", "Invalid restore request")
+			return
+		}
+		if q.Has("diff") {
+			g.backupDiff(w, r, q, app, transport)
 			return
 		}
 		if q.Has("subtree") {
