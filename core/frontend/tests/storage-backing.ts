@@ -2,6 +2,7 @@ import { expect, type Locator, type Page, test } from '@playwright/test'
 
 import { preparePage } from './helpers'
 import { zoom } from './storage-health'
+import { serveStorageBuild } from './storage-production'
 
 const device = (name: string, kind = 'disk') => ({ name, kind, mount: 'not-observed' })
 const reading = {
@@ -20,6 +21,7 @@ const reading = {
 }
 async function open(page: Page, theme: 'light' | 'dark', initial: object = reading) {
   await preparePage(page, theme)
+  await serveStorageBuild(page)
   const calls: string[] = []
   let next: object = initial
   let code = 200
