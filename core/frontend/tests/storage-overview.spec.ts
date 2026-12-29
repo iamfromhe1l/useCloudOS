@@ -6,6 +6,8 @@ import { expect, type Page, test } from '@playwright/test'
 import { assertShellGeometry, preparePage } from './helpers'
 import { registerActivityTest } from './storage-activity'
 import { registerCapacityTest } from './storage-capacity'
+import { registerHealthTest } from './storage-health'
+import { registerProtectedHealth } from './storage-health-contract'
 import { registerInventoryTest } from './storage-inventory'
 import { registerMountTest } from './storage-mounts'
 import { registerPausedStorageTest } from './storage-paused'
@@ -183,6 +185,8 @@ for (const theme of ['light', 'dark'] as const) {
 
   registerInventoryTest(theme, accessible, capture)
   registerActivityTest(theme, accessible, capture)
+  registerHealthTest(theme, accessible, capture)
+  registerProtectedHealth(theme, capture)
   registerPausedStorageTest(theme, root, data, accessible, capture)
   registerCapacityTest(theme, root, data, accessible, capture)
   registerMountTest(theme, root, data, accessible, capture)

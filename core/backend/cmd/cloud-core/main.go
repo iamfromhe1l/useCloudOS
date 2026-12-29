@@ -102,7 +102,7 @@ func run(logger *slog.Logger) error {
 	}
 
 	platformAPI := platform.HTTP{Manager: manager, Auth: authentication, Database: db, CatalogRoot: env("CLOUD_CORE_CATALOG_ROOT", "/var/lib/usecloud/catalog"), SocketRoot: runtime.SocketRoot, FamilyEnabled: runtime.FamilyRoot != ""}
-	httpServer := server.New(address, platformAPI.Bind(api.New(systemService, logger, version).Handler()), logger)
+	httpServer := server.New(address, platformAPI.Bind(api.New(systemService, logger, version).WithHealthAuth(platformAPI.Auth).Handler()), logger)
 	shutdownSignals, stopSignals := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stopSignals()
 	httpServer.BaseContext = func(net.Listener) context.Context { return shutdownSignals }

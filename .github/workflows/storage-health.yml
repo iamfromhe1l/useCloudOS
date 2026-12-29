@@ -1,0 +1,101 @@
+name: Protected Storage health
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/storage-health.yml'
+      - 'scripts/ci/storage-health.sh'
+      - 'scripts/ci/storage-health-report.py'
+      - 'scripts/ci/storage-health.config.ts'
+      - 'core/backend/cmd/cloud-core/main.go'
+      - 'core/backend/internal/diskhealth/**'
+      - 'core/backend/internal/system/health*.go'
+      - 'core/backend/internal/system/inventory*.go'
+      - 'core/backend/internal/system/provider*.go'
+      - 'core/backend/internal/system/service.go'
+      - 'core/backend/internal/system/activity_linux.go'
+      - 'core/backend/internal/system/topology_linux.go'
+      - 'core/backend/internal/system/types.go'
+      - 'core/backend/internal/system/parsers.go'
+      - 'core/backend/internal/api/api.go'
+      - 'core/backend/internal/api/device_health*.go'
+      - 'core/backend/internal/api/health_capture_test.go'
+      - 'core/backend/internal/platform/storage_health_contract_test.go'
+      - 'core/backend/internal/platform/http.go'
+      - 'core/backend/internal/platform/jellyfin_test.go'
+      - 'core/backend/internal/auth/auth.go'
+      - 'core/backend/internal/auth/generation.go'
+      - 'core/backend/internal/database/database.go'
+      - 'core/frontend/playwright.config.ts'
+      - 'core/frontend/tests/helpers.ts'
+      - 'core/frontend/tests/storage-*.ts'
+      - 'core/frontend/src/entities/storage/**'
+      - 'core/frontend/src/shared/api/**'
+      - 'core/frontend/src/widgets/settings-shell/DeviceHealth*.tsx'
+      - 'core/frontend/src/widgets/settings-shell/Storage*.tsx'
+      - 'core/frontend/src/widgets/settings-shell/SettingsApp.tsx'
+      - 'go.work'
+      - 'go.work.sum'
+      - 'core/backend/go.mod'
+      - 'core/backend/go.sum'
+      - 'core/backend/migrations/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.npmrc'
+      - 'core/frontend/package.json'
+      - 'core/frontend/tsconfig*.json'
+      - 'core/frontend/vite.config.ts'
+      - 'core/frontend/index.html'
+      - 'packages/tooling/package.json'
+      - 'packages/tooling/index.js'
+      - 'packages/tooling/index.d.ts'
+      - 'packages/tooling/bin/build.mjs'
+      - 'packages/theme/styles/**'
+      - 'packages/ui/vite.config.ts'
+      - 'packages/manifest/schema/app-v1.json'
+      - 'packages/theme/package.json'
+      - 'packages/theme/tsconfig.json'
+      - 'packages/theme/src/**'
+      - 'packages/manifest/package.json'
+      - 'packages/manifest/tsconfig.json'
+      - 'packages/manifest/src/**'
+      - 'packages/app-sdk/package.json'
+      - 'packages/app-sdk/tsconfig.json'
+      - 'packages/app-sdk/src/**'
+      - 'packages/ui/package.json'
+      - 'packages/ui/tsconfig.json'
+      - 'packages/ui/src/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: storage-health-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  health:
+    if: github.event.repository.private == false && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build:shared
+      - run: npm run build -w @usecloud/core-frontend
+      - run: ./node_modules/.bin/playwright install chromium
+      - name: Protected disk health with Chromium and private PostgreSQL
+        run: bash scripts/ci/storage-health.sh

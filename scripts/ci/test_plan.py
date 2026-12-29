@@ -32,7 +32,7 @@ class Matrix(unittest.TestCase):
         self.assertEqual(required(classify("README.md")), [])
 
     def test_all_known_workflows_select_themselves(self):
-        self.assertEqual(len(CHECKS), 12)
+        self.assertEqual(len(CHECKS), 13)
         for name, rule in CHECKS.items():
             self.assertEqual(required(classify(".github/workflows/" + name)), [name + "/" + rule["job"]])
 
@@ -163,6 +163,45 @@ class Matrix(unittest.TestCase):
         for path in ["packages/ui/stories/button.tsx", "packages/theme/README.md", "core/backend/internal/system/x.go"]:
             self.assertNotIn(job, required(classify(path)))
 
+    def test_protected_storage_health(self):
+        job = "storage-health.yml/health"
+        for path in [
+            "scripts/ci/storage-health.sh", "scripts/ci/storage-health.config.ts",
+            "scripts/ci/storage-health-report.py", "core/backend/cmd/cloud-core/main.go",
+            "core/backend/internal/diskhealth/normalize.go", "core/backend/internal/diskhealth/normalize_test.go",
+            "core/backend/internal/system/health_capture.go", "core/backend/internal/system/health_linux.go",
+            "core/backend/internal/system/health_linux_test.go", "core/backend/internal/system/inventory.go",
+            "core/backend/internal/system/inventory_linux.go", "core/backend/internal/system/provider_linux.go",
+            "core/backend/internal/system/service.go", "core/backend/internal/api/api.go",
+            "core/backend/internal/api/device_health.go", "core/backend/internal/api/device_health_test.go",
+            "core/backend/internal/api/health_capture_test.go", "core/backend/internal/platform/http.go",
+            "core/backend/internal/platform/storage_health_contract_test.go",
+            "core/backend/internal/platform/jellyfin_test.go", "core/backend/internal/auth/auth.go",
+            "core/backend/internal/auth/generation.go", "core/backend/internal/database/database.go",
+            "core/backend/migrations/007_session_generation.sql", "core/backend/migrations/migrations.go",
+            "core/frontend/tests/storage-health-contract.ts", "core/frontend/tests/storage-health.ts",
+            "core/frontend/tests/storage-overview.spec.ts", "core/frontend/tests/helpers.ts",
+            "core/frontend/playwright.config.ts", "core/frontend/src/entities/storage/devices.ts",
+            "core/frontend/src/entities/storage/health.ts", "core/frontend/src/entities/storage/health.test.ts",
+            "core/frontend/src/entities/storage/index.ts", "core/frontend/src/shared/api/client.ts",
+            "core/frontend/src/widgets/settings-shell/DeviceHealth.tsx",
+            "core/frontend/src/widgets/settings-shell/DeviceHealth.test.tsx",
+            "core/frontend/src/widgets/settings-shell/StorageInventory.tsx",
+            "core/frontend/src/widgets/settings-shell/StorageSettings.tsx",
+            "core/frontend/src/widgets/settings-shell/SettingsApp.tsx",
+            "go.work", "go.work.sum", "core/backend/go.mod", "core/backend/go.sum",
+            "package.json", "package-lock.json", ".npmrc", "core/frontend/package.json",
+            "core/frontend/tsconfig.node.json", "core/frontend/vite.config.ts", "core/frontend/index.html",
+            "packages/tooling/bin/build.mjs", "packages/theme/styles/theme.css", "packages/ui/src/index.ts",
+        ]:
+            with self.subTest(path=path):
+                self.assertIn(job, required(classify(path)))
+        for path in ["core/frontend/tests/store-recipes.spec.ts", "core/backend/internal/system/core_update_plan.go",
+                     "apps/files/frontend/index.html", "docs/health.md"]:
+            self.assertNotIn(job, required(classify(path)))
+        with self.assertRaises(ValueError):
+            plan.verify(classify("scripts/ci/storage-health.sh"), [])
+
     def test_multiple(self):
         paths = ["apps/files/frontend/new.ts", "apps/backup/backend/a.go", "core/backend/internal/system/x.go"]
         result = classify(*paths)
@@ -178,7 +217,7 @@ class Matrix(unittest.TestCase):
             "oci-frontend.yml/frontend", "storage-frontend.yml/frontend"])
         self.assertEqual(result["gaps"], [])
         for path in ["packages/manifest/schema/app-v1.json", "packages/manifest/src/index.ts"]:
-            self.assertEqual(required(classify(path)), sorted(required(result) + ["snapshot-bridge.yml/snapshot", "store-archive-contract.yml/archive"]))
+            self.assertEqual(required(classify(path)), sorted(required(result) + ["snapshot-bridge.yml/snapshot", "storage-health.yml/health", "store-archive-contract.yml/archive"]))
             self.assertEqual(classify(path)["gaps"], [])
         self.assertEqual(required(classify("core/backend/internal/manifest/manifest.go")),
                          ["core-backend.yml/native", "files-backend.yml/native", "snapshot-bridge.yml/snapshot", "storage-frontend.yml/frontend"])
@@ -198,6 +237,8 @@ class Matrix(unittest.TestCase):
             jobs = ["core-backend.yml/native"]
             if path.startswith(("migrations/", "internal/database/")):
                 jobs.append("snapshot-bridge.yml/snapshot")
+            if path == "cmd/cloud-core/main.go" or path.startswith("migrations/"):
+                jobs.append("storage-health.yml/health")
             if path.startswith("migrations/"):
                 jobs.append("store-archive-contract.yml/archive")
             self.assertEqual(required(result), jobs)

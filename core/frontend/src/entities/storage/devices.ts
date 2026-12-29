@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useRef } from 'react'
 
 import { ApiError, request } from '@/shared/api'
 
@@ -46,6 +47,7 @@ function validDevice(d: StorageDevice) {
 
 export function useStorageDevices(adminId: string) {
   const client = useQueryClient()
+  const generation = useRef(0)
   const queryKey = ['storage', 'devices', adminId]
   const query = useQuery({
     queryKey,
@@ -62,18 +64,35 @@ export function useStorageDevices(adminId: string) {
       )
       if (data === false) return { denied: true as const }
 
-      if (
-        typeof data?.partial !== 'boolean' ||
-        typeof data.truncated !== 'boolean' ||
-        (data.truncated && !data.partial) ||
-        !Array.isArray(data.devices) ||
-        data.devices.length > 128 ||
-        !data.devices.every(validDevice) ||
-        new Set(data.devices.map((d) => d.name)).size !== data.devices.length
-      )
-        throw new Error('Invalid device reading')
-      return { denied: false as const, inventory: data }
+      if (!validInventory(data)) throw new Error('Invalid device reading')
+      return { denied: false as const, inventory: data, generation: ++generation.current }
     },
   })
-  return { ...query, deny: () => client.setQueryData(queryKey, { denied: true }) }
+  // Only store inventory. The observation itself belongs to the open check panel.
+  function replaceInventory(inventory: Inventory) {
+    const snapshot = client.getQueryState<typeof query.data>(queryKey)
+    if (
+      !snapshot?.data ||
+      snapshot.data.denied ||
+      snapshot.data !== query.data ||
+      snapshot.fetchStatus !== 'idle' ||
+      snapshot.status !== 'success'
+    )
+      return false
+    client.setQueryData(queryKey, { ...snapshot.data, inventory })
+    return true
+  }
+  return { ...query, replaceInventory, deny: () => client.setQueryData(queryKey, { denied: true }) }
+}
+
+export function validInventory(data: Partial<Inventory>) {
+  return (
+    typeof data?.partial === 'boolean' &&
+    typeof data.truncated === 'boolean' &&
+    (!data.truncated || data.partial) &&
+    Array.isArray(data.devices) &&
+    data.devices.length <= 128 &&
+    data.devices.every(validDevice) &&
+    new Set(data.devices.map((d) => d.name)).size === data.devices.length
+  )
 }
