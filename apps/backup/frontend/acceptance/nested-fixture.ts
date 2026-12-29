@@ -46,6 +46,7 @@ export async function openSnapshot(
   theme: 'light' | 'dark',
   eligible = true,
   anotherPlan = false,
+  filename = 'Receipt.pdf',
 ) {
   await prepareBackup(page, theme)
   const point = { snapshot, revision: 'a'.repeat(64) }
@@ -76,7 +77,7 @@ export async function openSnapshot(
           entries:
             url.searchParams.get('folder') === 'Scans'
               ? [
-                  { name: 'Receipt.pdf', size: 3, directory: false },
+                  { name: filename, size: 3, directory: false },
                   { name: 'Video.mp4', size: 9000000, directory: false },
                 ]
               : [{ name: 'Scans', size: 0, directory: true }],
@@ -92,7 +93,7 @@ export async function openSnapshot(
     .press('Enter')
   await page.getByLabel('Backup date').selectOption(snapshot)
   await page.getByRole('button', { name: 'Scans', exact: true }).press('Enter')
-  const check = page.getByRole('checkbox', { name: 'Receipt.pdf' })
+  const check = page.getByRole('checkbox', { name: filename })
   await expect(check).toBeVisible()
   await check.evaluate((el) => el.scrollIntoView({ block: 'center' }))
   await page.evaluate(() => document.fonts.ready)

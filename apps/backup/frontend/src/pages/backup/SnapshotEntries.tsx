@@ -64,7 +64,7 @@ export function SnapshotEntries({
     <>
       {' '}
       {controls}
-      <ul className="grid gap-1">
+      <ul className="@container grid gap-1">
         {entries.map((entry) => {
           const current = rows?.get(entry.name)
           const fullPath = folder ? folder + '/' + entry.name : entry.name
@@ -80,7 +80,7 @@ export function SnapshotEntries({
           return (
             <li
               key={entry.name}
-              className="flex min-h-12 flex-wrap items-center gap-2 rounded-shape-row bg-surface-container px-3 py-1.5 first:rounded-t-shape-large last:rounded-b-shape-large has-[:checked]:bg-secondary-container has-[:checked]:text-on-secondary-container"
+              className="flex min-h-12 flex-wrap items-center gap-2 rounded-shape-row bg-surface-container px-3 py-1.5 first:rounded-t-shape-large last:rounded-b-shape-large has-[:checked]:bg-secondary-container has-[:checked]:text-on-secondary-container @max-[10rem]:px-1.5"
             >
               {entry.directory && <Icon name="folder" className="size-5 shrink-0" />}
               {entry.directory ? (
@@ -95,14 +95,16 @@ export function SnapshotEntries({
               ) : (
                 <>
                   <div className="grid min-w-0 grow basis-24">
-                    <label className="flex min-h-11 min-w-0 cursor-pointer items-center gap-2">
+                    <label className="flex min-h-11 min-w-0 cursor-pointer items-center gap-2 @max-[10rem]:flex-wrap @max-[10rem]:gap-1">
                       <input
                         type="checkbox"
                         className="size-5 shrink-0 accent-primary"
                         checked={files.has(fullPath)}
                         onChange={() => toggle(fullPath, entry.size)}
                       />
-                      <span className="min-w-0 break-all">{entry.name}</span>
+                      <span className="min-w-0 wrap-anywhere @max-[10rem]:basis-full">
+                        {entry.name}
+                      </span>
                     </label>
                     {current && <SizeComparison current={current} saved={entry.size} />}
                   </div>
@@ -118,7 +120,7 @@ export function SnapshotEntries({
                     </Button>
                   )}
                   <a
-                    className="inline-flex min-h-11 max-w-full min-w-0 items-center rounded-shape-row px-2 text-primary underline"
+                    className="inline-flex min-h-11 max-w-full min-w-0 items-center rounded-shape-row px-2 text-primary underline @max-[10rem]:w-full @max-[10rem]:justify-center @max-[10rem]:px-0"
                     aria-label={`Download ${entry.name}`}
                     href={
                       '/api/apps/backup/' +
