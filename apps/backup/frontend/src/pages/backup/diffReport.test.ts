@@ -13,9 +13,7 @@ const pair = {
 const row = {
   path: 'Images/book',
   status: 'changed',
-  fromKind: 'file',
   fromSize: 5,
-  toKind: 'file',
   toSize: 5,
 }
 const summary = { added: 0, removed: 0, changed: 1, typeChanged: 0, unchanged: 7 }
@@ -94,4 +92,31 @@ it('rejects oversized streamed JSON and old TAR replies', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response))
     await expect(compareSnapshots(pair, new AbortController().signal)).rejects.toThrow()
   }
+})
+it('bounds the combined represented bytes across paths and sides', () => {
+  const half = 2 ** 29
+  const changes = [
+    { path: 'A', status: 'added', toKind: 'file', toSize: half },
+    { path: 'B', status: 'removed', fromKind: 'file', fromSize: half },
+  ]
+  const mixed = { ...report, summary: { ...summary, changed: 0, added: 1, removed: 1 }, changes }
+  expect(decodeDiff(mixed, pair).changes).toEqual(changes)
+  changes[0]!.toSize = half + 1
+  expect(() => decodeDiff(mixed, pair)).toThrow()
+})
+it('rejects two empty files marked changed', () => {
+  expect(() =>
+    decodeDiff({ ...report, changes: [{ ...row, fromSize: 0, toSize: 0 }] }, pair),
+  ).toThrow()
+})
+it('accepts the canonical changed row up to the combined limit, including an empty side', () => {
+  const changed = (fromSize: number, toSize: number) => ({
+    ...report,
+    changes: [{ ...row, fromSize, toSize }],
+  })
+  expect(decodeDiff(changed(0, 2 ** 30), pair).changes).toHaveLength(1)
+  expect(() => decodeDiff(changed(1, 2 ** 30), pair)).toThrow()
+  expect(() =>
+    decodeDiff({ ...report, changes: [{ ...row, fromKind: 'file', toKind: 'file' }] }, pair),
+  ).toThrow()
 })

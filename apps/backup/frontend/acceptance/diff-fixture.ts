@@ -27,9 +27,7 @@ export const report = {
     {
       path: 'Notes/Plan.txt',
       status: 'changed',
-      fromKind: 'file',
       fromSize: 25,
-      toKind: 'file',
       toSize: 25,
     },
     { path: 'Old.pdf', status: 'removed', fromKind: 'file', fromSize: 300 },

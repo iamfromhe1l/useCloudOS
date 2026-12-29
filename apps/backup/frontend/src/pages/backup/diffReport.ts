@@ -50,6 +50,7 @@ export function decodeDiff(value: unknown, pair: Pair): Report {
   requireValid(count(summary.unchanged) && Array.isArray(changes) && changes.length <= 256)
   let previous: Uint8Array = new Uint8Array()
   let budget = 65536
+  let remainingBytes = 2 ** 30
   const encoder = new TextEncoder()
   for (const row of changes as unknown[]) {
     requireValid(row && typeof row === 'object' && 'status' in row)
@@ -60,12 +61,14 @@ export function decodeDiff(value: unknown, pair: Pair): Report {
         status === 'changed' ||
         status === 'typeChanged',
     )
-    exact(row, [
-      'path',
-      'status',
-      ...(status === 'added' ? [] : ['fromKind', 'fromSize']),
-      ...(status === 'removed' ? [] : ['toKind', 'toSize']),
-    ])
+    if (status === 'changed') exact(row, ['path', 'status', 'fromSize', 'toSize'])
+    else
+      exact(row, [
+        'path',
+        'status',
+        ...(status === 'added' ? [] : ['fromKind', 'fromSize']),
+        ...(status === 'removed' ? [] : ['toKind', 'toSize']),
+      ])
     const { path, fromKind, fromSize, toKind, toSize } = row as Record<string, unknown>
     requireValid(
       typeof path === 'string' &&
@@ -77,10 +80,16 @@ export function decodeDiff(value: unknown, pair: Pair): Report {
     budget -= bytes.length
     requireValid(budget >= 0 && precedes(previous, bytes))
     previous = bytes
-    if (status !== 'added') requireValid(side(fromKind, fromSize))
-    if (status !== 'removed') requireValid(side(toKind, toSize))
-    if (status === 'changed') requireValid(fromKind === 'file' && toKind === 'file')
-    if (status === 'typeChanged') requireValid(fromKind !== toKind)
+    if (status === 'changed') {
+      requireValid(count(fromSize) && count(toSize) && (fromSize !== 0 || toSize !== 0))
+    } else {
+      if (status !== 'added') requireValid(side(fromKind, fromSize))
+      if (status !== 'removed') requireValid(side(toKind, toSize))
+      if (status === 'typeChanged') requireValid(fromKind !== toKind)
+    }
+    if (typeof fromSize === 'number') remainingBytes -= fromSize
+    if (typeof toSize === 'number') remainingBytes -= toSize
+    requireValid(remainingBytes >= 0)
     seen[status]++
   }
   requireValid(Object.entries(seen).every(([k, v]) => summary[k] === v))
