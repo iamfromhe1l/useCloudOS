@@ -60,6 +60,9 @@ export BRIDGE_BIN=$work
 USECLOUD_TEST_DATABASE_URL="postgres:///postgres?host=$work&sslmode=disable" go test -race -count=1 -v -run '^Test(ProtectedDuplicateInsights|DuplicateWire|BackupComparisonBoundary|Subtree.*|DiffQuery|DiffProjection)$' "./$gw" | tee "$work/gate"
 require_pass "$work/gate" TestProtectedDuplicateInsights TestDuplicateWire TestSubtreeSeparators TestSubtreeRequest TestSubtreeArchive TestSubtreeHiddenPAXPadding TestBackupComparisonBoundary TestDiffQuery TestDiffProjection
 grep -Eq '^[[:space:]]+--- PASS: TestBackupComparisonBoundary/protected-diff [(]' "$work/gate"
+for fault in total-over empty-change; do
+  grep -Eq "^[[:space:]]+--- PASS: TestBackupComparisonBoundary/protected-diff/$fault [(]" "$work/gate"
+done
 bash "$src/diff.sh" "$bin"
 grep -Eq '^[[:space:]]+--- PASS: TestBackupComparisonBoundary/protected-subtree [(]' "$work/gate"
 for fault in outside truncated pax-padding trailing reinstall publisher read run logout; do

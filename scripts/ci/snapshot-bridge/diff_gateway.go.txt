@@ -1,12 +1,14 @@
 package gateway
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -160,6 +162,85 @@ func TestProtectedDiffBridge(t *testing.T) {
 		request(load(name).Encode(), 413, "")
 	}
 	q = load("pair")
+	browserCtx, cancel := context.WithTimeout(ctx, 60*time.Second)
+	defer cancel()
+	ui := exec.CommandContext(browserCtx, "node", "scripts/ci/snapshot-bridge/diff-browser.mjs")
+	ui.Dir = "../../../.."
+	ui.Env = append(os.Environ(), "BRIDGE_PLAN="+q.Get("plan"))
+	ui.Stderr = os.Stderr
+	send, err := ui.StdinPipe()
+	must(err)
+	receive, err := ui.StdoutPipe()
+	must(err)
+	must(ui.Start())
+	defer ui.Process.Kill()
+	reader := bufio.NewScanner(receive)
+	count := 0
+	verified := false
+	for reader.Scan() {
+		var target string
+		must(json.Unmarshal(reader.Bytes(), &target))
+		if target == "DIFF_UI_VERIFIED" && count == 5 && !verified {
+			verified = true
+			continue
+		}
+		if verified {
+			t.Fatal("request after completion")
+		}
+		u, err := url.ParseRequestURI(target)
+		must(err)
+		var w *httptest.ResponseRecorder
+		if u.Path == "/api/apps/backup/restore" && u.Query().Has("diff") {
+			count++
+			if count == 2 {
+				for _, k := range []string{"", "Revision"} {
+					q["from"+k], q["to"+k] = q["to"+k], q["from"+k]
+				}
+			}
+			values, err := url.ParseQuery(u.RawQuery)
+			must(err)
+			if !reflect.DeepEqual(values, q) || strings.Count(u.RawQuery, "&") != 8 {
+				t.Fatal("browser sent unexpected pair")
+			}
+			switch count {
+			case 1, 2, 3:
+				w = request(u.RawQuery, 200, "")
+			case 4:
+				load("exact")
+				w = request(u.RawQuery, 409, "")
+				load("pair")
+			case 5:
+				w = request(u.RawQuery, 403, "read")
+			default:
+				t.Fatal("unexpected replay")
+			}
+		} else {
+			switch u.Path {
+			case "/api/apps/backup/plans", "/api/apps/backup/state":
+			case "/api/apps/backup/restore":
+				if u.Query().Get("browse") != "1" {
+					t.Fatal("unexpected restore")
+				}
+			default:
+				t.Fatal("unexpected path", u.Path)
+			}
+			w = httptest.NewRecorder()
+			r := httptest.NewRequest("GET", origin+target, nil)
+			r.AddCookie(cookie)
+			a.Protect(Gateway{Repository: db, SocketRoot: root, KeyAllowed: db.KeyAllowed}).ServeHTTP(w, r)
+			if w.Code != 200 {
+				t.Fatal("browser setup", u.Path, w.Code)
+			}
+		}
+		must(json.NewEncoder(send).Encode(map[string]any{"status": w.Code, "contentType": w.Header().Get("Content-Type"), "body": w.Body.Bytes()}))
+	}
+	must(reader.Err())
+	must(send.Close())
+	must(ui.Wait())
+	if count != 5 || !verified {
+		t.Fatal("browser diff requests", count)
+	}
+	t.Log("Protected diff UI: 5 explicit comparisons, both directions, cancelled, stale, denied")
 	for _, fault := range []string{"read", "run", "publisher", "reinstall", "session"} {
 		request(q.Encode(), 403, fault)
 	}
