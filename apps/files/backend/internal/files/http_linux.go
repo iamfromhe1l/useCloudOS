@@ -77,6 +77,7 @@ func (s *Service) Handler() http.Handler {
 		jsonResponse(w, 200, map[string]any{"name": "Shared storage", "writable": s.Writable && stat.Flags&unix.ST_RDONLY == 0, "availableBytes": stat.Bavail * uint64(stat.Bsize), "totalBytes": stat.Blocks * uint64(stat.Bsize), "maxUploadBytes": s.MaxUpload})
 	})
 	mux.HandleFunc("GET /folder-usage", s.folderUsage)
+	mux.HandleFunc("GET "+duplicateInternal, s.duplicateInsights)
 	mux.HandleFunc("GET /entries", func(w http.ResponseWriter, r *http.Request) {
 		q, err := url.ParseQuery(r.URL.RawQuery)
 		rawMatch := q.Get("q")

@@ -78,6 +78,7 @@ func (h HTTP) bind(system http.Handler, github http.RoundTripper) http.Handler {
 	protected.HandleFunc("GET /api/v1/events", h.events)
 	protected.HandleFunc("POST /api/v1/apps/{id}/notifications", h.notify)
 	protected.Handle("/api/apps/", gateway.Gateway{
+		FilesDB:         h.Database,
 		CompareSession:  h.Auth.CurrentAdminSessionDeadline,
 		CompareSnapshot: h.Database.BackupComparisonSnapshot,
 		Repository:      h.Manager.Repository, SocketRoot: h.SocketRoot, KeyAllowed: h.Database.KeyAllowed, Audit: h.Auth.Audit, AllowUntrusted: h.Manager.AllowUnsignedEmbedded, FamilyDirectory: auth.PostgresHousehold{Pool: h.Auth.Pool}, FamilyEnabled: h.FamilyEnabled})
@@ -87,7 +88,13 @@ func (h HTTP) bind(system http.Handler, github http.RoundTripper) http.Handler {
 	public.HandleFunc("POST /api/v1/login", h.Auth.Login)
 	public.HandleFunc("GET /api/v1/health", func(w http.ResponseWriter, r *http.Request) { system.ServeHTTP(w, r) })
 	public.HandleFunc("GET /api/v1/version", func(w http.ResponseWriter, r *http.Request) { system.ServeHTTP(w, r) })
-	public.Handle("/", h.Auth.Protect(protected))
+	authorized := h.Auth.Protect(protected)
+	public.Handle("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == gateway.FilesDuplicatePath {
+			w.Header().Set("Cache-Control", "no-store")
+		}
+		authorized.ServeHTTP(w, r)
+	}))
 	return public
 }
 

@@ -112,6 +112,8 @@ type usageScan struct {
 	svc              *Service
 	hidden           bool
 	left, pathBudget int
+	maxFiles         int // zero preserves the ordinary usage and archive entry budget
+	singleLinkOnly   bool
 	stamps           []usageStamp
 	usageTotals
 }
@@ -142,8 +144,9 @@ func (s *usageScan) recheck(ctx context.Context) string {
 			return "changed"
 		}
 		after, err := stamp(f, before.name)
+		valid := !s.singleLinkOnly || before.directory || singleRegular(f)
 		f.Close()
-		if err != nil || before != after {
+		if err != nil || !valid || before != after {
 			return "changed"
 		}
 	}
@@ -202,6 +205,12 @@ func (s *usageScan) visit(ctx context.Context, name, base string, depth int) str
 		return "unavailable"
 	}
 	if info.Mode().IsRegular() {
+		if s.maxFiles > 0 && s.Files >= s.maxFiles {
+			return "limit"
+		}
+		if s.singleLinkOnly && !singleRegular(f) {
+			return "unsupported"
+		}
 		item, err := stamp(f, name)
 		if err != nil {
 			return "unavailable"

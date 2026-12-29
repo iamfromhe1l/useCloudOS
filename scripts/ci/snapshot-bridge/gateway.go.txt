@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -90,8 +91,8 @@ func TestSnapshotGateway(t *testing.T) {
 	defer db.Pool.Close()
 	a := auth.Auth{Pool: db.Pool, Origin: origin, SecureCookie: true}
 	must(a.Bootstrap(ctx, "synthetic-test-only"))
-	signIn := func() *http.Cookie {
-		login := httptest.NewRequest("POST", origin+"/api/v1/login", strings.NewReader(`{"username":"owner","password":"synthetic-test-only"}`))
+	loginAs := func(username string) *http.Cookie {
+		login := httptest.NewRequest("POST", origin+"/api/v1/login", strings.NewReader(`{"username":"`+username+`","password":"synthetic-test-only"}`))
 		login.Header.Set("Origin", origin)
 		rec := httptest.NewRecorder()
 		a.Login(rec, login)
@@ -100,6 +101,7 @@ func TestSnapshotGateway(t *testing.T) {
 		}
 		return rec.Result().Cookies()[0]
 	}
+	signIn := func() *http.Cookie { return loginAs("owner") }
 	cookie := signIn()
 	h := a.Protect(Gateway{Repository: repo, SocketRoot: filepath.Join(bin, "run"), AllowUntrusted: true})
 	request := func(method, path string, body []byte, hash string, want int) *httptest.ResponseRecorder {
@@ -464,7 +466,41 @@ func TestSnapshotGateway(t *testing.T) {
 		{"Compare", ".hidden", "unknown", "missing", 200},
 	}
 	checked := 0
-
+	scans := 0
+	execSQL := func(query string) {
+		_, err := db.Pool.Exec(ctx, query)
+		must(err)
+	}
+	execSQL("INSERT INTO users(id,username,password_hash,role) SELECT 'reader','reader',password_hash,'user' FROM users WHERE id='owner'")
+	readerCookie := loginAs("reader")
+	installed := ro
+	installed.Trust, installed.PublisherKey = "verified", "fixture"
+	installed.Digest, installed.ContentDigest = "fixture-files", "fixture-contents"
+	installed.InstalledAt, installed.UpdatedAt = time.Now(), time.Now()
+	must(db.Save(ctx, installed))
+	scanGate := Gateway{Repository: db, FilesDB: db, SocketRoot: filepath.Join(bin, "run"), KeyAllowed: db.KeyAllowed}
+	// Third key check is after the real Unix response is buffered and validated.
+	// Change the disposable DB before final authorization, never bypass it.
+	staged := func(w *httptest.ResponseRecorder, r *http.Request, change string) {
+		t.Helper()
+		gate := scanGate
+		calls := 0
+		gate.KeyAllowed = func(c context.Context, key string) bool {
+			calls++
+			if calls == 3 {
+				if w.Body.Len() != 0 {
+					t.Fatal("premature scan disclosure")
+				}
+				execSQL(change)
+			}
+			return db.KeyAllowed(c, key)
+		}
+		a.Protect(gate).ServeHTTP(w, r)
+		const denied = `{"error":{"code":"PERMISSION_DENIED","message":"Folder check access unavailable"}}`
+		if calls != 3 || w.Code != 403 || w.Header().Get("Cache-Control") != "no-store" || strings.TrimSpace(w.Body.String()) != denied {
+			t.Fatal("scan recheck", calls, w.Code)
+		}
+	}
 	// Carry actual browser traffic to the protected gateway over stdio.
 	browser := exec.CommandContext(ctx, "node", "scripts/ci/snapshot-bridge/browser.mjs")
 	browser.Dir = "../../../.."
@@ -503,6 +539,11 @@ func TestSnapshotGateway(t *testing.T) {
 			r.Header.Set("Content-Type", "application/json")
 			if exports == 13 {
 				must(repo.Save(ctx, deniedArchive))
+			}
+		case "GET " + FilesDuplicatePath:
+			scans++
+			if len(msg.Body) != 0 || msg.Hash != "" || scans > 7 {
+				t.Fatal("unexpected duplicate request")
 			}
 		case "GET /api/apps/files/folder-usage":
 			usageReads++
@@ -560,6 +601,13 @@ func TestSnapshotGateway(t *testing.T) {
 				compare(r, w, tc.folder, tc.after, tc.status)
 				compared++
 			}
+		} else if r.URL.Path == FilesDuplicatePath {
+			if scans == 7 {
+				staged(w, r, "UPDATE app_permissions SET granted=false WHERE app_id='files' AND permission='storage.shared.read'")
+				must(db.Save(ctx, installed))
+			} else {
+				a.Protect(scanGate).ServeHTTP(w, r)
+			}
 		} else if r.URL.Path == "/api/apps/files/folder-usage" {
 			check := watchDocuments(t, root)
 			h.ServeHTTP(w, r)
@@ -598,6 +646,69 @@ func TestSnapshotGateway(t *testing.T) {
 	}
 	must(scan.Err())
 	must(browser.Wait())
+	if scans != 7 {
+		t.Fatal("missing duplicate checks", scans)
+	}
+	const album = FilesDuplicatePath + "?path=Albums&hidden=0"
+	probeScan := func(path string, session *http.Cookie, change string, code int) *httptest.ResponseRecorder {
+		t.Helper()
+		r := httptest.NewRequest("GET", origin+path, nil)
+		if session != nil {
+			r.AddCookie(session)
+		}
+		r.Header.Set("X-Usecloud-User", "owner")
+		r.Header.Set("X-Usecloud-Role", "admin")
+		r.Header.Set("X-Usecloud-Permissions", duplicateRead)
+		w := httptest.NewRecorder()
+		if change != "" {
+			staged(w, r, change)
+		} else {
+			a.Protect(scanGate).ServeHTTP(w, r)
+		}
+		if w.Code != code || code != 200 && (strings.Contains(w.Body.String(), "Albums") || strings.Contains(w.Body.String(), "totals")) {
+			t.Fatal("invalid scan status or disclosure", w.Code, code)
+		}
+		return w
+	}
+	probeScan(album, nil, "", 401)
+	probeScan("/api/apps/files"+duplicatePrivate+"?path=Albums", readerCookie, "", 403)
+	for _, q := range []string{"path=../Albums", "path=Albums&root=family", "path=Albums&path=Outside"} {
+		probeScan(FilesDuplicatePath+"?"+q, readerCookie, "", 400)
+	}
+	if !strings.Contains(probeScan(album, readerCookie, "", 200).Body.String(), `"duplicateBytes":19`) {
+		t.Fatal("ordinary Shared reader")
+	}
+	for _, change := range []string{
+		"UPDATE publisher_keys SET trusted=false WHERE key_id='fixture'",
+		"UPDATE installed_apps SET record=record WHERE id='files'",
+		"UPDATE sessions SET revoked_at=now() WHERE user_id='reader'",
+	} {
+		probeScan(album, readerCookie, change, 403)
+		execSQL("UPDATE publisher_keys SET trusted=true WHERE key_id='fixture'")
+	}
+	probeScan(album, readerCookie, "", 401)
+	must(os.Mkdir(filepath.Join(root, "Special"), 0700))
+	must(unix.Mkfifo(filepath.Join(root, "Special", "pipe"), 0600))
+	partial := probeScan(FilesDuplicatePath+"?path=Special", cookie, "", 200)
+	if !strings.Contains(partial.Body.String(), `"reason":"unsupported"`) || strings.Contains(partial.Body.String(), "totals") {
+		t.Fatal("special file scan")
+	}
+	// A legacy Core would forward the unchanged public path to this socket.
+	conn, err := net.DialTimeout("unix", filepath.Join(bin, "run/files/files.sock"), time.Second)
+	must(err)
+	defer conn.Close()
+	must(conn.SetDeadline(time.Now().Add(2 * time.Second)))
+	_, err = fmt.Fprint(conn, "GET /duplicate-insights?path=Albums&hidden=0 HTTP/1.1\r\nHost: application\r\nX-Usecloud-User: reader\r\nX-Usecloud-Permissions: storage.shared.read\r\nConnection: close\r\n\r\n")
+	must(err)
+	legacyResponse, err := http.ReadResponse(bufio.NewReader(conn), nil)
+	must(err)
+	legacyBody, err := io.ReadAll(io.LimitReader(legacyResponse.Body, 4096))
+	must(err)
+	must(legacyResponse.Body.Close())
+	if legacyResponse.StatusCode != 404 || bytes.Contains(legacyBody, []byte("Albums")) {
+		t.Fatal("public socket route")
+	}
+	t.Log("Protected duplicates: reader, grant, publisher, reinstall, session, private and legacy routes verified")
 	if checked != len(checks) {
 		t.Fatal("missing content requests")
 	}
