@@ -9,6 +9,7 @@ import { FileDetailsMetadata } from './FileDetailsMetadata'
 interface Props {
   entry: FileEntry
   open: boolean
+  matches?: ReactNode
   usage?: ReactNode
   stale?: boolean
   onClose: () => void
@@ -25,6 +26,7 @@ export function FileDetailsDialog({
   onClose,
   portal,
   returnFocus,
+  matches,
   usage,
   stale = false,
 }: Props) {
@@ -72,6 +74,7 @@ export function FileDetailsDialog({
             </p>
           )}
           <FileDetailsMetadata portal={stale ? undefined : portal} entry={entry} usage={usage} />
+          {!stale && matches}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

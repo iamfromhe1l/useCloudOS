@@ -17,11 +17,13 @@ import (
 	"time"
 
 	"usecloudos/backend/internal/auth"
+	"usecloudos/backend/internal/database"
 	"usecloudos/backend/internal/manifest"
 	"usecloudos/backend/internal/registry"
 )
 
 type Gateway struct {
+	FilesDB         *database.Database
 	Repository      registry.Repository
 	SocketRoot      string
 	KeyAllowed      func(context.Context, string) bool
@@ -46,6 +48,21 @@ func (g Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	requestPath := "/" + parts[1]
+	duplicate := parts[0] == "files" && requestPath == duplicatePublic
+	if parts[0] == "files" && (requestPath == duplicatePrivate || duplicate) {
+		w.Header().Set("Cache-Control", "no-store")
+		if !duplicate {
+			Error(w, 403, "PERMISSION_DENIED", "Private route")
+			return
+		}
+		if !validDuplicateRequest(r) {
+			Error(w, 400, "INVALID_QUERY", "Invalid folder check request")
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+		defer cancel()
+		r = r.WithContext(ctx)
+	}
 	if parts[0] == "backup" && requestPath == compareInternal {
 		Error(w, 403, "PERMISSION_DENIED", "Private route")
 		return
@@ -124,6 +141,10 @@ func (g Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return (&net.Dialer{Timeout: 3 * time.Second}).DialContext(ctx, "unix", socket)
 	}, ResponseHeaderTimeout: 40 * time.Second, DisableKeepAlives: true}
 	defer transport.CloseIdleConnections()
+	if duplicate {
+		g.filesDuplicate(w, r, app, transport)
+		return
+	}
 	if parts[0] == "backup" && requestPath == "/restore" {
 		// ReverseProxy.Rewrite drops malformed query fields. Never downgrade a
 		// malformed comparison to a legacy browse or whole archive response.

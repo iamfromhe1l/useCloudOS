@@ -3,7 +3,7 @@ import { type ReactNode, type RefObject, useLayoutEffect, useState } from 'react
 
 import type { FileEntry } from '@/entities/file-entry'
 import { folderArchive, useFolderDownload } from '@/features/download-selection'
-import { FileDetailsDialog, useFolderUsage } from '@/features/entry-actions'
+import { FileDetailsDialog, useFolderMatches, useFolderUsage } from '@/features/entry-actions'
 
 import { FileDetailsPanel } from './FileDetailsPanel'
 import { FileListEntries } from './FileListEntries'
@@ -127,12 +127,15 @@ export function FileList({
       focusRequest: (previous?.focusRequest ?? 0) + 1,
     }))
   }
+  const folderPath =
+    usageAvailable && !invalid && !stale && currentEntry?.kind === 'directory'
+      ? currentEntry.path
+      : undefined
+  const folderSelection = JSON.stringify([context, currentEntry?.modifiedAt, details?.focusRequest])
+  const matches = useFolderMatches(folderPath, hidden, folderSelection)
   const usageControl = useFolderUsage({
-    path:
-      usageAvailable && !invalid && !stale && detailEntry?.kind === 'directory'
-        ? detailEntry.path
-        : undefined,
-    selection: JSON.stringify([context, detailEntry?.modifiedAt, details?.focusRequest]),
+    path: folderPath,
+    selection: folderSelection,
     hidden,
     navigate: (path) => {
       setDetails(null)
@@ -141,9 +144,7 @@ export function FileList({
   })
   const download = useFolderDownload(
     portal,
-    usageAvailable && !invalid && !stale && currentEntry?.kind === 'directory'
-      ? { path: currentEntry.path, adapter: folderArchive }
-      : undefined,
+    folderPath ? { path: folderPath, adapter: folderArchive } : undefined,
     JSON.stringify([context, currentEntry?.modifiedAt, details?.focusRequest, hidden]),
   )
   const usage = download.action ? (
@@ -189,6 +190,7 @@ export function FileList({
           wide && details && detailEntry ? (
             <FileDetailsPanel
               portal={portal}
+              matches={matches}
               usage={usage}
               entry={detailEntry}
               stale={stale}
@@ -218,6 +220,7 @@ export function FileList({
       {download.dialog}
       {!download.dialog && details && detailEntry && !wide && (
         <FileDetailsDialog
+          matches={matches}
           usage={usage}
           entry={detailEntry}
           stale={stale}

@@ -2,7 +2,7 @@
 set -euo pipefail
 umask 077
 cd "$(dirname "$0")/../../.."
-work=$(mktemp -d /tmp/snapshot.XXXXXXXX)
+work=$(mktemp -d "${TMPDIR:-/tmp}/snapshot.XXXXXXXX")
 bin=${1:-/usr/lib/postgresql/16/bin}
 cleanup() {
   if [[ -f "$work/data/postmaster.pid" ]]; then
@@ -19,6 +19,9 @@ grep -qx 'OK' "$work/oracle"
 python3 -IB -m unittest discover -s "$src" -p test_compare_fixture.py -v 2>&1 | tee "$work/compare"
 grep -qx 'Ran 8 tests in .*s' "$work/compare"
 grep -qx 'OK' "$work/compare"
+node --test --test-reporter=tap "$src/identical-files.test.mjs" | tee "$work/identical"
+grep -Fxq '# pass 3' "$work/identical"
+grep -Fxq '# skipped 0' "$work/identical"
 bk=apps/backup/backend/cmd/backup-service
 gw=core/backend/internal/gateway
 fs=apps/files/backend/internal/files
@@ -37,7 +40,8 @@ require_pass() {
     grep -q "^--- PASS: $name (" "$log" || { echo "Missing PASS: $name" >&2; return 1; }
   done
 }
-go test -race -overlay "$work/overlay.json" -count=1 -v -run '^Test(FolderUsage.*|BridgeUsageBusy)$' "./$fs" | tee "$work/usage"
+go test -race -overlay "$work/overlay.json" -count=1 -v -run '^Test(FolderUsage.*|BridgeUsageBusy|Duplicate.*)$' "./$fs" | tee "$work/usage"
+require_pass "$work/usage" TestDuplicateInsightsBoundary TestDuplicateInsightsLimitsAndUnsafe TestDuplicateInsightsChange TestDuplicateInsightsCancel TestDuplicateResponseBoundAndDeadline
 require_pass "$work/usage" TestFolderUsage TestFolderUsageIncomplete TestFolderUsageCancelReleasesSlot \
   TestFolderUsageRankingAndGrants TestFolderUsageDirectoryReplacement TestFolderUsagePathBudget TestBridgeUsageBusy
 go test -race -overlay "$work/overlay.json" -count=1 -v -run '^Test(Selection.*|VerifiedCopySource|EntryCopy)$' "./$bk" | tee "$work/controls"
@@ -46,9 +50,13 @@ for app in files backup; do git show "HEAD:apps/$app/manifest/manifest.yaml" > "
 "$bin/initdb" -D "$work/data" --auth-local=peer --auth-host=reject -E UTF8 --no-locale >/dev/null
 "$bin/pg_ctl" -D "$work/data" -l "$work/postgres.log" -o "-c listen_addresses='' -k $work" -w -t 30 start
 export BRIDGE_BIN=$work
+USECLOUD_TEST_DATABASE_URL="postgres:///postgres?host=$work&sslmode=disable" go test -race -count=1 -v -run '^Test(ProtectedDuplicateInsights|DuplicateWire)$' "./$gw" | tee "$work/gate"
+require_pass "$work/gate" TestProtectedDuplicateInsights TestDuplicateWire
 python3 -IB "$src/compare_fixture.py" seed
 go test -race -overlay "$work/overlay.json" -count=1 -timeout 90s -v -run '^TestSnapshotGateway$' "./$gw" | tee "$work/gateway"
 require_pass "$work/gateway" TestSnapshotGateway
+grep -Fxq 'Protected duplicates UI: 7 explicit requests, hidden, partial, cancelled, denied' "$work/gateway"
+grep -Fq 'Protected duplicates: reader, grant, publisher, reinstall, session, private and legacy routes verified' "$work/gateway"
 grep -Fxq 'Protected comparison: 6 explicit requests, 2 late replies, 2 pages' "$work/gateway"
 grep -Fxq "Protected content UI: 4 explicit requests, late cancellation, different, match, unknown" "$work/gateway"
 grep -Fq 'Protected snapshot comparison verified' "$work/gateway"
