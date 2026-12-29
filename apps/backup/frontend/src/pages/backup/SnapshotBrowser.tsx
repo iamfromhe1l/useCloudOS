@@ -103,17 +103,7 @@ export function SnapshotBrowser({ planId, snapshot, copy, compare }: BrowserProp
       </h3>
       {picked && copy && (
         <RestoreCopy
-          point={{
-            plan: planId,
-            snapshot,
-            source: picked.source,
-            file: {
-              size: picked.size,
-              entry: picked.path,
-              revision: copy.revision,
-              directory: copy.source,
-            },
-          }}
+          point={picked}
           name={copy.name}
           time={copy.time}
           blocked={!page || !!error}

@@ -1,6 +1,6 @@
 import { Button } from '@usecloud/ui'
 
-import { RestoreCopy, useCopyEditor, validCopyPath } from '@/features/restore-copy'
+import { entryCopyPoint, RestoreCopy, useCopyEditor } from '@/features/restore-copy'
 
 import type { Pair, Report } from './diffReport'
 
@@ -9,27 +9,13 @@ type Choice = { point: NonNullable<ReturnType<typeof copyVersion>>; side: Side }
 export function copyVersion(pair: Pair, row: Report['changes'][number], side: Side) {
   const kind = side === 'from' ? row.fromKind : row.toKind
   const size = side === 'from' ? row.fromSize : row.toSize
-  const source = pair.source + '/' + row.path
-  if (
-    (row.status !== 'changed' && kind !== 'file') ||
-    size === undefined ||
-    !Number.isSafeInteger(size) ||
-    size < 0 ||
-    size > 8 * 1024 * 1024 ||
-    !validCopyPath(source)
-  )
-    return
-  return {
-    plan: pair.plan,
-    snapshot: pair[side],
-    source,
-    file: {
-      directory: pair.source,
-      entry: row.path,
-      size,
-      revision: side === 'from' ? pair.fromRevision : pair.toRevision,
-    },
-  }
+  if ((row.status !== 'changed' && kind !== 'file') || size === undefined) return
+  return entryCopyPoint(pair.plan, pair[side], {
+    directory: pair.source,
+    entry: row.path,
+    size,
+    revision: side === 'from' ? pair.fromRevision : pair.toRevision,
+  })
 }
 const labels = {
   added: 'Added',
