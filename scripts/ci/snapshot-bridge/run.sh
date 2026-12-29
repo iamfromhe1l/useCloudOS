@@ -50,14 +50,20 @@ go test -race -overlay "$work/overlay.json" -count=1 -v -run '^Test(FolderUsage.
 require_pass "$work/usage" TestDuplicateInsightsBoundary TestDuplicateInsightsLimitsAndUnsafe TestDuplicateInsightsChange TestDuplicateInsightsCancel TestDuplicateResponseBoundAndDeadline
 require_pass "$work/usage" TestFolderUsage TestFolderUsageIncomplete TestFolderUsageCancelReleasesSlot \
   TestFolderUsageRankingAndGrants TestFolderUsageDirectoryReplacement TestFolderUsagePathBudget TestBridgeUsageBusy
-go test -race -overlay "$work/overlay.json" -count=1 -v -run '^Test(Selection.*|VerifiedCopySource|EntryCopy|SubtreeDownload)$' "./$bk" | tee "$work/controls"
+go test -race -overlay "$work/overlay.json" -count=1 -v -run '^Test(Selection.*|VerifiedCopySource|EntryCopy|SubtreeDownload|SnapshotDiff.*)$' "./$bk" | tee "$work/controls"
 require_pass "$work/controls" TestSelectionDownload TestSelectionValidation TestSelectionSimpleFold TestVerifiedCopySource TestEntryCopy TestSubtreeDownload
+require_pass "$work/controls" TestSnapshotDiff TestSnapshotDiffDenied TestSnapshotDiffIntegrity TestSnapshotDiffLimits TestSnapshotDiffDuringRead TestSnapshotDiffIndexBudget TestSnapshotDiffBudgetAndDeadline TestSnapshotDiffCanonicalRow
 for app in files backup; do git show "HEAD:apps/$app/manifest/manifest.yaml" > "$work/$app.yaml"; done
 "$bin/initdb" -D "$work/data" --auth-local=peer --auth-host=reject -E UTF8 --no-locale >/dev/null
 "$bin/pg_ctl" -D "$work/data" -l "$work/postgres.log" -o "-c listen_addresses='' -k $work" -w -t 30 start
 export BRIDGE_BIN=$work
-USECLOUD_TEST_DATABASE_URL="postgres:///postgres?host=$work&sslmode=disable" go test -race -count=1 -v -run '^Test(ProtectedDuplicateInsights|DuplicateWire|BackupComparisonBoundary|Subtree.*)$' "./$gw" | tee "$work/gate"
-require_pass "$work/gate" TestProtectedDuplicateInsights TestDuplicateWire TestSubtreeSeparators TestSubtreeRequest TestSubtreeArchive TestSubtreeHiddenPAXPadding TestBackupComparisonBoundary
+USECLOUD_TEST_DATABASE_URL="postgres:///postgres?host=$work&sslmode=disable" go test -race -count=1 -v -run '^Test(ProtectedDuplicateInsights|DuplicateWire|BackupComparisonBoundary|Subtree.*|DiffQuery|DiffProjection)$' "./$gw" | tee "$work/gate"
+require_pass "$work/gate" TestProtectedDuplicateInsights TestDuplicateWire TestSubtreeSeparators TestSubtreeRequest TestSubtreeArchive TestSubtreeHiddenPAXPadding TestBackupComparisonBoundary TestDiffQuery TestDiffProjection
+grep -Eq '^[[:space:]]+--- PASS: TestBackupComparisonBoundary/protected-diff [(]' "$work/gate"
+for fault in total-over empty-change; do
+  grep -Eq "^[[:space:]]+--- PASS: TestBackupComparisonBoundary/protected-diff/$fault [(]" "$work/gate"
+done
+bash "$src/diff.sh" "$bin"
 grep -Eq '^[[:space:]]+--- PASS: TestBackupComparisonBoundary/protected-subtree [(]' "$work/gate"
 for fault in outside truncated pax-padding trailing reinstall publisher read run logout; do
   grep -Eq "^[[:space:]]+--- PASS: TestBackupComparisonBoundary/protected-subtree/$fault [(]" "$work/gate"

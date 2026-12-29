@@ -1,0 +1,250 @@
+package gateway
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"usecloudos/backend/internal/auth"
+	"usecloudos/backend/internal/database"
+	"usecloudos/backend/internal/manifest"
+	"usecloudos/backend/internal/registry"
+)
+
+func TestProtectedDiffBridge(t *testing.T) {
+	ctx := t.Context()
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	root, in, out, cmd := startDiffService(t, must)
+	load := func(name string) url.Values {
+		_, err := fmt.Fprintln(in, name)
+		must(err)
+		line, err := out.ReadString('\n')
+		must(err)
+		q, err := url.ParseQuery(strings.TrimSpace(line))
+		must(err)
+		if len(q) != 9 || q.Get("from") != "before" || q.Get("to") != "after" || q.Get("source") != "Album" || q.Get("fromRevision") == q.Get("toRevision") {
+			t.Fatal("invalid fixture")
+		}
+		return q
+	}
+	db, err := database.Open(ctx, "postgres:///diff?host="+os.Getenv("BRIDGE_BIN")+"&sslmode=disable")
+	must(err)
+	defer db.Pool.Close()
+	const origin = "https://localhost"
+	a := auth.Auth{Pool: db.Pool, Origin: origin, SecureCookie: true}
+	must(a.Bootstrap(ctx, "synthetic-test-only"))
+	login := httptest.NewRequest("POST", origin+"/api/v1/login", strings.NewReader(`{"username":"owner","password":"synthetic-test-only"}`))
+	login.Header.Set("Origin", origin)
+	rec := httptest.NewRecorder()
+	a.Login(rec, login)
+	if rec.Code != 200 || len(rec.Result().Cookies()) != 1 {
+		t.Fatal("login", rec.Code)
+	}
+	cookie := rec.Result().Cookies()[0]
+	sql := func(query string) { _, err := db.Pool.Exec(ctx, query); must(err) }
+	sql("INSERT INTO publisher_keys(key_id,publisher_id,publisher_name,public_key,trusted,source) VALUES ('fixture','sample','sample','fixture',true,'test')")
+	raw, err := os.ReadFile("../../../../apps/backup/manifest/manifest.yaml")
+	must(err)
+	m, err := manifest.Parse(raw)
+	must(err)
+	app := registry.Application{Manifest: m, Status: "running", Grants: []string{"background.run", "storage.shared.read"}, InstalledAt: time.Now(), UpdatedAt: time.Now(), Digest: "fixture", Trust: "verified", PublisherKey: "fixture"}
+	must(db.Save(ctx, app))
+	const route = "/api/apps/backup/restore?"
+	request := func(raw string, status int, fault string) *httptest.ResponseRecorder {
+		t.Helper()
+		w := httptest.NewRecorder()
+		r := httptest.NewRequest("GET", origin+route+raw, nil)
+		r.AddCookie(cookie)
+		gate := Gateway{Repository: db, SocketRoot: root, KeyAllowed: db.KeyAllowed, CompareSession: a.CurrentAdminSessionDeadline}
+		checks := 0
+		gate.CompareSnapshot = func(c context.Context, actor, subject string, gen [16]byte) (registry.Application, time.Time, error) {
+			checks++
+			if w.Body.Len() != 0 {
+				t.Fatal("early release")
+			}
+			if checks == 2 {
+				changed := app
+				switch fault {
+				case "read":
+					changed.Grants = []string{"background.run"}
+				case "run":
+					changed.Grants = []string{"storage.shared.read"}
+				case "reinstall":
+					changed.InstalledAt = changed.InstalledAt.Add(time.Second)
+				case "publisher":
+					sql("UPDATE publisher_keys SET trusted=false")
+				case "session":
+					sql("UPDATE sessions SET revoked_at=now() WHERE user_id='owner'")
+				}
+				if fault == "read" || fault == "run" || fault == "reinstall" {
+					must(db.Save(c, changed))
+				}
+			}
+			return db.BackupComparisonSnapshot(c, actor, subject, gen)
+		}
+		a.Protect(gate).ServeHTTP(w, r)
+		if w.Code != status || w.Header().Get("Cache-Control") != "no-store" || w.Header().Get("Content-Disposition") != "" || w.Header().Get("X-Usecloud-Copy-SHA256") != "" || w.Body.Len() > 512<<10 {
+			t.Fatal("unexpected diff response", status, w.Code, fault, checks)
+		}
+		if (status == 200 || fault != "") && checks != 2 || status == 400 && checks != 0 {
+			t.Fatal("authority calls", checks)
+		}
+		if status != 200 {
+			expected := `{"error":{"code":"DIFF_UNAVAILABLE","message":"Snapshot comparison unavailable"}}`
+			if status == 400 {
+				expected = `{"error":{"code":"INVALID_QUERY","message":"Invalid snapshot comparison"}}`
+			}
+			if strings.TrimSpace(w.Body.String()) != expected {
+				t.Fatal("unexpected error payload", status)
+			}
+		}
+		if fault != "" {
+			sql("UPDATE publisher_keys SET trusted=true")
+			must(db.Save(ctx, app))
+		}
+		return w
+	}
+	verify := func(q url.Values, name string) {
+		t.Helper()
+		w := request(q.Encode(), 200, "")
+		if w.Header().Get("Content-Type") != "application/json" {
+			t.Fatal("content type")
+		}
+		body, err := os.ReadFile(filepath.Join(os.Getenv("DIFF_VECTORS"), name+".json"))
+		must(err)
+		var want, got map[string]any
+		must(json.Unmarshal(body, &want))
+		must(json.Unmarshal(w.Body.Bytes(), &got))
+		for _, key := range []string{"plan", "source", "from", "fromRevision", "to", "toRevision"} {
+			want[key] = q.Get(key)
+		}
+		if !reflect.DeepEqual(want, got) {
+			t.Fatal("unexpected projection", name)
+		}
+	}
+	q := load("pair")
+	verify(q, "pair")
+	for _, k := range []string{"", "Revision"} {
+		q["from"+k], q["to"+k] = q["to"+k], q["from"+k]
+	}
+	verify(q, "reverse")
+	for _, k := range []string{"fromRevision", "toRevision"} {
+		prior := q.Get(k)
+		q.Set(k, strings.Repeat("0", 64))
+		request(q.Encode(), 409, "")
+		q.Set(k, prior)
+	}
+	for _, bad := range []string{"&" + q.Encode(), q.Encode() + "&", strings.Replace(q.Encode(), "&", "&&", 1), q.Encode() + "&extra=x"} {
+		request(bad, 400, "")
+	}
+	for _, fault := range []string{"aliases", "duplicate", "pax", "corrupt"} {
+		for _, side := range []string{"0", "1"} {
+			request(load(fault+side).Encode(), 422, "")
+		}
+	}
+	verify(load("exact"), "exact")
+	for _, name := range []string{"paths", "count"} {
+		request(load(name).Encode(), 413, "")
+	}
+	q = load("pair")
+	browserCtx, cancel := context.WithTimeout(ctx, 60*time.Second)
+	defer cancel()
+	ui := exec.CommandContext(browserCtx, "node", "scripts/ci/snapshot-bridge/diff-browser.mjs")
+	ui.Dir = "../../../.."
+	ui.Env = append(os.Environ(), "BRIDGE_PLAN="+q.Get("plan"))
+	ui.Stderr = os.Stderr
+	send, err := ui.StdinPipe()
+	must(err)
+	receive, err := ui.StdoutPipe()
+	must(err)
+	must(ui.Start())
+	defer ui.Process.Kill()
+	reader := bufio.NewScanner(receive)
+	count := 0
+	verified := false
+	for reader.Scan() {
+		var target string
+		must(json.Unmarshal(reader.Bytes(), &target))
+		if target == "DIFF_UI_VERIFIED" && count == 5 && !verified {
+			verified = true
+			continue
+		}
+		if verified {
+			t.Fatal("request after completion")
+		}
+		u, err := url.ParseRequestURI(target)
+		must(err)
+		var w *httptest.ResponseRecorder
+		if u.Path == "/api/apps/backup/restore" && u.Query().Has("diff") {
+			count++
+			if count == 2 {
+				for _, k := range []string{"", "Revision"} {
+					q["from"+k], q["to"+k] = q["to"+k], q["from"+k]
+				}
+			}
+			values, err := url.ParseQuery(u.RawQuery)
+			must(err)
+			if !reflect.DeepEqual(values, q) || strings.Count(u.RawQuery, "&") != 8 {
+				t.Fatal("browser sent unexpected pair")
+			}
+			switch count {
+			case 1, 2, 3:
+				w = request(u.RawQuery, 200, "")
+			case 4:
+				load("exact")
+				w = request(u.RawQuery, 409, "")
+				load("pair")
+			case 5:
+				w = request(u.RawQuery, 403, "read")
+			default:
+				t.Fatal("unexpected replay")
+			}
+		} else {
+			switch u.Path {
+			case "/api/apps/backup/plans", "/api/apps/backup/state":
+			case "/api/apps/backup/restore":
+				if u.Query().Get("browse") != "1" {
+					t.Fatal("unexpected restore")
+				}
+			default:
+				t.Fatal("unexpected path", u.Path)
+			}
+			w = httptest.NewRecorder()
+			r := httptest.NewRequest("GET", origin+target, nil)
+			r.AddCookie(cookie)
+			a.Protect(Gateway{Repository: db, SocketRoot: root, KeyAllowed: db.KeyAllowed}).ServeHTTP(w, r)
+			if w.Code != 200 {
+				t.Fatal("browser setup", u.Path, w.Code)
+			}
+		}
+		must(json.NewEncoder(send).Encode(map[string]any{"status": w.Code, "contentType": w.Header().Get("Content-Type"), "body": w.Body.Bytes()}))
+	}
+	must(reader.Err())
+	must(send.Close())
+	must(ui.Wait())
+	if count != 5 || !verified {
+		t.Fatal("browser diff requests", count)
+	}
+	t.Log("Protected diff UI: 5 explicit comparisons, both directions, cancelled, stale, denied")
+	for _, fault := range []string{"read", "run", "publisher", "reinstall", "session"} {
+		request(q.Encode(), 403, fault)
+	}
+	must(in.Close())
+	must(cmd.Wait())
+	t.Log("Protected snapshot diff: both directions, stale pair, separators, integrity, bounds and five late denials verified")
+}

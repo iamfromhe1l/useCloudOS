@@ -12,6 +12,11 @@ on:
       - 'apps/backup/frontend/src/features/restore-copy/**'
       - 'apps/backup/frontend/src/pages/backup/BackupRestore.tsx'
       - 'apps/backup/frontend/src/pages/backup/SnapshotBrowser.tsx'
+      - 'apps/backup/frontend/src/pages/backup/SnapshotDiff.tsx'
+      - 'apps/backup/frontend/src/pages/backup/SnapshotDiff.test.tsx'
+      - 'apps/backup/frontend/src/pages/backup/diffReport.ts'
+      - 'apps/backup/frontend/src/pages/backup/diffReport.test.ts'
+      - 'apps/backup/frontend/acceptance/diff-fixture.ts'
       - 'apps/backup/frontend/src/pages/backup/SnapshotFolder.tsx'
       - 'apps/backup/frontend/src/pages/backup/subtree.ts'
       - 'apps/backup/frontend/src/pages/backup/subtree.test.tsx'
@@ -121,6 +126,16 @@ jobs:
           ref: 27ff3bc2ba6a86cfbafeea343a821e9c7107238e
           path: .legacy-subtree
           sparse-checkout: apps/backup/backend
+          persist-credentials: false
+      - name: Pin pre-diff Core and Backup for compatibility controls
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: 19f8c815ae6a26f2a03abdb951ea2144ba904542
+          path: .legacy-diff
+          sparse-checkout: |
+            apps/backup/backend
+            apps/backup/manifest
+            core/backend
           persist-credentials: false
       - name: Verify protected snapshot copies with private PostgreSQL and Unix sockets
         run: bash scripts/ci/snapshot-bridge/run.sh

@@ -1,0 +1,159 @@
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+// Two real service backup jobs, isolated local byte stores instead of Restic.
+const diffEngine = `#!/bin/sh
+set -eu
+case "$6" in
+ init) ;;
+ backup)
+   id=before
+   if test -e "$HOME/before"; then id=after; fi
+   test ! -e "$HOME/$id"
+   cat > "$HOME/$id"
+   printf '{"message_type":"summary","snapshot_id":"%s"}\n' "$id" ;;
+ ls)
+   case "$8" in before|after) ;; *) exit 1;; esac
+   printf '{"message_type":"node","type":"file","path":"%s","size":%s}\n' "$9" "$(wc -c < "$HOME/$8")" ;;
+ dump)
+   case "$7" in before|after) ;; *) exit 1;; esac
+   cat "$HOME/$7" ;;
+ *) exit 1 ;;
+esac
+`
+
+func TestLegacyDiffSentinels(t *testing.T) {
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := newFixture(t)
+	s.engine = filepath.Join(s.data, "fixture")
+	must(os.WriteFile(s.engine, []byte(diffEngine), 0700))
+	root := filepath.Join(s.root, "Album")
+	must(os.MkdirAll(root, 0700))
+	plans, err := loadPlans(s)
+	must(err)
+	h := plans.handler()
+	plan := createTestPlan(t, h, `{"source":"Album","sourceKind":"directory"}`)
+	for _, id := range []string{"before", "after"} {
+		must(os.WriteFile(filepath.Join(root, "item"), []byte("private-"+id), 0600))
+		if waitForSnapshot(t, h, plan) != id {
+			t.Fatal("unexpected snapshot")
+		}
+	}
+	service := plans.plans[plan]
+	service.mu.Lock()
+	jobs := service.state.Jobs
+	service.mu.Unlock()
+	for _, job := range jobs {
+		if job.Snapshot != "before" && job.Snapshot != "after" {
+			t.Fatal("unexpected job")
+		}
+		raw, err := os.ReadFile(filepath.Join(service.data, job.Snapshot))
+		must(err)
+		sum := sha256.Sum256(raw)
+		if job.ContentSHA256 == nil || *job.ContentSHA256 != hex.EncodeToString(sum[:]) {
+			t.Fatal("unbound payload")
+		}
+	}
+	state := serveBackup(h, "GET", "/state?plan="+plan, "")
+	var response struct {
+		Points []entryCopyPoint `json:"entryCopyPoints"`
+	}
+	must(json.Unmarshal(state.Body.Bytes(), &response))
+	rev := map[string]string{}
+	for _, p := range response.Points {
+		rev[p.Snapshot] = p.Revision
+	}
+	if state.Code != 200 || len(response.Points) != 2 || rev["before"] == rev["after"] {
+		t.Fatal("missing unique pair")
+	}
+	for _, id := range []string{"before", "after"} {
+		if !regexp.MustCompile("^[0-9a-f]{64}$").MatchString(rev[id]) {
+			t.Fatal("revision")
+		}
+		w := serveBackup(h, "GET", "/restore?plan="+plan+"&snapshot="+id+"&file=item", "")
+		if w.Code != 200 || w.Body.String() != "private-"+id {
+			t.Fatal("legacy read control", w.Code)
+		}
+	}
+	q := url.Values{"plan": {plan}, "source": {"Album"}, "from": {"before"}, "fromRevision": {rev["before"]}, "to": {"after"}, "toRevision": {rev["after"]}, "diff": {"1"}, "file": {"."}, "pick": {"."}}
+	for _, raw := range []string{q.Encode(), "&" + q.Encode(), q.Encode() + "&", strings.Replace(q.Encode(), "&", "&&", 1), q.Encode() + "&extra=x"} {
+		w := serveBackup(h, "GET", "/restore?"+raw, "")
+		if w.Code != 400 || w.Header().Get("Content-Disposition") != "" || w.Header().Get("Content-Type") != "text/plain; charset=utf-8" || bytes.Contains(w.Body.Bytes(), []byte("private-")) || bytes.Contains(w.Body.Bytes(), []byte("ustar")) {
+			t.Fatal("diff fallback", w.Code)
+		}
+	}
+	t.Log("distinct reviewed points, both historical controls 200, nine-key request without snapshot 400, no TAR")
+	if sock := os.Getenv("DIFF_SOCKET"); sock != "" {
+		listener, err := net.Listen("unix", sock)
+		must(err)
+		server := http.Server{Handler: h}
+		go server.Serve(listener)
+		defer server.Close()
+		if vectors := os.Getenv("DIFF_VECTORS"); vectors != "" {
+			// Replace only the disposable archive payloads, pin each independently.
+			// For integrity probes keep the original pin, then damage an unchanged entry.
+			commands := bufio.NewScanner(os.Stdin)
+			for commands.Scan() {
+				variant := commands.Text()
+				if filepath.Base(variant) != variant || strings.Contains(variant, "..") {
+					t.Fatal("variant")
+				}
+				service.mu.Lock()
+				for i, j := range service.state.Jobs {
+					id := j.Snapshot
+					payload, err := os.ReadFile(filepath.Join(vectors, variant, id))
+					must(err)
+					pinned := payload
+					if strings.HasPrefix(variant, "corrupt") {
+						pinned, err = os.ReadFile(filepath.Join(vectors, "pair", id))
+						must(err)
+					}
+					sum := sha256.Sum256(pinned)
+					digest := hex.EncodeToString(sum[:])
+					service.state.Jobs[i].ContentSHA256 = &digest
+					must(os.WriteFile(filepath.Join(service.data, id), payload, 0600))
+				}
+				points := service.entryCopyPoints()
+				service.mu.Unlock()
+				if len(points) != 2 {
+					t.Fatal("pair unavailable")
+				}
+				for _, pt := range points {
+					if pt.Snapshot == "before" {
+						q.Set("fromRevision", pt.Revision)
+					} else {
+						q.Set("toRevision", pt.Revision)
+					}
+				}
+				fmt.Println(q.Encode())
+			}
+			must(commands.Err())
+			return
+		}
+		fmt.Println(q.Encode())
+		_, err = io.Copy(io.Discard, os.Stdin)
+		must(err)
+	}
+}
