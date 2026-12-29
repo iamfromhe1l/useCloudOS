@@ -263,3 +263,15 @@ func TestSnapshotSearchSelectedPlan(t *testing.T) {
 		t.Fatal("read unrelated plan")
 	}
 }
+
+func TestSnapshotSearchLateAliasAfterResultLimit(t *testing.T) {
+	entries := make([]string, 101)
+	for i := range entries {
+		entries[i] = fmt.Sprintf("private%d=x", i)
+	}
+	// The fixture pins the digest of the entire TAR, including both
+	// nonmatching names that collide under Unicode simple folding.
+	entries = append(entries, "K.txt=a", "K.txt=b")
+	s, q := searchFixture(t, diffTar(t, 1, entries...))
+	checkSearch(t, s, searchRequest(q), http.StatusUnprocessableEntity)
+}
