@@ -62,15 +62,24 @@ func validComparisonQuery(r *http.Request) bool {
 
 func (g Gateway) compareAuthority(ctx context.Context, pin registry.Application) (auth.SessionGeneration, time.Time, bool) {
 	var zero auth.SessionGeneration
-	if g.CompareSession == nil || g.ComparePublisher == nil || g.KeyAllowed == nil || pin.Manifest.Metadata.ID != "backup" || pin.InstalledAt.IsZero() || pin.UpdatedAt.IsZero() || pin.Digest == "" || pin.Trust != "verified" || pin.PublisherKey == "" || pin.PublisherRevoked || (pin.Status != "running" && pin.Status != "installed") {
+	if g.CompareSession == nil || g.CompareSnapshot == nil || g.KeyAllowed == nil || pin.Manifest.Metadata.ID != "backup" || pin.InstalledAt.IsZero() || pin.UpdatedAt.IsZero() || pin.Digest == "" || pin.Trust != "verified" || pin.PublisherKey == "" || pin.PublisherRevoked || (pin.Status != "running" && pin.Status != "installed") {
 		return zero, time.Time{}, false
 	}
-	current, err := g.Repository.Get(ctx, "backup")
+	// Bound each decision independently of the longer staging timeout.
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	gen, deadline, ok := g.CompareSession(ctx)
+	if !ok || gen == zero || ctx.Err() != nil || !time.Now().Before(deadline) || !g.KeyAllowed(ctx, pin.PublisherKey) {
+		return zero, time.Time{}, false
+	}
+	// No more external calls after this read. In particular a delayed session
+	// lookup cannot let a previous grant or publisher decision survive.
+	actor := auth.User(ctx)
+	current, until, err := g.CompareSnapshot(ctx, actor.ID, actor.FamilySubject, gen.Bytes())
 	if err != nil || current.Manifest.Metadata.ID != "backup" || current.Manifest.Metadata.Version != pin.Manifest.Metadata.Version ||
 		current.Snapshot() != pin.Snapshot() || !current.InstalledAt.Equal(pin.InstalledAt) || current.ContentDigest != pin.ContentDigest ||
 		current.Status != pin.Status || current.Trust != pin.Trust || current.PublisherKey != pin.PublisherKey || current.PublisherRevoked ||
-		!slices.Equal(current.Grants, pin.Grants) || !current.Has("background.run") || !current.Has("storage.shared.read") ||
-		!g.KeyAllowed(ctx, pin.PublisherKey) || !g.ComparePublisher(ctx, pin.PublisherKey) {
+		!slices.Equal(current.Grants, pin.Grants) || !current.Has("background.run") || !current.Has("storage.shared.read") {
 		return zero, time.Time{}, false
 	}
 	for _, a := range []registry.Application{pin, current} {
@@ -79,8 +88,10 @@ func (g Gateway) compareAuthority(ctx context.Context, pin registry.Application)
 			return zero, time.Time{}, false
 		}
 	}
-	gen, deadline, ok := g.CompareSession(ctx)
-	return gen, deadline, ok && gen != zero && ctx.Err() == nil && time.Now().Before(deadline)
+	if until.Before(deadline) {
+		deadline = until
+	}
+	return gen, deadline, ctx.Err() == nil && time.Now().Before(deadline)
 }
 
 // Never use the streaming reverse proxy here. A fresh outbound request

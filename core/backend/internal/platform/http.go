@@ -76,14 +76,9 @@ func (h HTTP) bind(system http.Handler, github http.RoundTripper) http.Handler {
 	protected.HandleFunc("GET /api/v1/events", h.events)
 	protected.HandleFunc("POST /api/v1/apps/{id}/notifications", h.notify)
 	protected.Handle("/api/apps/", gateway.Gateway{
-		CompareSession: h.Auth.CurrentAdminSessionDeadline,
-		// KeyAllowed intentionally accepts an unknown publisher on legacy routes.
-		// Comparison requires a positively trusted, current key.
-		ComparePublisher: func(ctx context.Context, key string) bool {
-			var trusted bool
-			return h.Database.Pool.QueryRow(ctx, "SELECT trusted AND revoked_at IS NULL FROM publisher_keys WHERE key_id=$1", key).Scan(&trusted) == nil && trusted
-		},
-		Repository: h.Manager.Repository, SocketRoot: h.SocketRoot, KeyAllowed: h.Database.KeyAllowed, Audit: h.Auth.Audit, AllowUntrusted: h.Manager.AllowUnsignedEmbedded, FamilyDirectory: auth.PostgresHousehold{Pool: h.Auth.Pool}, FamilyEnabled: h.FamilyEnabled})
+		CompareSession:  h.Auth.CurrentAdminSessionDeadline,
+		CompareSnapshot: h.Database.BackupComparisonSnapshot,
+		Repository:      h.Manager.Repository, SocketRoot: h.SocketRoot, KeyAllowed: h.Database.KeyAllowed, Audit: h.Auth.Audit, AllowUntrusted: h.Manager.AllowUnsignedEmbedded, FamilyDirectory: auth.PostgresHousehold{Pool: h.Auth.Pool}, FamilyEnabled: h.FamilyEnabled})
 	protected.HandleFunc("GET /app-assets/{id}/{version}/{asset...}", h.asset)
 	protected.Handle("/", system)
 	public := http.NewServeMux()

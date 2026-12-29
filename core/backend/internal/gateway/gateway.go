@@ -22,15 +22,15 @@ import (
 )
 
 type Gateway struct {
-	Repository       registry.Repository
-	SocketRoot       string
-	KeyAllowed       func(context.Context, string) bool
-	Audit            func(*http.Request, string, string, string)
-	AllowUntrusted   bool
-	FamilyDirectory  auth.FamilyDirectory
-	FamilyEnabled    bool
-	ComparePublisher func(context.Context, string) bool
-	CompareSession   func(context.Context) (auth.SessionGeneration, time.Time, bool)
+	Repository      registry.Repository
+	SocketRoot      string
+	KeyAllowed      func(context.Context, string) bool
+	Audit           func(*http.Request, string, string, string)
+	AllowUntrusted  bool
+	FamilyDirectory auth.FamilyDirectory
+	FamilyEnabled   bool
+	CompareSnapshot func(context.Context, string, string, [16]byte) (registry.Application, time.Time, error)
+	CompareSession  func(context.Context) (auth.SessionGeneration, time.Time, bool)
 }
 
 func Error(w http.ResponseWriter, status int, code, message string) {

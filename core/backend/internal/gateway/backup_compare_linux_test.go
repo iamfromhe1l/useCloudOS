@@ -19,7 +19,6 @@ import (
 	"usecloudos/backend/internal/database"
 	"usecloudos/backend/internal/manifest"
 	"usecloudos/backend/internal/registry"
-	"usecloudos/backend/internal/registrytest"
 )
 
 const compareRevision = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -89,7 +88,9 @@ func protectedComparison(t *testing.T, dsn string) {
 	must(err)
 	m, err := manifest.Parse(raw)
 	must(err)
-	repo := registrytest.New()
+	repo := db
+	_, err = db.Pool.Exec(ctx, "INSERT INTO publisher_keys(key_id,publisher_id,publisher_name,public_key,trusted,source) VALUES ('fixture','sample','sample','fixture',true,'test')")
+	must(err)
 	app := registry.Application{Manifest: m, Status: "running", Grants: []string{"storage.shared.read", "background.run"}, InstalledAt: time.Now(), UpdatedAt: time.Now(), Digest: "fixture", PublisherKey: "fixture", Trust: "verified"}
 	must(repo.Save(ctx, app))
 	root := t.TempDir()
@@ -152,7 +153,7 @@ func protectedComparison(t *testing.T, dsn string) {
 	})}
 	go srv.Serve(listener)
 	defer srv.Close()
-	g := Gateway{SocketRoot: root, Repository: repo, CompareSession: a.CurrentAdminSessionDeadline, KeyAllowed: func(context.Context, string) bool { return true }, ComparePublisher: func(context.Context, string) bool { return true }}
+	g := Gateway{SocketRoot: root, Repository: repo, CompareSession: a.CurrentAdminSessionDeadline, KeyAllowed: db.KeyAllowed, CompareSnapshot: db.BackupComparisonSnapshot}
 	do := func(handler http.Handler, route string, c *http.Cookie) *httptest.ResponseRecorder {
 		r := httptest.NewRequest("GET", "http://localhost"+route, nil)
 		r.AddCookie(c)
@@ -163,23 +164,90 @@ func protectedComparison(t *testing.T, dsn string) {
 		handler.ServeHTTP(w, r)
 		return w
 	}
-	check := func(w *httptest.ResponseRecorder, want int) {
+	check := func(t *testing.T, w *httptest.ResponseRecorder, want int) {
 		t.Helper()
-		if w.Code != want || w.Header().Get("X-Leak") != "" && want != 204 || want == 200 && w.Body.String() != compareJSON || want >= 400 && (strings.Contains(w.Body.String(), "private") || strings.Contains(w.Body.String(), "entries")) {
+		if w.Code != want || w.Header().Get("X-Leak") != "" && want != 204 || want == 200 && w.Body.String() != compareJSON || want >= 400 && (strings.Contains(w.Body.String(), "private") || strings.Contains(w.Body.String(), "entries") || strings.Contains(w.Body.String(), "currentSize")) {
 			t.Fatalf("response %d want %d or leaked metadata", w.Code, want)
 		}
 	}
-	check(do(a.Protect(g), "/api/apps/backup"+compareInternal, cookie), 403)
-	check(do(a.Protect(g), "/api/apps/backup/restore?browse=1", cookie), 204)
-	check(do(a.Protect(g), "/api/apps/backup/restore?compare=%zz&browse=1", cookie), 400)
-	check(do(a.Protect(g), compareURL+"&trial=1", cookie), 400)
-	check(do(a.Protect(g), compareURL+"&compare=1", cookie), 400)
+	check(t, do(a.Protect(g), "/api/apps/backup"+compareInternal, cookie), 403)
+	check(t, do(a.Protect(g), "/api/apps/backup/restore?browse=1", cookie), 204)
+	check(t, do(a.Protect(g), "/api/apps/backup/restore?compare=%zz&browse=1", cookie), 400)
+	check(t, do(a.Protect(g), compareURL+"&trial=1", cookie), 400)
+	check(t, do(a.Protect(g), compareURL+"&compare=1", cookie), 400)
 	unverified := g
 	unverified.CompareSession = nil
-	check(do(a.Protect(unverified), compareURL, cookie), 403)
+	check(t, do(a.Protect(unverified), compareURL, cookie), 403)
 	untrusted := g
-	untrusted.ComparePublisher = func(context.Context, string) bool { return false }
-	check(do(a.Protect(untrusted), compareURL, cookie), 403)
+	untrusted.CompareSnapshot = nil
+	check(t, do(a.Protect(untrusted), compareURL, cookie), 403)
+	// Hold the second successful session read after it has obtained its
+	// evidence. No sleeps: commit each change before returning that evidence.
+	for _, change := range []string{"unchanged", "read", "run", "revision", "publisher", "session", "blocked-registry"} {
+		t.Run("during-session-"+change, func(t *testing.T) {
+			must(repo.Save(ctx, app))
+			paused, resume := make(chan struct{}), make(chan struct{})
+			testGateway := g
+			calls := 0
+			testGateway.CompareSession = func(ctx context.Context) (auth.SessionGeneration, time.Time, bool) {
+				gen, until, valid := a.CurrentAdminSessionDeadline(ctx)
+				calls++
+				if calls == 2 {
+					close(paused)
+					select {
+					case <-resume:
+					case <-ctx.Done():
+						return auth.SessionGeneration{}, time.Time{}, false
+					}
+				}
+				return gen, until, valid
+			}
+			st := stage{make(chan struct{}), make(chan struct{}), "ok"}
+			close(st.release)
+			stages <- st
+			done := make(chan *httptest.ResponseRecorder, 1)
+			go func() { done <- do(a.Protect(testGateway), compareURL, cookie) }()
+			select {
+			case <-paused:
+			case w := <-done:
+				t.Fatalf("no second validation: %d", w.Code)
+			case <-time.After(5 * time.Second):
+				t.Fatal("no second validation")
+			}
+			changed := app
+			want := 403
+			exec := func(sql string) { _, err := db.Pool.Exec(ctx, sql); must(err) }
+			switch change {
+			case "unchanged":
+				want = 200
+			case "read":
+				changed.Grants = []string{"background.run"}
+			case "run":
+				changed.Grants = []string{"storage.shared.read"}
+			case "revision":
+				changed.UpdatedAt = changed.UpdatedAt.Add(time.Second)
+			case "publisher":
+				exec("UPDATE publisher_keys SET revoked_at=now()")
+				defer exec("UPDATE publisher_keys SET revoked_at=NULL")
+			case "blocked-registry":
+				// This schema belongs only to this test. Hold the final read past
+				// the authority deadline; no response bytes may escape on timeout.
+				tx, err := db.Pool.Begin(ctx)
+				must(err)
+				defer tx.Rollback(ctx)
+				_, err = tx.Exec(ctx, "LOCK TABLE installed_apps IN ACCESS EXCLUSIVE MODE")
+				must(err)
+			case "session":
+				exec("UPDATE users SET role='user'")
+				defer exec("UPDATE users SET role='admin'")
+			}
+			if change != "blocked-registry" {
+				must(repo.Save(ctx, changed))
+			}
+			close(resume)
+			check(t, <-done, want)
+		})
+	}
 	for _, mode := range []string{"ok", "old", "redirect", "early", "stream", "trailer", "oversize", "malformed", "read", "run", "reinstall", "publisher", "revision", "repository", "role", "expired", "rotate", "logout", "db"} {
 		t.Run(mode, func(t *testing.T) {
 			must(repo.Save(ctx, app))
@@ -233,11 +301,11 @@ func protectedComparison(t *testing.T, dsn string) {
 			case "db":
 				db.Pool.Close()
 			}
-			if mode != "repository" {
+			if mode != "repository" && mode != "db" {
 				must(repo.Save(ctx, changed))
 			}
 			close(st.release)
-			check(<-done, want)
+			check(t, <-done, want)
 			switch mode {
 			case "role":
 				exec("UPDATE users SET role='admin'")
