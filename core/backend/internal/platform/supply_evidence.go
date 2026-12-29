@@ -12,40 +12,10 @@ import (
 
 const supplyPath = "/api/v1/store/candidates/{app}/evidence/{service}"
 
-// This key belongs to an upstream candidate, never a ZIP approval, installed
-// app, image tag, OCI index, config object or attestation descriptor.
-type imageSubject struct {
-	App            string `json:"app"`
-	Service        string `json:"service"`
-	Version        string `json:"version"`
-	Revision       string `json:"revision"`
-	ManifestDigest string `json:"manifestDigest"`
-	Platform       string `json:"platform"`
-}
+type imageSubject = upstreamlock.ImageSubject
 
 func candidateImage(app, service string) (imageSubject, bool) {
-	switch app {
-	case "jellyfin":
-		if service == "main" {
-			m, ok := upstreamlock.JellyfinSnapshot()
-			return imageSubject{app, service, m.Release, m.Revision, m.ManifestDigest, m.Platform}, ok
-		}
-	case "syncthing":
-		if service == "main" {
-			m, err := upstreamlock.SyncthingSnapshot()
-			return imageSubject{app, service, m.Release, m.Revision, m.ManifestDigest, m.Platform}, err == upstreamlock.ErrDigestOnly
-		}
-	case "paperless":
-		m, err := upstreamlock.PaperlessSnapshot()
-		if err == upstreamlock.ErrPaperlessProfile {
-			for _, image := range []upstreamlock.PaperlessImage{m.Webserver, m.DB, m.Broker} {
-				if service == image.Service {
-					return imageSubject{app, service, m.Release, m.Revision, image.ManifestDigest, m.Platform}, true
-				}
-			}
-		}
-	}
-	return imageSubject{}, false
+	return upstreamlock.CandidateImage(app, service)
 }
 
 // Only aggregates cross this boundary. Both independent observations must
