@@ -28,3 +28,14 @@ it('separates the URL scheme from browser security and reachability', () => {
   })
   expect(accessReading('https://home.invalid', true, false, true).session).toBe('Browser offline')
 })
+
+it.each([
+  ['http://localhost', true, 'unencrypted'],
+  ['http://home.invalid', false, 'unencrypted'],
+  ['https://home.invalid', true, 'https'],
+  ['https://home.invalid', false, 'unknown'],
+  ['https://home.invalid', undefined, 'unknown'],
+  ['null', true, 'unknown'],
+] as const)('reports %s with secure context %s as %s', (origin, secure, protection) => {
+  expect(accessReading(origin, secure, true, true).protection).toBe(protection)
+})
