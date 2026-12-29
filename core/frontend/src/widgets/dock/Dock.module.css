@@ -28,9 +28,7 @@
   border-radius: var(--dock-radius);
   background: var(--uc-glass-fill);
   backdrop-filter: var(--uc-glass-blur);
-  box-shadow:
-    inset 0 1px color-mix(in srgb, var(--uc-on-shell-surface) 12%, transparent),
-    var(--elevation-window);
+  box-shadow: var(--elevation-window);
   pointer-events: auto;
 }
 .item {

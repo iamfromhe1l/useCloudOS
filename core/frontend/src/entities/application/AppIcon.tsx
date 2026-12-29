@@ -7,8 +7,8 @@ export function AppIcon({
   size = 'list',
   className,
 }: {
-  application: Application
-  size?: 'compact' | 'dock' | 'window' | 'list' | 'launcher' | 'featured'
+  application: Application | Pick<Application, 'icon' | 'colorRole' | 'iconURL'>
+  size?: 'compact' | 'dock' | 'window' | 'list' | 'launcher' | 'featured' | 'widget'
   className?: string
 }) {
   return (

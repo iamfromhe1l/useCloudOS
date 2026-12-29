@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState } from 'react'
 
+import { AppIcon } from '@/entities/application'
 import { upstreamProjects } from '@/features/catalog-recipes'
 import { Icon, StatusChip } from '@/shared/ui'
 
@@ -38,8 +39,11 @@ export function UpstreamProjects({ candidateReview }: { candidateReview?: boolea
               className="group rounded-shape-row bg-surface-container-high"
             >
               <summary className="flex cursor-pointer list-none items-center gap-3 rounded-shape-row p-3 hover:bg-surface-container-highest focus-visible:outline-2 focus-visible:outline-primary">
-                <span className="grid size-10 shrink-0 place-items-center rounded-shape-pill bg-secondary-container text-on-secondary-container [@media(max-width:300px)]:hidden">
-                  <Icon name={project.icon} className="size-6" />
+                <span className="shrink-0 [@media(max-width:300px)]:hidden">
+                  <AppIcon
+                    application={{ icon: project.icon, colorRole: 'secondary' }}
+                    size="compact"
+                  />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-baseline gap-x-2">

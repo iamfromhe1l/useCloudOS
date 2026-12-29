@@ -49,6 +49,9 @@ for (const scale of [100, 200]) {
     await settings.focus()
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL(/\/settings$/)
+    // History changes before the lazy route commits and the shell moves focus to main.
+    await expect(page).toHaveTitle('Settings · useCloudOS')
+    await expect(page.getByRole('heading', { name: 'Appearance', exact: true })).toBeVisible()
     await assertCompactChrome(page)
     const reopen = await openCompactLauncher(page)
     await expect(reopen.getByRole('menuitem', { name: 'Settings', exact: true })).toHaveAttribute(
