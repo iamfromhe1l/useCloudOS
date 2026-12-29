@@ -22,7 +22,14 @@ it('keeps all fifteen semantic roles aligned across CSS and Tailwind', () => {
       expect(utilities).toContain(utility + ': var(' + token + '-size)')
       expect(utilities).toContain(utility + '--line-height: var(' + token + '-line)')
       const shorthand = fonts.split('\n').find((line) => line.trim().startsWith(token + ':'))
-      expect(shorthand).toContain('var(' + token + '-size)/var(' + token + '-line)')
+      if (token === '--type-label-lg') {
+        expect(scale).toContain('--type-label-lg-line: 1.35;')
+        expect(shorthand?.trim()).toBe(
+          '--type-label-lg: 600 var(--type-label-lg-size)/1.4 var(--font-sans);',
+        )
+      } else {
+        expect(shorthand).toContain('var(' + token + '-size)/var(' + token + '-line)')
+      }
     }
   }
 })

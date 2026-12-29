@@ -32,7 +32,9 @@ outer radius minus the actual inset. See docs/design/ds3-geometry-contract.md.
 The five Material families each expose large, medium and small roles.
 The CSS shorthand (for example `--type-title-md`) includes weight, family,
 size and line height. The Tailwind utility (`text-title-medium`) sets the same
-size and line height while allowing an explicit weight. Both entry points work without runtime imports.
+size and line height while allowing an explicit weight. For compatibility,
+`--type-label-lg` retains 1.4 while `text-label-large` uses the canonical 1.35.
+Both entry points work without runtime imports.
 Edit dimensions in `styles/typography.css`, then run `node scripts/sync-type-scale.mjs`
 from this package to refresh the generated prefix in `styles/tokens.css`.
 Preserve the existing display, heading, caption,

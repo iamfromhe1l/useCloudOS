@@ -29,7 +29,9 @@ accessible names on truncated rows and give logs their own two-axis scrolling.
 the standalone Tailwind entry in sync without additional browser requests.
 `typography.css` exposes complete font shorthands and `tokens.css` maps the same
 dimensions to Tailwind utilities. Existing utilities keep their line heights.
-The CSS label large shorthand moves from 1.4 to 1.35 to match its utility.
+The compatibility shorthand `--type-label-lg` retains 1.4 to preserve existing
+shell and application geometry. The canonical `--type-label-lg-line` and
+`text-label-large` utility retain 1.35.
 Previously unresolved `text-title-small` now has a defined size and line height.
 The small label alias now resolves in the update comparison metadata. Keep
 warning and risk values visible alongside these labels at all text sizes.

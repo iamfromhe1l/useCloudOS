@@ -48,7 +48,8 @@
   --type-body-lg: 400 var(--type-body-lg-size)/var(--type-body-lg-line) var(--font-sans);
   --type-body-md: 400 var(--type-body-md-size)/var(--type-body-md-line) var(--font-sans);
   --type-body-sm: 400 var(--type-body-sm-size)/var(--type-body-sm-line) var(--font-sans);
-  --type-label-lg: 600 var(--type-label-lg-size)/var(--type-label-lg-line) var(--font-sans);
+  /* Compatibility shorthand keeps 21px lines at 15px. The utility retains 1.35. */
+  --type-label-lg: 600 var(--type-label-lg-size)/1.4 var(--font-sans);
   --type-label-md: 600 var(--type-label-md-size)/var(--type-label-md-line) var(--font-sans);
   --type-label-sm: 600 var(--type-label-sm-size)/var(--type-label-sm-line) var(--font-sans);
   /* Preserve established display, identity and caption weights. */
