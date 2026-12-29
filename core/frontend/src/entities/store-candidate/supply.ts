@@ -24,7 +24,7 @@ const fixes = ['fixed', 'notFixed', 'wontFix', 'unknown'] as const
 type Report = {
   observedAt: string
   databaseBuiltAt: string
-  incomplete: boolean
+  incomplete: true
   packageCount: number
   matchCount: number
   severity: Record<(typeof severity)[number], number>
@@ -47,7 +47,7 @@ function exact(value: unknown, keys: readonly string[]): value is Record<string,
   )
 }
 function count(n: unknown): n is number {
-  return typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 100000
+  return typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 4096
 }
 function tally(value: unknown, keys: readonly string[], total: number) {
   if (!exact(value, keys)) return false
@@ -62,16 +62,13 @@ function tally(value: unknown, keys: readonly string[], total: number) {
 function instant(value: unknown) {
   if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?Z$/.test(value))
     return
-  const ms = Date.parse(value)
-  if (
-    !Number.isFinite(ms) ||
-    ms < 0 ||
-    new Date(ms).toISOString().slice(0, 19) !== value.slice(0, 19)
-  )
-    return
-  return value.slice(0, 19) + value.slice(20, -1).padEnd(9, '0')
+  const whole = value.slice(0, 19)
+  const ms = Date.parse(whole + 'Z')
+  if (!Number.isFinite(ms) || ms < 0 || new Date(ms).toISOString().slice(0, 19) !== whole) return
+  return BigInt(ms) * 1_000_000n + BigInt(value.slice(20, -1).padEnd(9, '0'))
 }
-function valid(value: unknown): value is Report {
+const maxAgeNs = 120n * 3600n * 1_000_000_000n
+function valid(value: unknown, status: 'available' | 'stale'): value is Report {
   if (
     !exact(value, [
       'observedAt',
@@ -87,14 +84,15 @@ function valid(value: unknown): value is Report {
   const db = instant(value.databaseBuiltAt),
     observed = instant(value.observedAt)
   return (
-    !!db &&
-    !!observed &&
+    db !== undefined &&
+    observed !== undefined &&
     db <= observed &&
-    Date.parse(String(value.observedAt)) <= Date.now() &&
-    typeof value.incomplete === 'boolean' &&
+    (status === 'stale' || observed - db <= maxAgeNs) &&
+    observed / 1_000_000n <= BigInt(Date.now()) &&
+    value.incomplete === true &&
     count(value.packageCount) &&
-    (value.packageCount > 0 || value.incomplete) &&
     count(value.matchCount) &&
+    (value.packageCount > 0 || value.matchCount === 0) &&
     tally(value.severity, severity, value.matchCount) &&
     tally(value.fix, fixes, value.matchCount)
   )
@@ -109,7 +107,11 @@ export function decodeSummary(value: unknown, target: Target): Summary {
     if (sbomLink === 'unknown') return 'unlinked'
     if (sbomLink === 'matched') return 'unknown'
   }
-  if ((status === 'available' || status === 'stale') && sbomLink === 'matched' && valid(report))
+  if (
+    (status === 'available' || status === 'stale') &&
+    sbomLink === 'matched' &&
+    valid(report, status)
+  )
     return { status, report }
   return 'unavailable'
 }

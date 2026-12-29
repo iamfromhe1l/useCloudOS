@@ -145,22 +145,33 @@ export function registerSupply() {
       await trigger.press('Enter')
       const card = dialog.getByRole('region', { name: 'Components and known risks' })
       const button = card.getByRole('button')
-      await button.press('Enter')
-      await expect(card.getByText('314')).toBeVisible()
-      response = { ...common, report: { ...report, matchCount: 0 } }
-      await button.press('Enter')
-      await expect(card.getByText(/Report unavailable/)).toBeVisible()
-      await expect(card.getByText('314')).toHaveCount(0)
+      const invalidReports =
+        app === 'jellyfin'
+          ? [{ incomplete: false }, { packageCount: 0 }, { matchCount: 0 }]
+          : [
+              { packageCount: 4097 },
+              { observedAt: '2025-03-25T12:00:00.000000001Z' },
+              { matchCount: 0 },
+            ]
+      for (const invalid of invalidReports) {
+        response = { ...common, report }
+        await button.press('Enter')
+        await expect(card.getByText('314')).toBeVisible()
+        response = { ...common, report: { ...report, ...invalid } }
+        await button.press('Enter')
+        await expect(card.getByText(/Report unavailable/)).toBeVisible()
+        await expect(card.getByText(/314|4097|Fix known/)).toHaveCount(0)
+      }
       await card.evaluate((e) => e.scrollIntoView({ block: 'center' }))
       await page.screenshot({ path: info.outputPath('invalid.png'), animations: 'disabled' })
       response = { ...common, platform: 'linux/arm64', report }
       await button.press('Enter')
-      await expect.poll(() => requests).toBe(3)
+      await expect.poll(() => requests).toBe(7)
       await expect(card.getByText(/Report unavailable/)).toBeVisible()
       response = { ...common, report }
       delay = true
       await button.press('Enter')
-      await expect.poll(() => requests).toBe(4)
+      await expect.poll(() => requests).toBe(8)
       await expect(button).toHaveText('Cancel')
       await card.evaluate((e) => e.scrollIntoView({ block: 'center' }))
       await page.screenshot({ path: info.outputPath('pending.png'), animations: 'disabled' })
@@ -170,7 +181,7 @@ export function registerSupply() {
       await dialog.getByRole('button', { name: 'Check again' }).press('Enter')
       await expect(card.getByRole('button')).toHaveText('View report')
       await expect(card.getByText('314')).toHaveCount(0)
-      expect(requests).toBe(4)
+      expect(requests).toBe(8)
       expect(unexpected).toEqual([])
     })
   }

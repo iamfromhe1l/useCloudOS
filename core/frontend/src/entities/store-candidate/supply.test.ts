@@ -19,7 +19,7 @@ const fix = { fixed: 1, notFixed: 0, wontFix: 0, unknown: 1 }
 const report = {
   observedAt: '2025-01-01T00:00:00.123456789Z',
   databaseBuiltAt: '2024-12-31T00:00:00Z',
-  incomplete: false,
+  incomplete: true,
   packageCount: 31,
   matchCount: 2,
   severity,
@@ -27,14 +27,24 @@ const report = {
 }
 const base = { ...target, origin: 'unproven', sbomLink: 'matched' }
 const value = { ...base, status: 'available', report }
-it.each(['available', 'stale'])('retains %s counts independently of coverage', (status) => {
-  for (const incomplete of [true, false]) {
-    const data = { ...report, incomplete }
+function totals(n: number) {
+  return {
+    matchCount: n,
+    severity: { ...severity, high: n, unknown: 0 },
+    fix: { ...fix, fixed: n, unknown: 0 },
+  }
+}
+it.each(['available', 'stale'])('requires incomplete coverage for %s counts', (status) => {
+  for (const n of [0, 4096]) {
+    const data = { ...report, packageCount: n, ...totals(n) }
     expect(decodeSummary({ ...value, status, report: data }, target)).toEqual({
       status,
       report: data,
     })
   }
+  expect(
+    decodeSummary({ ...value, status, report: { ...report, incomplete: false } }, target),
+  ).toBe('unavailable')
 })
 it('distinguishes missing linkage from missing totals', () => {
   expect(decodeSummary({ ...base, status: 'unknown' }, target)).toBe('unknown')
@@ -62,7 +72,10 @@ it.each([
   { severity: { ...severity, extra: 0 } },
   { fix: { fixed: 2 } },
   { severity: { ...severity, high: -1, unknown: 3 } },
+  { packageCount: 0, incomplete: false },
   { packageCount: 0 },
+  { packageCount: 4097 },
+  totals(4097),
   { packageCount: 100001 },
   { packageCount: 1.1 },
   { matchCount: '2' },
@@ -91,3 +104,17 @@ it.each([201, 206, 400, 401, 403, 404, 409, 503])(
     )
   },
 )
+
+it('keeps the inclusive 120-hour boundary at nanosecond precision', () => {
+  const data = { ...report, databaseBuiltAt: '2024-12-27T00:00:00.123456789Z' }
+  expect(decodeSummary({ ...value, report: data }, target)).toEqual({
+    status: 'available',
+    report: data,
+  })
+  const older = { ...data, databaseBuiltAt: '2024-12-27T00:00:00.123456788Z' }
+  expect(decodeSummary({ ...value, report: older }, target)).toBe('unavailable')
+  expect(decodeSummary({ ...value, status: 'stale', report: older }, target)).toEqual({
+    status: 'stale',
+    report: older,
+  })
+})
