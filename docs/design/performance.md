@@ -29,10 +29,12 @@ manifest, and fails when any limit is exceeded:
 
 | Resource                                          | Gzip/transfer budget |
 | ------------------------------------------------- | -------------------: |
-| Initial JavaScript, including static imports      |              150 KiB |
+| Initial JavaScript, including static imports      |              175 KiB |
 | Initial CSS                                       |               40 KiB |
 | Largest required locale subset from both UI fonts |              150 KiB |
 | Any individual JavaScript chunk                   |              200 KiB |
+
+The initial JavaScript limit includes exactly 179,200 gzip bytes. One additional byte fails the check.
 
 Routes, Control Center and the wallpaper selector are loaded with `React.lazy`. Material color generation is also an async
 chunk, so it does not enlarge the first application script. A Rollup visualizer
@@ -96,7 +98,7 @@ image-color code remain lazy; do not move them into the shared initial barrel.
 Control Center is loaded on first use. Radix owns focus trapping and restoration
 after loading; the initial launcher button only requests the utility chunk.
 
-Measured baseline comparison using the same manifest budget script:
+Historical baseline and limits at the time of the refactor using the same manifest budget script:
 
 | Resource              |    Before |  Refactor |   Limit |
 | --------------------- | --------: | --------: | ------: |

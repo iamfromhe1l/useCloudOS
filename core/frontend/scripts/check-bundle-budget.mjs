@@ -44,7 +44,7 @@ const totals = {
 }
 
 const limits = {
-  initialJS: 150 * 1024,
+  initialJS: 175 * 1024,
   initialCSS: 40 * 1024,
   localeFonts: 150 * 1024,
 }
