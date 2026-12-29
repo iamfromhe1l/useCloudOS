@@ -1,0 +1,111 @@
+// Attach before navigation. The shared pipe supplies every real router response.
+// Intercept only delivery timing, never substitute candidate data.
+import assert from 'node:assert/strict'
+import { expect } from '@playwright/test'
+import { memosOracle, memosPath } from './memos-oracle.mjs'
+
+export function memosBrowser(page, contract, pins) {
+  const check = memosOracle(contract, pins)
+  const steps = [200, 200, 503, 200, 403, 401]
+  const seen = []
+  const pending = Promise.withResolvers()
+  const resume = Promise.withResolvers()
+  const delivered = Promise.withResolvers()
+  let allowed = 0
+  const summary = page.locator('summary').filter({ hasText: /\bMemos\b/ })
+  const trigger = summary.locator('..').getByRole('button', { name: 'Check evidence', exact: true })
+  const dialog = page.getByRole('dialog')
+  const button = (name) => dialog.getByRole('button', { name, exact: true })
+  const details = dialog.getByText('Technical details', { exact: true })
+  const unsafe = dialog.getByRole('button', { name: /install|launch|start|approve|trust|update/i })
+
+  async function dispatch(route, response) {
+    const request = route.request()
+    assert.equal(new URL(request.url()).pathname, memosPath)
+    assert.ok(seen.length < allowed, 'unexpected or repeated Memos request')
+    check(request, response, steps[seen.length])
+    seen.push(response.status)
+    if (seen.length === 1) {
+      pending.resolve()
+      await resume.promise
+    }
+    await route.fulfill({
+      status: response.status,
+      body: response.body,
+      contentType: response.type,
+    })
+    if (seen.length === 1) delivered.resolve()
+  }
+
+  async function activate(control) {
+    await expect(control).toBeVisible()
+    assert.equal(seen.length, allowed)
+    allowed++
+    await control.press('Enter')
+  }
+  async function confirmed() {
+    await expect(dialog).toHaveAccessibleName('Memos · ' + contract.metadata.release)
+    for (const label of [
+      'Offline snapshot · Installation blocked',
+      'Metadata match only',
+      'Origin unproven',
+    ]) {
+      await expect(dialog.getByText(label, { exact: true })).toBeVisible()
+    }
+    await expect(unsafe).toHaveCount(0)
+    await details.click()
+    for (const pin of [pins.index, pins.leaf, pins.revision]) {
+      await expect(dialog.getByText(pin, { exact: true })).toBeVisible()
+    }
+  }
+  async function denied() {
+    await expect(dialog.getByRole('alert')).toHaveText('Administrator access required.')
+    await expect(dialog).toHaveAccessibleName('Memos')
+    await expect(details).toHaveCount(0)
+    await expect(unsafe).toHaveCount(0)
+    await expect(button('Retry')).toHaveCount(0)
+    await expect(button('Check again')).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+  }
+  async function admin() {
+    await summary.press('Enter')
+    await expect(trigger).toBeVisible()
+    assert.deepEqual(seen, [])
+    await activate(trigger)
+    try {
+      await expect(dialog.getByRole('status')).toBeVisible()
+      await pending.promise
+      await page.keyboard.press('Escape')
+      await expect(dialog).toHaveCount(0)
+    } finally {
+      resume.resolve()
+    }
+    await delivered.promise
+    await expect(trigger).toBeFocused()
+    await expect(dialog).toHaveCount(0)
+    await activate(trigger)
+    await confirmed()
+    await activate(button('Check again'))
+    await expect(dialog.getByRole('alert')).toHaveText('Evidence unavailable. Nothing confirmed.')
+    await expect(dialog).toHaveAccessibleName('Memos')
+    await expect(details).toHaveCount(0)
+    await expect(unsafe).toHaveCount(0)
+    await activate(button('Retry'))
+    await confirmed()
+    await activate(button('Check again'))
+    await denied()
+    await activate(trigger)
+    await denied()
+    assert.deepEqual(seen, steps)
+    await summary.press('Enter')
+  }
+  async function member() {
+    await summary.press('Enter')
+    await expect(summary.locator('..')).toHaveAttribute('open', '')
+    await expect(trigger).toHaveCount(0)
+    await summary.press('Enter')
+    assert.deepEqual(seen, steps)
+  }
+  return { dispatch, admin, member }
+}
