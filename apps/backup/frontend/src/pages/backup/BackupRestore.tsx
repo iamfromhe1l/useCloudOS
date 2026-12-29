@@ -67,12 +67,13 @@ export function BackupRestore({
         }
       : undefined
 
+  const heading = useRef<HTMLHeadingElement>(null)
   const recoveryKit = useRef<HTMLElement>(null)
 
   return (
     <section className={surface + ' grid gap-4'}>
       <header className={styles.restoreHead}>
-        <h2 className={styles.sectionTitle}>
+        <h2 ref={heading} tabIndex={-1} className={styles.sectionTitle}>
           <Icon name="restartAlt" className="size-7 shrink-0" />
           Restore points
         </h2>
@@ -115,7 +116,13 @@ export function BackupRestore({
         )}
       </header>
       {eligible && !repositoryBlockedReason && state.sourceKind === 'directory' && (
-        <SnapshotDiff plan={planId} state={state} snapshots={snapshots} selected={selected} />
+        <SnapshotDiff
+          fallback={heading}
+          plan={planId}
+          state={state}
+          snapshots={snapshots}
+          selected={selected}
+        />
       )}
       {selected && (
         <div className={styles.restoreGrid}>

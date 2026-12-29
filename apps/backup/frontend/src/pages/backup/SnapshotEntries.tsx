@@ -30,6 +30,7 @@ export function SnapshotEntries({
   navigate,
   copy,
   comparison,
+  busy,
   open,
 }: {
   planId: string
@@ -41,6 +42,7 @@ export function SnapshotEntries({
   navigate: (path: string) => void
   copy: SnapshotCopy | undefined
   comparison?: BrowserProps['compare'] & { after: string; next?: string }
+  busy?: boolean
   open: (trigger: HTMLButtonElement, file: PickedFile) => void
 }) {
   const { controls, rows, content } = useSnapshotComparison(
@@ -111,6 +113,7 @@ export function SnapshotEntries({
                   </div>
                   {eligible && (
                     <Button
+                      disabled={busy}
                       tone="outlined"
                       aria-label={'Restore as a copy: ' + entry.name}
                       onClick={(e) =>

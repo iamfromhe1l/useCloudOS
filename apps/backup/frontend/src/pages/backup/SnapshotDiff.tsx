@@ -1,61 +1,15 @@
 import { Button, SelectField } from '@usecloud/ui'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { type RefObject, useLayoutEffect, useRef, useState } from 'react'
 
 import { validCopyPath } from '@/features/restore-copy'
 import type { BackupState, Job } from '@/shared/api'
 
 import { parseBackupTime } from './backupTime'
 import { compareSnapshots, diffError, type Pair, type Report } from './diffReport'
+import { DiffResults } from './DiffResults'
 
-type Point = { id: string; revision: string; date: string }
-const labels = {
-  added: 'Added',
-  removed: 'Removed',
-  changed: 'Changed',
-  typeChanged: 'Type changed',
-  unchanged: 'Unchanged',
-}
+type Point = { id: string; revision: string; date: string; iso: string }
 const action = 'w-fit max-w-full whitespace-normal @max-[12rem]:px-1'
-function results(report: Report) {
-  const describe = (kind?: string, size?: number) =>
-    kind === 'directory' ? 'Folder' : size === undefined ? '' : size.toLocaleString() + ' B'
-  return (
-    <div className="grid min-w-0 gap-2">
-      <dl className="flex flex-wrap gap-2">
-        {(Object.keys(labels) as (keyof typeof labels)[]).map((k) => (
-          <div
-            className="flex flex-wrap items-center gap-x-2 rounded-shape-control bg-surface px-2 py-1"
-            key={k}
-          >
-            <dt>{labels[k]}</dt>
-            <dd className="font-semibold tabular-nums">{report.summary[k]}</dd>
-          </div>
-        ))}
-      </dl>
-      {report.changes.length > 0 && (
-        <ul aria-label="Snapshot changes" className="grid min-w-0 gap-1">
-          {report.changes.map((r) => (
-            <li
-              key={r.path}
-              className="grid min-w-0 gap-1 rounded-shape-control bg-surface p-2 @md:grid-cols-[1fr_auto]"
-            >
-              <div className="min-w-0">
-                <strong className="text-primary">{labels[r.status]}</strong>
-                <br />
-                <bdi className="whitespace-pre-wrap">{r.path}</bdi>
-              </div>
-              <span className="self-center text-on-surface-variant tabular-nums">
-                {[describe(r.fromKind, r.fromSize), describe(r.toKind, r.toSize)]
-                  .filter(Boolean)
-                  .join(' → ')}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  )
-}
 function PointLabel({ label, point }: { label: string; point: Point }) {
   return (
     <div className="grid min-w-0 gap-1">
@@ -70,7 +24,7 @@ function PointLabel({ label, point }: { label: string; point: Point }) {
     </div>
   )
 }
-function Run({ pair }: { pair: Pair }) {
+function Run({ pair, times }: { pair: Pair; times: Record<'from' | 'to', string> }) {
   const active = useRef<AbortController | null>(null)
   const [result, setResult] = useState<Report | string | null>('')
   useLayoutEffect(
@@ -122,26 +76,39 @@ function Run({ pair }: { pair: Pair }) {
                 : result.changes.length + ' changes'
               : 'No changes found.'}
       </p>
-      {result && typeof result === 'object' && results(result)}
+      {result && typeof result === 'object' && (
+        <DiffResults pair={pair} times={times} report={result} />
+      )}
     </>
   )
 }
 function Chooser({
+  fallback,
   plan,
   source,
   to,
   others,
 }: {
+  fallback?: RefObject<HTMLHeadingElement | null>
   plan: string
   source: string
   to: Point
   others: Point[]
 }) {
+  const section = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const node = section.current
+    const target = fallback?.current
+    return () => {
+      if (node?.matches(':focus-within')) target?.focus()
+    }
+  }, [fallback])
   const [open, setOpen] = useState(false)
   const [id, setId] = useState('')
   const from = others.find((p) => p.id === id)
   return (
     <section
+      ref={section}
       aria-label="Snapshot comparison"
       className="grid min-w-0 gap-2 text-body-small wrap-anywhere"
     >
@@ -175,6 +142,7 @@ function Chooser({
           {from && (
             <Run
               key={id}
+              times={{ from: from.iso, to: to.iso }}
               pair={{
                 plan,
                 source,
@@ -192,11 +160,13 @@ function Chooser({
 }
 
 export function SnapshotDiff({
+  fallback,
   plan,
   state,
   snapshots,
   selected,
 }: {
+  fallback?: RefObject<HTMLHeadingElement | null>
   plan: string
   state: BackupState
   snapshots: Job[]
@@ -228,12 +198,13 @@ export function SnapshotDiff({
     const revision = revisions.get(id)
     const date = parseBackupTime(job.time)
     if (typeof revision === 'string' && /^[0-9a-f]{64}$/.test(revision) && date)
-      points.push({ id, revision, date: date.toLocaleString() })
+      points.push({ id, revision, date: date.toLocaleString(), iso: job.time })
   }
   const to = points.find((p) => p.id === selected)
   const others = points.filter((p) => p.id !== selected)
   return to && others.length ? (
     <Chooser
+      fallback={fallback}
       key={JSON.stringify([plan, state.source, selected, points])}
       plan={plan}
       source={state.source}

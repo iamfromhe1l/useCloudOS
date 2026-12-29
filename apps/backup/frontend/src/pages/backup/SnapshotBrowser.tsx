@@ -1,7 +1,7 @@
 import { Button, Skeleton } from '@usecloud/ui'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
-import { RestoreCopy } from '@/features/restore-copy'
+import { RestoreCopy, useCopyEditor } from '@/features/restore-copy'
 import { planRoute, request } from '@/shared/api'
 
 import { validSnapshotPage } from './comparePage'
@@ -15,14 +15,7 @@ import { SnapshotFolder } from './SnapshotFolder'
 type SnapshotPage = { entries: SnapshotEntry[]; next?: string }
 
 export function SnapshotBrowser({ planId, snapshot, copy, compare }: BrowserProps) {
-  const [picked, setPicked] = useState<PickedFile>()
-  const returnTo = useRef<HTMLButtonElement | null>(null)
-  useLayoutEffect(() => {
-    if (!picked && returnTo.current) {
-      returnTo.current.focus()
-      returnTo.current = null
-    }
-  }, [picked])
+  const { picked, open, close, busy } = useCopyEditor<PickedFile>()
   const heading = useRef<HTMLHeadingElement>(null)
   const [files, setFiles] = useState(new Map<string, number>())
   const [selectionError, setSelectionError] = useState('')
@@ -124,7 +117,7 @@ export function SnapshotBrowser({ planId, snapshot, copy, compare }: BrowserProp
           name={copy.name}
           time={copy.time}
           blocked={!page || !!error}
-          onClose={() => setPicked(undefined)}
+          onClose={close}
         />
       )}
       <div hidden={!!picked && !!copy}>
@@ -221,10 +214,8 @@ export function SnapshotBrowser({ planId, snapshot, copy, compare }: BrowserProp
               toggle={toggle}
               navigate={navigate}
               copy={copy}
-              open={(trigger, file) => {
-                returnTo.current = trigger
-                setPicked(file)
-              }}
+              busy={busy}
+              open={open}
             />
           )}
           {page && (cursors.length > 1 || page.next) && (
