@@ -178,7 +178,13 @@ try {
     await region.getByLabel('Existing Shared folder').fill('Recovered')
     await region.getByLabel('New file name').fill(name + '.bin')
     await button('Review copy').press('Enter')
-    await button('Confirm and create copy').press('Enter')
+    // Enter unmounts the review action immediately. Dispatch once, even on a fast 403.
+    const confirm = region.getByRole('button', { name: 'Confirm and create copy', exact: true })
+    await expect(confirm).toBeVisible()
+    await expect(confirm).toBeEnabled()
+    await confirm.focus()
+    await expect(confirm).toBeFocused()
+    await page.keyboard.press('Enter')
     if (name === 'created') await expect(region.getByText(/Copy created in Shared/)).toBeVisible()
     else
       await expect(region.getByRole('alert')).toContainText(

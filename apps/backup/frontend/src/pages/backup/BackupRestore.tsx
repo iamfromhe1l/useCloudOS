@@ -8,6 +8,7 @@ import { BackupRecoveryKit } from './BackupRecoveryKit'
 import { parseBackupTime } from './backupTime'
 import { BackupTrialRestore, type TrialReadOrder } from './BackupTrialRestore'
 import { SnapshotBrowser } from './SnapshotBrowser'
+import { SnapshotDiff } from './SnapshotDiff'
 import styles from './Workspace.module.css'
 export function BackupRestore({
   planId,
@@ -113,6 +114,9 @@ export function BackupRestore({
           </time>
         )}
       </header>
+      {eligible && !repositoryBlockedReason && state.sourceKind === 'directory' && (
+        <SnapshotDiff plan={planId} state={state} snapshots={snapshots} selected={selected} />
+      )}
       {selected && (
         <div className={styles.restoreGrid}>
           {repositoryBlockedReason ? (

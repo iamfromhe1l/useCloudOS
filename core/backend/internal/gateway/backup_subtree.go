@@ -44,10 +44,10 @@ func subtreePath(name string) bool {
 	return true
 }
 
-func validSubtreeRequest(r *http.Request, q url.Values) bool {
+func validRestoreEnvelope(r *http.Request, q url.Values, fields int) bool {
 	if r.Method != "GET" || r.URL.EscapedPath() != "/api/apps/backup/restore" ||
-		len(r.URL.RawQuery) > 8192 || strings.Count(r.URL.RawQuery, "&") != 6 || r.ContentLength != 0 || len(r.TransferEncoding) != 0 ||
-		len(r.Trailer) != 0 || len(q) != 7 {
+		len(r.URL.RawQuery) > 8192 || strings.Count(r.URL.RawQuery, "&") != fields-1 || r.ContentLength != 0 || len(r.TransferEncoding) != 0 ||
+		len(r.Trailer) != 0 || len(q) != fields {
 		return false
 	}
 	for name := range r.Header {
@@ -66,8 +66,12 @@ func validSubtreeRequest(r *http.Request, q url.Values) bool {
 	}
 	// Both sentinels deliberately fail legacy file and multi-file selection.
 	return q.Get("file") == "." && q.Get("pick") == "." &&
-		subtreePlan.MatchString(q.Get("plan")) && subtreeSnapshot.MatchString(q.Get("snapshot")) &&
-		subtreeRevision.MatchString(q.Get("revision")) && subtreePath(q.Get("source")) && subtreePath(q.Get("subtree"))
+		subtreePlan.MatchString(q.Get("plan")) && subtreePath(q.Get("source"))
+}
+
+func validSubtreeRequest(r *http.Request, q url.Values) bool {
+	return validRestoreEnvelope(r, q, 7) && subtreeSnapshot.MatchString(q.Get("snapshot")) &&
+		subtreeRevision.MatchString(q.Get("revision")) && subtreePath(q.Get("subtree"))
 }
 
 // Compare the entire wire encoding, including PAX metadata, padding and
@@ -137,12 +141,31 @@ func validSubtreeArchive(ctx context.Context, body []byte, root string) bool {
 	return false
 }
 
+type stagedRestore struct {
+	route, media, code, message string
+	limit                       int64
+	validate                    func(context.Context, []byte) bool
+}
+
 func (g Gateway) backupSubtree(w http.ResponseWriter, r *http.Request, q url.Values, pin registry.Application, tr *http.Transport) {
-	w.Header().Set("Cache-Control", "no-store")
-	fail := func(status int) { Error(w, status, "SUBTREE_UNAVAILABLE", "Folder download unavailable") }
 	if !validSubtreeRequest(r, q) {
-		fail(400)
+		w.Header().Set("Cache-Control", "no-store")
+		Error(w, 400, "SUBTREE_UNAVAILABLE", "Folder download unavailable")
 		return
+	}
+	g.serveStagedRestore(w, r, q, pin, tr, stagedRestore{
+		route: subtreeInternal, media: "application/x-tar", limit: maxSubtreeBody,
+		code: "SUBTREE_UNAVAILABLE", message: "Folder download unavailable",
+		validate: func(ctx context.Context, b []byte) bool { return validSubtreeArchive(ctx, b, q.Get("subtree")) },
+	})
+}
+
+// Only private restore handlers use this boundary. Nothing from the staged
+// body is released before both validation and the second live authority check.
+func (g Gateway) serveStagedRestore(w http.ResponseWriter, r *http.Request, q url.Values, pin registry.Application, tr *http.Transport, mode stagedRestore) {
+	w.Header().Set("Cache-Control", "no-store")
+	fail := func(status int) {
+		Error(w, status, mode.code, mode.message)
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 40*time.Second)
 	defer cancel()
@@ -154,7 +177,7 @@ func (g Gateway) backupSubtree(w http.ResponseWriter, r *http.Request, q url.Val
 	ctx, stop := context.WithDeadline(ctx, deadline)
 	defer stop()
 	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{Got1xxResponse: func(int, textproto.MIMEHeader) error { return errors.New("unexpected informational response") }})
-	req, err := http.NewRequestWithContext(ctx, "GET", "http://application"+subtreeInternal+"?"+q.Encode(), nil)
+	req, err := http.NewRequestWithContext(ctx, "GET", "http://application"+mode.route+"?"+q.Encode(), nil)
 	if err != nil {
 		fail(400)
 		return
@@ -169,16 +192,17 @@ func (g Gateway) backupSubtree(w http.ResponseWriter, r *http.Request, q url.Val
 		return
 	}
 	defer res.Body.Close()
-	switch res.StatusCode {
-	case 200:
-	case 400, 403, 404, 408, 409, 413, 422, 429, 504:
-		fail(res.StatusCode)
-		return
-	default:
-		fail(503)
+	if status := res.StatusCode; status != http.StatusOK {
+		if slices.Contains([]int{400, 403, 409, 413, 422, 504}, status) ||
+			mode.route == diffInternal && status == 401 ||
+			mode.route == subtreeInternal && slices.Contains([]int{404, 408, 429}, status) {
+			fail(status)
+		} else {
+			fail(503)
+		}
 		return
 	}
-	if res.ContentLength <= 0 || res.ContentLength > maxSubtreeBody || len(res.TransferEncoding) != 0 || len(res.Trailer) != 0 || !slices.Equal(res.Header.Values("Content-Type"), []string{"application/x-tar"}) {
+	if res.ContentLength <= 0 || res.ContentLength > mode.limit || len(res.TransferEncoding) != 0 || len(res.Trailer) != 0 || !slices.Equal(res.Header.Values("Content-Type"), []string{mode.media}) {
 		fail(503)
 		return
 	}
@@ -189,7 +213,7 @@ func (g Gateway) backupSubtree(w http.ResponseWriter, r *http.Request, q url.Val
 		}
 	}
 	body := make([]byte, res.ContentLength)
-	if _, err := io.ReadFull(res.Body, body); err != nil || !validSubtreeArchive(ctx, body, q.Get("subtree")) {
+	if _, err := io.ReadFull(res.Body, body); err != nil || !mode.validate(ctx, body) {
 		fail(503)
 		return
 	}
@@ -198,10 +222,12 @@ func (g Gateway) backupSubtree(w http.ResponseWriter, r *http.Request, q url.Val
 		fail(403)
 		return
 	}
-	w.Header().Set("Content-Type", "application/x-tar")
+	w.Header().Set("Content-Type", mode.media)
 	w.Header().Set("Content-Length", strconv.Itoa(len(body)))
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Content-Disposition", "attachment; filename=snapshot-folder.tar")
+	if mode.route == subtreeInternal {
+		w.Header().Set("Content-Disposition", "attachment; filename=snapshot-folder.tar")
+	}
 	w.WriteHeader(200)
 	_, _ = w.Write(body)
 }

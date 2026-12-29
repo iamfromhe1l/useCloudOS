@@ -403,6 +403,10 @@ func (s *service) startJob(kind string, now time.Time, schedule *backupSchedule)
 }
 
 func (s *service) prepareRestore(ctx context.Context, snapshot string, archiveOnly bool, trial *trialRestoreResult, record bool, copySource string, entryQuery url.Values) (staged *os.File, filename string, status int, err error) {
+	return s.prepareRestoreBounded(ctx, snapshot, archiveOnly, trial, record, copySource, entryQuery, nil)
+}
+
+func (s *service) prepareRestoreBounded(ctx context.Context, snapshot string, archiveOnly bool, trial *trialRestoreResult, record bool, copySource string, entryQuery url.Values, remaining *int64) (staged *os.File, filename string, status int, err error) {
 	s.mu.Lock()
 	if entryQuery != nil && !s.currentEntryCopy(entryQuery) {
 		s.mu.Unlock()
@@ -488,6 +492,13 @@ func (s *service) prepareRestore(ctx context.Context, snapshot string, archiveOn
 		status, cause := restoreFailure(err, "could not read this restore point. Check the repository and try again")
 		return nil, "", status, cause
 	}
+	// Charge the real repository size before any space check, allocation or dump.
+	if remaining != nil {
+		if size < 0 || size > *remaining {
+			return nil, "", 413, errDiffLimit
+		}
+		*remaining -= size
+	}
 	if entryQuery == nil && copySource != "" && size > copyLimit {
 		return nil, "", http.StatusRequestEntityTooLarge, errors.New("restore as copy supports files up to 8 MiB")
 	}
@@ -535,9 +546,12 @@ func (s *service) prepareRestore(ctx context.Context, snapshot string, archiveOn
 		return nil, "", http.StatusInternalServerError, errors.New("could not reopen restored file")
 	}
 	if trial != nil || expected != nil {
-		result, err := checkStagedContent(ctx, f, size, folderSnapshot, trial != nil || entryQuery != nil, expected)
+		result, err := checkStagedBounded(ctx, f, size, folderSnapshot, trial != nil || entryQuery != nil, expected, remaining != nil)
 		if err != nil {
 			f.Close()
+			if errors.Is(err, errDiffLimit) {
+				return nil, "", 413, errDiffLimit
+			}
 			if errors.Is(err, errContentMismatch) {
 				return nil, "", http.StatusUnprocessableEntity, errContentMismatch
 			}
@@ -562,7 +576,7 @@ func (s *service) prepareRestore(ctx context.Context, snapshot string, archiveOn
 func (s *service) restore(w http.ResponseWriter, r *http.Request) {
 	query, parseErr := url.ParseQuery(r.URL.RawQuery)
 	for key := range query {
-		if strings.EqualFold(strings.TrimSpace(key), "subtree") {
+		if strings.EqualFold(strings.TrimSpace(key), "subtree") || strings.EqualFold(strings.TrimSpace(key), "diff") {
 			http.Error(w, "Unsupported restore mode.", 400)
 			return
 		}
@@ -737,6 +751,7 @@ func (s *service) handler() http.Handler {
 	mux.HandleFunc("GET /restore", s.restore)
 	mux.HandleFunc("GET "+compareInternal, s.restore)
 	mux.HandleFunc("GET "+subtreeInternal, s.restoreSubtree)
+	mux.HandleFunc("GET "+diffInternal, s.restoreDiff)
 	mux.HandleFunc("POST /restore", s.restore)
 	mux.HandleFunc("GET /recovery-kit", s.recoveryKit)
 	mux.HandleFunc("GET /recovery", func(w http.ResponseWriter, r *http.Request) {
