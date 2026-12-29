@@ -466,7 +466,7 @@ func TestSnapshotGateway(t *testing.T) {
 		{"Compare", ".hidden", "unknown", "missing", 200},
 	}
 	checked := 0
-	scans := 0
+	scans, folderChecks := 0, 0
 	execSQL := func(query string) {
 		_, err := db.Pool.Exec(ctx, query)
 		must(err)
@@ -599,6 +599,11 @@ func TestSnapshotGateway(t *testing.T) {
 			if exports == 13 {
 				must(repo.Save(ctx, deniedArchive))
 			}
+		case "GET " + FilesFolderComparePath:
+			folderChecks++
+			if len(msg.Body) != 0 || msg.Hash != "" || folderChecks > 6 {
+				t.Fatal("unexpected folder comparison")
+			}
 		case "GET " + FilesDuplicatePath:
 			scans++
 			if len(msg.Body) != 0 || msg.Hash != "" || scans > 7 {
@@ -673,8 +678,8 @@ func TestSnapshotGateway(t *testing.T) {
 				compare(r, w, tc.folder, tc.after, tc.status)
 				compared++
 			}
-		} else if r.URL.Path == FilesDuplicatePath {
-			if scans == 7 {
+		} else if r.URL.Path == FilesDuplicatePath || r.URL.Path == FilesFolderComparePath {
+			if (r.URL.Path == FilesDuplicatePath && scans == 7) || (r.URL.Path == FilesFolderComparePath && folderChecks == 6) {
 				staged(w, r, "UPDATE app_permissions SET granted=false WHERE app_id='files' AND permission='storage.shared.read'")
 				must(db.Save(ctx, installed))
 			} else {
@@ -720,6 +725,9 @@ func TestSnapshotGateway(t *testing.T) {
 	must(browser.Wait())
 	if folders != 5 {
 		t.Fatal("subtree count", folders)
+	}
+	if folderChecks != 6 {
+		t.Fatal("missing folder comparison checks", folderChecks)
 	}
 	if scans != 7 {
 		t.Fatal("missing duplicate checks", scans)
