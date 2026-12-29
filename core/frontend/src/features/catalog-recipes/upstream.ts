@@ -4,8 +4,8 @@ type Project = {
   task: string
   icon: 'gridView' | 'folder' | 'refresh' | 'playArrow'
   repository: `${string}/${string}`
-  tag: `v${number}.${number}` | `v${number}.${number}.${number}`
-  license: 'AGPL-3.0' | 'GPL-3.0' | 'MPL-2.0' | 'GPL-2.0'
+  tag: '26.11.3' | `v${number}.${number}` | `v${number}.${number}.${number}`
+  license: 'MIT' | 'AGPL-3.0' | 'GPL-3.0' | 'MPL-2.0' | 'GPL-2.0'
   blocker: string
   storage: string
   services: string
@@ -57,5 +57,16 @@ export const upstreamProjects = [
     blocker: 'Media library access is unavailable.',
     storage: 'Separate configuration and cache. A read-only library is required.',
     services: 'One service needs its own web origin. No Store package is available.',
+  },
+  {
+    name: 'Memos',
+    task: 'Capture notes and ideas',
+    icon: 'gridView',
+    repository: 'usememos/memos',
+    tag: '26.11.3',
+    license: 'MIT',
+    blocker: 'Private storage target unsupported. Startup permissions unverified.',
+    storage: 'Proposed private SQLite data. No Shared or Family folders.',
+    services: 'One service with its own Memos login. LAN access off by default.',
   },
 ] as const satisfies readonly Project[]

@@ -207,6 +207,37 @@ class Matrix(unittest.TestCase):
                      "core/backend/internal/apppackage/upstreamlock/syncthing_snapshot.go"]:
             self.assertIn("store-archive-contract.yml/archive", required(classify(path)))
 
+    def test_memos_process_contract(self):
+        for path in [
+            "core/backend/internal/apppackage/upstreamlock/memos.md",
+            "core/backend/internal/apppackage/upstreamlock/memos_snapshot.go",
+            "core/backend/internal/apppackage/upstreamlock/memos_snapshot_test.go",
+            "core/backend/internal/apppackage/upstreamlock/testdata/memos-26.11.3/amd64.json.bytes",
+            "core/backend/internal/apppackage/upstreamlock/testdata/memos-26.11.3/index.json.bytes",
+            "core/backend/internal/apppackage/upstreamlock/testdata/memos-26.11.3/linked.json.bytes",
+            "core/backend/internal/apppackage/upstreamlock/testdata/memos-26.11.3/release.json",
+            "core/backend/internal/platform/http.go",
+            "core/backend/internal/platform/memos.go",
+            "core/backend/internal/platform/memos.md",
+            "core/backend/internal/platform/memos_test.go",
+            "core/frontend/src/entities/store-candidate/index.ts",
+            "core/frontend/src/features/catalog-recipes/upstream.ts",
+            "core/frontend/src/features/memos-review/index.tsx",
+            "core/frontend/src/features/memos-review/snapshot.test.ts",
+            "core/frontend/src/features/memos-review/snapshot.ts",
+            "core/frontend/src/widgets/store/UpstreamProjects.tsx",
+            "core/frontend/tests/memos-browser.mjs",
+            "core/frontend/tests/memos-oracle.mjs",
+            "core/frontend/tests/memos-response.json",
+            "core/frontend/tests/store-memos.cases.ts",
+            "core/frontend/tests/store-recipes.spec.ts",
+            "core/frontend/tests/store-upstream.cases.ts",
+            "core/backend/internal/platform/memos_browser_linux.go",
+            "core/backend/internal/apppackage/release_browser_test.go",
+        ]:
+            with self.subTest(path=path):
+                self.assertIn("store-archive-contract.yml/archive", required(classify(path)))
+
     def test_jellyfin_process_contract(self):
         job = "store-archive-contract.yml/archive"
         for path in ["core/frontend/src/features/jellyfin-review/snapshot.ts",

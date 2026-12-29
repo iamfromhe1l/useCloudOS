@@ -7,6 +7,7 @@ import { parse } from 'yaml'
 
 import { assertShellGeometry, preparePage } from './helpers'
 import { registerJellyfin } from './store-jellyfin.cases'
+import { registerMemos } from './store-memos.cases'
 import { registerPaperless } from './store-paperless.cases'
 import { recipeFixture } from './store-recipe-fixture'
 import { registerRecipeSourceTests } from './store-recipe-source.cases'
@@ -251,6 +252,5 @@ for (const theme of ['light', 'dark']) {
     expect(unexpected).toEqual([])
   })
 }
-registerReleaseTests()
-for (const register of [registerPollTests, registerSupply]) register()
-for (const register of [registerJellyfin, registerSyncthing, registerPaperless]) register()
+for (const register of [registerReleaseTests, registerPollTests, registerSupply]) register()
+for (const run of [registerJellyfin, registerSyncthing, registerPaperless, registerMemos]) run()
