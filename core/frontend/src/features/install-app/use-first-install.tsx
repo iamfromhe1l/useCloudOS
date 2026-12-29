@@ -78,7 +78,7 @@ export function useFirstInstall(
   const id = selected?.manifest.metadata.id
   const content = !id ? null : !keyFor(id) ? (
     <>
-      <Dialog.Description>
+      <Dialog.Description className="overflow-auto">
         {actor
           ? 'The installation reference is unavailable. Reopen this review in a secure connection.'
           : 'An administrator must review installations.'}

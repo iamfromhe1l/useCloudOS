@@ -5,6 +5,7 @@ import { chromium, expect, type Page, test } from '@playwright/test'
 import { parse } from 'yaml'
 
 import { assertShellGeometry, preparePage } from './helpers'
+import { updateReflow } from './store-dialog-reflow'
 
 async function openStore(page: Page, theme: 'dark' | 'light', long = false) {
   await preparePage(page, theme)
@@ -57,6 +58,9 @@ for (const theme of ['dark', 'light'] as const)
     await capture('details')
     await page.getByRole('button', { name: 'Install', exact: true }).press('Enter')
     await expect(page.getByRole('dialog')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Cancel', exact: true })).toBeInViewport({
+      ratio: 1,
+    })
     await capture('install')
     await page.keyboard.press('Escape')
     await expect(page.getByRole('button', { name: 'Install', exact: true })).toBeFocused()
@@ -136,6 +140,7 @@ for (const theme of ['dark', 'light'] as const)
     await expect(dialog).toBeVisible()
     await shot('install')
     const cancel = dialog.getByRole('button', { name: 'Cancel' })
+    await expect(cancel).toBeInViewport({ ratio: 1 })
     await cancel.focus()
     await expect(cancel).toBeInViewport()
     await shot('cancel')
@@ -178,3 +183,13 @@ for (const theme of ['dark', 'light'] as const)
     await expect(page.getByRole('textbox', { name: 'Search applications' })).toBeFocused()
     await capture('empty')
   })
+
+for (const theme of ['dark', 'light'] as const) {
+  zoom('Update footer browser zoom ' + theme, async ({ page, viewport }, info) => {
+    await updateReflow(page, info, theme, false)
+    expect(await page.evaluate(() => innerWidth)).toBe(viewport!.width / 2)
+  })
+  test('Update footer forced root ' + theme, async ({ page }, info) =>
+    updateReflow(page, info, theme, true),
+  )
+}

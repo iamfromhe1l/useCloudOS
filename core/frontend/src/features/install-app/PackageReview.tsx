@@ -30,7 +30,11 @@ export function PackageReview({
           ? 'Review the package and any new access before updating.'
           : 'Review trust and access. Cancel leaves this review without installing or granting access.'}
       </Dialog.Description>
-      <ExpressiveSurface shape="callout" tone="secondary" className="space-y-2 p-3">
+      <ExpressiveSurface
+        shape="callout"
+        tone={selected.trust === 'verified' ? 'secondary' : 'neutral'}
+        className="space-y-1 px-3 py-2"
+      >
         <TrustBadge trust={selected.trust} publisher={selected.signature?.publisherName} />
         <p className="text-body-small">
           {updating ? (
@@ -50,7 +54,13 @@ export function PackageReview({
         </p>
       </ExpressiveSurface>
       {(updating || selected.trust !== 'verified') && (
-        <p className="rounded-shape-row border-s-4 border-primary px-3 text-body-small">
+        <p
+          className={
+            selected.trust === 'verified'
+              ? 'border-s-4 border-primary px-3 text-body-small'
+              : 'rounded-shape-row bg-warning-container px-3 py-2 text-body-small text-on-warning-container'
+          }
+        >
           {selected.trust !== 'verified' &&
             ' This publisher is not trusted by your platform. Embedded/native code requires explicit development policy.'}
           {updating &&
@@ -80,7 +90,7 @@ export function PackageReview({
                 {group.map((p) => (
                   <li
                     key={p}
-                    className="min-w-0 space-y-1 rounded-shape-row bg-surface-container-high p-3 text-body-medium wrap-anywhere"
+                    className="min-w-0 space-y-1 rounded-shape-row bg-surface-container-high px-3 py-2 text-body-medium wrap-anywhere"
                   >
                     <p>
                       {permissionMetadata[p].title}{' '}

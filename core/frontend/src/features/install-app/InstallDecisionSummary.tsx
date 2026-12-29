@@ -14,7 +14,7 @@ export function InstallDecisionSummary({
   const { manifest, sizeBytes } = selected
   return (
     <section aria-label="Package and resources" className="min-w-0 space-y-2 wrap-anywhere">
-      <dl className="rounded-shape-panel bg-surface-container-high px-3 [&>div]:py-2">
+      <dl className="rounded-shape-panel bg-surface-container-high px-3 [&>div]:py-1">
         <InfoRow label="Source" value={local ? 'Selected .usecloud file' : 'Store catalog'} />
         <InfoRow label="Declared author" value={manifest.metadata.author} />
         <InfoRow
