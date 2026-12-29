@@ -15,12 +15,15 @@ func TestUPSProjection(t *testing.T) {
 	s := UPSSample{Status: "observed", ObservedAt: now, ChargePercent: &zero, RuntimeSeconds: &seconds}
 	for _, f := range []string{"OL", "OB", "LB", "RB", "CHRG", "DISCHRG", "BYPASS", "OFF", "FSD", "ALARM"} {
 		s.Flags = []string{f}
+		if f != "OL" && f != "OB" {
+			s.Flags = append(s.Flags, "OL")
+		}
 		v := projectUPS(s, now, now)
 		if v.Status != "observed" || v.Flags[0] != f || *v.ChargePercent != 0 || *v.RuntimeSeconds != 0 {
 			t.Fatal(v)
 		}
 	}
-	for _, flags := range [][]string{nil, {"WAIT"}, {"OL", "WAIT"}, {"OL", "OL"}, {"OL", "OB"}, {"OB", "BYPASS"}, {"OFF", "OL"}, {"CHRG", "DISCHRG"}, {"OL", "private-host"}} {
+	for _, flags := range [][]string{nil, {"WAIT"}, {"OL", "WAIT"}, {"OL", "OL"}, {"OL", "OB"}, {"LB"}, {"OB", "LB", "HB"}, {"OL", "TRIM", "BOOST"}, {"OL", "CHRG", "DISCHRG"}, {"OL", "private-host"}} {
 		s.Flags = flags
 		if b, _ := json.Marshal(projectUPS(s, now, now)); string(b) != `{"status":"unknown"}` {
 			t.Fatal(string(b))
@@ -28,9 +31,9 @@ func TestUPSProjection(t *testing.T) {
 	}
 	s.Flags = []string{"OB", "LB"}
 	for _, c := range []float64{math.NaN(), -1, 101, math.Inf(1)} {
-		seconds = -1
+		seconds = 0
 		s.ChargePercent = &c
-		if v := projectUPS(s, now, now); v.ChargePercent != nil || v.RuntimeSeconds != nil {
+		if v := projectUPS(s, now, now); v.Status != "unknown" || v.ChargePercent != nil || v.RuntimeSeconds != nil {
 			t.Fatal(v)
 		}
 	}
@@ -43,6 +46,7 @@ func TestUPSProjection(t *testing.T) {
 			t.Fatal(v)
 		}
 	}
+	s.ObservedAt = now // Isolate status filtering from the preceding stale sample.
 	for _, status := range []string{"unsupported", "unavailable", "timeout", "error", "stale", "unknown"} {
 		s.Status = status
 		if b, _ := json.Marshal(projectUPS(s, now, now)); string(b) != `{"status":"`+status+`"}` {

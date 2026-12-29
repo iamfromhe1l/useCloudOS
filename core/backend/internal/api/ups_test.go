@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"usecloudos/backend/internal/upshealth"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"usecloudos/backend/internal/auth"
@@ -92,6 +94,30 @@ func TestUPSAccess(t *testing.T) {
 			request(h, cookie, "GET", "?host=private", "", 400, "")
 			request(h, cookie, "GET", "", "path", 400, "")
 			request(h, cookie, "GET", "", "", 200, "observed")
+			for _, tc := range []struct{ raw, expected string }{
+				{"OL OFF BYPASS DISCHRG\nbattery.charge: 0\nbattery.runtime: 2678400", `{"status":"observed","flags":["OL","OFF","BYPASS","DISCHRG"],"observedAt":"TIME","chargePercent":0,"runtimeSeconds":2678400}`},
+				{"OL OB RB LB HB\nbattery.charge: 90", `{"status":"unknown","flags":["RB"],"observedAt":"TIME"}`},
+				{"OL LB HB", `{"status":"unknown"}`},
+			} {
+				times := make(chan time.Time, 1)
+				reader.BindCapture(generation, func(context.Context) (system.UPSCapture, error) {
+					at := time.Now().UTC()
+					times <- at
+					return system.UPSCapture{Generation: generation, Outcome: upshealth.Success, ObservedAt: at, Stdout: []byte("ups.serial: private-marker\nups.status: " + tc.raw + "\n")}, nil
+				})
+				r := httptest.NewRequest("GET", target, nil)
+				r.AddCookie(cookie)
+				r.RemoteAddr = "127.0.0.1:1234"
+				w := httptest.NewRecorder()
+				h.ServeHTTP(w, r)
+				if w.Code != 200 || len(times) != 1 || w.Header().Get("Cache-Control") != "no-store" {
+					t.Fatal(w.Code)
+				}
+				expected := strings.Replace(tc.expected, "TIME", (<-times).Format(time.RFC3339Nano), 1)
+				if !json.Valid(w.Body.Bytes()) || strings.TrimSpace(w.Body.String()) != expected {
+					t.Fatal("unexpected UPS response", w.Body.String())
+				}
+			}
 			slow := new(system.UPSReader)
 			slow.Bind(generation, func(ctx context.Context) (system.UPSSample, error) { <-ctx.Done(); return read(ctx) })
 			request(handler(a, slow), cookie, "GET", "", "", 200, `{"status":"timeout"}`)

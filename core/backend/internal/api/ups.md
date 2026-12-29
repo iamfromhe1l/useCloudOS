@@ -7,12 +7,21 @@ request, account change, denial or error. Responses use no-store.
     {"status":"observed","flags":["OB","LB"],"observedAt":"2026-02-01T12:00:00Z","chargePercent":0,"runtimeSeconds":90}
 
 The optional percentage is a number in [0,100]. Optional seconds are an
-integer estimate in [0,2147483647]. Missing means unknown. OL describes the
-input supply only. Display OB, LB, RB, CHRG, DISCHRG, BYPASS, OFF, FSD and ALARM
-individually, including warnings alongside OL. Never infer protection or
-remaining uptime. WAIT, unrecognized flags and contradictory readings are
-unknown. All other 200 responses have just status (unknown, stale, unavailable,
-unsupported, timeout or error). Busy or changed source means unavailable.
+integer estimate in [0,2678400] (31 days). Missing means unknown. An
+observed sample has exactly one input OL or OB. Additional flags are FSD,
+OFF, ALARM, OVER, BYPASS, LB, RB, HB, CAL, DISCHRG, CHRG, TRIM and BOOST.
+OL describes input only and can coexist with OFF, BYPASS or DISCHRG.
+Never infer protection or remaining uptime. Opposed pairs OL/OB, LB/HB,
+TRIM/BOOST or CHRG/DISCHRG invalidate the observation.
+
+    {"status":"unknown","flags":["RB"],"observedAt":"2026-02-01T12:00:00Z"}
+
+A fresh complete capture with ambiguous or missing input, unknown token or
+invalid metric may retain only independent FSD, OFF, ALARM, OVER, BYPASS,
+LB, RB or HB warnings and their timestamp. No metrics or input in this
+variant. Otherwise unknown has no flags or timestamp. Partial, stale and
+untrusted captures never carry warnings. Other 200 responses have just
+status (stale, unavailable, unsupported, timeout or error). Busy or changed source means unavailable.
 401/403 discard all evidence. Invalid parameters give 400, wrong method 405.
 
 Use WithUPS with one shared system.UPSReader and Bind a new opaque generation
@@ -24,6 +33,7 @@ The read has a three-second budget within five seconds for the handler.
 The final session and binding checks are sequential, not an atomic guarantee.
 
 Production has no source. No NUT execution, endpoint configuration, device
-access, controls or shutdown integration. The synthetic seam accepts typed
-samples only. Future parser integration must use the normalized result and
-never return raw output or source identifiers.
+access, controls or shutdown integration. BindCapture accepts only an internal synthetic callback returning UPSCapture
+with independent generation, observation time, outcome and bounded stdout
+(up to 65536 bytes). upshealth.Normalize handles the bytes in memory.
+No client-supplied source, raw output or source identifier enters the wire.

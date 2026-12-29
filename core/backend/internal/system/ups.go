@@ -4,6 +4,8 @@ import (
 	"context"
 	"sync/atomic"
 	"time"
+
+	"usecloudos/backend/internal/upshealth"
 )
 
 // UPSGeneration is an opaque identity allocated once per synthetic source epoch.
@@ -111,7 +113,10 @@ func projectUPS(s UPSSample, start, end time.Time) UPSView {
 	switch s.Status {
 	case "unavailable", "unsupported", "timeout", "error", "stale":
 		return UPSView{Status: s.Status}
-	case "observed":
+	case "observed", "unknown":
+		if len(s.Flags) == 0 {
+			return unknown
+		}
 	default:
 		return unknown
 	}
@@ -121,31 +126,43 @@ func projectUPS(s UPSSample, start, end time.Time) UPSView {
 	if s.ObservedAt.Before(start) {
 		return UPSView{Status: "stale"}
 	}
-	if len(s.Flags) == 0 || len(s.Flags) > 10 {
+	if len(s.Flags) > 14 {
 		return unknown
 	}
 	seen := map[string]bool{}
 	for _, f := range s.Flags {
 		switch f {
-		case "OL", "OB", "LB", "RB", "CHRG", "DISCHRG", "BYPASS", "OFF", "FSD", "ALARM":
+		case "OL", "OB", "LB", "RB", "CHRG", "DISCHRG", "BYPASS", "OFF", "FSD", "ALARM", "OVER", "HB", "CAL", "TRIM", "BOOST":
 		default:
 			return unknown // includes WAIT
 		}
-		if seen[f] {
+		if seen[f] || s.Status == "unknown" && !upsWarning(f) {
 			return unknown
 		}
 		seen[f] = true
 	}
-	if seen["OL"] && seen["OB"] || seen["CHRG"] && seen["DISCHRG"] || seen["OFF"] && (seen["OL"] || seen["OB"] || seen["BYPASS"]) || seen["OB"] && seen["BYPASS"] {
+	if seen["LB"] && seen["HB"] || seen["CHRG"] && seen["DISCHRG"] || seen["TRIM"] && seen["BOOST"] {
 		return unknown
 	}
 	at := s.ObservedAt.UTC()
-	v := UPSView{Status: "observed", ObservedAt: &at, Flags: append([]string(nil), s.Flags...)}
-	if p := s.ChargePercent; p != nil && *p >= 0 && *p <= 100 {
+	v := UPSView{Status: s.Status, ObservedAt: &at, Flags: append([]string(nil), s.Flags...)}
+	if s.Status == "unknown" {
+		return v
+	}
+	if seen["OL"] == seen["OB"] {
+		return unknown
+	}
+	if p := s.ChargePercent; p != nil {
+		if !(*p >= 0 && *p <= 100) {
+			return unknown
+		}
 		value := *p
 		v.ChargePercent = &value
 	}
-	if p := s.RuntimeSeconds; p != nil && *p >= 0 && *p <= 1<<31-1 {
+	if p := s.RuntimeSeconds; p != nil {
+		if *p < 0 || *p > upshealth.MaxRuntimeSeconds {
+			return unknown
+		}
 		value := *p
 		v.RuntimeSeconds = &value
 	}
