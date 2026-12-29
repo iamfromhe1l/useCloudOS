@@ -1,0 +1,84 @@
+after-forced320-dark-center.png {"vw":320,"doc":320,"rect":[286,286,16,304],"nodes":[],"split":[]}
+after-forced320-dark-gate.png {"vw":320,"doc":320,"rect":[288,288,16,304],"nodes":[],"split":[]}
+after-forced320-dark-login.png {"vw":320,"doc":320,"rect":[294,294,12,308],"nodes":[],"split":[]}
+after-forced320-light-center.png {"vw":320,"doc":320,"rect":[286,286,16,304],"nodes":[],"split":[]}
+after-forced320-light-gate.png {"vw":320,"doc":320,"rect":[288,288,16,304],"nodes":[],"split":[]}
+after-forced320-light-login.png {"vw":320,"doc":320,"rect":[294,294,12,308],"nodes":[],"split":[]}
+after-normal1440-dark-center.png {"vw":1440,"doc":1440,"rect":[446,446,964,1412],"nodes":[],"split":[]}
+after-normal1440-dark-gate.png {"vw":1440,"doc":1440,"rect":[384,384,528,912],"nodes":[],"split":[]}
+after-normal1440-dark-login.png {"vw":1440,"doc":1440,"rect":[382,382,528,912],"nodes":[],"split":[]}
+after-normal1440-light-center.png {"vw":1440,"doc":1440,"rect":[446,446,964,1412],"nodes":[],"split":[]}
+after-normal1440-light-gate.png {"vw":1440,"doc":1440,"rect":[384,384,528,912],"nodes":[],"split":[]}
+after-normal1440-light-login.png {"vw":1440,"doc":1440,"rect":[382,382,528,912],"nodes":[],"split":[]}
+after-normal390-dark-center.png {"vw":390,"doc":390,"rect":[372,372,8,382],"nodes":[],"split":[]}
+after-normal390-dark-gate.png {"vw":390,"doc":390,"rect":[351,351,20,371],"nodes":[],"split":[]}
+after-normal390-dark-login.png {"vw":390,"doc":390,"rect":[348,348,20,370],"nodes":[],"split":[]}
+after-normal390-light-center.png {"vw":390,"doc":390,"rect":[372,372,8,382],"nodes":[],"split":[]}
+after-normal390-light-gate.png {"vw":390,"doc":390,"rect":[351,351,20,371],"nodes":[],"split":[]}
+after-normal390-light-login.png {"vw":390,"doc":390,"rect":[348,348,20,370],"nodes":[],"split":[]}
+after-root320-dark-center.png {"vw":320,"doc":320,"rect":[286,286,16,304],"nodes":[],"split":[]}
+after-root320-dark-gate.png {"vw":320,"doc":320,"rect":[288,288,16,304],"nodes":[],"split":[]}
+after-root320-dark-login.png {"vw":320,"doc":320,"rect":[294,294,12,308],"nodes":[],"split":[]}
+after-root320-light-center.png {"vw":320,"doc":320,"rect":[286,286,16,304],"nodes":[],"split":[]}
+after-root320-light-gate.png {"vw":320,"doc":320,"rect":[288,288,16,304],"nodes":[],"split":[]}
+after-root320-light-login.png {"vw":320,"doc":320,"rect":[294,294,12,308],"nodes":[],"split":[]}
+after-root390-dark-center.png {"vw":390,"doc":390,"rect":[356,356,16,374],"nodes":[],"split":[]}
+after-root390-dark-gate.png {"vw":390,"doc":390,"rect":[351,351,20,371],"nodes":[],"split":[]}
+after-root390-dark-login.png {"vw":390,"doc":390,"rect":[343,343,23,368],"nodes":[],"split":[]}
+after-root390-light-center.png {"vw":390,"doc":390,"rect":[356,356,16,374],"nodes":[],"split":[]}
+after-root390-light-gate.png {"vw":390,"doc":390,"rect":[351,351,20,371],"nodes":[],"split":[]}
+after-root390-light-login.png {"vw":390,"doc":390,"rect":[343,343,23,368],"nodes":[],"split":[]}
+after-zoom320-dark-center.png {"vw":160,"doc":160,"rect":[142,142,8,152],"nodes":[],"split":[]}
+after-zoom320-dark-gate.png {"vw":160,"doc":160,"rect":[144,144,8,152],"nodes":[],"split":[]}
+after-zoom320-dark-login.png {"vw":160,"doc":160,"rect":[146,146,6,154],"nodes":[],"split":[]}
+after-zoom320-light-center.png {"vw":160,"doc":160,"rect":[142,142,8,152],"nodes":[],"split":[]}
+after-zoom320-light-gate.png {"vw":160,"doc":160,"rect":[144,144,8,152],"nodes":[],"split":[]}
+after-zoom320-light-login.png {"vw":160,"doc":160,"rect":[146,146,6,154],"nodes":[],"split":[]}
+after-zoom390-dark-center.png {"vw":195,"doc":195,"rect":[177,177,8,187],"nodes":[],"split":[]}
+after-zoom390-dark-gate.png {"vw":195,"doc":195,"rect":[176,176,10,185],"nodes":[],"split":[]}
+after-zoom390-dark-login.png {"vw":195,"doc":195,"rect":[171,171,11,184],"nodes":[],"split":[]}
+after-zoom390-light-center.png {"vw":195,"doc":195,"rect":[177,177,8,187],"nodes":[],"split":[]}
+after-zoom390-light-gate.png {"vw":195,"doc":195,"rect":[176,176,10,185],"nodes":[],"split":[]}
+after-zoom390-light-login.png {"vw":195,"doc":195,"rect":[171,171,11,184],"nodes":[],"split":[]}
+before-forced320-dark-center.png {"vw":320,"doc":320,"rect":[286,418,16,304],"nodes":[["DIV","Control Center\n\n",286,418,16,304],["HEADER","Control Center\n\n",206,248,57,263],["DIV","usecloud-dev\n\nDe",206,378,57,263],["SECTION","Quick controls\nT",206,233,57,263],["DIV","Theme\ndark\nSetti",206,233,57,263],["BUTTON","Theme\ndark",89,127,57,152],["BUTTON","Settings\nPersona",89,119,168,263],["DIV","Applications\n\n1 ",152,176,84,236],["DT","Applications",152,176,84,236],["SUMMARY","Household comman",158,180,81,239],["SECTION","Notifications\n\nN",206,259,57,263]],"split":["Debian","GNU/Linux","13","useCloudOS","Theme","dark","Settings","Personalize","your","cloud"]}
+before-forced320-dark-gate.png {"vw":320,"doc":320,"rect":[250,251,35,285],"nodes":[["P","Connection unava",154,203,83,237],["P","Check your conne",154,158,83,237]],"split":["connection"]}
+before-forced320-dark-login.png {"vw":320,"doc":340,"rect":[298,298,40,340],"nodes":[],"split":["sign-in"]}
+before-forced320-light-center.png {"vw":320,"doc":320,"rect":[286,418,16,304],"nodes":[["DIV","Control Center\n\n",286,418,16,304],["HEADER","Control Center\n\n",206,248,57,263],["DIV","usecloud-dev\n\nDe",206,378,57,263],["SECTION","Quick controls\nT",206,233,57,263],["DIV","Theme\nlight\nSett",206,233,57,263],["BUTTON","Theme\nlight",89,127,57,152],["BUTTON","Settings\nPersona",89,119,168,263],["DIV","Applications\n\n1 ",152,176,84,236],["DT","Applications",152,176,84,236],["SUMMARY","Household comman",158,180,81,239],["SECTION","Notifications\n\nN",206,259,57,263]],"split":["Debian","GNU/Linux","13","useCloudOS","Theme","light","Settings","Personalize","your","cloud"]}
+before-forced320-light-gate.png {"vw":320,"doc":320,"rect":[250,251,35,285],"nodes":[["P","Connection unava",154,203,83,237],["P","Check your conne",154,158,83,237]],"split":["connection"]}
+before-forced320-light-login.png {"vw":320,"doc":340,"rect":[298,298,40,340],"nodes":[],"split":["sign-in"]}
+before-normal1440-dark-center.png {"vw":1440,"doc":1440,"rect":[446,446,964,1412],"nodes":[],"split":[]}
+before-normal1440-dark-gate.png {"vw":1440,"doc":1440,"rect":[384,384,528,912],"nodes":[],"split":[]}
+before-normal1440-dark-login.png {"vw":1440,"doc":1440,"rect":[382,382,528,912],"nodes":[],"split":[]}
+before-normal1440-light-center.png {"vw":1440,"doc":1440,"rect":[446,446,964,1412],"nodes":[],"split":[]}
+before-normal1440-light-gate.png {"vw":1440,"doc":1440,"rect":[384,384,528,912],"nodes":[],"split":[]}
+before-normal1440-light-login.png {"vw":1440,"doc":1440,"rect":[382,382,528,912],"nodes":[],"split":[]}
+before-normal390-dark-center.png {"vw":390,"doc":390,"rect":[372,372,8,382],"nodes":[],"split":[]}
+before-normal390-dark-gate.png {"vw":390,"doc":390,"rect":[351,351,20,371],"nodes":[],"split":[]}
+before-normal390-dark-login.png {"vw":390,"doc":390,"rect":[348,348,20,370],"nodes":[],"split":[]}
+before-normal390-light-center.png {"vw":390,"doc":390,"rect":[372,372,8,382],"nodes":[],"split":[]}
+before-normal390-light-gate.png {"vw":390,"doc":390,"rect":[351,351,20,371],"nodes":[],"split":[]}
+before-normal390-light-login.png {"vw":390,"doc":390,"rect":[348,348,20,370],"nodes":[],"split":[]}
+before-root320-dark-center.png {"vw":320,"doc":320,"rect":[286,416,16,304],"nodes":[["DIV","Control Center\n\n",286,416,16,304],["HEADER","Control Center\n\n",206,248,57,263],["DIV","usecloud-dev\n\nDe",206,376,57,263],["SECTION","Quick controls\nT",206,230,57,263],["DIV","Theme\ndark\nSetti",206,230,57,263],["BUTTON","Theme\ndark",95,127,57,152],["BUTTON","Settings\nPersona",95,119,168,263],["DIV","Applications\n\n1 ",152,176,84,236],["DT","Applications",152,176,84,236],["SUMMARY","Household comman",158,180,81,239],["SECTION","Notifications\n\nN",206,259,57,263]],"split":["Debian","GNU/Linux","13","useCloudOS","Theme","dark","Settings","Personalize","your","cloud"]}
+before-root320-dark-gate.png {"vw":320,"doc":320,"rect":[250,251,35,285],"nodes":[["P","Connection unava",154,203,83,237],["P","Check your conne",154,158,83,237]],"split":["connection"]}
+before-root320-dark-login.png {"vw":320,"doc":340,"rect":[298,298,40,340],"nodes":[],"split":["sign-in"]}
+before-root320-light-center.png {"vw":320,"doc":320,"rect":[286,416,16,304],"nodes":[["DIV","Control Center\n\n",286,416,16,304],["HEADER","Control Center\n\n",206,248,57,263],["DIV","usecloud-dev\n\nDe",206,376,57,263],["SECTION","Quick controls\nT",206,230,57,263],["DIV","Theme\nlight\nSett",206,230,57,263],["BUTTON","Theme\nlight",95,127,57,152],["BUTTON","Settings\nPersona",95,119,168,263],["DIV","Applications\n\n1 ",152,176,84,236],["DT","Applications",152,176,84,236],["SUMMARY","Household comman",158,180,81,239],["SECTION","Notifications\n\nN",206,259,57,263]],"split":["Debian","GNU/Linux","13","useCloudOS","Theme","light","Settings","Personalize","your","cloud"]}
+before-root320-light-gate.png {"vw":320,"doc":320,"rect":[250,251,35,285],"nodes":[["P","Connection unava",154,203,83,237],["P","Check your conne",154,158,83,237]],"split":["connection"]}
+before-root320-light-login.png {"vw":320,"doc":340,"rect":[298,298,40,340],"nodes":[],"split":["sign-in"]}
+before-root390-dark-center.png {"vw":390,"doc":390,"rect":[356,416,16,374],"nodes":[["DIV","Control Center\n\n",356,416,16,374],["DIV","usecloud-dev\n\nDe",276,376,57,333],["SPAN","Theme\ndark",2,27,157,159],["STRONG","Theme",2,27,157,159],["SMALL","dark",2,17,157,159],["SPAN","Settings\nPersona",2,19,303,305],["STRONG","Settings",2,19,303,305],["SMALL","Personalize your",2,18,303,305]],"split":["Debian","GNU/Linux","13","Theme","dark","Settings","Personalize","your","cloud"]}
+before-root390-dark-gate.png {"vw":390,"doc":390,"rect":[320,320,35,355],"nodes":[],"split":[]}
+before-root390-dark-login.png {"vw":390,"doc":390,"rect":[308,308,40,350],"nodes":[],"split":[]}
+before-root390-light-center.png {"vw":390,"doc":390,"rect":[356,416,16,374],"nodes":[["DIV","Control Center\n\n",356,416,16,374],["DIV","usecloud-dev\n\nDe",276,376,57,333],["SPAN","Theme\nlight",2,27,157,159],["STRONG","Theme",2,27,157,159],["SMALL","light",2,17,157,159],["SPAN","Settings\nPersona",2,19,303,305],["STRONG","Settings",2,19,303,305],["SMALL","Personalize your",2,18,303,305]],"split":["Debian","GNU/Linux","13","Theme","light","Settings","Personalize","your","cloud"]}
+before-root390-light-gate.png {"vw":390,"doc":390,"rect":[320,320,35,355],"nodes":[],"split":[]}
+before-root390-light-login.png {"vw":390,"doc":390,"rect":[308,308,40,350],"nodes":[],"split":[]}
+before-zoom320-dark-center.png {"vw":160,"doc":160,"rect":[142,142,8,152],"nodes":[],"split":["Control","usecloud-dev","Responding","useCloudOS","Settings","Personalize","Notifications"]}
+before-zoom320-dark-gate.png {"vw":160,"doc":160,"rect":[122,126,19,141],"nodes":[["DIALOG","Connection unava",122,126,19,141],["P","Connection unava",74,102,43,117],["P","Check your conne",74,79,43,117]],"split":["connection"]}
+before-zoom320-dark-login.png {"vw":160,"doc":171,"rect":[149,149,20,171],"nodes":[],"split":[]}
+before-zoom320-light-center.png {"vw":160,"doc":160,"rect":[142,142,8,152],"nodes":[],"split":["Control","usecloud-dev","Responding","useCloudOS","Settings","Personalize","Notifications"]}
+before-zoom320-light-gate.png {"vw":160,"doc":160,"rect":[122,126,19,141],"nodes":[["DIALOG","Connection unava",122,126,19,141],["P","Connection unava",74,102,43,117],["P","Check your conne",74,79,43,117]],"split":["connection"]}
+before-zoom320-light-login.png {"vw":160,"doc":171,"rect":[149,149,20,171],"nodes":[],"split":[]}
+before-zoom390-dark-center.png {"vw":195,"doc":195,"rect":[177,177,8,187],"nodes":[],"split":[]}
+before-zoom390-dark-gate.png {"vw":195,"doc":195,"rect":[157,157,19,176],"nodes":[],"split":[]}
+before-zoom390-dark-login.png {"vw":195,"doc":195,"rect":[153,153,20,175],"nodes":[],"split":[]}
+before-zoom390-light-center.png {"vw":195,"doc":195,"rect":[177,177,8,187],"nodes":[],"split":[]}
+before-zoom390-light-gate.png {"vw":195,"doc":195,"rect":[157,157,19,176],"nodes":[],"split":[]}
+before-zoom390-light-login.png {"vw":195,"doc":195,"rect":[153,153,20,175],"nodes":[],"split":[]}
