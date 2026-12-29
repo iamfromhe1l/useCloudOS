@@ -65,6 +65,10 @@ func TestReviewSupplyCLI(t *testing.T) {
 	if out, err := exec.Command("go", "build", "-o", bin, ".").CombinedOutput(); err != nil {
 		t.Fatalf("build: %v %s", err, out)
 	}
+	help, err := exec.Command(bin, "app").CombinedOutput()
+	if err == nil || !bytes.Contains(help, []byte("validate <manifest>")) || !bytes.Contains(help, []byte("verify <package>")) || !bytes.Contains(help, []byte("usecloud app review-supply <app> <service> --sbom PATH --scan PATH --expected-sbom sha256:HEX --expected-scan sha256:HEX")) {
+		t.Fatal("general usage must list review-supply and legacy commands")
+	}
 	id, s, g := reports(t)
 	write := func(name string, b []byte) string {
 		p := filepath.Join(dir, "private-marker-"+name)
