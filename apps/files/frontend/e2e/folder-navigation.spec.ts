@@ -115,3 +115,67 @@ test('navigates through folder history and opens validated relative paths', asyn
   await expect(dialog).toBeHidden()
   await expect(button('Report.txt')).toBeVisible()
 })
+
+test('folder controls reflow and the dialog stays inside the shell work area', async ({
+  page,
+  colorScheme,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce', forcedColors: 'active' })
+  await page.route('**/api/apps/files/root', (route) =>
+    route.fulfill({ json: { name: 'Shared storage', writable: false } }),
+  )
+  await page.route('**/api/apps/files/entries?*', (route) =>
+    route.fulfill({ json: { entries: [], total: 0, offset: 0, limit: 100 } }),
+  )
+  await page.goto('/e2e/fixture.html?readonly=1&theme=' + colorScheme)
+  const group = page.getByRole('group', { name: 'Folder navigation' })
+  const go = group.getByRole('button', { name: 'Go to folder' })
+  const dialog = page.getByRole('dialog', { name: 'Go to folder' })
+  for (const [width, height, scale] of [
+    [320, 844, 2],
+    [160, 422, 1],
+    [195, 422, 1],
+    [768, 844, 1],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await page.evaluate((factor) => {
+      const root = document.documentElement.style
+      root.fontSize = factor * 100 + '%'
+      root.setProperty('--system-bar-height', '70px')
+      root.setProperty('--workspace-top-gap', '12px')
+      root.setProperty('--dock-height', '48px')
+    }, scale)
+    await expect(group.getByRole('button')).toHaveCount(4)
+    const boxes = await group
+      .getByRole('button')
+      .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().toJSON()))
+    for (const box of boxes) {
+      expect(box.left).toBeGreaterThanOrEqual(0)
+      expect(box.right).toBeLessThanOrEqual(width)
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
+    }
+    expect(boxes[0].top).toBe(boxes[1].top)
+    expect(boxes[2].top).toBe(boxes[3].top)
+    if (width < 176 * scale) expect(boxes[2].top).toBeGreaterThan(boxes[0].top)
+    await go.press('Enter')
+    await expect(dialog.getByRole('textbox')).toBeFocused()
+    await dialog.evaluate((el) => {
+      el.scrollTop = 0
+    })
+    const title = await dialog.getByRole('heading').boundingBox()
+    expect(title!.y).toBeGreaterThanOrEqual(82)
+    expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+    for (const name of ['Cancel', 'Open folder']) {
+      await page.keyboard.press('Tab')
+      const action = dialog.getByRole('button', { name, exact: true })
+      await expect(action).toBeFocused()
+      await action.scrollIntoViewIfNeeded()
+      const rect = await action.boundingBox()
+      expect(rect!.height).toBeGreaterThanOrEqual(44)
+      expect(rect!.y).toBeGreaterThanOrEqual(82)
+      expect(rect!.y + rect!.height).toBeLessThanOrEqual(height - 48)
+    }
+    await page.keyboard.press('Escape')
+    await expect(go).toBeFocused()
+  }
+})

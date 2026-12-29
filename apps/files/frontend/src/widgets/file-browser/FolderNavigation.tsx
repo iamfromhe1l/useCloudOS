@@ -26,7 +26,7 @@ export function FolderNavigation({
   locationRef: RefObject<HTMLButtonElement | null>
 }) {
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-2">
+    <div className="files-folder-row flex min-w-0 flex-wrap items-center gap-x-2">
       <div role="group" aria-label="Folder navigation" className="flex shrink-0 items-center">
         <IconButton
           label="Back"
@@ -53,7 +53,7 @@ export function FolderNavigation({
       </div>
       <div
         className={
-          path ? 'min-w-0 basis-full sm:min-w-32 sm:flex-1 sm:basis-auto' : 'min-w-32 flex-1'
+          path ? 'min-w-0 basis-full sm:min-w-32 sm:flex-1 sm:basis-auto' : 'min-w-0 grow basis-32'
         }
       >
         <Breadcrumbs path={path} navigate={navigate} locationRef={locationRef} />
