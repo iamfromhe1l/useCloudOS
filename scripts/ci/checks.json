@@ -124,7 +124,7 @@
   },
   "snapshot-bridge.yml": {
     "job": "snapshot",
-    "sha256": "3e8b9191f8b62182560d9be3fb147a215078567508e44cf183e81ca7a6c7aacc",
+    "sha256": "99c1852f7aac51f25ad9b90e2b707a50223ddd15e08d37c2cd53fa4486bd69d2",
     "paths": [
       ".github/workflows/snapshot-bridge.yml",
       "scripts/ci/snapshot-bridge/**",
@@ -195,6 +195,9 @@
       "apps/backup/frontend/src/pages/backup/SnapshotComparison.tsx",
       "apps/backup/frontend/src/pages/backup/comparePage.ts",
       "apps/backup/frontend/src/pages/backup/comparePage.test.ts",
+      "apps/backup/frontend/src/pages/backup/comparePage.test.tsx",
+      "apps/backup/frontend/src/pages/backup/compareContents.ts",
+      "apps/backup/frontend/src/pages/backup/compareContents.test.ts",
       "apps/backup/frontend/acceptance/compare-fixture.ts",
       "core/backend/internal/platform/http.go"
     ]

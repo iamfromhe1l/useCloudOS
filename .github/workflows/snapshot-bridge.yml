@@ -72,6 +72,9 @@ on:
       - 'apps/backup/frontend/src/pages/backup/SnapshotComparison.tsx'
       - 'apps/backup/frontend/src/pages/backup/comparePage.ts'
       - 'apps/backup/frontend/src/pages/backup/comparePage.test.ts'
+      - 'apps/backup/frontend/src/pages/backup/comparePage.test.tsx'
+      - 'apps/backup/frontend/src/pages/backup/compareContents.ts'
+      - 'apps/backup/frontend/src/pages/backup/compareContents.test.ts'
       - 'apps/backup/frontend/acceptance/compare-fixture.ts'
       - 'core/backend/internal/platform/http.go'
 
