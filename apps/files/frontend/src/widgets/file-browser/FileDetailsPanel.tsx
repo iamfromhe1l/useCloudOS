@@ -10,6 +10,7 @@ export function FileDetailsPanel({
   entry,
   close,
   focusRequest,
+  matches,
   usage,
   stale = false,
 }: {
@@ -17,6 +18,7 @@ export function FileDetailsPanel({
   entry: FileEntry
   close: () => void
   focusRequest: number
+  matches?: ReactNode
   usage?: ReactNode
   stale?: boolean
 }) {
@@ -55,6 +57,7 @@ export function FileDetailsPanel({
         </p>
       )}
       <FileDetailsMetadata portal={stale ? undefined : portal} entry={entry} usage={usage} />
+      {!stale && matches}
     </aside>
   )
 }

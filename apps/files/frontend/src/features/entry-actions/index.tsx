@@ -222,4 +222,5 @@ export function EntryActions({
 
 export { FileDetailsDialog } from './FileDetailsDialog'
 export { FileDetailsMetadata } from './FileDetailsMetadata'
+export { useFolderMatches } from './FolderMatches'
 export { useFolderUsage } from './FolderUsage'
