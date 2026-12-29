@@ -162,6 +162,8 @@ func TestHealthWire(t *testing.T) {
 	project := func() DeviceHealth { return o.Project(id, now, now) }
 	h := project()
 	check(h, `{"current_verdict":"passed","history_warning":true,"temperature_c":0,"status":"passed","observed_at":"2026-01-02T03:04:05Z"}`)
+	warning = false
+	check(project(), `{"current_verdict":"passed","temperature_c":0,"status":"passed","observed_at":"2026-01-02T03:04:05Z"}`)
 	check(h.ForResponse(now, now.Add(4*time.Second), false), `{"status":"stale"}`)
 	check(h.ForResponse(now, now, true), `{"status":"partial"}`)
 	o.Status = "denied"

@@ -128,7 +128,8 @@ func (s *Service) HealthInventory(ctx context.Context, name string) (Inventory, 
 }
 
 // ForResponse applies the same freshness rule at collection and after the
-// final session check. Only current, complete observations can carry a verdict.
+// final session check. With a complete inventory, a fresh incomplete report
+// may carry only a confirmed failure.
 // Absence of history evidence or temperature never implies false or zero.
 func (h DeviceHealth) ForResponse(start, end time.Time, partial bool) DeviceHealth {
 	unknown := DeviceHealth{Status: "unknown"}
@@ -170,8 +171,8 @@ func (h DeviceHealth) ForResponse(start, end time.Time, partial bool) DeviceHeal
 	if h.Status == "standby" || h.Status == "partial" {
 		return out
 	}
-	if h.HistoryWarning != nil {
-		v := *h.HistoryWarning
+	if h.HistoryWarning != nil && *h.HistoryWarning {
+		v := true
 		out.HistoryWarning = &v
 	}
 	// Only the common wire range is known here. Protocol-specific
