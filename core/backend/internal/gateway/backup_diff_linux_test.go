@@ -85,7 +85,7 @@ func TestDiffProjection(t *testing.T) {
 	for _, n := range []int{0, 256, 257} {
 		report.Summary = diffCounts{Added: n, Unchanged: 10000 - n}
 		report.Changes = []diffChange{}
-		size := int64(1 << 30)
+		size := int64(4096)
 		for i := 0; i < n; i++ {
 			report.Changes = append(report.Changes, diffChange{Path: fmt.Sprintf("%03d/%s", i, strings.Repeat("x", 252)), Status: "added", ToKind: "file", ToSize: &size})
 		}
@@ -100,5 +100,36 @@ func TestDiffProjection(t *testing.T) {
 				t.Fatal("name budget")
 			}
 		}
+	}
+}
+
+func mixedDiffSizes(added, removed, before, after, converted int64) string {
+	return fmt.Sprintf(`{"plan":"default","source":"docs","from":"A","fromRevision":"%s","to":"B","toRevision":"%s","complete":true,"summary":{"added":1,"removed":1,"changed":1,"typeChanged":1,"unchanged":0},"changes":[`+
+		`{"path":"a","status":"added","toKind":"file","toSize":%d},`+
+		`{"path":"b","status":"removed","fromKind":"file","fromSize":%d},`+
+		`{"path":"c","status":"changed","fromSize":%d,"toSize":%d},`+
+		`{"path":"private","status":"typeChanged","fromKind":"directory","fromSize":0,"toKind":"file","toSize":%d}]}`,
+		compareRevision, nextRevision, added, removed, before, after, converted)
+}
+
+func TestDiffCombinedSizes(t *testing.T) {
+	q := httptest.NewRequest("GET", diffURL, nil).URL.Query()
+	const quarter = 1 << 28
+	for _, tc := range []struct {
+		name, body string
+		want       bool
+	}{
+		{"exact", mixedDiffSizes(quarter, quarter, quarter, quarter-1, 1), true},
+		{"one-over", mixedDiffSizes(quarter, quarter, quarter, quarter, 1), false},
+		{"single-change-over", mixedDiffSizes(0, 0, 1<<30, 1, 0), false},
+		{"empty-change", mixedDiffSizes(1, 1, 0, 0, 1), false},
+		{"to-empty", mixedDiffSizes(0, 0, 1, 0, 0), true},
+		{"from-empty", mixedDiffSizes(0, 0, 0, 1, 0), true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if validDiffResponse([]byte(tc.body), q) != tc.want {
+				t.Fatal("unexpected size decision")
+			}
+		})
 	}
 }

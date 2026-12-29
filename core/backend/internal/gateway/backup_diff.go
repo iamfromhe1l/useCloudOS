@@ -62,8 +62,10 @@ type diffReport struct {
 	Changes      []diffChange `json:"changes"`
 }
 
+const maxDiffBytes int64 = 1 << 30
+
 func validDiffEntry(kind string, size *int64) bool {
-	return size != nil && *size >= 0 && *size <= 1<<30 && (kind == "file" || kind == "directory" && *size == 0)
+	return size != nil && *size >= 0 && *size <= maxDiffBytes && (kind == "file" || kind == "directory" && *size == 0)
 }
 
 func (c *diffCounts) count(row diffChange) bool {
@@ -76,7 +78,8 @@ func (c *diffCounts) count(row diffChange) bool {
 		return row.ToKind == "" && row.ToSize == nil && validDiffEntry(row.FromKind, row.FromSize)
 	case "changed":
 		c.Changed++
-		return row.FromKind == "" && row.ToKind == "" && validDiffEntry("file", row.FromSize) && validDiffEntry("file", row.ToSize)
+		return row.FromKind == "" && row.ToKind == "" && validDiffEntry("file", row.FromSize) && validDiffEntry("file", row.ToSize) &&
+			(*row.FromSize != 0 || *row.ToSize != 0)
 	case "typeChanged":
 		c.TypeChanged++
 		return row.FromKind != row.ToKind && validDiffEntry(row.FromKind, row.FromSize) && validDiffEntry(row.ToKind, row.ToSize)
@@ -104,10 +107,21 @@ func validDiffResponse(body []byte, q url.Values) bool {
 	fold := cases.Fold()
 	last := ""
 	budget := 64 << 10
+	remaining := maxDiffBytes
 	for _, row := range report.Changes {
 		budget -= len(row.Path)
 		if budget < 0 || row.Path <= last || !subtreePath(row.Path) || !counts.count(row) {
 			return false
+		}
+		// Both snapshots share one budget. Only changed rows expose sizes;
+		// the service checks the full archives, including unchanged entries.
+		for _, size := range []*int64{row.FromSize, row.ToSize} {
+			if size != nil {
+				if *size > remaining {
+					return false
+				}
+				remaining -= *size
+			}
 		}
 		key := norm.NFC.String(fold.String(row.Path))
 		if seen[key] {

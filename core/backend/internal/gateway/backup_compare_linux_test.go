@@ -184,6 +184,12 @@ func protectedComparison(t *testing.T, dsn, target string) {
 			_, _ = w.Write(archive)
 			_, _ = w.Write(make([]byte, 512))
 			return
+		case "total-over":
+			_, _ = w.Write([]byte(mixedDiffSizes(1<<28, 1<<28, 1<<28, 1<<28, 1)))
+			return
+		case "empty-change":
+			_, _ = w.Write([]byte(mixedDiffSizes(1, 1, 0, 0, 1)))
+			return
 		case "outside":
 			_, _ = w.Write(outside)
 			return
@@ -258,7 +264,7 @@ func protectedComparison(t *testing.T, dsn, target string) {
 		if subtree && want >= 400 && (strings.Contains(w.Body.String(), "Photos") || strings.Contains(w.Body.String(), "Others") || strings.Contains(w.Body.String(), "текст") || strings.Contains(w.Body.String(), "ustar") || w.Header().Get("Content-Disposition") != "") {
 			t.Fatal("released archive")
 		}
-		if w.Code != want || w.Header().Get("X-Leak") != "" && want != 204 || want == 200 && (!verify && w.Body.String() != compareJSON || verify && !validComparisonResponse(w.Body.Bytes(), httptest.NewRequest("GET", target, nil).URL.Query(), time.Time{})) || want >= 400 && (strings.Contains(w.Body.String(), "observedAt") || strings.Contains(w.Body.String(), "private") || strings.Contains(w.Body.String(), "entries") || strings.Contains(w.Body.String(), "currentSize")) {
+		if w.Code != want || w.Header().Get("X-Leak") != "" && want != 204 || want == 200 && (!verify && w.Body.String() != compareJSON || verify && !validComparisonResponse(w.Body.Bytes(), httptest.NewRequest("GET", target, nil).URL.Query(), time.Time{})) || want >= 400 && (diff && (strings.Contains(w.Body.String(), "changes") || strings.Contains(w.Body.String(), "summary")) || strings.Contains(w.Body.String(), "observedAt") || strings.Contains(w.Body.String(), "private") || strings.Contains(w.Body.String(), "entries") || strings.Contains(w.Body.String(), "currentSize")) {
 			t.Fatalf("response %d want %d or leaked metadata", w.Code, want)
 		}
 	}
@@ -362,7 +368,7 @@ func protectedComparison(t *testing.T, dsn, target string) {
 		modes = append([]string{"partial", "encoded", "wrong-type", "outside", "truncated", "pax-padding", "trailing"}, modes...)
 	}
 	if diff {
-		modes = append([]string{"partial", "encoded", "wrong-type", "outside", "truncated", "error-400", "error-401", "error-403", "error-409", "error-413", "error-422", "error-504", "error-429"}, modes...)
+		modes = append([]string{"partial", "encoded", "wrong-type", "outside", "truncated", "total-over", "empty-change", "error-400", "error-401", "error-403", "error-409", "error-413", "error-422", "error-504", "error-429"}, modes...)
 	}
 	if verify {
 		modes = append([]string{"legacy-page"}, modes...)
@@ -396,7 +402,7 @@ func protectedComparison(t *testing.T, dsn, target string) {
 				if diff {
 					want = 503
 				}
-			case "partial", "encoded", "wrong-type", "outside", "truncated", "pax-padding", "trailing", "legacy-page", "redirect", "early", "stream", "trailer", "oversize", "malformed":
+			case "total-over", "empty-change", "partial", "encoded", "wrong-type", "outside", "truncated", "pax-padding", "trailing", "legacy-page", "redirect", "early", "stream", "trailer", "oversize", "malformed":
 				want = 503
 			case "read":
 				changed.Grants = []string{"background.run"}
