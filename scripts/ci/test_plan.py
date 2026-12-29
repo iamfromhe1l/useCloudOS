@@ -236,11 +236,11 @@ class Matrix(unittest.TestCase):
             {"title": title + theme, "tests": [
                 {"projectName": project, "expectedStatus": "passed", "status": "expected",
                  "results": [{"status": "passed"}]}]}
-            for title in ("Protected drive health ", "Protected UPS evidence ")
+            for title in ("Protected drive health ", "Protected UPS evidence ", "Protected storage backing ")
             for project in ("compact", "desktop") for theme in ("dark", "light")
         ]
         verify({"specs": specs, "errors": []})
-        for partial in [specs[:4], specs[4:], specs[:-1], specs + [specs[-1]]]:
+        for partial in [specs[:4], specs[:8], specs[4:], specs[:-1], specs + [specs[-1]]]:
             with self.assertRaises(ValueError):
                 verify({"specs": partial, "errors": []})
         for outcomes in [("skipped",), ("failed", "passed"), ("passed", "passed")]:
@@ -283,6 +283,8 @@ class Matrix(unittest.TestCase):
             "core/backend/internal/platform/jellyfin_test.go", "core/backend/internal/auth/auth.go",
             "core/backend/internal/auth/generation.go", "core/backend/internal/database/database.go",
             "core/backend/migrations/007_session_generation.sql", "core/backend/migrations/migrations.go",
+            "core/frontend/tests/storage-backing.ts", "core/frontend/src/entities/storage/backing.ts",
+            "core/frontend/src/widgets/settings-shell/StoragePaths.tsx",
             "core/frontend/tests/storage-health-contract.ts", "core/frontend/tests/storage-health.ts",
             "core/frontend/tests/storage-overview.spec.ts", "core/frontend/tests/helpers.ts",
             "core/frontend/playwright.config.ts", "core/frontend/src/entities/storage/devices.ts",

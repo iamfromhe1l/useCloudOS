@@ -132,6 +132,8 @@ export function registerInventoryTest(
     await page.keyboard.press('Tab')
     await expect(action('Refresh devices')).toBeFocused()
     await page.keyboard.press('Tab')
+    await expect(comparison.locator('summary')).toBeFocused()
+    await page.keyboard.press('Tab')
     await page.keyboard.press('Enter')
     await expect(region.getByText('loop0')).toBeVisible()
     await page.evaluate(() => {

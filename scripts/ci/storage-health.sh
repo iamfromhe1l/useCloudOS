@@ -26,6 +26,6 @@ grep -Eq '^[[:space:]]*--- PASS: TestUPSAccess/protected \(' "$work/ups.log"
 if grep -q -- '--- SKIP:' "$work/ups.log"; then exit 1; fi
 export PLAYWRIGHT_JSON_OUTPUT_FILE="$work/report.json"
 ./node_modules/.bin/playwright test --config scripts/ci/storage-health.config.ts \
-  --project=compact --project=desktop --workers=2 --grep 'Protected (drive health|UPS evidence)' \
+  --project=compact --project=desktop --workers=2 --grep 'Protected (drive health|UPS evidence|storage backing)' \
   --output "$work/results" --reporter=list,json
 python3 -I scripts/ci/storage-health-report.py "$work/report.json"

@@ -17,7 +17,8 @@ def cases(suite):
 
 def verify(report):
     expected = [(project, title + theme)
-                for project in ("compact", "desktop") for title in ("Protected UPS evidence ", "Protected drive health ")
+                for project in ("compact", "desktop")
+                for title in ("Protected UPS evidence ", "Protected drive health ", "Protected storage backing ")
                 for theme in ("dark", "light")]
     if report["errors"] or sorted(cases(report)) != expected:
         raise ValueError("Missing, duplicate or unexpected protected Storage or Power scenario")
@@ -25,4 +26,4 @@ def verify(report):
 
 if __name__ == "__main__":
     verify(json.loads(Path(sys.argv[1]).read_text(encoding="utf8")))
-    print("Protected Storage: 4/4 and Power: 4/4 Chromium profiles passed with authenticated Go responses")
+    print("Protected Storage: 4/4 and Power: 4/4; Backing: 4/4 Chromium profiles passed with authenticated Go responses")
