@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"usecloudos/backend/internal/diskhealth"
 )
 
 type syntheticHealth func(context.Context, DiskIdentity) (HealthObservation, error)
@@ -157,7 +159,7 @@ func TestHealthWire(t *testing.T) {
 			t.Fatal(string(raw), err)
 		}
 	}
-	project := func() DeviceHealth { return projectHealth(id, o, now, now) }
+	project := func() DeviceHealth { return o.Project(id, now, now) }
 	h := project()
 	check(h, `{"current_verdict":"passed","history_warning":true,"temperature_c":0,"status":"passed","observed_at":"2026-01-02T03:04:05Z"}`)
 	check(h.ForResponse(now, now.Add(4*time.Second), false), `{"status":"stale"}`)
@@ -182,6 +184,44 @@ func TestHealthTemperatureBounds(t *testing.T) {
 		valid := v >= -128 && v <= 254
 		if got.Status != "passed" || (got.TemperatureC != nil) != valid || valid && *got.TemperatureC != v {
 			t.Errorf("temperature %d, projected %v", v, got.TemperatureC)
+		}
+	}
+}
+
+func TestIncompleteFailureBinding(t *testing.T) {
+	for _, replace := range []bool{false, true} {
+		root := fixtureSys(t)
+		const disk = "devices/block/sda"
+		fixtureDisk(t, root, disk, "8:0", "8", false)
+		seq := func(value string) {
+			if err := root.WriteFile(disk+"/diskseq", []byte(value+"\n"), 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		seq("17")
+		called := false
+		source := HealthSource(func(ctx context.Context, id DiskIdentity) (HealthCapture, error) {
+			called = true
+			if replace {
+				seq("18")
+			}
+			return HealthCapture{
+				Identity: DiskIdentity{Name: "sda", Number: "8:0", Sequence: 17},
+				Raw:      []byte(`{"json_format_version":[1,0],"smartctl":{"version":[7,4],"exit_status":12},"device":{"type":"ata","protocol":"ATA"},"smart_status":{"passed":false}}`),
+				Outcome:  diskhealth.Outcome{Exited: true, ExitCode: 12}, ObservedAt: time.Now(),
+			}, nil
+		})
+		inv, err := sampleInventory(t.Context(), root, []mountInfo{{device: "8:0", mode: MountReadOnly}}, &healthRequest{name: "sda", collector: source})
+		if err != nil || !called || len(inv.Devices) != 1 || inv.Devices[0].Health == nil {
+			t.Fatal(err, inv)
+		}
+		h := *inv.Devices[0].Health
+		if replace {
+			if !inv.Partial || h.Status != "unknown" || h.CurrentVerdict != "" || h.ObservedAt != nil {
+				t.Fatal(h)
+			}
+		} else if inv.Partial || h.Status != "partial" || h.CurrentVerdict != "failed" || h.ObservedAt == nil {
+			t.Fatal(h)
 		}
 	}
 }

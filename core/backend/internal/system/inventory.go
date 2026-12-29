@@ -66,11 +66,12 @@ var kernelName = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.+-]{0,62}$`)
 func ValidDeviceName(name string) bool { return kernelName.MatchString(name) }
 
 type DeviceHealth struct {
-	CurrentVerdict string     `json:"current_verdict,omitempty"`
-	HistoryWarning *bool      `json:"history_warning,omitempty"`
-	TemperatureC   *int       `json:"temperature_c,omitempty"`
-	Status         string     `json:"status"`
-	ObservedAt     *time.Time `json:"observed_at,omitempty"`
+	confirmedFailure bool
+	CurrentVerdict   string     `json:"current_verdict,omitempty"`
+	HistoryWarning   *bool      `json:"history_warning,omitempty"`
+	TemperatureC     *int       `json:"temperature_c,omitempty"`
+	Status           string     `json:"status"`
+	ObservedAt       *time.Time `json:"observed_at,omitempty"`
 }
 
 // Kernel-local correlation only. Never serialize an observation or accept
@@ -80,11 +81,12 @@ type DiskIdentity struct {
 	Sequence     uint64
 }
 type HealthObservation struct {
-	Identity       DiskIdentity
-	HistoryWarning *bool
-	TemperatureC   *int
-	ObservedAt     time.Time
-	Status         string
+	confirmedFailure bool
+	Identity         DiskIdentity
+	HistoryWarning   *bool
+	TemperatureC     *int
+	ObservedAt       time.Time
+	Status           string
 }
 
 // HealthCollector must independently identify its target and return only a
@@ -137,7 +139,13 @@ func (h DeviceHealth) ForResponse(start, end time.Time, partial bool) DeviceHeal
 		return DeviceHealth{Status: "partial"}
 	}
 	switch h.Status {
-	case "denied", "unsupported", "partial", "unavailable", "timeout", "stale":
+	case "partial":
+		// An incomplete SMART capture is distinct from an incomplete inventory.
+		// The latter returned above, before any verdict could be propagated.
+		if !h.confirmedFailure || h.CurrentVerdict != "failed" {
+			return DeviceHealth{Status: "partial"}
+		}
+	case "denied", "unsupported", "unavailable", "timeout", "stale":
 		return DeviceHealth{Status: h.Status}
 	case "passed", "failed":
 		if h.CurrentVerdict != h.Status {
@@ -158,8 +166,8 @@ func (h DeviceHealth) ForResponse(start, end time.Time, partial bool) DeviceHeal
 		return DeviceHealth{Status: "stale"}
 	}
 	utc := at.UTC()
-	out := DeviceHealth{Status: h.Status, ObservedAt: &utc, CurrentVerdict: h.CurrentVerdict}
-	if h.Status == "standby" {
+	out := DeviceHealth{confirmedFailure: h.confirmedFailure, Status: h.Status, ObservedAt: &utc, CurrentVerdict: h.CurrentVerdict}
+	if h.Status == "standby" || h.Status == "partial" {
 		return out
 	}
 	if h.HistoryWarning != nil {

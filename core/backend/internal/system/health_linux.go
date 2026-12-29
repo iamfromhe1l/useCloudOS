@@ -62,19 +62,8 @@ func (q *healthRequest) attach(ctx context.Context, root *os.Root, out *Inventor
 				h.Status = "unavailable"
 				return
 			}
-			*h = projectHealth(id, obs, started, time.Now())
+			*h = obs.Project(id, started, time.Now())
 		}
 		return
 	}
-}
-
-func projectHealth(id DiskIdentity, o HealthObservation, start, end time.Time) DeviceHealth {
-	if o.Identity != id {
-		return DeviceHealth{Status: "unknown"}
-	}
-	h := DeviceHealth{Status: o.Status, ObservedAt: &o.ObservedAt, HistoryWarning: o.HistoryWarning, TemperatureC: o.TemperatureC}
-	if o.Status == "passed" || o.Status == "failed" {
-		h.CurrentVerdict = o.Status
-	}
-	return h.ForResponse(start, end, false)
 }

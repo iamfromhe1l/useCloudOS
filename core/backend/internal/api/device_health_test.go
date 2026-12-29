@@ -105,6 +105,7 @@ func TestHealthSession(t *testing.T) {
 			h := a.Protect(New(f, nil, buildinfo.Info{}).WithHealthAuth(a).Handler())
 			request(t, h, nil, 401)
 			request(t, h, cookie, 200)
+			testHealthCaptures(t, a, cookie)
 			for _, tc := range []struct {
 				name   string
 				extra  []system.BlockDevice
