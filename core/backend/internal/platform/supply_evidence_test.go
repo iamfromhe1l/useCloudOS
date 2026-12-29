@@ -29,8 +29,9 @@ func (f *fixtureSupply) lookup(ctx context.Context, id imageSubject) (supplySnap
 }
 
 func supplySample(id imageSubject, now time.Time) supplySnapshot {
+	// Standalone synthetic fixture with a separately stipulated test observation.
 	digest := "sha256:" + strings.Repeat("a", 64)
-	return supplySnapshot{composition: id, scan: id, sbomDigest: digest, scanSBOMDigest: digest, freshUntil: now.Add(time.Hour),
+	return supplySnapshot{composition: id, scan: id, sbomDigest: digest, scanSBOMDigest: "sha256:" + strings.Repeat("a", 64),
 		report: supplyReport{ObservedAt: now.Add(-time.Minute), DatabaseBuiltAt: now.Add(-time.Hour), PackageCount: 31, MatchCount: 2, Severity: severityCounts{High: 1, Unknown: 1}, Fix: fixCounts{Fixed: 1, Unknown: 1}}}
 }
 
@@ -79,7 +80,7 @@ func TestSupplyProjection(t *testing.T) {
 		"unknown database": func(s *supplySnapshot) { s.report.DatabaseBuiltAt = time.Time{} },
 		"clock reversal":   func(s *supplySnapshot) { s.report.DatabaseBuiltAt = now },
 		"future":           func(s *supplySnapshot) { s.report.ObservedAt = now.Add(time.Second) },
-		"no freshness":     func(s *supplySnapshot) { s.freshUntil = time.Time{} },
+		"no observation":   func(s *supplySnapshot) { s.report.ObservedAt = time.Time{} },
 		"negative":         func(s *supplySnapshot) { s.report.Fix.Unknown = -1; s.report.Fix.Fixed = 3 },
 		"overflow":         func(s *supplySnapshot) { s.report.Severity.High = int(^uint(0) >> 1) },
 		"limit":            func(s *supplySnapshot) { s.report.PackageCount = 100001 },
@@ -96,7 +97,7 @@ func TestSupplyProjection(t *testing.T) {
 	}
 	s := supplySample(id, now)
 	s.report.Incomplete = true
-	v := s.view(id, s.freshUntil)
+	v := s.view(id, now.Add(121*time.Hour))
 	if v.Status != "stale" || v.Report == nil || !v.Report.Incomplete || v.SBOMLink != "matched" {
 		t.Fatal(v)
 	}

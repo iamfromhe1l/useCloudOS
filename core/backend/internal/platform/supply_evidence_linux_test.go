@@ -43,6 +43,7 @@ func TestSupplyHTTP(t *testing.T) {
 			cookie = w.Result().Cookies()[0]
 		}
 		ctx := t.Context()
+		wantPackages, wantMatches := 31, 2
 		call := func(method, url, body string, code int, status string) {
 			t.Helper()
 			req := httptest.NewRequestWithContext(ctx, method, origin+url, strings.NewReader(body))
@@ -56,7 +57,7 @@ func TestSupplyHTTP(t *testing.T) {
 			w := httptest.NewRecorder()
 			handler.ServeHTTP(w, req)
 			raw := w.Body.String()
-			if w.Code != code || strings.Contains(raw, "private-marker") || strings.Contains(raw, strings.Repeat("a", 64)) {
+			if w.Code != code || strings.Contains(raw, "REDACT-ME") || strings.Contains(raw, "private-marker") || strings.Contains(raw, strings.Repeat("a", 64)) {
 				t.Fatal("response", w.Code, code)
 			}
 			if code != 200 {
@@ -77,7 +78,7 @@ func TestSupplyHTTP(t *testing.T) {
 				if v.Report != nil || strings.Contains(raw, "matchCount") {
 					t.Fatal("unexpected counts")
 				}
-			} else if v.Report == nil || v.Report.MatchCount != 2 || v.Report.PackageCount != 31 || v.SBOMLink != "matched" {
+			} else if v.Report == nil || !v.Report.Incomplete || v.Report.MatchCount != wantMatches || v.Report.PackageCount != wantPackages || v.SBOMLink != "matched" {
 				t.Fatal(raw)
 			}
 		}
@@ -98,8 +99,32 @@ func TestSupplyHTTP(t *testing.T) {
 		call("HEAD", path, "", 405, "")
 		call("GET", path+"/extra", "", 404, "")
 		call("GET", strings.Replace(path, "main", "broker", 1), "", 404, "")
+		// Run actual parser outputs through the authenticated candidate route.
+		for _, pin := range []string{fixtureScan, fixtureIgnored, fixtureUndated} {
+			_, parsed, receipt := parsedFixture(t, pin)
+			snapshot := projectSupply(id, parsed, receipt)
+			f.record.Store(&snapshot)
+			wantPackages, wantMatches = 4, 4
+			if pin == fixtureIgnored {
+				wantMatches = 0
+			}
+			if pin == fixtureUndated {
+				get(200, "unknown")
+			} else {
+				status := "available"
+				if time.Since(*parsed.DatabaseBuilt) > 120*time.Hour {
+					status = "stale"
+				}
+				get(200, status)
+			}
+			receipt.consumedSBOM = ""
+			unpaired := projectSupply(id, parsed, receipt)
+			f.record.Store(&unpaired)
+			get(200, "unknown")
+		}
+		wantPackages, wantMatches = 31, 2
 		expired := s
-		expired.freshUntil = time.Now()
+		expired.report.DatabaseBuiltAt = time.Now().Add(-121 * time.Hour)
 		f.record.Store(&expired)
 		get(200, "stale")
 		f.record.Store(&s)

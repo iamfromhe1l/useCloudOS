@@ -33,17 +33,25 @@ a report of the following shape (illustrative counts only).
 {"observedAt":"2026-12-28T10:00:00Z","databaseBuiltAt":"2026-12-28T01:00:00Z","incomplete":true,"packageCount":31,"matchCount":2,"severity":{"critical":0,"high":1,"medium":0,"low":0,"negligible":0,"unknown":1},"fix":{"fixed":1,"notFixed":0,"wontFix":0,"unknown":1}}
 ```
 
-The source must supply independently bound composition and scan subjects,
-the exact SBOM byte digest, and a matching SBOM digest independently observed
-for that scan. Never derive the latter by copying the former. Missing or
-unequal linkage hides counts. A match alone does not establish provenance.
-A matched link can remain visible when dates or totals are unusable.
-The source supplies the freshness deadline for both the report and its
-database. Without it or either valid observation date, status is unknown
-and report is omitted. At or beyond the deadline, label counts historical.
-Show incomplete coverage independently of age. Each histogram sums to the
-match count. Counts are bounded at 100000 each. Matches are neither distinct
-CVEs nor affected-package counts. Zero matches cannot establish safety.
+The parser checks separate commitments to the exact Syft and Grype bytes.
+Both image sources must identify the selected platform manifest. The parser
+reports `imported_unverified`. It cannot tell which SBOM a scan consumed.
+A separate observation must bind the exact candidate, the scan digest, the
+consumed SBOM digest and the observation time. Only tests simulate this
+receipt. Never derive it by copying the expected hash, matching packages or
+reading a scan timestamp. Without it, omit the report and return unknown.
+Even a matched link leaves origin unproven.
+
+A matched link can remain visible when the database date is missing. Hide
+counts in that case or when dates or totals are invalid. Use the database
+build time for age at response. Exactly 120 hours is still available. Older
+results are stale. The observation time is independent of the database date.
+Coverage is always incomplete. Each histogram sums to active matches only.
+Ignored matches are excluded from all three totals, including ignored-only
+reports. Zero active matches cannot establish safety. Upstream fix availability
+does not say a patch was applied. The parser caps packages and total findings
+(active plus ignored) at 4096 each. Counts are neither unique CVEs nor
+affected-package counts.
 
 Clear evidence on session, selection or release changes, errors and refresh.
 Responses use no-store. Authorization failure gives 401/403, unsupported
@@ -54,3 +62,13 @@ The final session and immutable release checks are point-in-time observations.
 Only a test fixture keeps an immutable normalized snapshot in memory.
 There is no production import, scanner, raw JSON storage, persistence,
 background refresh, network retrieval or change to installation policy.
+
+## Synthetic browser harness
+
+Linux tests built with `-tags storebrowser` may call
+`h.WithSupplyBrowserFixture(app, service, scenario).Bind(...)` before login.
+This returns a copy configured for one candidate and one service only.
+The available and stale fixtures have 31 packages and two active matches,
+zero has no active matches, unknown has a missing database date and unlinked
+has no independent pairing. Other scenarios disable the source. No scenario
+can be selected by an HTTP request. Normal builds exclude this constructor.

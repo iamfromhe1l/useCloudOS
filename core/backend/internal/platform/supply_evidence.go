@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"usecloudos/backend/internal/apppackage/upstreamlock"
+	"usecloudos/backend/internal/supplychain"
 )
 
 const supplyPath = "/api/v1/store/candidates/{app}/evidence/{service}"
@@ -83,7 +84,6 @@ type supplySnapshot struct {
 	composition, scan          imageSubject
 	sbomDigest, scanSBOMDigest string
 	report                     supplyReport
-	freshUntil                 time.Time
 }
 
 // A source returns a request-local value copy plus a nonblocking generation
@@ -113,21 +113,19 @@ func (s supplySnapshot) view(id imageSubject, now time.Time) supplyView {
 		return v
 	}
 	v.SBOMLink = "matched"
-	if r.PackageCount < 0 || r.PackageCount > 100000 || r.MatchCount < 0 || r.MatchCount > 100000 ||
+	if r.PackageCount < 0 || r.PackageCount > supplychain.MaxPackages || r.MatchCount < 0 || r.MatchCount > supplychain.MaxFindings ||
 		!tally(r.MatchCount, sev.Critical, sev.High, sev.Medium, sev.Low, sev.Negligible, sev.Unknown) ||
 		!tally(r.MatchCount, fix.Fixed, fix.NotFixed, fix.WontFix, fix.Unknown) ||
-		r.DatabaseBuiltAt.Year() < 1970 || r.ObservedAt.Year() < 1970 || r.DatabaseBuiltAt.IsZero() || r.DatabaseBuiltAt.After(r.ObservedAt) || r.ObservedAt.After(now) || s.freshUntil.IsZero() {
+		r.DatabaseBuiltAt.Year() < 1970 || r.ObservedAt.Year() < 1970 || r.DatabaseBuiltAt.IsZero() || r.DatabaseBuiltAt.After(r.ObservedAt) || r.ObservedAt.After(now) {
 		return v
 	}
 	r.ObservedAt = r.ObservedAt.UTC()
 	r.DatabaseBuiltAt = r.DatabaseBuiltAt.UTC()
 	v.Status = "available"
-	if !now.Before(s.freshUntil) {
+	if now.Sub(r.DatabaseBuiltAt) > 5*24*time.Hour {
 		v.Status = "stale"
 	}
-	if r.PackageCount == 0 {
-		r.Incomplete = true
-	}
+	r.Incomplete = true
 	v.Report = &r
 	return v
 }
