@@ -12,6 +12,8 @@ All captures use the actual Backup bundle hosted at `/apps/backup` in Core, Chro
 
 ## Provenance
 
-The revision `c329151838b932684db1841c0d75170721509e33` supplies the desktop and compact acceptance captures using `../surfaces.pw.ts`, `../overview-refinement.pw.ts` and `../nested*.pw.ts`. The final CSS-only plan facts adjustment `17bb1574e6c228d4b5864969256c0d4a078fff2b` supplies the tablet views and leaves the desktop, large and compact grids unchanged. Supplemental captures use the same synthetic plan and Core test helpers, with a held catalog GET followed by 403 and keyboard retry for the initial failure. The large and supplemental captures include intermediate builds with identical layout for those states. No older narrow restore capture was used for the new date treatment.
+All after, snapshot and accessibility images here were captured from integrated revision `d9537936b329ecf5c7bbdb3c1c690a7e368f2450`, including the new Core shell from `0df7036f3dacca6f2449f4fa43457d6124be6ea9`. The old shell appears only in before. Changes outside the application window are from the independent shell migration.
+
+The acceptance captures use `../surfaces.pw.ts`, `../overview-refinement.pw.ts` and `../nested*.pw.ts`. Supplemental tablet, wide, zoom and intermediate state captures use the same synthetic plan and Core test helpers. For loading and denied, the harness held a catalog GET, then returned 403 and activated Retry by keyboard. The preview uses a synthetic path only. The keyboard focus shot checks reduced motion and transparency using the browser's emulated media settings.
 
 Verify file integrity with `sha256sum -c SHA256SUMS` here. Run the Backup acceptance Playwright config from the repository root after building shared dependencies and Backup. The protected gateway and database bridge is a separate CI check.
