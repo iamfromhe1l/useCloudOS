@@ -1,4 +1,4 @@
-import { AppLayout, cn } from '@usecloud/ui'
+import { AppLayout, cn, OverflowText } from '@usecloud/ui'
 import type { PropsWithChildren, ReactNode } from 'react'
 interface Props extends PropsWithChildren {
   title?: string
@@ -24,9 +24,20 @@ export function AppContent({
   children,
 }: Props) {
   const heading = (
-    <header className="flex min-w-0 flex-wrap items-center gap-3">
+    <header
+      className={cn(
+        'flex min-w-0 flex-wrap items-center gap-3',
+        split !== undefined && 'rounded-shape-panel bg-surface-container p-3',
+      )}
+    >
       {leading}
-      <div className="min-w-0 flex-1">
+      <div
+        className={cn(
+          'min-w-0 flex-1',
+          subtitleLive && 'basis-24',
+          split !== undefined && 'basis-32',
+        )}
+      >
         {title && (
           <h2
             className={cn(
@@ -42,7 +53,7 @@ export function AppContent({
             role={subtitleLive ? 'status' : undefined}
             className="text-body-small text-on-surface-variant"
           >
-            {subtitle}
+            {split !== undefined ? <OverflowText text={subtitle} /> : subtitle}
           </p>
         )}
       </div>

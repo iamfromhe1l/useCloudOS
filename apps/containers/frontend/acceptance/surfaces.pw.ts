@@ -4,6 +4,7 @@ import { expect, test } from '@playwright/test'
 import { assertBodySurface } from '../../../../core/frontend/tests/body-surface-fixture'
 import { container, preparePage } from '../../../../core/frontend/tests/helpers'
 import { assertOpaqueLegacySurface } from '../../../../core/frontend/tests/legacy-glass-fixture'
+import { checkDensity, checkFilters, checkWidths } from './inventory'
 import * as lifecycle from './lifecycle'
 import { manifest } from './manifest-fixture'
 
@@ -46,6 +47,7 @@ for (const theme of ['light', 'dark']) {
     const capture = lifecycle.createCapture(page, info.project.name, theme)
     await page.goto('/apps/containers')
     await expect(page.getByRole('region', { name: 'Container states' })).toContainText('4 Running')
+    await checkDensity(page, info.project.name === 'compact')
     await capture('inventory')
     await page.getByRole('link', { name: 'View details for example-container' }).click()
     await expect(page.getByRole('heading', { name: 'Activity' })).toBeVisible()
@@ -54,6 +56,7 @@ for (const theme of ['light', 'dark']) {
     const inventory = page.getByRole('navigation', { name: 'Container inventory' })
     await assertBodySurface(page.getByRole('region', { name: 'Container content' }))
     if (info.project.name === 'desktop') {
+      await checkFilters(page, inventory)
       const sidebarSearch = inventory.getByRole('textbox', {
         name: 'Search containers by name or image',
       })
@@ -109,6 +112,8 @@ for (const theme of ['light', 'dark']) {
       await page.keyboard.press('Enter')
       await expect(neighbor).toBeFocused()
       const workspace = page.locator('[data-split]').locator('..')
+      const controls = page.getByRole('region', { name: 'Container destinations' })
+      await checkWidths(workspace, controls, neighbor)
       // Constrain the actual workspace; host gutters vary with scrollbars and shell breakpoints.
       await workspace.evaluate((el) => {
         ;(el as HTMLElement).style.maxWidth = '877px'
@@ -131,7 +136,6 @@ for (const theme of ['light', 'dark']) {
         ;(el as HTMLElement).style.maxWidth = '883px'
       })
       await expect(inventory).toBeVisible()
-      const controls = page.getByRole('region', { name: 'Container destinations' })
       await controls.focus()
       await expect(controls).toBeFocused()
       await workspace.evaluate((el) => {

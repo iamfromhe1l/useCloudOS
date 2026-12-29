@@ -5,9 +5,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ContainerDetailsPage } from '@/pages/container-details'
 import { ContainersPage } from '@/pages/containers'
-import { renderPage, renderPageWithNavigate } from '@/shared/test/render'
+import { jsonResponse, renderPage, renderPageWithNavigate } from '@/shared/test/render'
 
-import { renderApp, searchBox, stubList, stubListAndDetails } from './testHelpers'
+import { container, renderApp, searchBox, stubList, stubListAndDetails } from './testHelpers'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -225,4 +225,23 @@ describe('ContainersPage discovery navigation', () => {
     await user.click(screen.getByRole('radio', { name: 'Running', exact: true }))
     expect(screen.getByRole('status')).toHaveTextContent('Showing 1 of 3 containers')
   })
+})
+
+it('does not manufacture gauges for missing readings or an unknown memory limit', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL) =>
+      jsonResponse(
+        String(input).endsWith('/stats')
+          ? { cpu_percent: null, memory: { used_bytes: 512, limit_bytes: 0, usage_percent: 0 } }
+          : { ...container, started_at: container.created_at, restart_count: 0, ports: [] },
+      ),
+    ),
+  )
+  renderApp('/containers/abc123')
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('tab', { name: 'Stats' }))
+  expect(await screen.findByText('Limit unknown')).toBeVisible()
+  expect(screen.getByText('512 B')).toBeVisible()
+  expect(screen.queryByRole('progressbar')).toBeNull()
 })

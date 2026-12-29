@@ -3,9 +3,6 @@ import { Link, useLocation } from 'react-router-dom'
 
 import { ContainerItem, useContainers } from '@/entities/container'
 import {
-  ContainerFilters,
-  ContainerSearch,
-  ContainerSort,
   discoveryToSearchParams,
   readContainerNavigationState,
   stateGroup,
@@ -25,6 +22,7 @@ import {
 import { AppContent } from '@/shared/ui/AppContent'
 
 import styles from './ContainersApp.module.css'
+import { DiscoveryBar } from './DiscoveryBar'
 const emptyContainers: never[] = []
 export function ContainersApp() {
   const query = useContainers()
@@ -34,8 +32,9 @@ export function ContainersApp() {
   // the route's search, so they are restored by the router, not from state.
   const [navState] = useState(() => readContainerNavigationState(location.state))
   const containers = query.data?.containers ?? emptyContainers
-  const { conditions, visible, hasConditions, setQuery, setFilter, setSort, reset } =
-    useContainerDiscovery(containers)
+  const discovery = useContainerDiscovery(containers)
+  const { conditions, visible, hasConditions, reset } = discovery
+  const saved = query.isError || query.isPaused || query.isFetching
   const searchRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const focusRestored = useRef(false)
@@ -47,11 +46,6 @@ export function ContainersApp() {
     reset()
     searchRef.current?.focus()
   }
-  const handleSearchChange = (value: string) => {
-    setQuery(value)
-    if (value === '') searchRef.current?.focus()
-  }
-
   // Restore focus when returning from details: the activated container if it is
   // still visible, otherwise the search field. Runs once per mount. The shell
   // focuses <main> on every route change and that effect can run after this one,
@@ -107,7 +101,7 @@ export function ContainersApp() {
   )
   return (
     <AppContent
-      subtitle={subtitle}
+      subtitle={query.data && saved ? 'Last loaded · ' + subtitle : subtitle}
       subtitleLive
       actions={
         <>
@@ -121,9 +115,41 @@ export function ContainersApp() {
         </>
       }
     >
+      {query.isError && query.data && (
+        <ErrorState
+          title={unavailable ? 'Docker is unavailable' : 'Refresh failed'}
+          message={
+            unavailable
+              ? 'Docker is unavailable. Showing the last loaded list.'
+              : 'Showing the last loaded container list.'
+          }
+          action={<RetryAction onRetry={() => void query.refetch()} />}
+        />
+      )}
+      {query.data && (
+        <div className={styles.reading}>
+          <span>
+            {query.isPaused
+              ? 'Offline · Saved list'
+              : query.isError
+                ? 'Last successful read'
+                : query.isFetching
+                  ? 'Refreshing · Last read'
+                  : 'Inventory read'}
+          </span>
+          {query.dataUpdatedAt > 0 && (
+            <time dateTime={new Date(query.dataUpdatedAt).toISOString()}>
+              {new Date(query.dataUpdatedAt).toLocaleTimeString()}
+            </time>
+          )}
+        </div>
+      )}
       {query.data && total > 0 && (
-        <section aria-label="Container states" className={styles.summary}>
-          <ExpressiveSurface shape="callout" tone="primary">
+        <section aria-label="Container states" className={styles.summary} data-saved={saved}>
+          <ExpressiveSurface
+            shape="callout"
+            tone={saved || !counts.running ? 'neutral' : 'primary'}
+          >
             <strong>{counts.running}</strong> Running
           </ExpressiveSurface>
           <div>
@@ -134,37 +160,18 @@ export function ContainersApp() {
           </div>
         </section>
       )}
-      <div className={styles.toolbar}>
-        <ContainerSearch
-          value={conditions.query}
-          onChange={handleSearchChange}
-          inputRef={searchRef}
-        />
-        <ContainerFilters value={conditions.filter} onChange={setFilter} />
-        <ContainerSort value={conditions.sort} onChange={setSort} />
-        {hasConditions && (
-          <PillButton tone="quiet" onClick={resetAndFocus}>
-            Reset
-          </PillButton>
-        )}
-      </div>
+      <DiscoveryBar discovery={discovery} search={searchRef} />
       <div className={styles.content}>
-        {query.isPending && <LoadingState />}
+        {query.isPending &&
+          (query.isPaused ? (
+            <p role="status">Offline. Inventory unavailable.</p>
+          ) : (
+            <LoadingState />
+          ))}
         {query.isError && !query.data && (
           <ErrorState
             title={errorTitle}
             message={errorMessage}
-            action={<RetryAction onRetry={() => void query.refetch()} />}
-          />
-        )}
-        {query.isError && query.data && (
-          <ErrorState
-            title={unavailable ? 'Docker is unavailable' : 'Refresh failed'}
-            message={
-              unavailable
-                ? 'Docker is unavailable. Showing the last loaded list.'
-                : 'Showing the last loaded container list.'
-            }
             action={<RetryAction onRetry={() => void query.refetch()} />}
           />
         )}
@@ -187,7 +194,12 @@ export function ContainersApp() {
         )}
         <div className={styles.list} ref={listRef} aria-busy={query.isFetching}>
           {visible.map((container) => (
-            <ContainerListItem key={container.id} container={container} conditions={conditions} />
+            <ContainerListItem
+              key={container.id}
+              container={container}
+              saved={saved}
+              conditions={conditions}
+            />
           ))}
         </div>
       </div>
@@ -197,7 +209,9 @@ export function ContainersApp() {
 function ContainerListItem({
   container,
   conditions,
+  saved,
 }: {
+  saved: boolean
   container: import('@/entities/container').ContainerSummary
   conditions: import('@/features/container-discovery').ContainerDiscovery
 }) {
@@ -234,6 +248,7 @@ function ContainerListItem({
     >
       {(controls) => (
         <ContainerItem
+          saved={saved}
           container={container}
           actions={
             <>

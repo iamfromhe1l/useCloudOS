@@ -6,13 +6,26 @@ import styles from './ContainerDetails.module.css'
 export function ContainerOverview({ container }: { container: ContainerDetails }) {
   return (
     <section aria-label="Container overview">
+      <dl className={styles.activity}>
+        <div>
+          <dt>Restarts</dt>
+          <dd>
+            {Number.isSafeInteger(container.restart_count) && container.restart_count >= 0
+              ? container.restart_count
+              : 'Unknown'}
+          </dd>
+        </div>
+        <div>
+          <dt>Port mappings</dt>
+          <dd>{container.ports.length}</dd>
+        </div>
+      </dl>
       <div className={styles.overview}>
         <div className={styles.overviewGroup}>
           <h3 className="mb-3 text-title-medium font-semibold">Activity</h3>
           <dl>
             <InfoRow label="Created" value={formatTimestamp(container.created_at)} />
             <InfoRow label="Last started" value={formatTimestamp(container.started_at)} />
-            <InfoRow label="Restarts" value={container.restart_count} />
           </dl>
         </div>
         <div className={styles.overviewGroup}>
