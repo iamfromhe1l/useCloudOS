@@ -19,7 +19,10 @@ for (const theme of ['light', 'dark']) {
         : route.fulfill({
             json: {
               systemApplications: [],
-              applications: state === 'missing' ? [] : [{ manifest, status: state }],
+              applications:
+                state === 'missing'
+                  ? []
+                  : [{ manifest, status: state, grants: manifest.permissions }],
             },
           }),
     )

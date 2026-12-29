@@ -5,7 +5,7 @@ import type { InstalledApplication } from '@/entities/application'
 import { Icon, type IconName, TonalSurface } from '@/shared/ui'
 
 import { type AppState, appState } from './model'
-export { dataMountWarning, setupNeeded, storageHint } from './model'
+export { appState, dataMountWarning, setupNeeded, storageHint } from './model'
 
 const manage = '/settings?section=apps'
 const storageRoute = '/settings?section=storage'
@@ -46,7 +46,7 @@ function Step({
     </>
   )
   const style =
-    'flex min-w-0 items-center gap-2 rounded-shape-panel-inner p-2 @xl:gap-3 @xl:p-3 [overflow-wrap:anywhere] ' +
+    'flex min-w-0 items-center gap-2 rounded-shape-panel-inner p-2 @xl:gap-3 [overflow-wrap:anywhere] ' +
     (primary
       ? 'bg-primary-container text-on-primary-container'
       : 'bg-surface-container-high text-on-surface')
@@ -115,7 +115,7 @@ export function NasSetup({
       }}
       role="region"
       aria-label="Home setup"
-      className="@container col-span-full space-y-3 p-3"
+      className="@container col-span-full space-y-2 p-3"
     >
       <header className="flex flex-wrap items-center justify-between gap-2 px-1">
         <h3 className="text-title-medium font-semibold">
@@ -123,7 +123,7 @@ export function NasSetup({
         </h3>
         <span className="text-label-medium text-on-surface-variant">Choose what you need</span>
       </header>
-      <div className="grid gap-2 @xl:grid-cols-2">
+      <div className="grid gap-1 @xl:grid-cols-2">
         <Step
           icon="hardDrive"
           title="Review storage"
