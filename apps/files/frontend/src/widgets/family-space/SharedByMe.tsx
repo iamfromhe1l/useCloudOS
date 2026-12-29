@@ -11,6 +11,8 @@ import type { FamilyFolderSummary } from './types'
 
 export function SharedByMe({
   folders,
+  refreshing,
+  onRefresh,
   folderId,
   selected,
   busy,
@@ -18,6 +20,8 @@ export function SharedByMe({
   onBack,
   children,
 }: {
+  refreshing: boolean
+  onRefresh: () => void
   folders: UseQueryResult<FamilyFolderList>
   folderId?: string
   selected?: FamilyFolderSummary
@@ -44,7 +48,13 @@ export function SharedByMe({
       if (node.matches(':focus')) title.current?.focus()
     }
   }, [])
-  const ready = folders.isSuccess && folders.fetchStatus === 'idle'
+  const reviewRef = useCallback((node: HTMLDivElement | null) => {
+    if (!node) return
+    return () => {
+      if (node.matches(':focus-within')) title.current?.focus()
+    }
+  }, [])
+  const ready = !refreshing && folders.isSuccess && folders.fetchStatus === 'idle'
   const report = useQuery({
     queryKey: ['family', 'outgoing', folders.dataUpdatedAt, folders.data?.myFolders],
     queryFn: ({ signal }) => readOutgoing(folders.data!.myFolders, signal),
@@ -95,13 +105,7 @@ export function SharedByMe({
           />
         )}
         {(!folderId || failed || paused) && (
-          <PillButton
-            ref={refreshRef}
-            disabled={busy}
-            onClick={() => {
-              void folders.refetch()
-            }}
-          >
+          <PillButton ref={refreshRef} disabled={busy} onClick={onRefresh}>
             Refresh access
           </PillButton>
         )}
@@ -115,7 +119,13 @@ export function SharedByMe({
           Refresh access to check again.
         </p>
       ) : folderId && ready ? (
-        children
+        // Discard any unconfirmed choice with the old owner list.
+        <div
+          key={JSON.stringify([folderId, selected?.name, folders.dataUpdatedAt])}
+          ref={reviewRef}
+        >
+          {children}
+        </div>
       ) : !checked || folderId ? (
         <p role="status">Checking folder access…</p>
       ) : report.data.length === 0 ? (

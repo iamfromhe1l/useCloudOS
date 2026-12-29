@@ -29,28 +29,34 @@ export function entrySummary(entry: EntryViewData): FamilyEntry {
   }
 }
 
-// Use the same roster for the report, picker and confirmation. Numbers distinguish
-// names in this roster only. They never identify the subject of an operation.
-export function memberLabels(roster: readonly FamilyMember[]) {
-  const names = new Map<string, string[]>()
+// Reserve every real name, including folders without grants. Ordinals are
+// presentation only, stable across reordering, never mutation identifiers.
+export function distinctLabels<T extends { id: string; name: string }>(roster: readonly T[]): T[] {
+  const groups = new Map<string, string[]>()
   for (const { id, name } of roster) {
-    const ids = names.get(name) ?? []
-    ids.push(id)
-    names.set(name, ids)
+    const group = groups.get(name) ?? []
+    group.push(id)
+    groups.set(name, group)
   }
-  for (const ids of names.values()) ids.sort()
-  const used = new Set(names.keys())
-  return roster.map((member) => {
-    const ids = names.get(member.name)!
-    if (ids.length === 1) return member
-    let name = member.name + ' · ' + (ids.indexOf(member.id) + 1)
-    while (used.has(name)) name += '•'
-    return { ...member, name }
-  })
+  const labels = new Map<string, string>()
+  for (const [name, ids] of groups) {
+    if (ids.length < 2) continue
+    let ordinal = 0
+    for (const id of ids.sort()) {
+      let label
+      do {
+        label = name + ' · ' + ++ordinal
+      } while (groups.has(label))
+      labels.set(id, label)
+    }
+  }
+  return roster.map((item) =>
+    labels.has(item.id) ? { ...item, name: labels.get(item.id)! } : item,
+  )
 }
 
 export function sharingSummary(roster: readonly FamilyMember[], grants: readonly GrantViewData[]) {
-  const members = memberLabels(roster)
+  const members = distinctLabels(roster)
   const shares: FamilyShare[] = grants
     .filter((grant) => grant.active)
     .map((grant) => ({
@@ -68,7 +74,7 @@ export function confirmSharingChange(
   memberId: string,
   access?: SharedAccess,
 ) {
-  const member = memberLabels(members).find((item) => item.id === memberId)
+  const member = distinctLabels(members).find((item) => item.id === memberId)
   if (!member) return undefined
   const active = grants.filter((grant) => grant.member === memberId && grant.active)
   if (access === undefined)

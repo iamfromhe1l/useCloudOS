@@ -1,6 +1,6 @@
 import { EmptyState, ErrorState, LoadingState, PillButton, TonalSurface } from '@usecloud/ui'
 import { SegmentedControl } from '@usecloud/ui/selection'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 
 import type { FamilyFolderView, SharedAccess } from './types'
 
@@ -10,6 +10,7 @@ const accessChoices = [
 ] as const
 
 export function FamilySharingPanel({
+  folderName,
   state,
   busy,
   error,
@@ -18,6 +19,7 @@ export function FamilySharingPanel({
   onSave,
   onRevoke,
 }: {
+  folderName: string
   state: NonNullable<FamilyFolderView['sharing']>
   busy: boolean
   error?: string
@@ -26,6 +28,8 @@ export function FamilySharingPanel({
   onSave: (memberId: string, access: SharedAccess) => void
   onRevoke: (memberId: string) => void
 }) {
+  const question = useId()
+  const target = useId()
   const [member, setMember] = useState('')
   const [access, setAccess] = useState<SharedAccess>('view')
   const [remove, setRemove] = useState<string | null>(null)
@@ -55,7 +59,11 @@ export function FamilySharingPanel({
         />
       )}
       <p aria-live="polite" className={success ? 'wrap-anywhere' : 'sr-only'}>
-        {state.status === 'ready' ? success : undefined}
+        {state.status === 'ready' && success && (
+          <>
+            <bdi>{folderName}</bdi> — <span>{success}</span>
+          </>
+        )}
       </p>
       {state.status === 'loading' && <LoadingState message="Reading sharing information…" />}
       {state.status === 'error' && (
@@ -129,7 +137,9 @@ export function FamilySharingPanel({
           )}
           {removal && (
             <TonalSurface className="space-y-2">
-              <h4 className="text-title-medium wrap-anywhere">Remove access for {removal.name}?</h4>
+              <h4 id={question} className="text-title-medium wrap-anywhere">
+                Remove access for <bdi>{removal.name}</bdi> from <bdi>{folderName}</bdi>?
+              </h4>
               <p className="text-body-small">
                 Access to this folder will be removed if the change is confirmed. Files are not
                 deleted.
@@ -137,6 +147,7 @@ export function FamilySharingPanel({
               <div className="flex flex-wrap gap-2">
                 <PillButton
                   ref={cancel}
+                  aria-describedby={question}
                   disabled={blocked}
                   onClick={() => {
                     setRemove(null)
@@ -147,6 +158,7 @@ export function FamilySharingPanel({
                 </PillButton>
                 <PillButton
                   tone="danger"
+                  aria-describedby={question}
                   disabled={blocked}
                   onClick={() => {
                     onRevoke(removal.id)
@@ -161,6 +173,9 @@ export function FamilySharingPanel({
           )}
           <TonalSurface className="space-y-3">
             <h4 className="text-title-medium">Choose a person</h4>
+            <p id={target} className="text-body-small wrap-anywhere">
+              Folder: <bdi>{folderName}</bdi>
+            </p>
             <label className="block space-y-1 text-label-large">
               <span>Existing member</span>
               <select
@@ -191,6 +206,7 @@ export function FamilySharingPanel({
               onChange={setAccess}
             />
             <PillButton
+              aria-describedby={target}
               disabled={blocked || !selectedMember}
               onClick={() => {
                 if (selectedMember) {

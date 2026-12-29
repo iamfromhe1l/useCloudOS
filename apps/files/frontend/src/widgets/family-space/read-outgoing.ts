@@ -1,6 +1,6 @@
 import { familyApi, type FolderViewData, type GrantViewData } from '@/shared/api/family'
 
-import { memberLabels } from './family-view-adapter'
+import { distinctLabels } from './family-view-adapter'
 
 export async function readOutgoing(folders: readonly FolderViewData[], signal: AbortSignal) {
   const invalid = () => new Error('Incomplete sharing information')
@@ -21,6 +21,9 @@ export async function readOutgoing(folders: readonly FolderViewData[], signal: A
     )
       throw invalid()
     seen.add(folder.id)
+  }
+  for (const folder of distinctLabels(folders)) {
+    signal.throwIfAborted()
     const { grants } = await familyApi.grants(folder.id, signal)
     const active = grants.filter((grant) => {
       if (typeof grant.active !== 'boolean') throw invalid()
@@ -38,7 +41,7 @@ export async function readOutgoing(folders: readonly FolderViewData[], signal: A
     )
   )
     throw invalid()
-  const ids = new Map(memberLabels(members).map((member) => [member.id, member.name]))
+  const ids = new Map(distinctLabels(members).map((member) => [member.id, member.name]))
   if (ids.size !== members.length) throw invalid()
   return rows.map(({ id, name, grants }) => {
     if (

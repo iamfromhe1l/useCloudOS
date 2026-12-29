@@ -99,3 +99,18 @@ it('rejects malformed identities, duplicate grants and incomplete membership as 
   await expect(readOutgoing([folder], signal)).rejects.toThrow()
   await expect(readOutgoing([folder, folder], signal)).rejects.toThrow()
 })
+
+it('numbers by stable folder ID before filtering, reserving even unshared names', async () => {
+  const roster = [{ ...folder, id: 'two' }, folder, { ...folder, id: 'private', name: 'Notes · 1' }]
+  vi.spyOn(familyApi, 'grants').mockImplementation(async (id) => ({
+    grants: id === 'private' ? [] : [{ member: 'a', active: true, access: 'view' }],
+  }))
+  vi.spyOn(familyApi, 'members').mockResolvedValue({ members: [{ id: 'a', name: 'Alex' }] })
+  for (const list of [roster, [...roster].reverse()]) {
+    const rows = await readOutgoing(list, signal)
+    expect(Object.fromEntries(rows.map((row) => [row.id, row.name]))).toEqual({
+      one: 'Notes · 2',
+      two: 'Notes · 3',
+    })
+  }
+})
