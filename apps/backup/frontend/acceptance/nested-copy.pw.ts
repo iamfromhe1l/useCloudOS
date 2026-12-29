@@ -217,3 +217,33 @@ for (const phase of ['read', 'write', 'revision', 'plan'] as const)
     expect(intercepted).toBe(1)
     expect(calls).not.toContain('create')
   })
+
+test('Snapshot download keeps full name and action at double text', async ({ page }, info) => {
+  await page.setViewportSize({ width: 320, height: 844 })
+  const name = 'Receipt-' + 'a'.repeat(80) + '.pdf'
+  const { check, calls } = await openSnapshot(page, 'dark', true, false, name)
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%'
+  })
+  const link = page.getByRole('link', { name: 'Download ' + name, exact: true })
+  await check.focus()
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('button', { name: 'Restore as a copy: ' + name })).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(link).toBeFocused()
+  await expect(link).toBeInViewport()
+  expect(
+    await link.evaluate((el) => {
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      const row = el.closest('li')!
+      return (
+        range.getClientRects().length === 1 &&
+        row.scrollWidth <= row.clientWidth &&
+        el.clientHeight >= 44
+      )
+    }),
+  ).toBe(true)
+  await page.screenshot({ path: info.outputPath('download-long.png') })
+  expect(calls).toEqual([])
+})

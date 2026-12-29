@@ -241,6 +241,7 @@ try {
         globalThis.document.documentElement.style.fontSize = ''
       })
       unavailable = 403
+      await expect(page.getByRole('alert')).toContainText('Access to Backup status was denied.')
       await expect(region.getByRole('button', { name: 'Run trial restore' })).toBeDisabled()
       await expect(region.getByRole('button', { name: /Go to recovery kit/ })).toHaveCount(0)
       await expect(region.getByText(/Trial restore passed|SHA-256 matches/)).toHaveCount(0)
