@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 
 import { useEntries, useStorageRoot } from '@/entities/file-entry'
 
@@ -13,6 +13,7 @@ export function useSharedFolders(
   view: ReturnType<typeof useFolderView>,
   navigation: ReturnType<typeof useFolderNavigation>,
   inbox: string,
+  areas?: ReactNode,
 ) {
   const { sort, hidden, search, offset, resetFolderView } = view
   const { path, navigateFromEntry, locationRef } = navigation
@@ -30,8 +31,7 @@ export function useSharedFolders(
     (!!inbox && path === inbox) || favorites.includes(path),
   )
   const status = favoriteStatus(root, entries)
-  const checkingFavorite =
-    (favorites.includes(path) || path === unpinnedVisit) && status !== null
+  const checkingFavorite = (favorites.includes(path) || path === unpinnedVisit) && status !== null
   if (unpinnedVisit !== null && (unpinnedVisit !== path || !checkingFavorite))
     setUnpinnedVisit(null)
   const visible = checkingFavorite ? [] : (entries.data?.entries ?? [])
@@ -77,7 +77,13 @@ export function useSharedFolders(
 
   const capacity = storageCapacity(root.data, root.isError)
   const sidebar = (
-    <FileStorageLocations path={path} navigate={navigation.navigate} capacity={capacity}>
+    <FileStorageLocations
+      areas={areas}
+      page={!entries.isError && !entries.isPlaceholderData && !entries.isFetching ? visible : []}
+      path={path}
+      navigate={navigation.navigate}
+      capacity={capacity}
+    >
       {shortcuts}
     </FileStorageLocations>
   )

@@ -6,12 +6,14 @@ import { FileDetailsMetadata } from '@/features/entry-actions'
 
 /** Read-only workspace panel; ordinary Tab navigation is never trapped. */
 export function FileDetailsPanel({
+  portal,
   entry,
   close,
   focusRequest,
   usage,
   stale = false,
 }: {
+  portal: HTMLElement
   entry: FileEntry
   close: () => void
   focusRequest: number
@@ -52,7 +54,7 @@ export function FileDetailsPanel({
           Last known details; current metadata is not confirmed.
         </p>
       )}
-      <FileDetailsMetadata entry={entry} usage={usage} />
+      <FileDetailsMetadata portal={stale ? undefined : portal} entry={entry} usage={usage} />
     </aside>
   )
 }

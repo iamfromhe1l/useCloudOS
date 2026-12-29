@@ -160,7 +160,7 @@ export function UploadFile({
   }
 
   return (
-    <div className="min-w-0 space-y-2">
+    <div className="files-upload min-w-0 space-y-2">
       {hovering && <FileDropOverlay />}
       <input
         ref={input}

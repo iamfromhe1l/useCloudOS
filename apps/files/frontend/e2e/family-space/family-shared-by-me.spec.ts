@@ -147,3 +147,37 @@ test('Owner reviews outgoing access, refreshes incomplete reads and explicitly r
   expect(unexpected).toEqual([])
   expect([...new Set(reads)]).toEqual(['plans', 'private'])
 })
+
+test('Switching to My files does not reclaim focus from the next action', async ({ page }) => {
+  await page.route('**/api/apps/files/root', (r) =>
+    r.fulfill({ json: { name: 'Shared', writable: false } }),
+  )
+  await page.route('**/api/apps/files/entries**', (r) =>
+    r.fulfill({ json: { entries: [], total: 0, offset: 0, limit: 100 } }),
+  )
+  await page.route('**/api/apps/files/family/folders**', (r) =>
+    r.fulfill({ json: { myFolders: [], sharedWithMe: [] } }),
+  )
+  await page.goto('/e2e/fixture.html?family=1')
+  const app = page.locator('usecloud-files-v0-7-0')
+  // Move focus after React commits the area switch, before the next paint.
+  await app.evaluate((host) => {
+    const root = host.shadowRoot!
+    const observer = new MutationObserver(() => {
+      const next = Array.from(root.querySelectorAll('button')).find(
+        (item) => item.textContent?.trim() === 'Shared by me',
+      )
+      if (!next) return
+      observer.disconnect()
+      next.focus()
+    })
+    observer.observe(root, { childList: true, subtree: true })
+  })
+  await app.getByRole('button', { name: 'My files', exact: true }).click()
+  await app.getByRole('button', { name: 'Shared by me' }).evaluate(async () => {
+    await new Promise(requestAnimationFrame)
+  })
+  await expect(app.getByRole('button', { name: 'Shared by me' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(app.getByRole('region', { name: 'Outgoing folder access' })).toBeVisible()
+})

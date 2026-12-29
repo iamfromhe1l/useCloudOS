@@ -57,7 +57,7 @@ export function FileDetailsDialog({
             <div className="files-detail-heading min-w-0 flex-1">
               <Dialog.Title className="text-title-large font-semibold">Entry details</Dialog.Title>
               <Dialog.Description className="text-body-small text-on-surface-variant">
-                Metadata for this entry in Shared storage.
+                Shared storage
               </Dialog.Description>
             </div>
             <Dialog.Close asChild>
@@ -71,7 +71,7 @@ export function FileDetailsDialog({
               Last known details; current metadata is not confirmed.
             </p>
           )}
-          <FileDetailsMetadata entry={entry} usage={usage} />
+          <FileDetailsMetadata portal={stale ? undefined : portal} entry={entry} usage={usage} />
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

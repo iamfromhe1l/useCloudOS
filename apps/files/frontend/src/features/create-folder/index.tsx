@@ -1,3 +1,4 @@
+import actionIcon from '@material-symbols/svg-400/rounded/create_new_folder.svg'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ErrorState, PillButton } from '@usecloud/ui'
 import { Dialog } from '@usecloud/ui/overlays'
@@ -5,6 +6,7 @@ import { useState } from 'react'
 
 import { fileKeys } from '@/entities/file-entry'
 import { api } from '@/shared/api'
+import { CommandSymbol } from '@/shared/ui/CommandSymbol'
 export function CreateFolder({
   path,
   disabled,
@@ -33,8 +35,16 @@ export function CreateFolder({
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger asChild>
-        <PillButton disabled={disabled} tone="neutral" shape="pill">
-          New folder
+        <PillButton
+          disabled={disabled}
+          tone="neutral"
+          shape="pill"
+          className="files-tool"
+          aria-label="New folder"
+          title="New folder"
+          icon={<CommandSymbol source={actionIcon} />}
+        >
+          <span className="files-tool-label">New folder</span>
         </PillButton>
       </Dialog.Trigger>
       <Dialog.Portal container={portal}>

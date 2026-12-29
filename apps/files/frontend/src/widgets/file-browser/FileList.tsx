@@ -33,6 +33,7 @@ export function FileList({
   workspace,
   busy,
   startSidebar,
+  areas,
   compactFavorites,
   bodyHeader,
   bodyFooter,
@@ -52,6 +53,7 @@ export function FileList({
   fallback: RefObject<HTMLButtonElement | null>
   busy?: boolean
   workspace?: RefObject<HTMLDivElement | null>
+  areas?: ReactNode
   compactFavorites?: ReactNode
   startSidebar?: ReactNode
   bodyHeader?: ReactNode
@@ -172,11 +174,21 @@ export function FileList({
         startSidebarLabel="Storage navigation"
         endSidebarLabel="File metadata"
         startSidebar={showSidebar ? startSidebar : undefined}
-        bodyHeader={bodyHeader}
+        bodyHeader={
+          !showSidebar && areas ? (
+            <>
+              {areas}
+              {bodyHeader}
+            </>
+          ) : (
+            bodyHeader
+          )
+        }
         bodyFooter={bodyFooter}
         endSidebar={
           wide && details && detailEntry ? (
             <FileDetailsPanel
+              portal={portal}
               usage={usage}
               entry={detailEntry}
               stale={stale}
