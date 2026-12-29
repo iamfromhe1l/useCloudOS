@@ -19,17 +19,17 @@ import { useFolderNavigation } from './use-folder-navigation'
 import { useFolderView } from './use-folder-view'
 import { useSharedFolders } from './use-shared-folders'
 
-type BrowserProps = { portal: HTMLElement; areas?: ReactNode }
-export function FileBrowser({ portal, areas }: BrowserProps) {
+type BrowserProps = { portal: HTMLElement; renderAreas?: (openRoot: () => void) => ReactNode }
+export function FileBrowser({ portal, renderAreas }: BrowserProps) {
   const canRead = usePermission('storage.shared.read')
   if (!canRead)
     return (
       <ErrorState message="Shared storage permission is required. Ask an administrator to review Files permissions." />
     )
-  return <SharedBrowser portal={portal} areas={areas} />
+  return <SharedBrowser portal={portal} renderAreas={renderAreas} />
 }
 
-function SharedBrowser({ portal, areas }: BrowserProps) {
+function SharedBrowser({ portal, renderAreas }: BrowserProps) {
   const view = useFolderView()
   const navigation = useFolderNavigation(view.resetFolderView)
   const { sort, hidden, offset, draft, search, searchInput, selection, setSelection } = view
@@ -38,6 +38,7 @@ function SharedBrowser({ portal, areas }: BrowserProps) {
   const [layout, setLayout] = useState<'list' | 'grid'>('list')
   const dropTarget = useRef<HTMLDivElement>(null)
   const selectionToggle = useRef<HTMLButtonElement>(null)
+  const areas = renderAreas?.(() => navigation.navigate(''))
   const { root, entries, visible, checkingFavorite, capacity, sidebar, compactFavorites } =
     useSharedFolders(view, navigation, inbox, areas)
   const canWrite = usePermission('storage.shared.write')

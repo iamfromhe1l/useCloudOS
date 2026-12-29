@@ -78,6 +78,16 @@ test('Shared workspace keeps four rows and file commands usable with Family avai
   })
   await page.goto('/e2e/fixture.html?family&theme=' + colorScheme)
   const list = page.getByRole('list', { name: 'Files and folders' })
+  const area = page.getByRole('group', { name: 'File area' })
+  const storage = area.getByRole('button', { name: 'Shared storage', exact: true })
+  await expect(storage).toHaveAttribute('aria-pressed', 'true')
+  await storage.focus()
+  for (const name of ['My files', 'Shared with me']) {
+    const item = area.getByRole('button', { name, exact: true })
+    await expect(item).toHaveAttribute('aria-pressed', 'false')
+    await page.keyboard.press('Tab')
+    await expect(item).toBeFocused()
+  }
   await expect(list.getByRole('listitem')).toHaveCount(4)
   await expect(page.getByRole('button', { name: 'Upload files' })).toBeInViewport({ ratio: 1 })
   for (const item of await list.getByRole('listitem').all())
