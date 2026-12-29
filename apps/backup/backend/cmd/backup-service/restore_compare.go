@@ -59,6 +59,10 @@ func (s *service) validCompare(r *http.Request, q url.Values) bool {
 			return false
 		}
 		switch key {
+		case "verify":
+			if !validVerification(q) {
+				return false
+			}
 		case "browse", "compare", "plan", "source", "snapshot", "revision", "folder", "after":
 		default:
 			return false
@@ -105,7 +109,11 @@ func (s *service) comparePage(ctx context.Context, w http.ResponseWriter, r *htt
 	if comparisonPath(parent) {
 		s.observePage(ctx, parent, page, c.Files)
 	}
-	body, err := json.Marshal(comparedPage{page, c})
+	s.sendComparison(ctx, w, r, q, comparedPage{page, c})
+}
+
+func (s *service) sendComparison(ctx context.Context, w http.ResponseWriter, r *http.Request, q url.Values, result any) {
+	body, err := json.Marshal(result)
 	if err != nil {
 		http.Error(w, "Comparison unavailable.", 500)
 		return
@@ -121,6 +129,9 @@ func (s *service) comparePage(ctx context.Context, w http.ResponseWriter, r *htt
 	s.mu.Lock()
 	current := s.currentEntryCopy(q)
 	s.mu.Unlock()
+	if comparisonCancelled(ctx, w) {
+		return
+	}
 	if !current {
 		http.Error(w, "Snapshot comparison is stale.", 409)
 		return

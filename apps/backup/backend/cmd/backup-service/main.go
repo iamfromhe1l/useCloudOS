@@ -568,7 +568,7 @@ func (s *service) restore(w http.ResponseWriter, r *http.Request) {
 	copySource := ""
 	var entryQuery url.Values
 	compare := query.Has("compare")
-	if compare != (r.URL.Path == compareInternal) {
+	if compare != (r.URL.Path == compareInternal) || query.Has("verify") && !compare {
 		http.Error(w, "Unsupported restore mode.", 400)
 		return
 	}
@@ -646,6 +646,10 @@ func (s *service) restore(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if compare {
+			if query.Has("verify") {
+				s.verifyPageFile(ctx, w, r, query, page, f)
+				return
+			}
 			s.comparePage(ctx, w, r, query, page)
 			return
 		}

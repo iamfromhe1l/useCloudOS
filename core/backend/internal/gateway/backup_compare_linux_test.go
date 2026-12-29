@@ -42,11 +42,16 @@ func TestBackupComparisonBoundary(t *testing.T) {
 	}
 	// The Core contract job supplies its own disposable PostgreSQL instance.
 	if dsn := os.Getenv("USECLOUD_TEST_DATABASE_URL"); dsn != "" {
-		t.Run("protected", func(t *testing.T) { protectedComparison(t, dsn) })
+		t.Run("protected", func(t *testing.T) { protectedComparison(t, dsn, false) })
+		t.Run("protected-verify", func(t *testing.T) { protectedComparison(t, dsn, true) })
 	}
 }
 
-func protectedComparison(t *testing.T, dsn string) {
+func protectedComparison(t *testing.T, dsn string, verify bool) {
+	target := compareURL
+	if verify {
+		target += "&verify=private"
+	}
 	ctx := t.Context()
 	must := func(err error) {
 		t.Helper()
@@ -149,6 +154,13 @@ func protectedComparison(t *testing.T, dsn string) {
 			_, _ = w.Write([]byte("{}"))
 			return
 		}
+		if verify && st.mode != "legacy-page" {
+			if r.URL.Query().Get("verify") != "private" {
+				t.Error("missing name")
+			}
+			_, _ = w.Write([]byte(verifyJSON(time.Now())))
+			return
+		}
 		_, _ = w.Write([]byte(compareJSON))
 	})}
 	go srv.Serve(listener)
@@ -166,10 +178,11 @@ func protectedComparison(t *testing.T, dsn string) {
 	}
 	check := func(t *testing.T, w *httptest.ResponseRecorder, want int) {
 		t.Helper()
-		if w.Code != want || w.Header().Get("X-Leak") != "" && want != 204 || want == 200 && w.Body.String() != compareJSON || want >= 400 && (strings.Contains(w.Body.String(), "private") || strings.Contains(w.Body.String(), "entries") || strings.Contains(w.Body.String(), "currentSize")) {
+		if w.Code != want || w.Header().Get("X-Leak") != "" && want != 204 || want == 200 && (!verify && w.Body.String() != compareJSON || verify && !validComparisonResponse(w.Body.Bytes(), httptest.NewRequest("GET", target, nil).URL.Query(), time.Time{})) || want >= 400 && (strings.Contains(w.Body.String(), "observedAt") || strings.Contains(w.Body.String(), "private") || strings.Contains(w.Body.String(), "entries") || strings.Contains(w.Body.String(), "currentSize")) {
 			t.Fatalf("response %d want %d or leaked metadata", w.Code, want)
 		}
 	}
+	check(t, do(a.Protect(g), "/api/apps/backup/restore?verify=private", cookie), 400)
 	check(t, do(a.Protect(g), "/api/apps/backup"+compareInternal, cookie), 403)
 	check(t, do(a.Protect(g), "/api/apps/backup/restore?browse=1", cookie), 204)
 	check(t, do(a.Protect(g), "/api/apps/backup/restore?compare=%zz&browse=1", cookie), 400)
@@ -206,7 +219,7 @@ func protectedComparison(t *testing.T, dsn string) {
 			close(st.release)
 			stages <- st
 			done := make(chan *httptest.ResponseRecorder, 1)
-			go func() { done <- do(a.Protect(testGateway), compareURL, cookie) }()
+			go func() { done <- do(a.Protect(testGateway), target, cookie) }()
 			select {
 			case <-paused:
 			case w := <-done:
@@ -248,13 +261,17 @@ func protectedComparison(t *testing.T, dsn string) {
 			check(t, <-done, want)
 		})
 	}
-	for _, mode := range []string{"ok", "old", "redirect", "early", "stream", "trailer", "oversize", "malformed", "read", "run", "reinstall", "publisher", "revision", "repository", "role", "expired", "rotate", "logout", "db"} {
+	modes := []string{"ok", "old", "redirect", "early", "stream", "trailer", "oversize", "malformed", "read", "run", "reinstall", "publisher", "revision", "repository", "role", "expired", "rotate", "logout", "db"}
+	if verify {
+		modes = append([]string{"legacy-page"}, modes...)
+	}
+	for _, mode := range modes {
 		t.Run(mode, func(t *testing.T) {
 			must(repo.Save(ctx, app))
 			st := stage{make(chan struct{}), make(chan struct{}), mode}
 			stages <- st
 			done := make(chan *httptest.ResponseRecorder, 1)
-			go func(c *http.Cookie) { done <- do(a.Protect(g), compareURL, c) }(cookie)
+			go func(c *http.Cookie) { done <- do(a.Protect(g), target, c) }(cookie)
 			select {
 			case <-st.ready:
 			case w := <-done:
@@ -270,7 +287,7 @@ func protectedComparison(t *testing.T, dsn string) {
 				want = 200
 			case "old":
 				want = 404
-			case "redirect", "early", "stream", "trailer", "oversize", "malformed":
+			case "legacy-page", "redirect", "early", "stream", "trailer", "oversize", "malformed":
 				want = 503
 			case "read":
 				changed.Grants = []string{"background.run"}
@@ -315,5 +332,35 @@ func protectedComparison(t *testing.T, dsn string) {
 				cookie = login(nil)
 			}
 		})
+	}
+}
+
+func verifyJSON(at time.Time) string {
+	return `{"plan":"default","snapshot":"snap","source":"docs","revision":"` + compareRevision + `","folder":"","after":"","name":"private","status":"match","observedAt":"` + at.UTC().Format(time.RFC3339Nano) + `"}`
+}
+
+func TestVerificationWire(t *testing.T) {
+	request := func(suffix string) *http.Request { return httptest.NewRequest("GET", compareURL+suffix, nil) }
+	for _, bad := range []string{"", "/", "a/b", "..", "%2e", "a%25", "a%5cb", ".upload-x", "%ff", "x&verify=y", "x&copy=entry", "x&folder=.upload-dir", "x&after=a/b", strings.Repeat("x", 256)} {
+		if validComparisonQuery(request("&verify=" + bad)) {
+			t.Fatal(bad)
+		}
+	}
+	r := request("&verify=private")
+	if !validComparisonQuery(r) {
+		t.Fatal("valid request")
+	}
+	q := r.URL.Query()
+	now := time.Now()
+	raw := verifyJSON(now)
+	for _, status := range []string{"match", "different", "unknown"} {
+		if !validComparisonResponse([]byte(strings.Replace(raw, "match", status, 1)), q, now) {
+			t.Fatal(status)
+		}
+	}
+	for _, bad := range []string{compareJSON, verifyJSON(now.Add(-time.Second)), verifyJSON(now.Add(time.Hour)), strings.Replace(raw, "private", "other", 1), strings.Replace(raw, "match", "same_size", 1), strings.Replace(raw, "docs", "other", 1), strings.Replace(raw, "snap\"", "other\"", 1), strings.Replace(raw, compareRevision, "wrong", 1), strings.Replace(raw, "{", `{"status":"match",`, 1), strings.Replace(raw, "{", `{"sha256":"secret",`, 1)} {
+		if validComparisonResponse([]byte(bad), q, now) {
+			t.Fatal("invalid response accepted")
+		}
 	}
 }

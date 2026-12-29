@@ -132,7 +132,7 @@ func (g Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			Error(w, 400, "INVALID_QUERY", "Invalid restore request")
 			return
 		}
-		if q.Has("compare") {
+		if q.Has("compare") || q.Has("verify") {
 			g.backupCompare(w, r, app, transport)
 			return
 		}
