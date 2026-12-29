@@ -148,7 +148,7 @@ function CopyLines({
   }
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 text-body-small">
-      <p className="flex flex-1 basis-48 gap-2 text-on-surface-variant">
+      <p className="flex min-w-0 flex-1 basis-48 gap-2 rounded-shape-panel-inner bg-warning-container p-3 text-on-warning-container">
         <Icon name="info" className="size-5 shrink-0" />
         Logs may contain private data. Check before copying.
       </p>

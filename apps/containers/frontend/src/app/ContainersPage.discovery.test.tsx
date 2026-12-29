@@ -172,3 +172,41 @@ describe('ContainersPage discovery', () => {
     expect(screen.getByRole('heading', { name: 'jellyfin' })).toBeInTheDocument()
   })
 })
+
+it('counts the whole inventory while filtering, including unclassified state', async () => {
+  stubList([...all, { ...container, id: 'new', name: 'new workload', state: '', status: '' }])
+  renderPage(<ContainersPage />, '/containers')
+  const summary = await screen.findByRole('region', { name: 'Container states' })
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('radio', { name: 'Other' }))
+  expect(screen.getByText('Unknown')).toBeVisible()
+  expect(screen.getByText('Showing 2 of 4 containers')).toBeVisible()
+  expect(summary).toHaveTextContent('1 Running')
+  expect(summary).toHaveTextContent('1 Stopped')
+  expect(summary).toHaveTextContent('2 Other')
+})
+
+it('announces a failed refresh before saved counts and clears the warning on recovery', async () => {
+  let fail = false
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() =>
+      fail
+        ? jsonResponse({ error: { code: 'DOCKER_UNAVAILABLE', message: 'Offline' } }, 503)
+        : jsonResponse({ containers: all }),
+    ),
+  )
+  renderPage(<ContainersPage />)
+  const user = userEvent.setup()
+  const summary = await screen.findByRole('region', { name: 'Container states' })
+  fail = true
+  await user.click(screen.getByRole('button', { name: 'Refresh containers' }))
+  const warning = await screen.findByRole('alert')
+  expect(warning.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(summary).toHaveAttribute('data-saved', 'true')
+  expect(screen.getByText('running').className).not.toContain('bg-success-container')
+  fail = false
+  await user.click(screen.getByRole('button', { name: 'Retry' }))
+  await waitFor(() => expect(summary).toHaveAttribute('data-saved', 'false'))
+  expect(screen.queryByRole('alert')).toBeNull()
+})

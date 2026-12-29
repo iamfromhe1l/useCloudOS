@@ -57,6 +57,7 @@ export function ContainerDetailsApp({
     </Link>
   )
   const container = query.data
+  const saved = query.isError || query.isPaused || query.isFetching
   if (!container)
     return (
       <AppContent
@@ -66,7 +67,9 @@ export function ContainerDetailsApp({
         startSidebar={startSidebar}
         navigationSidebar={navigationSidebar}
       >
-        {query.isPending ? (
+        {query.isPaused ? (
+          <p role="status">Offline. Details unavailable.</p>
+        ) : query.isPending ? (
           <LoadingState message="Loading container..." />
         ) : (
           <ErrorState
@@ -80,14 +83,24 @@ export function ContainerDetailsApp({
   return (
     <AppContent
       title={name}
+      subtitle={container.image}
       split={wide}
       startSidebar={startSidebar}
       navigationSidebar={navigationSidebar}
       leading={back}
       actions={
-        <StatusChip tone={containerStatusTone(container.state)}>{container.state}</StatusChip>
+        <StatusChip tone={saved ? 'neutral' : containerStatusTone(container.state)}>
+          {container.state || 'Unknown'}
+        </StatusChip>
       }
     >
+      {saved && !query.isError && (
+        <p role="status" className="text-body-small">
+          {query.isPaused
+            ? 'Offline · Last known container state'
+            : 'Refreshing · Last known container state'}
+        </p>
+      )}
       {query.isError && (
         <div role="alert" className="flex flex-wrap items-center gap-2 p-3 text-error">
           Unable to refresh. Showing the last known container state.
