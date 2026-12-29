@@ -57,7 +57,7 @@ func TestSubtreeDownload(t *testing.T) {
 		t.Helper()
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, r)
-		if w.Code != code || bytes.Contains(w.Body.Bytes(), []byte("sibling")) || code != 200 && (w.Header().Get("Content-Disposition") != "" || bytes.Contains(w.Body.Bytes(), []byte("saved"))) {
+		if w.Code != code || bytes.Contains(w.Body.Bytes(), []byte("sibling")) || code != 200 && (w.Header().Get("Content-Disposition") != "" || w.Header().Get("Content-Type") == "application/x-tar" || bytes.HasPrefix(w.Body.Bytes(), []byte("dir/")) || bytes.Contains(w.Body.Bytes(), []byte("saved"))) {
 			t.Fatalf("got %d want %d: %.80s", w.Code, code, w.Body.String())
 		}
 		return w
@@ -186,6 +186,42 @@ func TestSubtreeDownload(t *testing.T) {
 		q.Set("revision", p.entryCopyPoints()[0].Revision)
 		p.mu.Unlock()
 		send(request(q.Encode()), code)
+	}
+	// Pin each mutation as a new trusted fixture, including the padding
+	// hidden by tar.Reader.Next between a local PAX record and its file.
+	pax := trialArchive(t, "dir/", "dir/текст")
+	if pax[512+156] != tar.TypeXHeader {
+		t.Fatal("missing physical PAX header")
+	}
+	n, err := strconv.ParseInt(strings.TrimRight(string(pax[512+124:512+136]), "\x00 "), 8, 64)
+	must(err)
+	if n <= 0 || n >= 512 || pax[1024+n] != 0 {
+		t.Fatal("expected PAX padding")
+	}
+	submit(pax, 200)
+	damaged := bytes.Clone(pax)
+	damaged[1024+n] = 1
+	submit(damaged, 422)
+	submit(pax[:1024+n], 422)
+	submit(append(bytes.Clone(pax), make([]byte, 512)...), 422)
+	badRecord := bytes.Clone(pax)
+	badRecord[1024] = '9'
+	submit(badRecord, 422)
+	badTail := bytes.Clone(pax)
+	badTail[1024+n-1] = '!'
+	submit(badTail, 422)
+	// Keep the header checksum valid so it cannot mask a bad size.
+	for _, field := range []string{"77777777777\x00", "00000000008\x00", "00000000001\x00"} {
+		raw := bytes.Clone(pax)
+		header := raw[512:1024]
+		copy(header[124:136], field)
+		copy(header[148:156], "        ")
+		sum := 0
+		for _, b := range header {
+			sum += int(b)
+		}
+		copy(header[148:156], fmt.Sprintf("%06o\x00 ", sum))
+		submit(raw, 422)
 	}
 	valid := trialArchive(t, "dir/", "dir/a", "other")
 	badPadding := bytes.Clone(valid)

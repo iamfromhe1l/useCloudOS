@@ -130,12 +130,77 @@ func subtreeHeader(h *tar.Header) error {
 	return nil
 }
 
+// tar.Reader.Next hides local PAX headers and skips their padding. Walk the
+// physical layout with ReadAt before producing any output. The trial pass
+// already checked checksums, PAX syntax and the logical directory tree.
+func checkSubtreeFrames(ctx context.Context, f *os.File) error {
+	const block = 512
+	info, err := f.Stat()
+	if err != nil || info.Size() > maxSource || info.Size()%block != 0 {
+		return errInvalidArchive
+	}
+	var header, zero [block]byte
+	pending := false
+	var off int64
+	for records := 0; records <= 2*maxArchiveEntries; records++ {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if _, err := f.ReadAt(header[:], off); err != nil {
+			return errInvalidArchive
+		}
+		off += block
+		if header == zero {
+			if pending || info.Size()-off != block {
+				return errInvalidArchive
+			}
+			if _, err := f.ReadAt(header[:], off); err != nil || header != zero {
+				return errInvalidArchive
+			}
+			return nil
+		}
+
+		// Backup emits ordinary octal sizes. Bound before advancing, including
+		// for metadata, and never use a logical PAX size override here.
+		size, err := strconv.ParseUint(strings.TrimRight(string(header[124:136]), "\x00 "), 8, 31)
+		if err != nil || int64(size) > info.Size()-off {
+			return errInvalidArchive
+		}
+		switch header[156] {
+		case tar.TypeXHeader:
+			if pending || size == 0 || size > subtreeNames {
+				return errInvalidArchive
+			}
+			pending = true
+		case tar.TypeReg, tar.TypeDir:
+			if header[156] == tar.TypeDir && size != 0 {
+				return errInvalidArchive
+			}
+			pending = false
+		default:
+			return errInvalidArchive
+		}
+		off += int64(size)
+		if pad := (block - off%block) % block; pad != 0 {
+			var padding [block]byte
+			if _, err := f.ReadAt(padding[:pad], off); err != nil || padding != zero {
+				return errInvalidArchive
+			}
+			off += pad
+		}
+	}
+	return errInvalidArchive
+}
+
 // prepareRestore with entryQuery has verified the complete snapshot digest,
 // trial framing and directory index. Only re-encode safe metadata. Scan through
 // the end even after finding the last selected child to reject aliases.
 func subtreeArchive(ctx context.Context, f *os.File, folder string) ([]byte, error) {
 	if !safeTreePath(folder) {
 		return nil, errInvalidArchive
+	}
+	if err := checkSubtreeFrames(ctx, f); err != nil {
+		return nil, err
 	}
 	var out bytes.Buffer
 	tw := tar.NewWriter(&limitedStage{Writer: &out, remaining: subtreeOutput})
@@ -157,13 +222,6 @@ func subtreeArchive(ctx context.Context, f *os.File, folder string) ([]byte, err
 			return errInvalidArchive
 		}
 		seen[key] = true
-		// archive/tar skips padding; this profile requires zero-filled blocks.
-		if padding := (512 - entry.Size%512) % 512; padding > 0 {
-			var block [512]byte
-			if _, err := f.ReadAt(block[:padding], offset+entry.Size); err != nil || block != [512]byte{} {
-				return errInvalidArchive
-			}
-		}
 		if name == folder {
 			if !entry.Directory {
 				return errInvalidArchive
