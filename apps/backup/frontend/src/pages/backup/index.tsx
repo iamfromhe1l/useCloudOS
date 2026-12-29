@@ -1,4 +1,4 @@
-import { AppLayout, Button, Icon, SelectField, Skeleton } from '@usecloud/ui'
+import { AppLayout, Button, Field, Icon, Skeleton } from '@usecloud/ui'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { CopySession } from '@/features/restore-copy'
@@ -77,28 +77,47 @@ function Workspace() {
   }
 
   const showSetup = catalog && (creating || catalog.plans.length === 0)
+  const selectedPlan = catalog?.plans.find((plan) => plan.id === planId)
   const header = catalog && catalog.plans.length > 0 && (
     <div className={styles.planPicker}>
       <div className={styles.planLabel}>
-        <SelectField
-          label="Backup plan"
-          ref={planControl}
-          value={planId}
-          onChange={(event) => {
-            restoreHeaderFocus.current = 'plan'
-            setPlanId(event.target.value)
-            setReadiness(false)
-            setCreating(false)
-            setError('')
-          }}
-          disabled={pending}
-        >
-          {catalog.plans.map((plan) => (
-            <option key={plan.id} value={plan.id}>
-              {planLabel(plan, catalog.plans)}
-            </option>
-          ))}
-        </SelectField>
+        <Field label="Backup plan">
+          {(control) => (
+            <>
+              {/* Let the entire disambiguated label wrap while the native picker owns input. */}
+              <span
+                aria-hidden="true"
+                className="col-start-1 row-start-2 flex min-h-8 items-center justify-between gap-1 text-on-surface"
+              >
+                <span className="min-w-0 text-body-medium wrap-anywhere">
+                  {selectedPlan && planLabel(selectedPlan, catalog.plans)}
+                </span>
+                <Icon name="chevronRight" className="size-4 shrink-0 rotate-90" />
+              </span>
+              <select
+                {...control}
+                data-field="filled"
+                className="uc-field col-start-1 row-start-2 m-0 h-full w-full min-w-0 cursor-pointer opacity-0 disabled:cursor-default"
+                ref={planControl}
+                value={planId}
+                onChange={(event) => {
+                  restoreHeaderFocus.current = 'plan'
+                  setPlanId(event.target.value)
+                  setReadiness(false)
+                  setCreating(false)
+                  setError('')
+                }}
+                disabled={pending}
+              >
+                {catalog.plans.map((plan) => (
+                  <option key={plan.id} value={plan.id}>
+                    {planLabel(plan, catalog.plans)}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
+        </Field>
       </div>
       <Button
         ref={readinessControl}

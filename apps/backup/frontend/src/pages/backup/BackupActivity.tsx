@@ -87,7 +87,7 @@ export function BackupActivity({
         </div>
       )}
       {(jobs.length > 0 || !stateUnavailable) && (
-        <div className="space-y-2">
+        <div className="@container space-y-2">
           <h3 id={history} className="text-title-medium font-semibold">
             Recorded history
           </h3>
@@ -101,7 +101,7 @@ export function BackupActivity({
               <div
                 role="group"
                 aria-label="Review history"
-                className="flex flex-wrap items-end gap-2 rounded-shape-large bg-surface-container p-3"
+                className="flex flex-wrap items-end gap-2 rounded-shape-large bg-surface-container p-1 @min-[22rem]:p-3"
               >
                 {(['kind', 'outcome', 'order'] as const).map((field) => (
                   <div key={field} className="min-w-0 flex-[1_1_14rem]">
@@ -111,7 +111,7 @@ export function BackupActivity({
                           {/* The visible value wraps at high zoom. The native select owns focus and input. */}
                           <span
                             aria-hidden="true"
-                            className="flex min-h-12 flex-wrap items-center justify-between gap-x-1 rounded-shape-control bg-surface-container-high px-3 py-2 text-body-medium [overflow-wrap:anywhere] text-on-surface"
+                            className="flex min-h-12 flex-wrap items-center justify-between gap-x-1 rounded-shape-control bg-surface-container-high px-2 py-2 text-body-medium [overflow-wrap:anywhere] text-on-surface @min-[22rem]:px-3"
                           >
                             <span>{choices[field][review[field]]}</span>
                             <Icon name="chevronRight" className="size-4 rotate-90" />
