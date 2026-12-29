@@ -1,6 +1,6 @@
 import { familyApi, type FolderViewData, type GrantViewData } from '@/shared/api/family'
 
-import { sharingSummary } from './family-view-adapter'
+import { memberLabels } from './family-view-adapter'
 
 export async function readOutgoing(folders: readonly FolderViewData[], signal: AbortSignal) {
   const invalid = () => new Error('Incomplete sharing information')
@@ -10,7 +10,10 @@ export async function readOutgoing(folders: readonly FolderViewData[], signal: A
   for (const folder of folders) {
     signal.throwIfAborted()
     if (
-      !folder.id ||
+      typeof folder.id !== 'string' ||
+      !folder.id.trim() ||
+      typeof folder.name !== 'string' ||
+      !folder.name.trim() ||
       seen.has(folder.id) ||
       folder.owned !== true ||
       folder.capabilities.view !== true ||
@@ -28,7 +31,14 @@ export async function readOutgoing(folders: readonly FolderViewData[], signal: A
   if (!rows.length) return []
   signal.throwIfAborted()
   const { members } = await familyApi.members(signal)
-  const ids = new Set(members.map((member) => member.id))
+  if (
+    members.some(
+      (m) =>
+        typeof m.id !== 'string' || !m.id.trim() || typeof m.name !== 'string' || !m.name.trim(),
+    )
+  )
+    throw invalid()
+  const ids = new Map(memberLabels(members).map((member) => [member.id, member.name]))
   if (ids.size !== members.length) throw invalid()
   return rows.map(({ id, name, grants }) => {
     if (
@@ -36,6 +46,10 @@ export async function readOutgoing(folders: readonly FolderViewData[], signal: A
       grants.some((g) => !ids.has(g.member) || (g.access !== 'view' && g.access !== 'edit'))
     )
       throw invalid()
-    return { id, name, shares: sharingSummary(members, grants).shares }
+    return {
+      id,
+      name,
+      shares: grants.map(({ member, access }) => ({ id: member, name: ids.get(member)!, access })),
+    }
   })
 }
