@@ -13,6 +13,6 @@ export default defineConfig({
       fileName: (_format, name) => name + '.js',
       cssFileName: 'style',
     },
-    rollupOptions: { external: [/^react($|\/)/, /^react-dom($|\/)/] },
+    rollupOptions: { external: [/^@radix-ui\//, /^react($|\/)/, /^react-dom($|\/)/] },
   },
 })

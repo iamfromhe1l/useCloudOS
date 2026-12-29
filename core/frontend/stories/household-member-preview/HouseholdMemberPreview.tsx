@@ -85,7 +85,7 @@ export function HouseholdMemberPreview() {
                     ) : (
                       <span
                         aria-hidden="true"
-                        className="text-label-small flex size-8 shrink-0 items-center justify-center rounded-shape-small bg-secondary-container text-on-secondary-container"
+                        className="flex size-8 shrink-0 items-center justify-center rounded-shape-small bg-secondary-container text-label-small text-on-secondary-container"
                       >
                         {marker}
                       </span>
