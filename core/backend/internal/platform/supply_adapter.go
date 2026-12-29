@@ -29,6 +29,17 @@ func projectSupply(id imageSubject, r supplychain.Report, observation scanObserv
 		len(r.Findings) != r.MatchCount+r.IgnoredCount || len(r.Packages) != r.PackageCount {
 		return supplySnapshot{}
 	}
+	// Compare every known date, including scans with no database date.
+	latestBuild := observation.observedAt
+	if stamp := r.ScanTimestamp; stamp != nil {
+		if stamp.IsZero() || stamp.After(observation.observedAt) {
+			return supplySnapshot{}
+		}
+		latestBuild = *stamp
+	}
+	if r.DatabaseBuilt != nil && r.DatabaseBuilt.After(latestBuild) {
+		return supplySnapshot{}
+	}
 	s, f := r.SeverityCounts, r.FixCounts
 	report := supplyReport{
 		ObservedAt: observation.observedAt, Incomplete: true,

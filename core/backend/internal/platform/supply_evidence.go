@@ -112,11 +112,14 @@ func (s supplySnapshot) view(id imageSubject, now time.Time) supplyView {
 	if s.composition != id || s.scan != id || !evidenceDigest.MatchString(s.sbomDigest) || s.sbomDigest != s.scanSBOMDigest || s.sbomDigest == id.ManifestDigest {
 		return v
 	}
+	if r.ObservedAt.Year() < 1970 || r.ObservedAt.After(now) || r.DatabaseBuiltAt.After(r.ObservedAt) {
+		return v
+	}
 	v.SBOMLink = "matched"
 	if r.PackageCount < 0 || r.PackageCount > supplychain.MaxPackages || r.MatchCount < 0 || r.MatchCount > supplychain.MaxFindings ||
 		!tally(r.MatchCount, sev.Critical, sev.High, sev.Medium, sev.Low, sev.Negligible, sev.Unknown) ||
 		!tally(r.MatchCount, fix.Fixed, fix.NotFixed, fix.WontFix, fix.Unknown) ||
-		r.DatabaseBuiltAt.Year() < 1970 || r.ObservedAt.Year() < 1970 || r.DatabaseBuiltAt.IsZero() || r.DatabaseBuiltAt.After(r.ObservedAt) || r.ObservedAt.After(now) {
+		r.DatabaseBuiltAt.Year() < 1970 {
 		return v
 	}
 	r.ObservedAt = r.ObservedAt.UTC()

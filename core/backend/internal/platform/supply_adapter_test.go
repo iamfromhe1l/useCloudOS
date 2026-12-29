@@ -125,3 +125,41 @@ func TestSupplyAdapter(t *testing.T) {
 		}
 	}
 }
+
+func TestSupplyObservationOrder(t *testing.T) {
+	id, r, receipt := parsedFixture(t, fixtureScan)
+	now := receipt.observedAt
+	scan := now.Add(-time.Hour)
+	for name, at := range map[string]time.Time{"before scan": scan.Add(-30 * time.Minute), "future": now.Add(time.Nanosecond), "before database": scan.Add(-2 * time.Hour)} {
+		t.Run(name, func(t *testing.T) {
+			o := receipt
+			o.observedAt = at
+			v := projectSupply(id, r, o).view(id, now)
+			if v.Status != "unknown" || v.SBOMLink != "unknown" || v.Report != nil {
+				t.Fatalf("status=%s link=%s counts=%v", v.Status, v.SBOMLink, v.Report != nil)
+			}
+		})
+	}
+	_, undated, o := parsedFixture(t, fixtureUndated)
+	v := projectSupply(id, undated, o).view(id, now)
+	if v.Status != "unknown" || v.SBOMLink != "matched" || v.Report != nil {
+		t.Fatal("valid receipt without DB date")
+	}
+	o.observedAt = scan.Add(-time.Nanosecond)
+	if projectSupply(id, undated, o).view(id, now).SBOMLink != "unknown" {
+		t.Error("missing database bypassed scan order")
+	}
+	r.DatabaseBuilt = &scan
+	receipt.observedAt = scan
+	s := projectSupply(id, r, receipt)
+	for _, age := range []time.Duration{0, 120 * time.Hour, 120*time.Hour + time.Nanosecond} {
+		v := s.view(id, scan.Add(age))
+		want := "available"
+		if age > 120*time.Hour {
+			want = "stale"
+		}
+		if v.Status != want || v.SBOMLink != "matched" || v.Report == nil {
+			t.Fatal("boundary", age, v)
+		}
+	}
+}

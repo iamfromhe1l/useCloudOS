@@ -71,6 +71,7 @@ type Report struct {
 	GrypeVersion   string         `json:"grypeVersion"`
 	Binding        string         `json:"binding"`
 	Incomplete     bool           `json:"incomplete"`
+	ScanTimestamp  *time.Time     `json:"-"` // Internal ordering evidence, never an independent observation.
 	DatabaseBuilt  *time.Time     `json:"databaseBuilt,omitempty"`
 	Freshness      Freshness      `json:"freshness"`
 	PackageCount   int            `json:"packageCount"`
@@ -235,7 +236,8 @@ func (r *Report) dates(d scanDescriptor, now time.Time) error {
 		if err != nil || !timestamp.MatchString(d.Timestamp) || stamp.Year() < 1 || stamp.After(now) {
 			return ErrInvalid
 		}
-		limit = stamp
+		limit = stamp.UTC()
+		r.ScanTimestamp = &limit
 	}
 	if d.DB.Status == nil || d.DB.Status.Built == "" {
 		return nil

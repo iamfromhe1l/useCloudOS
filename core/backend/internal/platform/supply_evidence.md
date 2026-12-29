@@ -42,6 +42,11 @@ receipt. Never derive it by copying the expected hash, matching packages or
 reading a scan timestamp. Without it, omit the report and return unknown.
 Even a matched link leaves origin unproven.
 
+A receipt must not predate the scan or be in the future at response time.
+Known times must satisfy `database build <= scan <= observation <= review`.
+When scan time is absent, compare database build directly with observation.
+Inconsistent ordering suppresses the link and all counts. Scan time remains
+internal and cannot substitute for independently observed time.
 A matched link can remain visible when the database date is missing. Hide
 counts in that case or when dates or totals are invalid. Use the database
 build time for age at response. Exactly 120 hours is still available. Older

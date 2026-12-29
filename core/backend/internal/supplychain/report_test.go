@@ -231,3 +231,21 @@ func TestPinnedEmptyState(t *testing.T) {
 		reject(t, sbom, broken, expected(sbom, broken), sc.ErrInvalid)
 	}
 }
+
+func TestScanTimestamp(t *testing.T) {
+	offset := replace(t, scan, "2026-02-01T01:00:00Z", "2026-02-01T02:00:00+01:00")
+	r, err := sc.Normalize(sbom, offset, expected(sbom, offset), now)
+	want := time.Date(2026, 2, 1, 1, 0, 0, 0, time.UTC)
+	if err != nil || r.ScanTimestamp == nil || *r.ScanTimestamp != want {
+		t.Fatal("missing normalized scan time", err)
+	}
+	raw, err := json.Marshal(r)
+	if err != nil || bytes.Contains(raw, []byte(want.Format(time.RFC3339))) {
+		t.Fatal("internal timestamp exposed")
+	}
+	absent := replace(t, scan, `"timestamp": "2026-02-01T01:00:00Z",`, "")
+	r, err = sc.Normalize(sbom, absent, expected(sbom, absent), now)
+	if err != nil || r.ScanTimestamp != nil {
+		t.Fatal("invented timestamp", err)
+	}
+}
