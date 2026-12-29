@@ -18,11 +18,15 @@ var errContentMismatch = errors.New("restored content does not match the backup 
 // A nil digest denotes a legacy restore point. Never backfill from a restore.
 // Reuse the trial's full read, or read the staged bytes once before download.
 func checkStagedContent(ctx context.Context, source io.Reader, size int64, folder, trial bool, expected *string) (trialRestoreResult, error) {
+	return checkStagedBounded(ctx, source, size, folder, trial, expected, false)
+}
+
+func checkStagedBounded(ctx context.Context, source io.Reader, size int64, folder, trial bool, expected *string, diff bool) (trialRestoreResult, error) {
 	digest := sha256.New()
 	if expected != nil {
 		source = io.TeeReader(source, digest)
 	}
-	result, err := verifyTrialRestore(ctx, source, size, folder && trial)
+	result, err := verifyTrialBounded(ctx, source, size, folder && trial, diff)
 	if err != nil {
 		return trialRestoreResult{}, err
 	}
@@ -55,6 +59,10 @@ func (r *trialArchiveReader) Read(p []byte) (int, error) {
 }
 
 func verifyTrialRestore(ctx context.Context, source io.Reader, size int64, folder bool) (trialRestoreResult, error) {
+	return verifyTrialBounded(ctx, source, size, folder, false)
+}
+
+func verifyTrialBounded(ctx context.Context, source io.Reader, size int64, folder bool, diff bool) (trialRestoreResult, error) {
 	input := &boundedInput{ctx: ctx, reader: source, remaining: maxSource}
 	if !folder {
 		count, err := io.Copy(io.Discard, input)
@@ -71,6 +79,7 @@ func verifyTrialRestore(ctx context.Context, source io.Reader, size int64, folde
 	stream := &trialArchiveReader{reader: input} // No Seek: TAR padding is read too.
 	reader := tar.NewReader(stream)
 	entries := make(map[string]bool)
+	pathBudget := subtreeIndex
 	const blockSize = 512
 	var padding int64
 	for {
@@ -105,6 +114,12 @@ func verifyTrialRestore(ctx context.Context, source io.Reader, size int64, folde
 		}
 		if _, duplicate := entries[name]; duplicate {
 			return trialRestoreResult{}, errInvalidArchive
+		}
+		if diff {
+			pathBudget -= len(name)
+			if pathBudget < 0 {
+				return trialRestoreResult{}, errDiffLimit
+			}
 		}
 		entries[name] = entry.Directory
 		if entry.Directory {
