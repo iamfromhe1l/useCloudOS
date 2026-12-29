@@ -4,15 +4,7 @@ import { useId, useState } from 'react'
 import type { InstalledApplication } from '@/entities/application'
 import { PillButton, StatusChip } from '@/shared/ui'
 
-type Permission = InstalledApplication['manifest']['permissions'][number]
-
-function validList(value: unknown): value is Permission[] {
-  return (
-    Array.isArray(value) &&
-    value.every((id) => typeof id === 'string' && Object.hasOwn(permissionMetadata, id)) &&
-    new Set(value).size === value.length
-  )
-}
+import { validList } from './permission-list'
 
 export function UpdateComparison({
   installed,
@@ -82,7 +74,11 @@ export function UpdateComparison({
                     return (
                       <li
                         key={id}
-                        className="flex flex-wrap items-center gap-3 rounded-2xl bg-surface-container-high p-3"
+                        className={
+                          before === after
+                            ? 'flex flex-wrap items-center gap-3 rounded-shape-row bg-surface-container p-3'
+                            : 'flex flex-wrap items-center gap-3 rounded-shape-panel bg-surface-container-high p-4'
+                        }
                       >
                         <div className="min-w-0 flex-1 basis-44">
                           <p className="text-label-large">{permissionMetadata[id].title}</p>

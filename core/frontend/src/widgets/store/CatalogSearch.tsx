@@ -23,7 +23,7 @@ export function CatalogSearch({
       <label htmlFor={id} className={styles.visibleLabel}>
         Search applications
       </label>
-      <div className="flex min-h-11 min-w-0 items-center gap-2 rounded-shape-control bg-surface-container-high px-4 focus-within:ring-2 focus-within:ring-primary">
+      <div className="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-shape-control bg-surface-container-high px-4 focus-within:ring-2 focus-within:ring-primary sm:max-w-md">
         <Icon name="search" className="size-5 shrink-0" />
         <input
           id={id}
@@ -32,7 +32,7 @@ export function CatalogSearch({
           placeholder="Search applications"
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          className="w-44 min-w-0 bg-transparent text-body-medium outline-none"
+          className="w-full min-w-0 bg-transparent text-body-medium outline-none"
         />
         {value.length > 0 && (
           <IconButton

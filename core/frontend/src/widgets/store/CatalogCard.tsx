@@ -1,4 +1,5 @@
 import type { PackageMetadata } from '@usecloud/manifest'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
 import { AppIcon, manifestIdentity, TrustBadge, useApplication } from '@/entities/application'
@@ -9,6 +10,7 @@ import styles from './CatalogCard.module.css'
 
 export function CatalogCard({
   candidate,
+  children,
   showDetails,
   featured = false,
   detail = false,
@@ -17,6 +19,7 @@ export function CatalogCard({
   registryStale = false,
   detailUnconfirmed = false,
 }: {
+  children?: ReactNode
   candidate: PackageMetadata
   showDetails?: () => void
   featured?: boolean
@@ -34,26 +37,25 @@ export function CatalogCard({
   const failed = oci && runtime.status === 'failed'
   const manage = oci && (failed || !runtime.manifest.frontend)
   const featuredCard = featured && !detail
-  const Identity = showDetails && !featuredCard ? 'button' : 'div'
+  const Identity = showDetails ? 'button' : 'div'
   const content = (
     <>
       <div className={styles.information}>
-        {featured && !detail && <p className={styles.featuredLabel}>Featured application</p>}
         <Identity
-          onClick={featuredCard ? undefined : showDetails}
-          data-catalog-details={showDetails && !featuredCard ? '' : undefined}
+          onClick={showDetails}
+          data-featured-details={featuredCard ? '' : undefined}
+          data-catalog-details={showDetails ? '' : undefined}
           className={cn(styles.identity, 'group')}
         >
-          <AppIcon
-            application={manifestIdentity(m)}
-            size={featured && !detail ? 'featured' : 'list'}
-          />
+          <AppIcon application={manifestIdentity(m)} size={featured ? 'featured' : 'list'} />
           <span className="min-w-0 [overflow-wrap:anywhere]">
+            {featuredCard && (
+              <span className="block text-label-medium">Featured · View application</span>
+            )}
             <h2
               className={cn(
-                featured && !detail
-                  ? 'text-headline-large font-semibold'
-                  : 'text-title-large font-semibold',
+                'text-title-large font-semibold',
+                featured && 'sm:text-headline-medium',
               )}
             >
               {m.metadata.name}
@@ -63,7 +65,7 @@ export function CatalogCard({
               {m.metadata.author}
             </span>
           </span>
-          {showDetails && !featuredCard && (
+          {showDetails && (
             <Icon
               name="chevronRight"
               className="ml-auto size-5 shrink-0 opacity-60 group-hover:opacity-100"
@@ -71,11 +73,20 @@ export function CatalogCard({
           )}
         </Identity>
         <p className={styles.description}>{m.metadata.description}</p>
+        {detail && (
+          <div className="mt-2 flex flex-wrap items-baseline gap-x-2 text-body-small wrap-anywhere">
+            <strong>Store catalog · {m.metadata.version}</strong>
+            <span>Package digest</span>
+            <bdi className="min-w-0 font-mono">{candidate.digest || 'Not reported'}</bdi>
+          </div>
+        )}
         <div className={styles.metadata}>
-          {!featuredCard && !detail && (
-            <p className="text-body-small">Version {m.metadata.version}</p>
+          {!detail && <p className="text-body-small">Version {m.metadata.version}</p>}
+          {detail && (
+            <p className="text-body-small">
+              {catalogStale ? 'Last known verification status' : 'Verification status'}
+            </p>
           )}
-          {catalogStale && <p className="mb-1 text-body-small">Last known verification status</p>}
           <TrustBadge
             trust={candidate.trust}
             publisher={detail ? undefined : candidate.signature?.publisherName}
@@ -105,15 +116,8 @@ export function CatalogCard({
       {detailUnconfirmed && (
         <p className="self-end text-body-small">Actions available after status is confirmed.</p>
       )}
-      {readOnly ? null : featuredCard ? (
-        <button
-          data-featured-details
-          className={buttonClassName({ tone: 'primary', shape: 'pill' })}
-          onClick={showDetails}
-        >
-          View application
-        </button>
-      ) : (
+      {children}
+      {readOnly ? null : (
         <div hidden={detailUnconfirmed} className={detailUnconfirmed ? 'hidden' : styles.actions}>
           {manage || currentVersion === m.metadata.version ? (
             <Link
@@ -133,20 +137,20 @@ export function CatalogCard({
   )
   return (
     <section
-      data-catalog-app={featuredCard ? undefined : m.metadata.id}
+      className="min-w-0"
+      data-catalog-app={m.metadata.id}
       data-featured-app={featuredCard ? m.metadata.id : undefined}
     >
       {featuredCard ? (
-        <ExpressiveSurface shape="hero" tone="neutral" className={cn(styles.card, styles.featured)}>
-          <div aria-hidden="true" className={styles.heroArtwork}>
-            <i />
-            <i />
-            <i />
-          </div>
+        <ExpressiveSurface
+          shape="hero"
+          tone="secondary"
+          className={cn(styles.card, styles.featured)}
+        >
           {content}
         </ExpressiveSurface>
       ) : (
-        <div className={cn(styles.card, detail && styles.detail)}>{content}</div>
+        <div className={cn(styles.card, detail ? styles.detail : styles.row)}>{content}</div>
       )}
     </section>
   )

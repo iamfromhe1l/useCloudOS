@@ -1,3 +1,5 @@
+import './store-material.cases'
+
 import { readFile } from 'node:fs/promises'
 
 import AxeBuilder from '@axe-core/playwright'

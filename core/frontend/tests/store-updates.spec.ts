@@ -123,6 +123,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(confirm).toBeEnabled()
     await expect(dialog.getByText(/Installed version 1.0.0.*Target version 2.0.0/)).toBeVisible()
     await expect(dialog.getByText(/NEW access/)).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeInViewport({ ratio: 1 })
     await screenshot('consent')
     await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
     await expect(update).toBeFocused()
@@ -143,6 +144,9 @@ for (const theme of ['light', 'dark'] as const) {
     await screenshot('changed-package')
     await confirm.click()
     await expect(dialog.getByText('Updating application…', { exact: true })).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Check update outcome' })).toBeInViewport({
+      ratio: 1,
+    })
     await screenshot('pending')
     updateGate.resolve()
     await expect(dialog.getByText('Update complete. Installed version 2.0.0.')).toBeVisible()
@@ -171,6 +175,8 @@ for (const theme of ['light', 'dark'] as const) {
       await screenshot(state)
       if (state === 'unknown') {
         const check = dialog.getByRole('button', { name: 'Check update outcome', exact: true })
+        await expect(check).toBeInViewport({ ratio: 1 })
+        await expect(dialog.getByRole('button', { name: 'Close' })).toBeInViewport({ ratio: 1 })
         const before = submissions
         const read = page.waitForResponse('**/update-attempt/*')
         await check.click()

@@ -10,7 +10,7 @@ import { selectCatalog } from './catalog-discovery'
 import { CatalogCard } from './CatalogCard'
 import { CatalogDetail } from './CatalogDetail'
 import { CatalogFilters, CatalogResultCount } from './CatalogFilters'
-import { CatalogRows } from './CatalogRows'
+import { CatalogRows, CatalogSkeleton } from './CatalogRows'
 import { CatalogSearch } from './CatalogSearch'
 import { FirstAppGuide } from './FirstAppGuide'
 import { ImportComparison } from './ImportComparison'
@@ -46,7 +46,6 @@ export function StoreApp() {
     ? new Set(registry.data?.applications.map((app) => app.manifest.metadata.id))
     : undefined
   const { featured, results } = selectCatalog(apps, search, installedIds)
-  const catalogRows = featured ? [featured, ...results] : results
   const filtered = search.trim().length > 0
   const visibleCount = results.length + (featured ? 1 : 0)
   const awaitingRegistry = installedOnly && !registry.data
@@ -81,10 +80,12 @@ export function StoreApp() {
         bodyLabel="Store content"
         bodyHeader={
           !localView && !detail ? (
-            <div className="@container/catalog mx-auto max-w-[88rem] space-y-3">
-              <header className="flex flex-wrap items-center gap-3">
-                <div className="mr-auto min-w-0">
-                  <h2 className="text-headline-small font-semibold">Discover your cloud</h2>
+            <div className="@container/catalog mx-auto max-w-[76rem] space-y-2">
+              <header className="flex flex-wrap items-center gap-2">
+                <div className="mr-auto min-w-0 max-sm:sr-only">
+                  <h2 className="text-title-large font-semibold sm:text-headline-small">
+                    Discover your cloud
+                  </h2>
                 </div>
                 <CatalogSearch value={search} onChange={setSearch} inputRef={searchRef} />
                 <StoreOptions
@@ -94,18 +95,24 @@ export function StoreApp() {
                   openGithub={() => openLocalView('github')}
                 />
               </header>
-              <div className="flex min-w-0 flex-wrap items-center gap-2 border-b border-outline-variant pb-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-1">
                 <CatalogFilters installedOnly={installedOnly} onChange={setInstalledOnly} />
-                <PillButton ref={recipesRef} tone="quiet" onClick={() => openLocalView('recipes')}>
-                  Recipes
-                </PillButton>
-                <PillButton
-                  ref={profilesRef}
-                  tone="quiet"
-                  onClick={() => openLocalView('profiles')}
-                >
-                  Setup profiles
-                </PillButton>
+                <div className="flex max-w-full flex-wrap items-center gap-1">
+                  <PillButton
+                    ref={recipesRef}
+                    tone="quiet"
+                    onClick={() => openLocalView('recipes')}
+                  >
+                    Recipes
+                  </PillButton>
+                  <PillButton
+                    ref={profilesRef}
+                    tone="quiet"
+                    onClick={() => openLocalView('profiles')}
+                  >
+                    Setup profiles
+                  </PillButton>
+                </div>{' '}
                 <CatalogResultCount
                   visible={showStatus}
                   count={visibleCount}
@@ -135,7 +142,7 @@ export function StoreApp() {
         ) : detail ? (
           <CatalogDetail candidate={detail} back={backToCatalog} />
         ) : (
-          <div ref={rootRef} className="@container/catalog mx-auto max-w-[88rem] space-y-3">
+          <div ref={rootRef} className="@container/catalog mx-auto max-w-[76rem] space-y-2">
             {sideload && (
               <section className="rounded-shape-panel border border-outline-variant p-4">
                 <p className="mb-3 text-body-small text-on-surface-variant">
@@ -144,15 +151,7 @@ export function StoreApp() {
                 <InstallApp />
               </section>
             )}
-            {catalog.isPending && (
-              <div role="status" aria-label="Loading catalog" className="space-y-4">
-                <Skeleton className="h-36" />
-                <div className="grid grid-cols-2 gap-4">
-                  <Skeleton className="h-40" />
-                  <Skeleton className="h-40" />
-                </div>
-              </div>
-            )}
+            {catalog.isPending && <CatalogSkeleton />}
             {catalog.isError && (
               <ErrorState
                 title={catalog.data ? 'Could not refresh the catalog' : 'Unable to load'}
@@ -234,9 +233,9 @@ export function StoreApp() {
                 }
               />
             )}
-            {showResults && catalogRows.length > 0 && (
+            {showResults && results.length > 0 && (
               <CatalogRows
-                rows={catalogRows}
+                rows={results}
                 title={
                   filtered
                     ? 'Search results'

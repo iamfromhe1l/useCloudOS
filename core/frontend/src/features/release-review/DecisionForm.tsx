@@ -40,7 +40,7 @@ export function DecisionForm({
       <h3 className="text-title-medium font-semibold">{titles[action]}</h3>
       {action === 'approve' && (
         <>
-          <p>
+          <p className="rounded-shape-row bg-surface-container p-3 text-body-small">
             Use an independent trusted source. Enter 64 lowercase hex characters per field. This
             does not trust a signing key.
           </p>
@@ -65,7 +65,9 @@ export function DecisionForm({
         </>
       )}
       {action === 'revoke' ? (
-        <p className="text-error">This version cannot be approved again.</p>
+        <p className="rounded-shape-row bg-error-container p-3 text-on-error-container">
+          This version cannot be approved again.
+        </p>
       ) : (
         <TextField
           label={action === 'approve' ? 'Expires (UTC)' : 'New expiry (UTC)'}

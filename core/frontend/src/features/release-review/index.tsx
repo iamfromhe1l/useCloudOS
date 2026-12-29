@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Dialog } from '@usecloud/ui/overlays'
+import { Dialog, DialogFrame } from '@usecloud/ui/overlays'
 import { lazy, Suspense } from 'react'
 
 import { request } from '@/shared/api'
@@ -36,23 +36,20 @@ export function ReleaseReview() {
           </PillButton>
         </Dialog.Trigger>
       </div>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-scrim/60" />
-        <Dialog.Content className="fixed top-1/2 left-1/2 z-50 max-h-[90dvh] w-[min(94vw,38rem)] -translate-x-1/2 -translate-y-1/2 space-y-4 overflow-auto rounded-shape-overlay border border-outline-variant bg-surface-container p-4 text-body-small wrap-anywhere text-on-surface sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Dialog.Title className="text-title-large font-semibold">Local archives</Dialog.Title>
-            <Dialog.Close asChild>
-              <PillButton tone="quiet">Close</PillButton>
-            </Dialog.Close>
-          </div>
-          <Dialog.Description>
-            Offline verification only. Installation is blocked.
-          </Dialog.Description>
-          <Suspense fallback={<p role="status">Loading…</p>}>
-            <Review checking={session.fetchStatus !== 'idle'} />
-          </Suspense>
-        </Dialog.Content>
-      </Dialog.Portal>
+      <DialogFrame
+        title="Local archives"
+        description="Offline verification only. Installation is blocked."
+        className="max-h-[90dvh] overflow-auto text-body-medium"
+        actions={
+          <Dialog.Close asChild>
+            <PillButton tone="quiet">Close</PillButton>
+          </Dialog.Close>
+        }
+      >
+        <Suspense fallback={<p role="status">Loading…</p>}>
+          <Review checking={session.fetchStatus !== 'idle'} />
+        </Suspense>
+      </DialogFrame>
     </Dialog.Root>
   )
 }
