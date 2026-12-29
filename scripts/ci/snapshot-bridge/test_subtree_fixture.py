@@ -27,8 +27,9 @@ def vector(rows):
 
 
 def headers(payload):
-    return {"content-type": "application/x-tar", "content-length": str(len(payload)),
-            "content-disposition": 'attachment; filename="snapshot-folder.tar"'}
+    return {"cache-control": "no-store", "x-content-type-options": "nosniff",
+            "content-type": "application/x-tar", "content-length": str(len(payload)),
+            "content-disposition": 'attachment; filename=snapshot-folder.tar'}
 
 
 class SubtreeOracle(unittest.TestCase):
@@ -73,6 +74,13 @@ class SubtreeOracle(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.check(vector([(n, bad if n.endswith("North/frame.bin") else v)
                                    for n, v in self.rows]))
+
+    def test_parent_before_children_and_empty_selection(self):
+        with self.assertRaisesRegex(ValueError, "parent"):
+            self.check(vector(self.rows[::-1]))
+        empty = SELECTED + "/Empty"
+        body = vector([(empty, None)])
+        check_download(body, headers(body), archive_root=empty, members={"": None})
 
     def test_framing(self):
         payload = vector(self.rows)

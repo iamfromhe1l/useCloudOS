@@ -54,9 +54,11 @@ def check_download(payload, headers, *, archive_root, members=MEMBERS):
     if not 1024 <= len(payload) <= 9 * MIB or len(payload) % 512:
         raise ValueError("bad size")
     expected = {
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff",
         "content-type": "application/x-tar",
         "content-length": str(len(payload)),
-        "content-disposition": 'attachment; filename="snapshot-folder.tar"',
+        "content-disposition": 'attachment; filename=snapshot-folder.tar',
     }
     if any(headers.get(key) != value for key, value in expected.items()):
         raise ValueError("bad download headers")
@@ -66,7 +68,11 @@ def check_download(payload, headers, *, archive_root, members=MEMBERS):
     with tarfile.open(fileobj=io.BytesIO(payload), mode="r:") as archive:
         for entry in archive:
             name = entry.name
-            paths += len(name.encode())
+            paths += len(name.encode()) + int(entry.isdir())
+            if name != archive_root and name.rpartition("/")[0].casefold() not in seen:
+                raise ValueError("missing parent before child")
+            if set(entry.pax_headers) - {"path"} or entry.uid or entry.gid or entry.uname or entry.gname:
+                raise ValueError("unexpected identifying metadata")
             total += entry.size
             if paths > 65536 or len(seen) >= 256 or total > 8 * MIB or entry.size < 0:
                 raise ValueError("budget exceeded")
@@ -84,7 +90,25 @@ def check_download(payload, headers, *, archive_root, members=MEMBERS):
             if not directory and archive.extractfile(entry).read() != data:
                 raise ValueError("wrong member bytes")
             end = entry.offset_data + entry.size
+            if any(payload[end:((end + 511) // 512 * 512)]):
+                raise ValueError("nonzero member padding")
     if len(seen) != len(wanted) or len(payload) - ((end + 511) // 512 * 512) < 1024:
         raise ValueError("missing members or trailer")
     if any(payload[end:]):
         raise ValueError("trailing data")
+
+
+if __name__ == "__main__":
+    import json
+    import sys
+
+    if sys.argv[1] == "seed":
+        seed(Path(sys.argv[2]))
+    elif sys.argv[1] == "verify":
+        folder = sys.argv[2]
+        if folder not in (SELECTED, SELECTED + "/Empty"):
+            raise ValueError("unknown selection")
+        check_download(sys.stdin.buffer.read(9 * MIB + 1), json.loads(sys.argv[3]),
+                       archive_root=folder, members=MEMBERS if folder == SELECTED else {"": None})
+    else:
+        raise ValueError("unknown action")
