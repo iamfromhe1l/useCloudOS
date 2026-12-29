@@ -3,7 +3,12 @@ import { type ReactNode, type RefObject, useLayoutEffect, useState } from 'react
 
 import type { FileEntry } from '@/entities/file-entry'
 import { folderArchive, useFolderDownload } from '@/features/download-selection'
-import { FileDetailsDialog, useFolderMatches, useFolderUsage } from '@/features/entry-actions'
+import {
+  FileDetailsDialog,
+  FolderCompare,
+  useFolderMatches,
+  useFolderUsage,
+} from '@/features/entry-actions'
 
 import { FileDetailsPanel } from './FileDetailsPanel'
 import { FileListEntries } from './FileListEntries'
@@ -132,7 +137,18 @@ export function FileList({
       ? currentEntry.path
       : undefined
   const folderSelection = JSON.stringify([context, currentEntry?.modifiedAt, details?.focusRequest])
-  const matches = useFolderMatches(folderPath, hidden, folderSelection)
+  const duplicates = useFolderMatches(folderPath, hidden, folderSelection)
+  const matches =
+    duplicates && currentEntry ? (
+      <>
+        {duplicates}
+        <FolderCompare
+          key={JSON.stringify([folderSelection, currentEntry.path, hidden])}
+          entry={currentEntry}
+          hidden={hidden}
+        />
+      </>
+    ) : null
   const usageControl = useFolderUsage({
     path: folderPath,
     selection: folderSelection,
