@@ -93,8 +93,19 @@ export function folderComparison(page) {
     async function pair(left, right) {
       await details(left)
       await press('Compare folders')
+      const use = area.getByRole('button', { name: 'Use this folder', exact: true })
+      await expect(use).toBeDisabled()
       await press(right)
-      await press('Use this folder')
+      // Enter does not wait for the destination's entries request to finish.
+      await expect(area.getByRole('paragraph').filter({ hasText: 'Shared storage /' })).toHaveText(
+        'Shared storage / ' + right,
+      )
+      await expect(use).toBeEnabled()
+      await use.press('Enter')
+      await expect(area.getByRole('paragraph').filter({ hasText: 'Right ·' })).toHaveText(
+        'Right · ' + right,
+      )
+      await expect(area.getByRole('button', { name: 'Compare', exact: true })).toBeVisible()
       await expect(mode).not.toBeChecked()
       await expect(status).toBeEmpty()
       return async (choice = 'metadata') => {
@@ -103,7 +114,25 @@ export function folderComparison(page) {
         await press('Compare')
       }
     }
+    // Hold the first destination lookup until Chromium has observed its loading state.
+    // Fall through to the protected bridge with the original unmodified request.
+    let checkedLoading = false
+    await page.route(
+      '**/api/apps/files/entries?path=Second&*',
+      async (route) => {
+        await expect(status).toHaveText('Checking folder…')
+        await expect(
+          area.getByRole('button', { name: 'Use this folder', exact: true }),
+        ).toBeDisabled()
+        assert.equal(count, 0)
+        checkedLoading = true
+        await route.fallback()
+      },
+      { times: 1 },
+    )
     const start = await pair('First', 'Second')
+    assert(checkedLoading)
+    assert.equal(count, 0)
     await start()
     await expect(status).toHaveText('1 difference')
     await expect(area.getByText(/2 same size, content unchecked/)).toBeVisible()
