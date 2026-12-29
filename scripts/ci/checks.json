@@ -124,7 +124,7 @@
   },
   "snapshot-bridge.yml": {
     "job": "snapshot",
-    "sha256": "64f6530955325156c0be3a45561b5ab14c65630d54e86e482590ecd8ba25663f",
+    "sha256": "43fa7939f663df0ddcd17eb290692064184b90ec62244943c035187ea8f76ba7",
     "paths": [
       ".github/workflows/snapshot-bridge.yml",
       "scripts/ci/snapshot-bridge/**",
@@ -135,6 +135,9 @@
       "apps/backup/frontend/src/features/restore-copy/**",
       "apps/backup/frontend/src/pages/backup/BackupRestore.tsx",
       "apps/backup/frontend/src/pages/backup/SnapshotBrowser.tsx",
+      "apps/backup/frontend/src/pages/backup/SnapshotFolder.tsx",
+      "apps/backup/frontend/src/pages/backup/subtree.ts",
+      "apps/backup/frontend/src/pages/backup/subtree.test.tsx",
       "apps/backup/frontend/src/shared/api/**",
       "apps/backup/frontend/tests/restore-copy.mjs",
       "core/backend/migrations/**",

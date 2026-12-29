@@ -12,6 +12,9 @@ on:
       - 'apps/backup/frontend/src/features/restore-copy/**'
       - 'apps/backup/frontend/src/pages/backup/BackupRestore.tsx'
       - 'apps/backup/frontend/src/pages/backup/SnapshotBrowser.tsx'
+      - 'apps/backup/frontend/src/pages/backup/SnapshotFolder.tsx'
+      - 'apps/backup/frontend/src/pages/backup/subtree.ts'
+      - 'apps/backup/frontend/src/pages/backup/subtree.test.tsx'
       - 'apps/backup/frontend/src/shared/api/**'
       - 'apps/backup/frontend/tests/restore-copy.mjs'
       - 'core/backend/migrations/**'
@@ -112,5 +115,12 @@ jobs:
       - run: npm run build -w @usecloud/backup
       - run: npm run build -w @usecloud/files
       - run: ./node_modules/.bin/playwright install chromium
+      - name: Pin the last pre-subtree service for the legacy fallback control
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: 27ff3bc2ba6a86cfbafeea343a821e9c7107238e
+          path: .legacy-subtree
+          sparse-checkout: apps/backup/backend
+          persist-credentials: false
       - name: Verify protected snapshot copies with private PostgreSQL and Unix sockets
         run: bash scripts/ci/snapshot-bridge/run.sh

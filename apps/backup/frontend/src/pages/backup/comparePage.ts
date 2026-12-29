@@ -22,7 +22,10 @@ function record(value: unknown): value is Record<string, unknown> {
 function size(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
 }
-export function eligiblePage({ identity, entries, next }: ComparedPage) {
+export function eligiblePage(page: ComparedPage) {
+  return validSnapshotPage(page) && page.entries.some((e) => !e.directory)
+}
+export function validSnapshotPage({ identity, entries, next }: ComparedPage) {
   return (
     typeof identity.source === 'string' &&
     typeof identity.folder === 'string' &&
@@ -44,8 +47,7 @@ export function eligiblePage({ identity, entries, next }: ComparedPage) {
         !e.name.includes('/') &&
         typeof e.directory === 'boolean' &&
         size(e.size),
-    ) &&
-    entries.some((e) => !e.directory)
+    )
   )
 }
 export class ComparisonError extends Error {}

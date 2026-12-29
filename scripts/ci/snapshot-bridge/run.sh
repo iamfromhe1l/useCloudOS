@@ -22,6 +22,12 @@ grep -qx 'OK' "$work/compare"
 node --test --test-reporter=tap "$src/identical-files.test.mjs" | tee "$work/identical"
 grep -Fxq '# pass 3' "$work/identical"
 grep -Fxq '# skipped 0' "$work/identical"
+python3 -IB -m unittest discover -s "$src" -p test_subtree_fixture.py -v 2>&1 | tee "$work/subtree"
+grep -qx 'Ran 7 tests in .*s' "$work/subtree"
+grep -qx 'OK' "$work/subtree"
+node --test --test-reporter=tap "$src/subtree-browser.test.mjs" | tee "$work/subtree-url"
+grep -Fxq '# pass 1' "$work/subtree-url"
+grep -Fxq '# skipped 0' "$work/subtree-url"
 bk=apps/backup/backend/cmd/backup-service
 gw=core/backend/internal/gateway
 fs=apps/files/backend/internal/files
@@ -44,17 +50,27 @@ go test -race -overlay "$work/overlay.json" -count=1 -v -run '^Test(FolderUsage.
 require_pass "$work/usage" TestDuplicateInsightsBoundary TestDuplicateInsightsLimitsAndUnsafe TestDuplicateInsightsChange TestDuplicateInsightsCancel TestDuplicateResponseBoundAndDeadline
 require_pass "$work/usage" TestFolderUsage TestFolderUsageIncomplete TestFolderUsageCancelReleasesSlot \
   TestFolderUsageRankingAndGrants TestFolderUsageDirectoryReplacement TestFolderUsagePathBudget TestBridgeUsageBusy
-go test -race -overlay "$work/overlay.json" -count=1 -v -run '^Test(Selection.*|VerifiedCopySource|EntryCopy)$' "./$bk" | tee "$work/controls"
-require_pass "$work/controls" TestSelectionDownload TestSelectionValidation TestSelectionSimpleFold TestVerifiedCopySource TestEntryCopy
+go test -race -overlay "$work/overlay.json" -count=1 -v -run '^Test(Selection.*|VerifiedCopySource|EntryCopy|SubtreeDownload)$' "./$bk" | tee "$work/controls"
+require_pass "$work/controls" TestSelectionDownload TestSelectionValidation TestSelectionSimpleFold TestVerifiedCopySource TestEntryCopy TestSubtreeDownload
 for app in files backup; do git show "HEAD:apps/$app/manifest/manifest.yaml" > "$work/$app.yaml"; done
 "$bin/initdb" -D "$work/data" --auth-local=peer --auth-host=reject -E UTF8 --no-locale >/dev/null
 "$bin/pg_ctl" -D "$work/data" -l "$work/postgres.log" -o "-c listen_addresses='' -k $work" -w -t 30 start
 export BRIDGE_BIN=$work
-USECLOUD_TEST_DATABASE_URL="postgres:///postgres?host=$work&sslmode=disable" go test -race -count=1 -v -run '^Test(ProtectedDuplicateInsights|DuplicateWire)$' "./$gw" | tee "$work/gate"
-require_pass "$work/gate" TestProtectedDuplicateInsights TestDuplicateWire
+USECLOUD_TEST_DATABASE_URL="postgres:///postgres?host=$work&sslmode=disable" go test -race -count=1 -v -run '^Test(ProtectedDuplicateInsights|DuplicateWire|BackupComparisonBoundary|Subtree.*)$' "./$gw" | tee "$work/gate"
+require_pass "$work/gate" TestProtectedDuplicateInsights TestDuplicateWire TestSubtreeSeparators TestSubtreeRequest TestSubtreeArchive TestSubtreeHiddenPAXPadding TestBackupComparisonBoundary
+grep -Eq '^[[:space:]]+--- PASS: TestBackupComparisonBoundary/protected-subtree [(]' "$work/gate"
+for fault in outside truncated pax-padding trailing reinstall publisher read run logout; do
+  grep -Eq "^[[:space:]]+--- PASS: TestBackupComparisonBoundary/protected-subtree/$fault [(]" "$work/gate"
+done
 python3 -IB "$src/compare_fixture.py" seed
+python3 -IB "$src/subtree_fixture.py" seed "$work/shared/Album"
+python3 -IB "$src/subtree_fixture.py" fingerprint "$work/shared/Album" > "$work/before"
 go test -race -overlay "$work/overlay.json" -count=1 -timeout 90s -v -run '^TestSnapshotGateway$' "./$gw" | tee "$work/gateway"
 require_pass "$work/gateway" TestSnapshotGateway
+python3 -IB "$src/subtree_fixture.py" fingerprint "$work/shared/Album" > "$work/after"
+cmp "$work/before" "$work/after"
+grep -Fxq "Protected subtree: 5 explicit requests, 2 verified downloads, cancelled, denied, stale" "$work/gateway"
+grep -Fq "Protected subtree: grants, publisher, reinstall and session denied before release" "$work/gateway"
 grep -Fxq 'Protected duplicates UI: 7 explicit requests, hidden, partial, cancelled, denied' "$work/gateway"
 grep -Fq 'Protected duplicates: reader, grant, publisher, reinstall, session, private and legacy routes verified' "$work/gateway"
 grep -Fxq 'Protected comparison: 6 explicit requests, 2 late replies, 2 pages' "$work/gateway"
@@ -67,6 +83,15 @@ for fault in symlink fifo reserved collision; do
   grep -Fxq "Rejected ZIP metadata: $fault" "$work/gateway"
 done
 grep -Fq 'Protected folder export verified' "$work/gateway"
+# The old handler ignores subtree alone. Both sentinels must prevent a whole-plan download.
+legacy=27ff3bc2ba6a86cfbafeea343a821e9c7107238e
+repo=.
+if [[ -d .legacy-subtree/.git ]]; then repo=.legacy-subtree; fi
+mkdir "$work/old"
+git -C "$repo" archive "$legacy" apps/backup/backend | tar -x -C "$work/old"
+cp "$src/subtree_legacy.go.txt" "$work/old/$bk/bridge_test.go"
+(cd "$work/old/$bk" && GOWORK=off go test -race -count=1 -v -run '^TestLegacySubtreeSentinels$' .) | tee "$work/sentinels"
+require_pass "$work/sentinels" TestLegacySubtreeSentinels
 if [[ -n ${LEGACY_BASE:-} ]]; then
   git archive "$LEGACY_BASE" apps/backup/backend | tar -x -C "$work"
   # Build the original package from a temporary copy, preserving its module context.
