@@ -21,8 +21,11 @@ func main() {
 	}
 }
 func run(args []string) error {
+	if len(args) >= 2 && args[0] == "app" && args[1] == "review-supply" {
+		return reviewSupply(args[2:], os.Stdout)
+	}
 	if len(args) < 3 || args[0] != "app" {
-		return fmt.Errorf("usage: usecloud app validate <manifest> | inspect <package> | pack <staging-directory> <output.usecloud> | build <app-directory> | keygen <private-key> | public-key <private-key> | sign <package> <private-key> <publisher-id> <publisher-name> | verify <package>")
+		return fmt.Errorf("usage: usecloud app validate <manifest> | inspect <package> | pack <staging-directory> <output.usecloud> | build <app-directory> | keygen <private-key> | public-key <private-key> | sign <package> <private-key> <publisher-id> <publisher-name> | verify <package>\n%s", errReviewUsage)
 	}
 	switch args[1] {
 	case "keygen":
