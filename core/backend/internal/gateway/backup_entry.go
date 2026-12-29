@@ -16,8 +16,11 @@ import (
 const entryChecksum = "X-Usecloud-Copy-SHA256"
 const maxEntryBytes = 8 << 20
 
-// IsBackupEntryRequest also marks refusals before Auth.Protect as non-cacheable.
-func IsBackupEntryRequest(r *http.Request) bool {
+// SensitiveRestoreRequest also marks refusals before Auth.Protect as non-cacheable.
+func SensitiveRestoreRequest(r *http.Request) bool {
+	if r.URL.Path == "/api/apps/backup"+searchInternal {
+		return true
+	}
 	if r.URL.Path != "/api/apps/backup/restore" {
 		return false
 	}
@@ -26,7 +29,7 @@ func IsBackupEntryRequest(r *http.Request) bool {
 		return true
 	}
 	q, err := url.ParseQuery(r.URL.RawQuery)
-	return err != nil || entryRequested(q)
+	return err != nil || entryRequested(q) || searchRequested(q)
 }
 
 // Only the original single-file copy=1 is eligible for the generic proxy.

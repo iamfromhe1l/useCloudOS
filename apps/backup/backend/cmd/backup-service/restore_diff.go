@@ -187,15 +187,15 @@ func (s *service) readDiff(ctx context.Context, p url.Values, remaining *int64, 
 	return index, 200
 }
 
-func indexDiff(ctx context.Context, f *os.File, first diffIndex) (diffIndex, error) {
+// walkVerifiedTree shares framing, path and alias checks across diff and
+// search. The caller must first verify the entire digest and parent tree.
+func walkVerifiedTree(ctx context.Context, f *os.File, visit func(string, string, snapshotEntry, int64) error) error {
 	if err := checkSubtreeFrames(ctx, f); err != nil {
-		return nil, err
+		return err
 	}
-	result := diffIndex{}
 	seen := map[string]bool{}
 	budget := subtreeIndex
-	buf := make([]byte, 32<<10)
-	err := scanSnapshotChecked(ctx, f, subtreeHeader, func(name string, e snapshotEntry, offset int64) error {
+	return scanSnapshotChecked(ctx, f, subtreeHeader, func(name string, e snapshotEntry, offset int64) error {
 		budget -= len(name)
 		if budget < 0 {
 			return errDiffLimit
@@ -208,6 +208,14 @@ func indexDiff(ctx context.Context, f *os.File, first diffIndex) (diffIndex, err
 			return errInvalidArchive
 		}
 		seen[key] = true
+		return visit(name, key, e, offset)
+	})
+}
+
+func indexDiff(ctx context.Context, f *os.File, first diffIndex) (diffIndex, error) {
+	result := diffIndex{}
+	buf := make([]byte, 32<<10)
+	err := walkVerifiedTree(ctx, f, func(name, _ string, e snapshotEntry, offset int64) error {
 		item := diffItem{kind: "file", size: e.Size}
 		old, ok := first[name]
 		if e.Directory {

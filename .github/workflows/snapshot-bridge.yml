@@ -16,6 +16,10 @@ on:
       - 'apps/backup/frontend/src/pages/backup/SnapshotDiff.test.tsx'
       - 'apps/backup/frontend/src/pages/backup/DiffResults.tsx'
       - 'apps/backup/frontend/src/pages/backup/DiffResults.test.tsx'
+      - 'apps/backup/frontend/src/pages/backup/SnapshotSearch.tsx'
+      - 'apps/backup/frontend/src/pages/backup/searchReport.ts'
+      - 'apps/backup/frontend/src/pages/backup/searchReport.test.ts'
+      - 'apps/backup/frontend/src/pages/backup/snapshotJson.ts'
       - 'apps/backup/frontend/src/pages/backup/entryBudget.test.tsx'
       - 'core/backend/internal/platform/backup_entry_test.go'
       - 'apps/backup/frontend/src/pages/backup/diffReport.ts'
@@ -133,6 +137,16 @@ jobs:
           ref: 27ff3bc2ba6a86cfbafeea343a821e9c7107238e
           path: .legacy-subtree
           sparse-checkout: apps/backup/backend
+          persist-credentials: false
+      - name: Pin pre-search Core and Backup for compatibility controls
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: be548ba3e10e06338721327f285a2cc3410106ea
+          path: .legacy-search
+          sparse-checkout: |
+            apps/backup/backend
+            apps/backup/manifest
+            core/backend
           persist-credentials: false
       - name: Pin pre-diff Core and Backup for compatibility controls
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2

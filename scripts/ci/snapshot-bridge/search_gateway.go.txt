@@ -1,0 +1,275 @@
+package gateway
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+
+	"usecloudos/backend/internal/database"
+)
+
+type searchCase struct {
+	Request  map[string]string
+	Status   int
+	Response map[string]any
+}
+type searchVector struct {
+	SHA256 string
+	Cases  []searchCase
+	Copy   struct {
+		Request           map[string]string
+		BodyHex, Checksum string
+	}
+}
+
+const searchRoute = "https://localhost/api/apps/backup/restore?"
+
+func searchValues(pair url.Values, fields map[string]string) url.Values {
+	v := url.Values{"plan": {pair.Get("plan")}, "source": {pair.Get("source")}, "snapshot": {pair.Get("to")}, "revision": {pair.Get("toRevision")}}
+	for key, value := range fields {
+		v.Set(key, value)
+	}
+	return v
+}
+
+func checkSearchReply(t *testing.T, w *httptest.ResponseRecorder, q url.Values, c searchCase) {
+	t.Helper()
+	if w.Code != c.Status || w.Header().Get("Cache-Control") != "no-store" || w.Header().Get("Content-Disposition") != "" || w.Header().Get(entryChecksum) != "" || w.Body.Len() > 256<<10 {
+		t.Fatal("search status/headers", w.Code, c.Status)
+	}
+	if c.Status != 200 {
+		if strings.TrimSpace(w.Body.String()) != `{"error":{"code":"SEARCH_UNAVAILABLE","message":"Snapshot search unavailable"}}` {
+			t.Fatal("unexpected error body")
+		}
+		return
+	}
+	want := map[string]any{}
+	for k, v := range c.Response {
+		want[k] = v
+	}
+	for _, k := range []string{"plan", "source", "revision", "snapshot"} {
+		want[k] = q.Get(k)
+	}
+	var got map[string]any
+	if w.Header().Get("Content-Type") != "application/json" || json.Unmarshal(w.Body.Bytes(), &got) != nil || !reflect.DeepEqual(got, want) {
+		t.Fatal("search projection")
+	}
+}
+
+func TestProtectedSearchBridge(t *testing.T) {
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	root, in, out, cmd := startDiffService(t, must)
+	load := func(key string) url.Values {
+		_, err := fmt.Fprintln(in, key)
+		must(err)
+		line, err := out.ReadString('\n')
+		must(err)
+		pair, err := url.ParseQuery(strings.TrimSpace(line))
+		must(err)
+		if len(pair) != 9 || pair.Get("to") != "after" || len(pair.Get("toRevision")) != 64 {
+			t.Fatal("search scope")
+		}
+		return pair
+	}
+	name := os.Getenv("SEARCH_CASE")
+	db, app, sql, serve := protectedBackup(t, root, name, must, func(g *Gateway, db *database.Database) { g.SearchDB = db })
+	get := func(q url.Values, c searchCase, fault string) {
+		t.Helper()
+		w := httptest.NewRecorder()
+		checks := serve(w, httptest.NewRequest("GET", searchRoute+q.Encode(), nil), fault)
+		checkSearchReply(t, w, q, c)
+		if (fault != "" || c.Status == 200) && checks != 2 {
+			t.Fatal("authority", checks)
+		}
+	}
+	dir := os.Getenv("SEARCH_VECTORS")
+	raw, err := os.ReadFile(filepath.Join(dir, "oracle.json"))
+	must(err)
+	var vectors map[string]searchVector
+	must(json.Unmarshal(raw, &vectors))
+	pair := load("selected")
+	selected := vectors["selected"]
+	q := searchValues(pair, selected.Cases[0].Request)
+	if name == "old_service" {
+		get(q, searchCase{Status: 503}, "")
+		t.Log("Current Core old Backup search unavailable 503 without archive")
+	} else {
+		count := 0
+		for key, v := range vectors {
+			p := load(key)
+			if (key == "other-plan") != (p.Get("plan") != pair.Get("plan")) {
+				t.Fatal("plan isolation")
+			}
+			data, err := os.ReadFile(filepath.Join(dir, key, "after"))
+			must(err)
+			if fmt.Sprintf("%x", sha256.Sum256(data)) != v.SHA256 {
+				t.Fatal("vector digest")
+			}
+			for _, c := range v.Cases {
+				t.Log("vector", key, c.Status)
+				get(searchValues(p, c.Request), c, "")
+				count++
+			}
+		}
+		if len(vectors) != 9 || count != 17 {
+			t.Fatal("vector coverage")
+		}
+		load("limit")
+		get(q, searchCase{Status: 409}, "")
+		if !reflect.DeepEqual(load("selected"), pair) {
+			t.Fatal("fixture changed")
+		}
+		prior := searchValues(pair, vectors["previous"].Cases[0].Request)
+		prior.Set("snapshot", pair.Get("from"))
+		prior.Set("revision", pair.Get("fromRevision"))
+		get(prior, vectors["previous"].Cases[0], "")
+		storage := recoveryStorage(t, root, db, app, must)
+		exerciseSearch(t, selected, pair, load, serve, storage, must)
+		must(db.Save(t.Context(), app))
+		for _, fault := range []string{"read", "run", "publisher", "reinstall", "session"} {
+			get(q, searchCase{Status: 403}, fault)
+			if fault != "session" {
+				sql("UPDATE publisher_keys SET trusted=true")
+				must(db.Save(t.Context(), app))
+			}
+		}
+		t.Log("Protected search: 9 archives, 17 projections, other plan, previous version, stale and five late denials")
+	}
+	must(in.Close())
+	must(cmd.Wait())
+}
+
+func exerciseSearch(t *testing.T, v searchVector, pair url.Values, load func(string) url.Values, serve backupRequest, storage string, must func(error)) {
+	const entry = "Семья/Отчёт 2026.pdf"
+	const target = "Recovered/report.pdf"
+	source := filepath.Join(storage, "Album", entry)
+	must(os.MkdirAll(filepath.Dir(source), 0700))
+	must(os.WriteFile(source, []byte("present"), 0600))
+	reader, send, finish := startRestoreBrowser(t, "search", pair.Get("plan"), must)
+	searches, copies := 0, 0
+	verified := false
+	for reader.Scan() {
+		if verified {
+			t.Fatal("after browser completion")
+		}
+		if reader.Text() == `"SEARCH_UI_VERIFIED"` {
+			verified = true
+			continue
+		}
+		var msg browserMessage
+		must(json.Unmarshal(reader.Bytes(), &msg))
+		u, err := url.ParseRequestURI(msg.Path)
+		must(err)
+		q, err := url.ParseQuery(u.RawQuery)
+		must(err)
+		if msg.Method != "GET" && msg.Method != "POST" {
+			t.Fatal("method")
+		}
+		r := httptest.NewRequest(msg.Method, "https://localhost"+msg.Path, strings.NewReader(string(msg.Body)))
+		r.Header.Set("Origin", "https://localhost")
+		w := httptest.NewRecorder()
+		create := u.Path == "/api/apps/files/restore-copy" && q.Get("mode") == "create"
+		if !create && (msg.Hash != "" || len(msg.Body) != 0) {
+			t.Fatal("unexpected payload")
+		}
+		if msg.Method != "GET" && u.Path != "/api/apps/files/restore-copy" {
+			t.Fatal("unexpected write")
+		}
+		switch {
+		case u.Path == "/api/apps/backup/restore" && q.Has("search"):
+			searches++
+			c := v.Cases[0]
+			fault := ""
+			switch searches {
+			case 1, 3:
+			case 2:
+				c = v.Cases[len(v.Cases)-1]
+			case 4, 5:
+				c = v.Cases[searches-1]
+			case 6:
+				load("limit")
+				c.Status = 409
+			case 7:
+				fault = "read"
+				c.Status = 403
+			default:
+				t.Fatal("automatic search")
+			}
+			if !reflect.DeepEqual(q, searchValues(pair, c.Request)) {
+				t.Fatal("browser search request", searches)
+			}
+			checks := serve(w, r, fault)
+			if searches != 6 && checks != 2 {
+				t.Fatal("search authority")
+			}
+			checkSearchReply(t, w, q, c)
+			if searches == 6 {
+				load("selected")
+			}
+		case u.Path == "/api/apps/files/restore-copy" || u.Path == "/api/apps/backup/restore" && q.Has("copy"):
+			copies++
+			if searches != 1 || copies > 3 {
+				t.Fatal("automatic copy")
+			}
+			if copies == 2 {
+				if u.Path != "/api/apps/backup/restore" || !reflect.DeepEqual(q, searchValues(pair, v.Copy.Request)) {
+					t.Fatal("selected version")
+				}
+				if serve(w, r, "") != 2 || w.Code != 200 || w.Header().Get(entryChecksum) != v.Copy.Checksum || hex.EncodeToString(w.Body.Bytes()) != v.Copy.BodyHex {
+					t.Fatal("copy verification")
+				}
+			} else {
+				mode, status := "preview", 200
+				if copies == 3 {
+					mode, status = "create", 201
+					if msg.Hash != v.Copy.Checksum || hex.EncodeToString(msg.Body) != v.Copy.BodyHex || msg.Type != "application/octet-stream" {
+						t.Fatal("copy body")
+					}
+					r.Header.Set(entryChecksum, msg.Hash)
+					r.Header.Set("Content-Type", msg.Type)
+				}
+				expected := url.Values{"source": {"Album/" + entry}, "target": {target}, "mode": {mode}}
+				if msg.Method != "POST" || u.Path != "/api/apps/files/restore-copy" || !reflect.DeepEqual(q, expected) {
+					t.Fatal("destination")
+				}
+				serve(w, r, "")
+				if w.Code != status {
+					t.Fatal("files response", w.Code)
+				}
+			}
+		default:
+			if u.Path != "/api/apps/backup/plans" && u.Path != "/api/apps/backup/state" && !(u.Path == "/api/apps/backup/restore" && q.Get("browse") == "1" && len(q) == 5 && q.Get("plan") == pair.Get("plan")) {
+				t.Fatal("unexpected route", u.Path)
+			}
+			serve(w, r, "")
+			if w.Code != 200 {
+				t.Fatal("setup", w.Code)
+			}
+		}
+		must(json.NewEncoder(send).Encode(map[string]any{"status": w.Code, "headers": w.Header(), "body": w.Body.Bytes()}))
+	}
+	finish()
+	entries, err := os.ReadDir(filepath.Join(storage, "Recovered"))
+	must(err)
+	original, err := os.ReadFile(source)
+	must(err)
+	saved, err := os.ReadFile(filepath.Join(storage, target))
+	must(err)
+	if !verified || searches != 7 || copies != 3 || len(entries) != 2 || string(original) != "present" || hex.EncodeToString(saved) != v.Copy.BodyHex {
+		t.Fatal("search recovery", searches, copies)
+	}
+	t.Log("Protected search UI: 7 explicit searches, two paths, exact Unicode, complete empty, cancel, stale, denied, one verified copy")
+}
