@@ -5,7 +5,13 @@ import { Link } from 'react-router-dom'
 import { AppIcon, useApplicationRegistry, useApplications } from '@/entities/application'
 import { useFilesystems } from '@/entities/storage'
 import { useSystemInfo } from '@/entities/system'
-import { dataMountWarning, NasSetup, setupNeeded, storageHint } from '@/features/nas-setup'
+import {
+  appState,
+  dataMountWarning,
+  NasSetup,
+  setupNeeded,
+  storageHint,
+} from '@/features/nas-setup'
 import { request } from '@/shared/api'
 import { formatBytes, useConfirmedRead } from '@/shared/lib'
 import { ActionGroup, buttonClassName, ExpressiveSurface, Icon } from '@/shared/ui'
@@ -49,7 +55,7 @@ export function HomeOverview() {
     if (!filesReady) return heading.current?.focus()
     const summary = archiveSummary.current
     if (summary?.closest('details')?.open) summary.focus()
-    else filesLink.current?.focus()
+    else (filesLink.current ?? heading.current)?.focus()
   })
   const applications = useApplications()
   const filesShortcut = applications.find(
@@ -59,7 +65,9 @@ export function HomeOverview() {
     (app) =>
       app.installed?.status === 'running' &&
       app.route &&
-      ((app.id === 'files' && filesReady) || (app.id === 'backup' && confirmed)),
+      confirmed &&
+      (app.id === 'files' || app.id === 'backup') &&
+      appState(registry.data?.applications ?? [], app.id) === 'running',
   )
   const server = useSystemInfo()
   const storage = useFilesystems()
