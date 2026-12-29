@@ -199,3 +199,43 @@ test('A stale read-only report keeps the focused browse link without claiming a 
   await expect(page.getByText(/mount mode is unconfirmed/)).toBeVisible()
   await expect(browse).toBeFocused()
 })
+
+for (const theme of ['dark', 'light']) {
+  test(
+    'Compact Home exposes the next permitted step before scrolling ' + theme,
+    async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      const state = await fixture(page, theme)
+      const setup = page.getByRole('region', { name: 'Home setup' })
+      const browse = page.getByRole('link', { name: 'Browse files' })
+      const apps = page.getByRole('navigation', { name: 'Desktop applications' })
+      for (const mode of ['initial', 'restricted', 'healthy']) {
+        if (mode !== 'initial') {
+          state.apps = [app('files'), app('backup'), app('containers')]
+          if (mode === 'restricted')
+            state.apps = state.apps.map((item) => ({ ...item, grants: [] }))
+        }
+        await page.goto('/')
+        const action =
+          mode === 'healthy'
+            ? browse
+            : setup.getByRole('link', {
+                name: mode === 'initial' ? 'Find Files in Store' : /Files Review access/,
+              })
+        await expect(action).toBeVisible()
+        await page.evaluate(() => document.fonts.ready)
+        await expect(page.getByRole('meter')).toBeInViewport({ ratio: 1 })
+        await expect(page.getByText('Server responding')).toBeInViewport({ ratio: 1 })
+        await expect(action).toBeInViewport({ ratio: 1 })
+        if (mode !== 'healthy') await expect(browse).toHaveCount(0)
+        if (mode === 'initial') continue
+        await expect(apps.getByRole('link')).toHaveCount(5)
+        const rows = await apps
+          .getByRole('link')
+          .evaluateAll((links) => links.map((link) => link.getBoundingClientRect().top))
+        expect(rows[3]).toBe(rows[4])
+        expect(rows[2]).toBeLessThan(rows[3]!)
+      }
+    },
+  )
+}

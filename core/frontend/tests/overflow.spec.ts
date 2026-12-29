@@ -66,7 +66,11 @@ test('very long system strings', async ({ page }) => {
     has: page.getByRole('heading', { name: 'System', exact: true }),
   })
   const kernel = system.getByText(long, { exact: true })
-  await kernel.scrollIntoViewIfNeeded()
+  // Nearest-edge scrolling can round the scroll offset down and leave a
+  // fractional line box outside the scrollport. Use the available margin.
+  await kernel.evaluate((node) =>
+    node.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }),
+  )
   await expect(kernel).toBeInViewport({ ratio: 1 })
   await assertTextFits(kernel)
   await assertShellGeometry(page)

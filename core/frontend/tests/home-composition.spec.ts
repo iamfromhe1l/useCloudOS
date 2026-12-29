@@ -20,7 +20,7 @@ for (const theme of ['light', 'dark']) {
         ),
         status: 'running',
         trust: 'unsigned',
-        grants: [],
+        grants: ['storage.shared.read', ...(id === 'backup' ? ['background.run'] : [])],
         installedAt: '',
         updatedAt: '',
         digest: 'fixture',
