@@ -69,6 +69,11 @@ on:
       - 'apps/files/frontend/e2e/folder-usage-zoom.spec.ts'
       - 'apps/files/frontend/src/features/download-selection/**'
       - 'apps/files/frontend/e2e/folder-export.spec.ts'
+      - 'apps/backup/frontend/src/pages/backup/SnapshotComparison.tsx'
+      - 'apps/backup/frontend/src/pages/backup/comparePage.ts'
+      - 'apps/backup/frontend/src/pages/backup/comparePage.test.ts'
+      - 'apps/backup/frontend/acceptance/compare-fixture.ts'
+      - 'core/backend/internal/platform/http.go'
 
 permissions:
   contents: read

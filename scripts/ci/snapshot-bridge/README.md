@@ -70,3 +70,17 @@ may request an archive. Only Save ZIP may download it. The bridge delays or
 corrupts actual replies for negative cases, revokes host access before Save,
 and separately denies a request at the gateway. The service also handles a
 legacy flat request. The source fingerprint must remain unchanged.
+
+## Snapshot comparison
+
+The temporary Album is seeded before the synthetic engine snapshots it, then
+changed after the snapshot. Explicit compare requests use the protected Core
+route with a PostgreSQL registry record and synthetic trusted publisher.
+The test removes the read grant in the database just before the second
+authority query. Only the fixed denial may reach Chromium. Separately, the
+shell fixture withdraws the host permission while results are visible.
+
+The Python oracle checks each page against known snapshot bytes and expected
+metadata, including two different four-byte values. It watches current files
+for reads and mutations during requests. Fingerprints are taken outside that
+interval. The locked directory case requires a non-root Linux runner.
