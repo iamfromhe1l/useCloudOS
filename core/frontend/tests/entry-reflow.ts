@@ -49,11 +49,26 @@ export function registerEntryReflowTests() {
         }),
       )
       const requests: string[] = []
-      await page.route('**/api/**', (route) => {
+      // Exercise the Core build produced by check. Dev StrictMode cancels and reissues
+      // the first session read on mount, before the user can explicitly retry.
+      const dist = new URL('../dist/', import.meta.url)
+      await page.route('/', (route) =>
+        route.fulfill({ path: new URL('index.html', dist).pathname }),
+      )
+      await page.route(/^https?:\/\/[^/]+\/assets\/[\w.-]+\.(?:js|css|woff2)$/, (route) => {
+        const path = new URL(route.request().url()).pathname.slice(1)
+        return route.fulfill({ path: new URL(path, dist).pathname })
+      })
+      // Keep module paths such as /src/shared/api/index.ts out of the API fixture.
+      let status = 503
+      await page.route('/api/**', (route) => {
         const req = route.request()
-        requests.push(req.method() + ' ' + new URL(req.url()).pathname)
+        const url = new URL(req.url())
+        const request = req.method() + ' ' + url.pathname + url.search
+        requests.push(request)
+        if (request !== 'GET /api/v1/session') return route.abort()
         return route.fulfill({
-          status: requests.length === 1 ? 503 : 401,
+          status,
           json: { error: { message: 'Unavailable' } },
         })
       })
@@ -68,6 +83,7 @@ export function registerEntryReflowTests() {
       await expect(gate).toBeVisible()
       await expect(page.locator('[data-workspace]')).toHaveCount(0)
       expect(requests).toEqual(['GET /api/v1/session'])
+      status = 401
       await retry.press('Enter')
       const heading = page.getByRole('heading', { name: 'Welcome home' })
       await expect(heading).toBeVisible()
