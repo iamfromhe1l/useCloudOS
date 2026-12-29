@@ -78,6 +78,10 @@ func snapshotArchiveEntry(header *tar.Header) (string, snapshotEntry, error) {
 }
 
 func scanSnapshot(ctx context.Context, staged *os.File, visit func(string, snapshotEntry, int64) error) error {
+	return scanSnapshotChecked(ctx, staged, nil, visit)
+}
+
+func scanSnapshotChecked(ctx context.Context, staged *os.File, check func(*tar.Header) error, visit func(string, snapshotEntry, int64) error) error {
 	info, err := staged.Stat()
 	if err != nil {
 		return err
@@ -93,6 +97,11 @@ func scanSnapshot(ctx context.Context, staged *os.File, visit func(string, snaps
 		}
 		if err != nil || count >= maxArchiveEntries {
 			return errInvalidArchive
+		}
+		if check != nil {
+			if err := check(header); err != nil {
+				return err
+			}
 		}
 		name, entry, err := snapshotArchiveEntry(header)
 		if err != nil {

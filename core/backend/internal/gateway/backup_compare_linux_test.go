@@ -42,15 +42,22 @@ func TestBackupComparisonBoundary(t *testing.T) {
 	}
 	// The Core contract job supplies its own disposable PostgreSQL instance.
 	if dsn := os.Getenv("USECLOUD_TEST_DATABASE_URL"); dsn != "" {
-		t.Run("protected", func(t *testing.T) { protectedComparison(t, dsn, false) })
-		t.Run("protected-verify", func(t *testing.T) { protectedComparison(t, dsn, true) })
+		t.Run("protected", func(t *testing.T) { protectedComparison(t, dsn, compareURL) })
+		t.Run("protected-verify", func(t *testing.T) { protectedComparison(t, dsn, compareURL+"&verify=private") })
+		t.Run("protected-subtree", func(t *testing.T) { protectedComparison(t, dsn, subtreeURL) })
 	}
 }
 
-func protectedComparison(t *testing.T, dsn string, verify bool) {
-	target := compareURL
-	if verify {
-		target += "&verify=private"
+func protectedComparison(t *testing.T, dsn, target string) {
+	subtree := target == subtreeURL
+	verify := strings.Contains(target, "&verify=")
+	internal := compareInternal
+	var archive, outside, badPadding []byte
+	if subtree {
+		internal = subtreeInternal
+		archive = testSubtree(t, "Photos/", "Photos/текст")
+		badPadding = corruptSubtreePAXPadding(t, archive)
+		outside = testSubtree(t, "Others/", "Others/текст")
 	}
 	ctx := t.Context()
 	must := func(err error) {
@@ -112,8 +119,11 @@ func protectedComparison(t *testing.T, dsn string, verify bool) {
 			w.WriteHeader(204)
 			return
 		}
-		if r.URL.Path != compareInternal || r.Header.Get("Cookie") != "" || r.Header.Get("X-Usecloud-User") != "owner" || r.Header.Get("X-Usecloud-Permissions") != "storage.shared.read,background.run" || r.Header.Get("X-Spoof") != "" {
+		if r.URL.Path != internal || r.Header.Get("Cookie") != "" || r.Header.Get("X-Usecloud-User") != "owner" || r.Header.Get("X-Usecloud-Permissions") != "storage.shared.read,background.run" || r.Header.Get("X-Spoof") != "" {
 			t.Error("invalid rewritten request")
+		}
+		if subtree && (r.URL.RawQuery != httptest.NewRequest("GET", target, nil).URL.Query().Encode() || r.Header.Get("Authorization") != "" || len(r.Header.Values("X-Usecloud-Permissions")) != 1) {
+			t.Error("unexpected subtree request")
 		}
 		var st stage
 		select {
@@ -133,7 +143,32 @@ func protectedComparison(t *testing.T, dsn string, verify bool) {
 		}
 		w.Header().Set("X-Leak", "private")
 		w.Header().Set("Content-Type", "application/json")
+		if subtree {
+			w.Header().Set("Content-Type", "application/x-tar")
+			if st.mode != "stream" && st.mode != "trailer" && st.mode != "old" && st.mode != "redirect" {
+				w.Header().Set("Content-Length", strconv.Itoa(len(archive)))
+			}
+		}
 		switch st.mode {
+		case "partial":
+			w.WriteHeader(206)
+		case "encoded":
+			w.Header().Set("Content-Encoding", "identity")
+		case "wrong-type":
+			w.Header().Set("Content-Type", "application/octet-stream")
+		case "truncated":
+			w.Header().Set("Content-Length", strconv.Itoa(len(archive)+512))
+		case "pax-padding":
+			_, _ = w.Write(badPadding)
+			return
+		case "trailing":
+			w.Header().Set("Content-Length", strconv.Itoa(len(archive)+512))
+			_, _ = w.Write(archive)
+			_, _ = w.Write(make([]byte, 512))
+			return
+		case "outside":
+			_, _ = w.Write(outside)
+			return
 		case "old":
 			http.NotFound(w, r)
 			return
@@ -147,11 +182,19 @@ func protectedComparison(t *testing.T, dsn string, verify bool) {
 		case "stream":
 			w.(http.Flusher).Flush()
 		case "oversize":
-			w.Header().Set("Content-Length", strconv.Itoa(maxComparisonBody+1))
+			bound := maxComparisonBody
+			if subtree {
+				bound = maxSubtreeBody
+			}
+			w.Header().Set("Content-Length", strconv.Itoa(bound+1))
 			w.WriteHeader(200)
 			return
 		case "malformed":
 			_, _ = w.Write([]byte("{}"))
+			return
+		}
+		if subtree {
+			_, _ = w.Write(archive)
 			return
 		}
 		if verify && st.mode != "legacy-page" {
@@ -178,9 +221,26 @@ func protectedComparison(t *testing.T, dsn string, verify bool) {
 	}
 	check := func(t *testing.T, w *httptest.ResponseRecorder, want int) {
 		t.Helper()
+		if subtree && want == 200 {
+			if w.Code != 200 || w.Body.String() != string(archive) || w.Header().Get("Content-Disposition") != "attachment; filename=snapshot-folder.tar" || w.Header().Get("Content-Type") != "application/x-tar" || w.Header().Get("Content-Length") != strconv.Itoa(len(archive)) || w.Header().Get("Cache-Control") != "no-store" || w.Header().Get("X-Content-Type-Options") != "nosniff" || w.Header().Get("X-Leak") != "" {
+				t.Fatal("invalid folder download", w.Code)
+			}
+			return
+		}
+		if subtree && want >= 400 && (strings.Contains(w.Body.String(), "Photos") || strings.Contains(w.Body.String(), "Others") || strings.Contains(w.Body.String(), "текст") || strings.Contains(w.Body.String(), "ustar") || w.Header().Get("Content-Disposition") != "") {
+			t.Fatal("released archive")
+		}
 		if w.Code != want || w.Header().Get("X-Leak") != "" && want != 204 || want == 200 && (!verify && w.Body.String() != compareJSON || verify && !validComparisonResponse(w.Body.Bytes(), httptest.NewRequest("GET", target, nil).URL.Query(), time.Time{})) || want >= 400 && (strings.Contains(w.Body.String(), "observedAt") || strings.Contains(w.Body.String(), "private") || strings.Contains(w.Body.String(), "entries") || strings.Contains(w.Body.String(), "currentSize")) {
 			t.Fatalf("response %d want %d or leaked metadata", w.Code, want)
 		}
+	}
+	if subtree {
+		for _, route := range []string{subtreeInternal, "/internal%2Frestore-subtree-v1", "/%69nternal/restore-subtree-v1"} {
+			check(t, do(a.Protect(g), "/api/apps/backup"+route, cookie), 403)
+		}
+		check(t, do(a.Protect(g), "/api/apps/backup/restore?subtree=Photos", cookie), 400)
+		check(t, do(a.Protect(g), target+"&compare=1", cookie), 400)
+		check(t, do(a.Protect(g), "/api/apps/backup/restore?file=.&pick=a", cookie), 204)
 	}
 	check(t, do(a.Protect(g), "/api/apps/backup/restore?verify=private", cookie), 400)
 	check(t, do(a.Protect(g), "/api/apps/backup"+compareInternal, cookie), 403)
@@ -190,10 +250,10 @@ func protectedComparison(t *testing.T, dsn string, verify bool) {
 	check(t, do(a.Protect(g), compareURL+"&compare=1", cookie), 400)
 	unverified := g
 	unverified.CompareSession = nil
-	check(t, do(a.Protect(unverified), compareURL, cookie), 403)
+	check(t, do(a.Protect(unverified), target, cookie), 403)
 	untrusted := g
 	untrusted.CompareSnapshot = nil
-	check(t, do(a.Protect(untrusted), compareURL, cookie), 403)
+	check(t, do(a.Protect(untrusted), target, cookie), 403)
 	// Hold the second successful session read after it has obtained its
 	// evidence. No sleeps: commit each change before returning that evidence.
 	for _, change := range []string{"unchanged", "read", "run", "revision", "publisher", "session", "blocked-registry"} {
@@ -262,6 +322,9 @@ func protectedComparison(t *testing.T, dsn string, verify bool) {
 		})
 	}
 	modes := []string{"ok", "old", "redirect", "early", "stream", "trailer", "oversize", "malformed", "read", "run", "reinstall", "publisher", "revision", "repository", "role", "expired", "rotate", "logout", "db"}
+	if subtree {
+		modes = append([]string{"partial", "encoded", "wrong-type", "outside", "truncated", "pax-padding", "trailing"}, modes...)
+	}
 	if verify {
 		modes = append([]string{"legacy-page"}, modes...)
 	}
@@ -287,7 +350,7 @@ func protectedComparison(t *testing.T, dsn string, verify bool) {
 				want = 200
 			case "old":
 				want = 404
-			case "legacy-page", "redirect", "early", "stream", "trailer", "oversize", "malformed":
+			case "partial", "encoded", "wrong-type", "outside", "truncated", "pax-padding", "trailing", "legacy-page", "redirect", "early", "stream", "trailer", "oversize", "malformed":
 				want = 503
 			case "read":
 				changed.Grants = []string{"background.run"}

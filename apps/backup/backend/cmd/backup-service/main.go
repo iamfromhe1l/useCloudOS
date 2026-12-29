@@ -561,6 +561,12 @@ func (s *service) prepareRestore(ctx context.Context, snapshot string, archiveOn
 
 func (s *service) restore(w http.ResponseWriter, r *http.Request) {
 	query, parseErr := url.ParseQuery(r.URL.RawQuery)
+	for key := range query {
+		if strings.EqualFold(strings.TrimSpace(key), "subtree") {
+			http.Error(w, "Unsupported restore mode.", 400)
+			return
+		}
+	}
 	browse, selected := query.Has("browse"), query.Get("file")
 	folder, after := query.Get("folder"), query.Get("after")
 	trial := query.Has("trial")
@@ -730,6 +736,7 @@ func (s *service) handler() http.Handler {
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) })
 	mux.HandleFunc("GET /restore", s.restore)
 	mux.HandleFunc("GET "+compareInternal, s.restore)
+	mux.HandleFunc("GET "+subtreeInternal, s.restoreSubtree)
 	mux.HandleFunc("POST /restore", s.restore)
 	mux.HandleFunc("GET /recovery-kit", s.recoveryKit)
 	mux.HandleFunc("GET /recovery", func(w http.ResponseWriter, r *http.Request) {

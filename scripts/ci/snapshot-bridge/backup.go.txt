@@ -51,10 +51,23 @@ func TestSnapshotServer(t *testing.T) {
 	defer server.Close()
 	fmt.Println(dir, a, single, b)
 	var command string
+	current := plans.plans[dir]
+	original := current.retentionEpoch
+	for _, action := range []string{"invalidate", "reset"} {
+		if _, err := fmt.Scanln(&command); err != nil || command != action {
+			t.Fatal("missing subtree rotation")
+		}
+		current.mu.Lock()
+		current.retentionEpoch = original
+		if action == "invalidate" {
+			current.retentionEpoch += "subtree"
+		}
+		current.mu.Unlock()
+		fmt.Println("ready")
+	}
 	if _, err := fmt.Scanln(&command); err != nil || command != "rotate" {
 		t.Fatal("missing stale probe")
 	}
-	current := plans.plans[dir]
 	current.mu.Lock()
 	current.retentionEpoch += "changed"
 	current.mu.Unlock()

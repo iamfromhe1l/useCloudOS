@@ -4,12 +4,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { RestoreCopy } from '@/features/restore-copy'
 import { planRoute, request } from '@/shared/api'
 
+import { validSnapshotPage } from './comparePage'
 import {
   type BrowserProps,
   type PickedFile,
   SnapshotEntries,
   type SnapshotEntry,
 } from './SnapshotEntries'
+import { SnapshotFolder } from './SnapshotFolder'
 type SnapshotPage = { entries: SnapshotEntry[]; next?: string }
 
 export function SnapshotBrowser({ planId, snapshot, copy, compare }: BrowserProps) {
@@ -30,6 +32,7 @@ export function SnapshotBrowser({ planId, snapshot, copy, compare }: BrowserProp
   const [page, setPage] = useState<SnapshotPage>()
   const [error, setError] = useState('')
   const after = cursors.at(-1) ?? ''
+  const identity = compare && { plan: planId, snapshot, folder, after, ...compare }
 
   useEffect(() => {
     const controller = new AbortController()
@@ -98,6 +101,7 @@ export function SnapshotBrowser({ planId, snapshot, copy, compare }: BrowserProp
     setFiles(next)
   }
   const total = Array.from(files.values()).reduce((sum, size) => sum + size, 0)
+  const canDownload = page && identity && !picked && validSnapshotPage({ ...page, identity })
   const segments = folder ? folder.split('/') : []
   return (
     <section className="grid min-w-0 gap-3" aria-label="Snapshot contents">
@@ -176,17 +180,12 @@ export function SnapshotBrowser({ planId, snapshot, copy, compare }: BrowserProp
             </div>
           )}
           {segments.length > 0 && (
-            <nav aria-label="Snapshot path" className="flex flex-wrap items-center gap-2">
-              <Button
-                onClick={() => navigate(segments.slice(0, -1).join('/'))}
-                disabled={!page && !error}
-              >
-                Up one folder
-              </Button>
-              <span aria-current="location" className="min-w-0 break-all" title={folder}>
-                {folder}
-              </span>
-            </nav>
+            <SnapshotFolder
+              folder={folder}
+              up={() => navigate(segments.slice(0, -1).join('/'))}
+              busy={!page && !error}
+              identity={canDownload ? identity : undefined}
+            />
           )}
           {error && (
             <div className="grid gap-2">
