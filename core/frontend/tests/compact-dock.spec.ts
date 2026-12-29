@@ -119,3 +119,109 @@ test('portaled shell menu focus survives both breakpoint directions without remo
     ),
   ).toBe(true)
 })
+
+for (const theme of ['light', 'dark'] as const) {
+  test('compact clock clears launcher at enlarged text in ' + theme, async ({ page }, info) => {
+    test.skip(info.project.name !== 'compact')
+    await preparePage(page, theme)
+    await page.goto('/apps/containers')
+    await expect(page.getByText('example-container', { exact: true })).toBeVisible()
+    await page.addStyleTag({ content: 'html {font-size:200% !important}' })
+    await page.evaluate(() => document.fonts.ready)
+    const trigger = compactLauncher(page)
+    for (const width of [320, 359, 360, 389, 390, 320]) {
+      await page.setViewportSize({ width, height: 720 })
+      await assertCompactChrome(page)
+      await expect(trigger).toHaveAccessibleDescription('Current application: Containers')
+      const menu = await openCompactLauncher(page)
+      await expect(menu.getByRole('menuitem', { name: /^Containers/ })).toHaveAttribute(
+        'aria-current',
+        'page',
+      )
+      await page.keyboard.press('Escape')
+      await expect(trigger).toBeFocused()
+    }
+  })
+}
+
+test('enlarged desktop Dock keeps both ends reachable', async ({ page }, info) => {
+  test.skip(info.project.name !== 'medium')
+  await preparePage(page, 'dark')
+  await page.goto('/apps/containers')
+  await expect(page.getByText('example-container', { exact: true })).toBeVisible()
+  await page.addStyleTag({ content: 'html {font-size:200% !important}' })
+  const dock = page.locator('[data-dock]')
+  await expect.poll(() => dock.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+  await page.setViewportSize({ width: 600, height: 900 })
+  const rail = dock.getByRole('toolbar')
+  const home = dock.getByRole('link', { name: 'Home', exact: true })
+  await home.focus()
+  await page.keyboard.press('End')
+  const more = dock.getByRole('button', { name: 'Application actions' })
+  await expect(more).toBeFocused()
+  await expect(more).toBeInViewport({ ratio: 1 })
+  await expect
+    .poll(() => rail.evaluate((el) => el.scrollWidth - el.clientWidth - el.scrollLeft))
+    .toBe(0)
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('menuitem', { name: 'Close application' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(more).toBeFocused()
+  await page.keyboard.press('Home')
+  await expect(home).toBeFocused()
+  await expect(home).toBeInViewport({ ratio: 1 })
+  // Home and End must reveal the full focus ring inside the rounded scrollport.
+  await expect.poll(() => rail.evaluate((el) => el.scrollLeft)).toBe(0)
+})
+
+test('narrow launcher keeps long destination names and focused commands reachable', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== 'compact')
+  await page.setViewportSize({ width: 195, height: 422 })
+  await preparePage(page, 'light')
+  const name = 'FamilyMediaAndDocumentsArchive'
+  await page.route('**/api/v1/apps', (route) =>
+    route.fulfill({
+      json: {
+        systemApplications: [
+          {
+            id: 'home',
+            name: 'Home',
+            route: '/',
+            icon: 'home',
+            colorRole: 'primary',
+            desktop: false,
+            dock: true,
+          },
+          {
+            id: 'settings',
+            name,
+            route: '/settings',
+            icon: 'settings',
+            colorRole: 'secondary',
+            desktop: true,
+            dock: true,
+          },
+        ],
+        applications: [],
+      },
+    }),
+  )
+  await page.goto('/settings')
+  await expect(compactLauncher(page)).toHaveAccessibleDescription('Current application: ' + name)
+  await assertCompactChrome(page)
+  const menu = await openCompactLauncher(page)
+  const item = menu.getByRole('menuitem', { name, exact: true })
+  await page.keyboard.press('Home')
+  await page.keyboard.press('ArrowDown')
+  await expect(item).toBeFocused()
+  await expect(item).toBeInViewport({ ratio: 1 })
+  await expect.poll(() => menu.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+  await page.keyboard.press('End')
+  const close = menu.getByRole('menuitem', { name: 'Close application' })
+  await expect(close).toBeFocused()
+  await expect(close).toBeInViewport({ ratio: 1 })
+  await page.keyboard.press('Escape')
+  await expect(compactLauncher(page)).toBeFocused()
+})

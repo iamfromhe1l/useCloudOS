@@ -31,7 +31,7 @@ export function CompactApplicationMenu() {
       <span id="compact-current-application" className="sr-only">
         Current application: {active.name}
       </span>
-      <MenuContent data-shell-switcher-menu side="bottom" align="start">
+      <MenuContent className={styles.switcher} data-shell-switcher-menu side="bottom" align="start">
         <DropdownMenu.Label className="px-3 py-2 text-label-medium text-on-surface-variant">
           Applications
         </DropdownMenu.Label>
@@ -40,11 +40,11 @@ export function CompactApplicationMenu() {
             key={app.id}
             disabled={!app.route}
             aria-current={app.id === active.id ? 'page' : undefined}
-            className={menuItemClass}
+            className={menuItemClass + ' ' + styles.destination}
             onSelect={() => app.route && navigate(app.route)}
           >
             <AppIcon application={app} size="compact" />
-            <span className="min-w-0 flex-1">
+            <span className={'min-w-0 flex-1 ' + styles.destinationName}>
               {app.name}
               {app.installed?.status === 'running' && (
                 <span className="block text-body-small text-on-surface-variant">Running</span>

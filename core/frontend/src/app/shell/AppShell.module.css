@@ -57,3 +57,19 @@
     border: 1px solid LinkText;
   }
 }
+
+/* The compact clock needs its own line when rem-scaled controls and text
+   no longer fit. Reserve the same space for Home and fixed app windows. */
+@media (max-width: 599px) {
+  .shell {
+    container: compact-shell / inline-size;
+  }
+}
+@container compact-shell (width < calc(170px + 6.875rem)) {
+  .shell > * {
+    --system-bar-height: 4.375rem;
+  }
+  .content {
+    height: 100%;
+  }
+}

@@ -55,14 +55,36 @@ export async function assertCompactChrome(page: Page) {
     expect(r.y).toBeGreaterThanOrEqual(box.y)
     expect(r.y + r.height).toBeLessThanOrEqual(box.y + box.height)
   }
-  const regions = await bar.evaluate((el) =>
-    Array.from(el.children, (c) => {
-      const r = c.getBoundingClientRect()
-      return { left: r.left, right: r.right }
+  // Track the actual controls: the left grid cell can fit while its children
+  // escape, and display:contents has no box when the clock moves below.
+  const clock = bar.locator('time')
+  await expect(clock).toBeInViewport({ ratio: 1 })
+  const [home, launcher, center, time] = await Promise.all(
+    [...targets, clock].map(async (control) => {
+      expect(await control.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+      return control.evaluate((el) => {
+        const { left, right, top, bottom } = el.getBoundingClientRect()
+        return { left, right, top, bottom }
+      })
     }),
   )
-  expect(regions[0]!.right).toBeLessThanOrEqual(regions[1]!.left)
-  expect(regions[1]!.right).toBeLessThanOrEqual(regions[2]!.left)
+  expect(home!.right).toBeLessThanOrEqual(launcher!.left)
+  expect(launcher!.right).toBeLessThanOrEqual(center!.left)
+  expect(time!.bottom).toBeLessThanOrEqual(box.y + box.height)
+  if (time!.top >= launcher!.bottom) {
+    expect(time!.top).toBeGreaterThanOrEqual(Math.max(home!.bottom, center!.bottom))
+  } else {
+    const regions = await bar.evaluate((el) =>
+      Array.from(el.children, (c) => {
+        const r = c.getBoundingClientRect()
+        return { left: r.left, right: r.right }
+      }),
+    )
+    expect(regions[0]!.right).toBeLessThanOrEqual(regions[1]!.left)
+    expect(regions[1]!.right).toBeLessThanOrEqual(regions[2]!.left)
+    expect(launcher!.right).toBeLessThanOrEqual(time!.left)
+    expect(time!.right).toBeLessThanOrEqual(center!.left)
+  }
   await assertShellGeometry(page)
 }
 
