@@ -74,7 +74,17 @@ try {
     await page.getByLabel('Backup date').selectOption(reverse ? 'before' : 'after')
     await expect(list).toHaveCount(0)
     await button('Compare snapshots').press('Enter')
-    await region.getByRole('combobox').selectOption(reverse ? 'after' : 'before')
+    const from = reverse ? 'after' : 'before'
+    const to = reverse ? 'before' : 'after'
+    await region.getByRole('combobox', { name: 'From snapshot', exact: true }).selectOption(from)
+    for (const [label, id] of [
+      ['From snapshot', from],
+      ['To snapshot', to],
+    ]) {
+      const point = region.locator('strong').filter({ hasText: new RegExp('^' + label + ' · ') })
+      await expect(point).toBeVisible()
+      await expect(point.locator('..').locator('bdi')).toHaveText(id)
+    }
     await run('Compare')
     await expect(status).toHaveText('7 changes')
     await expect(list.locator('bdi')).toHaveText([
