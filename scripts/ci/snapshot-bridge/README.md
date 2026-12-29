@@ -166,3 +166,23 @@ check. Only two creates reach Files. The browser loses the second 201 response
 and must show an uncertain outcome without retrying. The original and the
 pre-existing destination must remain intact. The mandatory marker is emitted
 only after the browser exits and the final tree checks pass.
+
+## Searching one snapshot
+
+The compatibility fixture needs pre-search commit
+`be548ba3e10e06338721327f285a2cc3410106ea` locally or in
+`.legacy-search`. The runner exercises all four Core and Backup combinations.
+Each uses Login and Protect with a separate database. The current pair also
+uses live SQL authority at both ends of the staged search. The legacy Core
+must reject the sentinel request with 400 after a successful file control.
+Current Core with a legacy service must return 503 without an archive.
+
+Python supplies nine deterministic TARs and 17 literal expectations. The
+test pins each payload in a synthetic job and obtains its actual revision.
+The second plan and previous snapshot contain separate versions. Chromium
+checks both Russian paths, explicitly reviews and creates one selected copy,
+then checks a complete empty response, cancellation after staging, decomposed versus composed Unicode, a stale
+revision and read revocation. Only delivery of the cancelled reply is held.
+The server checks the browser's eight query fields, projection, checksum,
+transferred bytes and final temporary Shared files. No real Restic repository
+or network listener is used.
