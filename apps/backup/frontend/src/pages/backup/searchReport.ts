@@ -49,7 +49,13 @@ export function matches(value: unknown, scope: SearchScope, query: string): Matc
   )
     throw invalid
   // Literal substring with Unicode simple folding, without locale or normalization.
-  const literal = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'iu')
+  const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const literal = new RegExp(escape(query), 'iu')
+  // Lower bound only: one header per distinct entry, plus two end blocks.
+  let archive = 2 ** 30 - 1024
+  let index = 4 * 1024 * 1024
+  const seen = new Map<string, string>()
+  const siblings = new Map<string, string[]>()
   let previous: Uint8Array = new Uint8Array()
   let remaining = 65536
   for (const row of value.matches as unknown[]) {
@@ -57,22 +63,56 @@ export function matches(value: unknown, scope: SearchScope, query: string): Matc
     const { path, kind, size } = row
     if (
       typeof path !== 'string' ||
-      !validCopyPath(path) ||
-      path.normalize('NFC') !== path ||
-      path.split('/').some((part) => part.endsWith('.')) ||
+      /[\\%\p{Cc}]/u.test(path) ||
+      path
+        .split('/')
+        .some(
+          (part) =>
+            !part ||
+            part.startsWith('.upload-') ||
+            /[. ]$/.test(part) ||
+            encoder.encode(part).length > 255,
+        ) ||
       path.split('/').length > (kind === 'directory' ? 63 : 64) ||
       !literal.test(path) ||
       /[:\uD800-\uDFFF]/u.test(path) ||
       typeof size !== 'number' ||
       !Number.isSafeInteger(size) ||
       size < 0 ||
+      size > archive ||
       (kind !== 'file' && (kind !== 'directory' || size !== 0))
     )
       throw invalid
     const bytes = encoder.encode(path)
     remaining -= bytes.length
-    if (remaining < 0 || !precedes(previous, bytes)) throw invalid
+    if (bytes.length > 4096 || remaining < 0 || !precedes(previous, bytes)) throw invalid
     previous = bytes
+    archive -= Math.ceil(size / 512) * 512
+    // Sorted paths place every reported parent before its children. An
+    // unreported parent can only be a nonmatching directory.
+    let parent = ''
+    for (const part of path.split('/')) {
+      const name = parent ? parent + '/' + part : part
+      const entryKind = name === path ? kind : 'directory'
+      const prior = seen.get(name)
+      if (prior) {
+        if (prior !== entryKind) throw invalid
+      } else {
+        if (name !== path && literal.test(name)) throw invalid
+        const names = siblings.get(parent) ?? []
+        if (names.length) {
+          const equivalent = new RegExp('^' + escape(part) + '$', 'iu')
+          if (names.some((other) => equivalent.test(other))) throw invalid
+        }
+        names.push(part)
+        siblings.set(parent, names)
+        seen.set(name, entryKind)
+        archive -= 512
+        index -= encoder.encode(name).length
+        if (archive < 0 || index < 0 || seen.size > 10000) throw invalid
+      }
+      parent = name
+    }
   }
   return value.matches as Match[]
 }

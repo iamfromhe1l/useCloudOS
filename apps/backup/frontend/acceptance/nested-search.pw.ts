@@ -153,3 +153,34 @@ test('search is explicit, rejects incomplete or denied reports and forgets cance
   }
   expect(calls).toHaveLength(11)
 })
+test('decomposed literal opens the original path without reading or writing', async ({ page }) => {
+  const { button } = await setup(page, 'dark')
+  const query = 'E\u0301',
+    path = 'a/e\u0301.txt'
+  const requests: string[] = []
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+    if (url.pathname.endsWith('/restore') || request.method() !== 'GET')
+      requests.push(request.method() + ' ' + url.pathname)
+  })
+  await page.route('**/api/apps/backup/restore?*search=1*', async (r) => {
+    expect(new URL(r.request().url()).searchParams.get('q')).toBe(query)
+    await r.fulfill({
+      json: { ...scope, query, complete: true, matches: [{ path, kind: 'file', size: 25 }] },
+    })
+  })
+  await button('Search snapshot').press('Enter')
+  await page.getByLabel('Name or path').fill(query)
+  await button('Search').press('Enter')
+  const list = page.getByRole('list', { name: 'Search results' })
+  await expect(list).toBeVisible()
+  expect(await list.locator('bdi').textContent()).toBe(path)
+  const trigger = list.getByRole('button')
+  await trigger.press('Enter')
+  const editor = page.getByRole('region', { name: 'Restore as a copy' })
+  await expect(editor.getByLabel('Existing Shared folder')).toBeFocused()
+  expect(await editor.textContent()).toContain(path)
+  await button('Close copy review').press('Enter')
+  await expect(trigger).toBeFocused()
+  expect(requests).toEqual(['GET /api/apps/backup/restore'])
+})
