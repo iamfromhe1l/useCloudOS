@@ -30,7 +30,7 @@ function CapacityValue({
       <dd
         className={
           prominent
-            ? 'text-headline-large font-semibold [overflow-wrap:anywhere]'
+            ? 'text-headline-large font-semibold [overflow-wrap:anywhere] text-primary tabular-nums'
             : 'text-title-medium font-semibold [overflow-wrap:anywhere]'
         }
       >
@@ -50,7 +50,7 @@ function FilesystemCard({ filesystem, current }: { filesystem: Filesystem; curre
     <TonalSurface
       className={
         path === '/data'
-          ? 'space-y-3 border border-outline-variant bg-surface-container-high'
+          ? 'space-y-3 rounded-ss-[var(--shape-hero-major)] bg-surface-container-high'
           : 'space-y-3'
       }
       role="group"
@@ -180,29 +180,33 @@ export function StorageSettings({ adminId }: { adminId?: string }) {
               </div>
             )}
           <StorageMounts rows={filesystems} current={current} />
+          <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,22rem),1fr))] gap-1">
+            {filesystems.length === 0 ? (
+              <EmptyState
+                title={
+                  busy || unavailable ? 'No filesystems in last reading' : 'No filesystems reported'
+                }
+                message={
+                  busy || unavailable
+                    ? 'No capacity readings were returned in the last reading.'
+                    : 'No capacity readings were returned by Core.'
+                }
+              />
+            ) : (
+              [...filesystems]
+                .sort(
+                  (a, b) => Number(b.mount_point === '/data') - Number(a.mount_point === '/data'),
+                )
+                .map((filesystem) => (
+                  <FilesystemCard
+                    key={filesystem.mount_point}
+                    filesystem={filesystem}
+                    current={current}
+                  />
+                ))
+            )}
+          </div>
           {filesystems.length > 0 && <StorageEstimate rows={filesystems} current={current} />}
-          {filesystems.length === 0 ? (
-            <EmptyState
-              title={
-                busy || unavailable ? 'No filesystems in last reading' : 'No filesystems reported'
-              }
-              message={
-                busy || unavailable
-                  ? 'No capacity readings were returned in the last reading.'
-                  : 'No capacity readings were returned by Core.'
-              }
-            />
-          ) : (
-            [...filesystems]
-              .sort((a, b) => Number(b.mount_point === '/data') - Number(a.mount_point === '/data'))
-              .map((filesystem) => (
-                <FilesystemCard
-                  key={filesystem.mount_point}
-                  filesystem={filesystem}
-                  current={current}
-                />
-              ))
-          )}
           <p className="text-body-small text-on-surface-variant">
             Locations can share a filesystem, so capacities are not added together. Some space may
             be reserved by the system. These readings are not per-app limits or a disk health check.

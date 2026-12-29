@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
 import { InstalledApplications } from '@/features/manage-apps'
-import { buttonClassName, Icon, SettingsSection } from '@/shared/ui'
+import { buttonClassName, ExpressiveSurface, Icon } from '@/shared/ui'
 
 import { MigrationSettings } from './MigrationSettings'
 import { RuntimeReview } from './RuntimeReview'
@@ -65,18 +65,25 @@ export function AppsSettings({ adminId }: { adminId?: string }) {
           </Link>
         )}
       </div>
-      <SettingsSection title="Moving to a new server?">
-        <p className="text-body-small text-on-surface-variant">
-          Review your installed applications and plan what needs a separate backup.
-        </p>
+      <ExpressiveSurface
+        shape="callout"
+        tone="secondary"
+        className="flex flex-wrap items-center justify-between gap-3 p-4"
+      >
+        <div className="min-w-0 flex-1 basis-60">
+          <h3 className="text-title-medium font-semibold">Moving to a new server?</h3>
+          <p className="text-body-small">
+            Review your installed applications and plan what needs a separate backup.
+          </p>
+        </div>
         <Link
           ref={entry}
           to="?section=apps&view=migration"
-          className="mt-2 inline-flex min-h-11 items-center text-label-large font-semibold text-primary underline"
+          className={buttonClassName({ tone: 'neutral' })}
         >
           Prepare migration checklist
         </Link>
-      </SettingsSection>
+      </ExpressiveSurface>
       <InstalledApplications />
     </div>
   )

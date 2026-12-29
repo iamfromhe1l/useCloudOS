@@ -5,6 +5,7 @@ import { useTheme } from '@/shared/config/theme'
 import {
   EmptyState,
   ErrorState,
+  ExpressiveSurface,
   InfoRow,
   LoadingState,
   PillButton,
@@ -88,31 +89,39 @@ export function SystemSettings() {
         </div>
       )}
       {system && (
-        <SettingsSection title="Your cloud device">
-          <dl>
-            <InfoRow label="Hostname" value={system.hostname} mono />
-            <InfoRow label="Operating system" value={system.os.name + ' ' + system.os.version} />
-          </dl>
-          <SettingRow
-            title="Developer mode"
-            description="Show technical device details in Settings. This only changes the display, not access or system settings."
+        <div className={styles.pair}>
+          <ExpressiveSurface
+            tone={busy || query.isError ? 'neutral' : 'primary'}
+            className={styles.identity}
           >
-            <Switch
-              label="Developer mode"
-              checked={developerVisibility}
-              onCheckedChange={changeDeveloperVisibility}
-            />
-          </SettingRow>
-          <p className="text-body-small text-on-surface-variant">
-            Saved in this browser when browser storage is available.
-          </p>
-          {developerVisibility && (
-            <dl className="mt-2">
-              <InfoRow label="Architecture" value={system.kernel.architecture} mono />
-              <InfoRow label="Kernel" value={system.kernel.release} mono />
+            <h3 className="text-title-medium font-semibold">Your cloud device</h3>
+            <dl>
+              <InfoRow label="Hostname" value={system.hostname} mono />
+              <InfoRow label="Operating system" value={system.os.name + ' ' + system.os.version} />
             </dl>
-          )}
-        </SettingsSection>
+          </ExpressiveSurface>
+          <div className={styles.preferences}>
+            <SettingRow
+              title="Developer mode"
+              description="Show technical device details in Settings. This only changes the display, not access or system settings."
+            >
+              <Switch
+                label="Developer mode"
+                checked={developerVisibility}
+                onCheckedChange={changeDeveloperVisibility}
+              />
+            </SettingRow>
+            <p className="text-body-small text-on-surface-variant">
+              Saved in this browser when browser storage is available.
+            </p>
+            {developerVisibility && (
+              <dl className="mt-2">
+                <InfoRow label="Architecture" value={system.kernel.architecture} mono />
+                <InfoRow label="Kernel" value={system.kernel.release} mono />
+              </dl>
+            )}
+          </div>
+        </div>
       )}
     </div>
   )
@@ -120,13 +129,19 @@ export function SystemSettings() {
 export function AccessibilitySettings() {
   const { reduceTransparency } = useTheme()
   return (
-    <div className="min-w-0">
+    <div className={styles.pair}>
       <h2 className={styles.heading}>Accessibility</h2>
-      <SettingsSection title="Interaction">
+      <ExpressiveSurface tone="tertiary" className={styles.identity}>
+        <h3 className="text-title-medium font-semibold">Interaction</h3>
+        <dl>
+          <InfoRow label="Touch targets" value="44 px minimum" />
+        </dl>
+      </ExpressiveSurface>
+      <SettingsSection title="Display preferences">
         <dl>
           <InfoRow label="Reduced motion" value="Follows operating system" />
           <InfoRow label="Forced colors" value="Supported" />
-          <InfoRow label="Touch targets" value="44 px minimum" />
+
           <InfoRow label="Transparency" value={reduceTransparency ? 'Reduced' : 'Standard'} />
         </dl>
       </SettingsSection>
@@ -180,14 +195,15 @@ export function AboutSettings({
     </dl>
   )
   return (
-    <div className="min-w-0">
+    <div className={styles.pair}>
       <h2 className={styles.heading}>About useCloudOS</h2>
-      <SettingsSection title="Personal cloud operating environment">
+      <ExpressiveSurface tone="secondary" className={styles.identity + ' ' + styles.platform}>
+        <h3 className="text-title-medium font-semibold">Personal cloud operating environment</h3>
         <dl>
           <InfoRow label="Theme engine" value="Material Color Utilities · Tonal Spot" />
           <InfoRow label="Runtime" value="Native Linux cloud-core" />
         </dl>
-      </SettingsSection>
+      </ExpressiveSurface>
       <SettingsSection
         title="Running Core build"
         description="The Core process currently serving this shell. Linux host details are in the Device info section; application versions are in Store."
@@ -229,12 +245,14 @@ export function AboutSettings({
           <p role="status">Reading the running Core build…</p>
         )}
       </SettingsSection>
-      <CoreUpdateSettings
-        reading={buildReading(build)}
-        adminId={adminId}
-        sessionConfirmed={sessionConfirmed}
-        developerVisibility={readDeveloperVisibility()}
-      />
+      <div className={styles.updates}>
+        <CoreUpdateSettings
+          reading={buildReading(build)}
+          adminId={adminId}
+          sessionConfirmed={sessionConfirmed}
+          developerVisibility={readDeveloperVisibility()}
+        />
+      </div>
     </div>
   )
 }

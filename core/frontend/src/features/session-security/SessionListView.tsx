@@ -4,7 +4,12 @@ import { type SessionList, timing } from './session-list'
 
 function SessionRow({ row, checked }: { row: SessionList['others'][number]; checked: number }) {
   return (
-    <li className="space-y-1 py-3 text-body-small wrap-anywhere">
+    <li
+      className={
+        'space-y-2 rounded-shape-panel-inner p-3 text-body-small wrap-anywhere ' +
+        (row.current ? 'bg-surface-container-high' : 'bg-surface-container-low')
+      }
+    >
       <div className="flex flex-wrap items-center gap-2">
         {row.current ? (
           <StatusChip>Current session</StatusChip>
@@ -49,8 +54,8 @@ export function SessionListView({ list }: { list: SessionList }) {
         </p>
       )}
       {(current || others.length > 0) && (
-        <TonalSurface className="py-0">
-          <ul aria-label="Sessions at last check" className="divide-y divide-outline-variant">
+        <TonalSurface className="p-1">
+          <ul aria-label="Sessions at last check" className="space-y-1">
             {current && <SessionRow row={current} checked={checked} />}
             {others.map((row, index) => (
               <SessionRow key={index} row={row} checked={checked} />
