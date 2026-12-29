@@ -21,20 +21,9 @@ export function WallpaperSelector() {
   }
   return (
     <div className={styles.selector}>
-      <div className={styles.preview}>
-        {wallpaper.url ? (
-          <img
-            src={wallpaper.url}
-            alt="Current desktop wallpaper"
-            style={{ objectFit: wallpaper.record.fit === 'fill' ? 'cover' : 'contain' }}
-          />
-        ) : (
-          <span>No wallpaper · tonal background</span>
-        )}
-      </div>
       <p className={styles.name}>
         {wallpaper.record.name ??
-          (wallpaper.record.kind === 'default' ? 'Moss ridges' : 'No wallpaper')}
+          (wallpaper.record.kind === 'default' ? 'Moss ridges' : 'No wallpaper · tonal background')}
       </p>
       <input
         ref={input}

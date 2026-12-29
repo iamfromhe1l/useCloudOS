@@ -31,3 +31,48 @@ export function registerAppearanceTests() {
     await assertShellGeometry(page)
   })
 }
+
+export function registerWorkspacePreviewTests() {
+  test('Workspace preview follows the active palette and stays reachable across resize', async ({
+    page,
+  }) => {
+    await preparePage(page, 'dark')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/settings')
+    const preview = page.locator('[data-workspace-preview]')
+    const mode = page.getByRole('radio', { name: 'Dark', exact: true })
+    const accent = page.getByRole('radio', { name: 'Moss', exact: true })
+    await expect(accent).toBeChecked()
+    await page.evaluate(() => document.fonts.ready)
+    for (const item of [preview, mode, accent]) await expect(item).toBeInViewport({ ratio: 1 })
+    const palette = () =>
+      preview.evaluate((el) => getComputedStyle(el).getPropertyValue('--uc-primary-container'))
+    const original = await palette()
+    await accent.focus()
+    await page.keyboard.down('ArrowRight')
+    await expect(page.getByRole('radio', { name: 'Lime', exact: true })).toBeChecked()
+    await page.keyboard.up('ArrowRight')
+    await expect.poll(palette).not.toBe(original)
+    await mode.focus()
+    await page.keyboard.press('ArrowLeft')
+    await expect(page.getByRole('radio', { name: 'Light', exact: true })).toBeFocused()
+    await page.keyboard.press('Space')
+    await expect(preview).toHaveAttribute('data-workspace-preview', 'light')
+    await page.goto('/settings?section=network')
+    const network = page.getByRole('tab', { name: 'Network' })
+    for (const width of [390, 1440, 768, 390]) {
+      await page.setViewportSize({ width, height: 844 })
+      await expect(network).toHaveAttribute('aria-selected', 'true')
+      await expect(network).toBeInViewport({ ratio: 1 })
+    }
+    await network.press('Home')
+    await expect(page.getByRole('tab', { name: 'Appearance' })).toBeFocused()
+    await expect(page.getByRole('tab', { name: 'Appearance' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    await page.goBack()
+    await expect(network).toHaveAttribute('aria-selected', 'true')
+    await expect(network).toBeInViewport({ ratio: 1 })
+  })
+}

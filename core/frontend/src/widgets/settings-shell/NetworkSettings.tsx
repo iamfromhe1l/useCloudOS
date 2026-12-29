@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-import { InfoRow, SettingsSection } from '@/shared/ui'
+import { ExpressiveSurface, InfoRow, SettingsSection } from '@/shared/ui'
 
 import styles from './Settings.module.css'
 
@@ -49,15 +49,19 @@ export function NetworkSettings({ sessionConfirmed }: { sessionConfirmed: boolea
     sessionConfirmed,
   )
   return (
-    <div className="min-w-0">
+    <div className={styles.pair}>
       <h2 className={styles.heading}>Local access</h2>
+      <ExpressiveSurface
+        shape="callout"
+        tone={reading.transport === 'HTTPS' ? 'tertiary' : 'secondary'}
+        className={styles.notice}
+      >
+        <p className="text-headline-small font-semibold">
+          {reading.transport === 'HTTP' ? 'Unencrypted connection' : 'Connection details'}
+        </p>
+        <p className="text-body-small">{reading.advice}</p>
+      </ExpressiveSurface>
       <SettingsSection title="This browser">
-        <div className="rounded-shape-medium bg-surface-container-high p-3">
-          <p className="text-title-medium font-semibold">
-            {reading.transport === 'HTTP' ? 'Unencrypted connection' : 'Connection details'}
-          </p>
-          <p className="text-body-small">{reading.advice}</p>
-        </div>
         <dl>
           <InfoRow label="Current address" value={reading.address} mono />
           <InfoRow label="Connection" value={reading.transport} />

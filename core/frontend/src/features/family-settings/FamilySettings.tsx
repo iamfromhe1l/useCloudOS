@@ -1,6 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 
-import { EmptyState, ErrorState, LoadingState, PillButton, TonalSurface } from '@/shared/ui'
+import {
+  EmptyState,
+  ErrorState,
+  ExpressiveSurface,
+  LoadingState,
+  PillButton,
+  TonalSurface,
+} from '@/shared/ui'
 
 export interface FamilyAccount {
   id: string
@@ -46,12 +53,11 @@ export function FamilySettings({
     heading.current?.focus()
     onRetry()
   }
-  useEffect(() => {
-    if (account) cancel.current?.focus()
-  }, [account])
   // Ref cleanup runs before removal, while the focused control is still identifiable.
   const confirmationActions = useCallback((node: HTMLDivElement | null) => {
     if (!node) return
+    // Pair focus with each attachment, including StrictMode ref reattachment.
+    cancel.current?.focus()
     return () => {
       if (node.contains(node.ownerDocument.activeElement)) heading.current?.focus()
     }
@@ -135,9 +141,14 @@ export function FamilySettings({
         </>
       ) : (
         <>
-          <p className="text-body-medium">
-            {enrolled.length} of {accounts.length} listed accounts in the family
-          </p>
+          <ExpressiveSurface shape="callout" tone="tertiary" className="p-4">
+            <p className="text-body-medium">
+              <strong className="text-headline-large">
+                {enrolled.length} of {accounts.length}
+              </strong>{' '}
+              listed accounts in the family
+            </p>
+          </ExpressiveSurface>
           {[
             { label: 'Current members', rows: enrolled },
             { label: 'Accounts outside the family', rows: available },
@@ -147,11 +158,11 @@ export function FamilySettings({
                 {label} ({rows.length})
               </h3>
               {rows.length > 0 && (
-                <ul aria-label={label} className="space-y-2">
+                <ul aria-label={label} className="grid gap-1">
                   {rows.map((item) => (
                     <li key={item.id}>
-                      <TonalSurface className="flex flex-wrap items-center gap-3">
-                        <div className="min-w-0 flex-1">
+                      <TonalSurface className="flex flex-wrap items-center gap-3 rounded-shape-panel-inner">
+                        <div className="min-w-0 flex-1 basis-40">
                           <p className="text-label-large wrap-anywhere">{item.name}</p>
                           <p className="text-body-small text-on-surface-variant">
                             {item.member ? 'Family member' : 'Not enrolled'}

@@ -75,7 +75,7 @@ export function DeviceActivity({ onDenied }: { onDenied: (focused: boolean) => v
           {result.rows.map(({ name, rate }) => (
             <li
               key={name}
-              className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-shape-control bg-surface-container p-2"
+              className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-shape-panel-inner bg-surface-container p-3"
             >
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <strong className="text-label-large">{name}</strong>
@@ -95,7 +95,9 @@ export function DeviceActivity({ onDenied }: { onDenied: (focused: boolean) => v
                   ).map(([label, bps]) => (
                     <div key={label}>
                       <dt className="text-on-surface-variant">{label}</dt>
-                      <dd className="font-semibold tabular-nums">{formatBytes(bps)}/s</dd>
+                      <dd className="text-title-medium font-semibold text-primary tabular-nums">
+                        {formatBytes(bps)}/s
+                      </dd>
                     </div>
                   ))}
                 </dl>

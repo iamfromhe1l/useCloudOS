@@ -6,7 +6,9 @@ import { ConnectedFamilySettings } from '@/features/family-settings'
 import { PublisherTrust } from '@/features/publisher-trust'
 import { SessionSecurity } from '@/features/session-security'
 import { request } from '@/shared/api'
-import { ErrorState, LoadingState, SettingsSection } from '@/shared/ui'
+import { buttonClassName, ErrorState, LoadingState, SettingsSection } from '@/shared/ui'
+
+import styles from './Settings.module.css'
 
 export function AccountSettings() {
   const [params] = useSearchParams()
@@ -56,7 +58,7 @@ export function AccountSettings() {
       </div>
     )
   return (
-    <div className="min-w-0 space-y-6">
+    <div className={styles.account}>
       <SessionSecurity />
       {actor && (
         <SettingsSection title="Family">
@@ -67,16 +69,13 @@ export function AccountSettings() {
           <Link
             ref={entry}
             to="?section=users&view=family"
-            className="mt-2 inline-flex min-h-11 items-center text-label-large font-semibold text-primary underline"
+            className={buttonClassName({ tone: 'neutral', className: 'mt-3' })}
           >
             Manage family
           </Link>
         </SettingsSection>
       )}
-      <section
-        aria-label="Application publisher trust"
-        className="min-w-0 space-y-3 border-t border-outline-variant pt-4"
-      >
+      <section aria-label="Application publisher trust" className={styles.trust}>
         <p className="text-body-small text-on-surface-variant">
           Publisher trust concerns the code that applications may run. It is separate from your
           sign-in sessions and does not change who can sign in.
