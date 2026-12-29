@@ -402,6 +402,12 @@ button:focus-visible .files-filename {
   border-end-start-radius: var(--shape-panel-inner);
   border-end-end-radius: var(--shape-panel-inner);
 }
+@container files-dialog (max-width: 10rem) {
+  .files-properties:has(button) > div:not(:first-child) {
+    margin-inline: -0.5rem;
+    padding-inline: 0.5rem;
+  }
+}
 .files-detail-icon {
   width: 5rem;
   height: 5rem;
