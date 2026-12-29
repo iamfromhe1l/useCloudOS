@@ -44,8 +44,10 @@ export function Dock() {
           const rail = event.currentTarget
           if (rail.scrollWidth <= rail.clientWidth) return
           const focused = event.target.getBoundingClientRect()
-          const left = rail.getBoundingClientRect().left + rail.clientLeft
-          const right = left + rail.clientWidth
+          // Keep the focused plate clear of the rounded ends, including its outline.
+          const inset = parseFloat(getComputedStyle(rail).paddingInlineStart)
+          const left = rail.getBoundingClientRect().left + rail.clientLeft + inset
+          const right = left + rail.clientWidth - 2 * inset
           if (focused.left < left) rail.scrollLeft += Math.floor(focused.left - left)
           else if (focused.right > right) rail.scrollLeft += Math.ceil(focused.right - right)
         }}

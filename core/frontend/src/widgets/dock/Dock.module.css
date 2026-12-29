@@ -210,3 +210,31 @@
     min-width: 5rem;
   }
 }
+
+/* Keep the toolbar within its glass perimeter. The existing roving focus
+   handler scrolls the active item into view when the rail is full. */
+@media (min-width: 600px) {
+  .shell {
+    container: dock-rail / inline-size;
+  }
+  .surface {
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    scroll-padding-inline: var(--dock-inset);
+  }
+  .surface > button {
+    flex: none;
+  }
+}
+
+@container dock-rail (width < 25rem) {
+  .surface {
+    gap: var(--space-1);
+  }
+  .item {
+    min-width: 4rem;
+    padding-inline: 0;
+  }
+}
