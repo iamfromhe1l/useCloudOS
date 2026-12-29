@@ -11,7 +11,7 @@ from contextlib import contextmanager
 # Paths within Album. Page boundaries are deliberate, not inferred from a reply.
 SAVED = {
     "Compare/.hidden": b"abc",
-    "Compare/equal.bin": b"then",
+    "Compare/Receipt.pdf": b"then",
     "Compare/gone": b"was",
     "Compare/link": b"safe",
     "Compare/resized": b"x",
@@ -42,10 +42,10 @@ def change(album):
         f.seek(-1, os.SEEK_END)
         f.write(b"Z")
     folder = album / "Compare"
-    (folder / "equal.bin").write_bytes(b"now!")
+    (folder / "Receipt.pdf").write_bytes(b"now!")
     (folder / "gone").unlink()
     (folder / "link").unlink()
-    (folder / "link").symlink_to("equal.bin")
+    (folder / "link").symlink_to("Receipt.pdf")
     (folder / "resized").write_bytes(b"larger")
     (folder / "was-file").unlink()
     (folder / "was-file").mkdir()
@@ -66,7 +66,7 @@ def row(name, status, size=None):
 PAGES = {
     ("Compare", ""): ("", [
         row(".hidden", "same_size", 3),
-        row("equal.bin", "same_size", 4),
+        row("Receipt.pdf", "same_size", 4),
         row("gone", "missing"),
         row("link", "unknown"),
         row("resized", "size_changed", 6),

@@ -5,6 +5,15 @@ export function comparison(page) {
   const received = []
   const held = Promise.withResolvers()
   const finished = []
+  const checks = []
+  const late = Promise.withResolvers()
+  let delivered = false
+  async function content(route, response) {
+    const index = checks.push(response.status)
+    if (index === 2) await late.promise
+    await route.fulfill(response)
+    if (index === 2) delivered = true
+  }
   async function respond(route, response) {
     const index = received.length
     received.push(response.status)
@@ -50,7 +59,32 @@ export function comparison(page) {
     ])
       await expect(detail(label)).toBeVisible()
     await expect(detail('Same size')).toHaveCount(2)
+    const check = 'Check contents: Receipt.pdf'
+    await expect(button(check)).toBeVisible()
+    assert.deepEqual(checks, [])
+    await click(check)
+    await expect(detail('Contents differ')).toBeVisible()
+    assert.deepEqual(checks, [200])
+    try {
+      await click('Check again: Receipt.pdf')
+      await expect.poll(() => checks.length).toBe(2)
+      await expect(button('Check contents: .hidden')).toBeDisabled()
+      await click('Cancel check: Receipt.pdf')
+      await expect(detail('Check cancelled.')).toBeVisible()
+    } finally {
+      late.resolve()
+    }
+    await expect.poll(() => delivered).toBe(true)
+    await expect(detail('Contents differ')).toHaveCount(0)
+    await expect(button(check)).toBeVisible()
+    await click('Check contents: .hidden')
+    await expect(detail('Contents match')).toBeVisible()
+    assert.deepEqual(checks, [200, 200, 200])
+    await click('Check again: .hidden')
+    await expect(detail('Could not verify')).toBeVisible()
+    await expect(detail('Contents match')).toHaveCount(0)
     await click('Compare again')
+    await expect(detail('Could not verify')).toHaveCount(0)
     await expect(detail('Access to compare files was denied.')).toBeVisible()
     await expect(detail('Missing')).toHaveCount(0)
     await expect(detail('4 → 4 bytes')).toHaveCount(0)
@@ -84,10 +118,14 @@ export function comparison(page) {
     await expect(trigger).toHaveCount(0)
     await expect(button('Compare again')).toHaveCount(0)
     assert.deepEqual(received, [200, 403, 200, 200, 200, 200])
+    assert.deepEqual(checks, [200, 200, 200, 200])
+    console.error(
+      'Protected content UI: 4 explicit requests, late cancellation, different, match, unknown',
+    )
     page.off('request', onRequest)
     page.off('download', onDownload)
     assert.deepEqual(transfers, [])
     console.error('Protected comparison: 6 explicit requests, 2 late replies, 2 pages')
   }
-  return { respond, run }
+  return { respond, content, run }
 }

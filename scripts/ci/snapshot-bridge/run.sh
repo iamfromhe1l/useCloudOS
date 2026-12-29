@@ -50,6 +50,7 @@ python3 -IB "$src/compare_fixture.py" seed
 go test -race -overlay "$work/overlay.json" -count=1 -timeout 90s -v -run '^TestSnapshotGateway$' "./$gw" | tee "$work/gateway"
 require_pass "$work/gateway" TestSnapshotGateway
 grep -Fxq 'Protected comparison: 6 explicit requests, 2 late replies, 2 pages' "$work/gateway"
+grep -Fxq "Protected content UI: 4 explicit requests, late cancellation, different, match, unknown" "$work/gateway"
 grep -Fq 'Protected snapshot comparison verified' "$work/gateway"
 grep -Fq "Protected content: selection, limits, legacy, grants and session verified" "$work/gateway"
 grep -Fq "Protected content: revision during dump and corrupt archive rejected" "$work/gateway"

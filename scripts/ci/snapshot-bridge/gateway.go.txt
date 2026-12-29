@@ -423,7 +423,7 @@ func TestSnapshotGateway(t *testing.T) {
 		inspect(r, httptest.NewRecorder(), tc.folder, "", tc.code, &tc)
 	}
 	for _, tc := range []contentCase{
-		{"Compare", "equal.bin", "different", "", 200},
+		{"Compare", "Receipt.pdf", "different", "", 200},
 		{"Compare", ".hidden", "match", "", 200},
 		{"Verify", "empty", "match", "", 200},
 		{"Verify", "boundary", "different", "", 200},
@@ -433,9 +433,9 @@ func TestSnapshotGateway(t *testing.T) {
 		{"Compare", "resized", "unknown", "", 200},
 		{"Compare", "gone", "unknown", "", 200},
 		{"Pages", "p100", "", "", 422},
-		{"Compare", "equal.bin", "different", "read", 403},
-		{"Compare", "equal.bin", "different", "background", 403},
-		{"Compare", "equal.bin", "different", "session", 403},
+		{"Compare", "Receipt.pdf", "different", "read", 403},
+		{"Compare", "Receipt.pdf", "different", "background", 403},
+		{"Compare", "Receipt.pdf", "different", "session", 403},
 	} {
 		probe(tc)
 	}
@@ -457,6 +457,13 @@ func TestSnapshotGateway(t *testing.T) {
 		{"Compare", "", 200}, {"Compare", "", 403}, {"Compare", "", 200}, {"Compare", "", 200}, {"Pages", "", 200}, {"Pages", "p099", 200},
 	}
 	compared := 0
+	checks := []contentCase{
+		{"Compare", "Receipt.pdf", "different", "", 200},
+		{"Compare", "Receipt.pdf", "different", "", 200},
+		{"Compare", ".hidden", "match", "", 200},
+		{"Compare", ".hidden", "unknown", "missing", 200},
+	}
+	checked := 0
 
 	// Carry actual browser traffic to the protected gateway over stdio.
 	browser := exec.CommandContext(ctx, "node", "scripts/ci/snapshot-bridge/browser.mjs")
@@ -530,12 +537,29 @@ func TestSnapshotGateway(t *testing.T) {
 		}
 		w := httptest.NewRecorder()
 		if r.URL.Path == "/api/apps/backup/restore" && r.URL.Query().Has("compare") {
-			if compared >= len(comparisons) {
-				t.Fatal("implicit compare")
+			if r.URL.Query().Has("verify") {
+				if checked >= len(checks) || len(msg.Body) != 0 || msg.Hash != "" {
+					t.Fatal("unexpected content request")
+				}
+				tc := checks[checked]
+				// Stage disappearance between observations, outside both guarded intervals.
+				original, held := filepath.Join(root, "Album", tc.folder, tc.name), filepath.Join(bin, "held")
+				if tc.fault == "missing" {
+					must(os.Rename(original, held))
+				}
+				inspect(r, w, tc.folder, "", tc.code, &tc)
+				if tc.fault == "missing" {
+					must(os.Rename(held, original))
+				}
+				checked++
+			} else {
+				if compared >= len(comparisons) {
+					t.Fatal("implicit compare")
+				}
+				tc := comparisons[compared]
+				compare(r, w, tc.folder, tc.after, tc.status)
+				compared++
 			}
-			tc := comparisons[compared]
-			compare(r, w, tc.folder, tc.after, tc.status)
-			compared++
 		} else if r.URL.Path == "/api/apps/files/folder-usage" {
 			check := watchDocuments(t, root)
 			h.ServeHTTP(w, r)
@@ -574,6 +598,9 @@ func TestSnapshotGateway(t *testing.T) {
 	}
 	must(scan.Err())
 	must(browser.Wait())
+	if checked != len(checks) {
+		t.Fatal("missing content requests")
+	}
 	if compared != len(comparisons) {
 		t.Fatal("missing comparisons")
 	}
@@ -647,7 +674,7 @@ func TestSnapshotGateway(t *testing.T) {
 		}
 	}
 	command("arm", "armed")
-	probe(contentCase{"Compare", "equal.bin", "", "", 409})
+	probe(contentCase{"Compare", "Receipt.pdf", "", "", 409})
 	var changed string
 	_, err = fmt.Fscanln(out, &changed)
 	must(err)
@@ -667,7 +694,7 @@ func TestSnapshotGateway(t *testing.T) {
 	}
 	request("GET", base+"&file="+entry, nil, "", 422)
 	reject(restore, 422)
-	probe(contentCase{"Compare", "equal.bin", "", "", 422})
+	probe(contentCase{"Compare", "Receipt.pdf", "", "", 422})
 	t.Log("Protected content: revision during dump and corrupt archive rejected")
 	_, err = db.Pool.Exec(ctx, "UPDATE sessions SET revoked_at=now() WHERE revoked_at IS NULL")
 	must(err)

@@ -101,3 +101,8 @@ separately after staging and before the final SQL read. A FIFO pauses the
 synthetic dump after one TAR block for revision rotation. This tests archive
 staging, not revocation during the current file read. An invalid archive must
 also fail without returning file data. No real backup repository is involved.
+
+Chromium checks Receipt.pdf, cancels a second check after staging the real
+reply, and checks the hidden file twice. Between the last two observations
+the harness temporarily moves that file out of Shared to exercise unknown.
+The four explicit checks are counted separately from the six metadata calls.

@@ -27,9 +27,9 @@ class CompareFixture(unittest.TestCase):
 
     def test_tar_and_current(self):
         self.assertEqual(self.entries, SAVED)
-        current = self.album / "Compare/equal.bin"
-        self.assertNotEqual(current.read_bytes(), self.entries["Compare/equal.bin"])
-        self.assertEqual(current.stat().st_size, len(self.entries["Compare/equal.bin"]))
+        current = self.album / "Compare/Receipt.pdf"
+        self.assertNotEqual(current.read_bytes(), self.entries["Compare/Receipt.pdf"])
+        self.assertEqual(current.stat().st_size, len(self.entries["Compare/Receipt.pdf"]))
         with guarded(self.album):
             with self.assertRaises(FileNotFoundError):
                 (self.album / "Compare/gone").stat()
@@ -54,7 +54,7 @@ class CompareFixture(unittest.TestCase):
             self.assertEqual(self.entries[name], (self.album / name).read_bytes())
 
     def test_content_scope(self):
-        selected = "Compare/equal.bin"
+        selected = "Compare/Receipt.pdf"
         with guarded(self.album, selected):
             (self.album / selected).read_bytes()
         with self.assertRaisesRegex(AssertionError, "expected selected"):
@@ -71,7 +71,7 @@ class CompareFixture(unittest.TestCase):
     def test_watch_read(self):
         with self.assertRaisesRegex(AssertionError, "content accessed"):
             with guarded(self.album):
-                (self.album / "Compare/equal.bin").read_bytes()
+                (self.album / "Compare/Receipt.pdf").read_bytes()
 
     def test_watch_transient_write(self):
         with self.assertRaisesRegex(AssertionError, "tree changed"):
