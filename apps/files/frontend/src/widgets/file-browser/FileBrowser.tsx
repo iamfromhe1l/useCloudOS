@@ -108,37 +108,39 @@ function SharedBrowser({ portal, areas }: BrowserProps) {
               startDisabled={entries.isPending || entries.isError}
               dropTarget={dropTarget}
             />
-            <UploadFolder
-              key={'folder:' + path}
-              {...uploadProps}
-              disabled={storageState !== 'writable' || !entries.data || selectionDisabled}
-            />
-            <CreateFolder path={path} disabled={!writable} portal={portal} />
-            <PillButton
-              ref={selectionToggle}
-              className="files-tool"
-              aria-label="Select items"
-              title="Select items"
-              icon={<CommandSymbol source={checklist} />}
-              tone="neutral"
-              shape="pill"
-              aria-pressed={selection !== null}
-              disabled={selection === null && (visible.length === 0 || selectionDisabled)}
-              onClick={() => setSelection((current) => (current ? null : new Set()))}
-            >
-              <span className="files-tool-label">Select items</span>
-            </PillButton>
-            <FileViewMenu
-              pinInbox={!inbox && currentFolder ? () => setInbox(path) : undefined}
-              planFolder={canWrite && currentFolder && !selection ? path : undefined}
-              portal={portal}
-              layout={layout}
-              setLayout={setLayout}
-              sort={sort}
-              setSort={view.setSort}
-              hidden={hidden}
-              setHidden={view.setHidden}
-            />
+            <div className="files-secondary-commands">
+              <UploadFolder
+                key={'folder:' + path}
+                {...uploadProps}
+                disabled={storageState !== 'writable' || !entries.data || selectionDisabled}
+              />
+              <CreateFolder path={path} disabled={!writable} portal={portal} />
+              <PillButton
+                ref={selectionToggle}
+                className="files-tool"
+                aria-label="Select items"
+                title="Select items"
+                icon={<CommandSymbol source={checklist} />}
+                tone="neutral"
+                shape="pill"
+                aria-pressed={selection !== null}
+                disabled={selection === null && (visible.length === 0 || selectionDisabled)}
+                onClick={() => setSelection((current) => (current ? null : new Set()))}
+              >
+                <span className="files-tool-label">Select items</span>
+              </PillButton>
+              <FileViewMenu
+                pinInbox={!inbox && currentFolder ? () => setInbox(path) : undefined}
+                planFolder={canWrite && currentFolder && !selection ? path : undefined}
+                portal={portal}
+                layout={layout}
+                setLayout={setLayout}
+                sort={sort}
+                setSort={view.setSort}
+                hidden={hidden}
+                setHidden={view.setHidden}
+              />
+            </div>
           </ActionGroup>
         </header>
       }

@@ -250,8 +250,15 @@
 .files-search label {
   border-radius: var(--shape-pill);
 }
-/* Labelled commands take 733px with the default type scale. */
-@container files-toolbar (max-width: 47rem) {
+/* Only the complete secondary group can wrap below Upload. Leave room for
+   variations in text metrics before exposing all four labels. */
+.files-secondary-commands {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: inherit;
+}
+@container files-toolbar (max-width: 54rem) {
   .files-tool-label {
     display: none;
   }
@@ -264,12 +271,19 @@
     gap: 0.25rem;
   }
 }
-@container files-toolbar (max-width: 22rem) {
-  .files-command-set > .files-upload > button {
-    padding-inline: 0.625rem;
+/* Keep Upload first even when larger glyph widths wrap its label. */
+@container files-toolbar (21.5rem < width <= 54rem) {
+  .files-command-set {
+    flex-wrap: nowrap;
+    align-items: flex-start;
   }
 }
-@container files-toolbar (max-width: 21rem) {
+@container files-toolbar (max-width: 24rem) {
+  .files-command-set > .files-upload > button {
+    padding-inline: 0.5rem;
+  }
+}
+@container files-toolbar (max-width: 21.5rem) {
   .files-command-set .files-upload {
     flex-basis: 100%;
   }
@@ -277,7 +291,17 @@
     width: 100%;
   }
   .files-command-set .files-tool {
-    inline-size: max(44px, 1.5rem);
+    inline-size: 44px;
+  }
+  .files-secondary-commands {
+    gap: 4px;
+  }
+}
+/* At browser zoom four 44px targets plus three gaps may no longer fit. */
+@container files-toolbar (width < 188px) {
+  .files-secondary-commands {
+    display: grid;
+    grid-template-columns: repeat(2, 44px);
   }
 }
 .files-list-item:not([data-selected='true']):has([data-file-tone='primary']) {

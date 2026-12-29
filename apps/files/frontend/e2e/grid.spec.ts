@@ -58,6 +58,9 @@ test('grid preserves keyboard navigation, grouped commands and pinned folders ac
       }),
     )
     expect(boxes).toHaveLength(5)
+    expect(
+      await page.locator('.files-command-set').evaluate((e) => e.scrollWidth <= e.clientWidth),
+    ).toBe(true)
     for (const box of boxes) {
       expect(box.width).toBeGreaterThanOrEqual(44)
       expect(box.height).toBeGreaterThanOrEqual(44)
@@ -74,6 +77,13 @@ test('grid preserves keyboard navigation, grouped commands and pinned folders ac
       true,
     )
   }
+  // Exercise wider text metrics independently of the runner's installed fonts.
+  const commands = page.locator('.files-command-set button')
+  const widerText = async (on: boolean) =>
+    commands.evaluateAll((buttons, enabled) => {
+      for (const button of buttons)
+        (button as HTMLElement).style.letterSpacing = enabled ? '0.09em' : ''
+    }, on)
   await measure()
   await page.screenshot({ path: info.outputPath('grid.png') })
   await btn('Actions for ' + long).press('Enter')
@@ -82,9 +92,14 @@ test('grid preserves keyboard navigation, grouped commands and pinned folders ac
   await expect(panel.getByRole('button', { name: 'Close' })).toBeFocused()
   if (!compact) await measure()
   await page.screenshot({ path: info.outputPath('grid-details.png') })
+  if (!compact) {
+    await widerText(true)
+    await measure()
+    await widerText(false)
+  }
   await page.keyboard.press('Escape')
   await expect(btn('Actions for ' + long)).toBeFocused()
-  for (const width of [375, 376, 377, 790, 792, 793, 794, 839, 840, 320]) {
+  for (const width of [375, 376, 377, 383, 384, 385, 390, 790, 792, 793, 794, 839, 840, 320]) {
     await page.setViewportSize({ width, height: 844 })
     await page.evaluate(
       () =>
@@ -93,6 +108,11 @@ test('grid preserves keyboard navigation, grouped commands and pinned folders ac
         ),
     )
     await measure()
+    if (width === 377 || width === 390) {
+      await widerText(true)
+      await measure()
+      await widerText(false)
+    }
   }
   expect(
     (
