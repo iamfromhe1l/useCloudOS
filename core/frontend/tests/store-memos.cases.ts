@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, type Page, test } from '@playwright/test'
+import { chromium, expect, type Page, test } from '@playwright/test'
 
 import snapshot from './memos-response.json' with { type: 'json' }
 import { openCandidate } from './store-candidate-fixture'
@@ -8,12 +8,90 @@ function openMemos(page: Page, theme: string, role = 'admin') {
   return openCandidate(page, theme, role, 'Memos', 'application/json', structuredClone(snapshot))
 }
 const request = 'GET /api/v1/store/candidates/memos null'
+async function checkSummaries(page: Page) {
+  await page.evaluate(() => document.fonts.ready)
+  const cards = page.getByRole('region', { name: 'Upstream projects' }).locator('summary')
+  await expect(cards).toHaveCount(5)
+  for (const forcedColors of ['none', 'active'] as const) {
+    await page.emulateMedia({ forcedColors })
+    const rows = await cards.evaluateAll((elements) =>
+      elements.map((card) => {
+        const range = document.createRange()
+        function lines(node: Element) {
+          range.selectNodeContents(node)
+          return range.getClientRects().length
+        }
+        const title = card.querySelector('.text-title-small')!
+        const version = title.nextElementSibling!
+        return {
+          name: title.textContent,
+          title: lines(title),
+          version: lines(version),
+          overflow: card.scrollWidth - card.clientWidth,
+          height:
+            card.clientHeight / parseFloat(getComputedStyle(document.documentElement).fontSize),
+        }
+      }),
+    )
+    for (const row of rows) {
+      expect(row, row.name ?? '').toMatchObject({ title: 1, version: 1, overflow: 0 })
+      expect(row.height).toBeLessThanOrEqual(9)
+      expect(row.height).toBeGreaterThanOrEqual(2.75)
+    }
+  }
+  await page.emulateMedia({ forcedColors: 'none' })
+}
+
 export function registerMemos() {
+  for (const theme of ['light', 'dark']) {
+    test('Memos and upstream labels at 320px ' + theme, async ({ baseURL, page }, info) => {
+      // Cover both scaling mechanisms without changing the shared browser configuration.
+      const zoom = info.project.name === 'desktop'
+      const viewport = { width: 320, height: 844 }
+      const context = zoom
+        ? await chromium.launchPersistentContext('', {
+            channel: 'chromium',
+            executablePath: process.env.USECLOUD_CHROMIUM,
+            headless: true,
+            viewport,
+            baseURL,
+            reducedMotion: 'reduce',
+            locale: 'en-US',
+            timezoneId: 'UTC',
+          })
+        : null
+      try {
+        const target = context?.pages()[0] ?? page
+        if (context) {
+          await target.goto('chrome://settings/appearance')
+          await target
+            .locator('select')
+            .filter({ has: target.locator('option', { hasText: '200%' }) })
+            .first()
+            .selectOption({ label: '200%' })
+        } else await target.setViewportSize(viewport)
+        const { summary, requests } = await openMemos(target, theme)
+        await summary.press('Enter')
+        if (context)
+          expect(await target.evaluate(() => [innerWidth, devicePixelRatio])).toEqual([160, 2])
+        else await target.evaluate(() => (document.documentElement.style.fontSize = '200%'))
+        await checkSummaries(target)
+        await expect(summary).toBeFocused()
+        await summary.press('Space')
+        await expect(target.getByRole('button', { name: 'Check evidence' })).toBeVisible()
+        expect(requests).toEqual([])
+      } finally {
+        await context?.close()
+      }
+    })
+  }
+
   for (const theme of ['dark', 'light'])
     test('Memos evidence ' + theme, async ({ page }) => {
       const { trigger, dialog, requests, unexpected, state } = await openMemos(page, theme)
       await expect(trigger).toBeVisible()
       expect(requests).toEqual([])
+      await checkSummaries(page)
       await expect(page.getByRole('link', { name: /Memos Release/ })).toHaveAttribute(
         'href',
         'https://github.com/usememos/memos/releases/tag/26.11.3',
