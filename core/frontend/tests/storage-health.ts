@@ -1,4 +1,4 @@
-import { chromium, expect, type Page, test } from '@playwright/test'
+import { chromium, expect, type Locator, type Page, test } from '@playwright/test'
 
 import { preparePage } from './helpers'
 import { devices } from './storage-inventory'
@@ -11,7 +11,7 @@ const passed = {
   history_warning: true,
   observed_at,
 }
-async function openHealth(page: Page, theme: 'dark' | 'light') {
+async function openHealth(page: Page, theme: 'dark' | 'light', target = 'sda') {
   await preparePage(page, theme)
   const calls: string[] = []
   let health: object = passed
@@ -30,7 +30,7 @@ async function openHealth(page: Page, theme: 'dark' | 'light') {
     expect(req.method()).toBe('GET')
     expect(req.postData()).toBeNull()
     expect(args.size).toBe(1)
-    expect(name).toBe('sda')
+    expect(name).toBe(target)
     calls.push(req.url())
     const resultCode = code
     const reading = health
@@ -58,7 +58,7 @@ async function openHealth(page: Page, theme: 'dark' | 'light') {
   const button = panel.getByRole('button')
   await expect(button).toBeDisabled()
   await expect(select.getByRole('option')).toHaveCount(3)
-  await select.selectOption('sda')
+  await select.selectOption(target)
   await select.press('Tab')
   await expect(button).toBeFocused()
   expect(calls).toHaveLength(0)
@@ -102,11 +102,67 @@ const zoom = test.extend({
   },
 })
 
+async function expectWholeWords(label: Locator) {
+  expect(
+    await label.evaluate((el) => {
+      const text = el.lastChild!
+      return [...text.textContent!.matchAll(/\S+/g)].every((word) => {
+        const range = document.createRange()
+        range.setStart(text, word.index)
+        range.setEnd(text, word.index + word[0].length)
+        return range.getClientRects().length === 1
+      })
+    }),
+  ).toBe(true)
+}
+
 export function registerHealthTest(
   theme: 'dark' | 'light',
   accessible: (page: Page) => Promise<void>,
   capture: (page: Page, state: string, project: string, theme: string) => Promise<void>,
 ) {
+  for (const [mode, runner] of [
+    ['root', test],
+    ['zoom', zoom],
+  ] as const)
+    runner('Drive health narrow ' + mode + ' ' + theme, async ({ page }, info) => {
+      const width = info.project.name === 'compact' ? 320 : 360
+      await page.setViewportSize({ width, height: 844 })
+      const { button, panel, respond, calls, select } = await openHealth(page, theme, 'nvme0n1')
+      if (mode === 'root')
+        await page.evaluate(() => {
+          document.documentElement.style.fontSize = '200%'
+        })
+      expect(await page.evaluate(() => innerWidth)).toBe(mode === 'root' ? width : width / 2)
+      await page.evaluate(() => document.fonts.ready)
+      await button.evaluate((e) => e.scrollIntoView({ block: 'center' }))
+      await capture(page, 'narrow-' + mode + '-target', info.project.name, theme)
+      await expect(select).toBeInViewport({ ratio: 1 })
+      await expect(select).toHaveValue('nvme0n1')
+      const space = await select.evaluate((el: HTMLSelectElement) => {
+        const style = getComputedStyle(el)
+        const ctx = document.createElement('canvas').getContext('2d')!
+        ctx.font = style.font
+        const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight)
+        return el.clientWidth - padding - ctx.measureText(el.value).width
+      })
+      // Reserve room for Chromium's native drop-down indicator.
+      expect(space).toBeGreaterThanOrEqual(20)
+      await expect(button).toBeFocused()
+      respond({ status: 'partial', current_verdict: 'failed', observed_at })
+      await button.press('Enter')
+      const warning = panel.getByText('Attention needed')
+      await warning.evaluate((e) => e.scrollIntoView({ block: 'center' }))
+      await capture(page, 'narrow-' + mode + '-failure', info.project.name, theme)
+      expect(calls).toHaveLength(1)
+      const temperature = panel.getByText('Temperature unknown')
+      await expect(temperature).toBeVisible()
+      expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+      await temperature.evaluate((e) => e.scrollIntoView({ block: 'center' }))
+      await capture(page, 'narrow-' + mode + '-temperature', info.project.name, theme)
+      await expectWholeWords(warning)
+      await expectWholeWords(temperature)
+    })
   test('Drive health ' + theme, async ({ page }, info) => {
     const { panel, select, button, calls, release, respond } = await openHealth(page, theme)
     async function shot(state: string) {
@@ -187,17 +243,7 @@ export function registerHealthTest(
     await warning.evaluate((e) => e.scrollIntoView({ block: 'center' }))
     await expect(warning).toBeInViewport()
     await page.evaluate(() => document.fonts.ready)
-    expect(
-      await warning.evaluate((el) => {
-        const text = el.lastChild!
-        return [...text.textContent!.matchAll(/\S+/g)].every((word) => {
-          const range = document.createRange()
-          range.setStart(text, word.index)
-          range.setEnd(text, word.index + word[0].length)
-          return range.getClientRects().length === 1
-        })
-      }),
-    ).toBe(true)
+    await expectWholeWords(warning)
     await expect(button).toBeFocused()
     expect(await panel.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true)
     await capture(page, 'health-zoom200', info.project.name, theme)

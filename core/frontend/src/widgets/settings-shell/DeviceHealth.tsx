@@ -35,7 +35,7 @@ function Observation({ reading }: { reading: Reading }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="grid min-w-0 justify-items-start gap-2">
             <StatusChip
-              className="rounded-shape-control @xs:rounded-shape-pill"
+              className="rounded-shape-control @max-[8rem]:px-1 @xs:rounded-shape-pill"
               tone={h.status === 'passed' ? 'info' : 'error'}
             >
               {h.status === 'partial'
@@ -46,7 +46,10 @@ function Observation({ reading }: { reading: Reading }) {
             </StatusChip>
             {h.status === 'partial' && <span>Partial reading · Current check failed</span>}
             {h.history_warning ? (
-              <StatusChip className="rounded-shape-control @xs:rounded-shape-pill" tone="warning">
+              <StatusChip
+                className="rounded-shape-control @max-[8rem]:px-1 @xs:rounded-shape-pill"
+                tone="warning"
+              >
                 Previous warning
               </StatusChip>
             ) : (
@@ -126,7 +129,7 @@ export function DeviceHealth({
     }
   }
   return (
-    <section aria-label="Drive health" ref={panel}>
+    <section aria-label="Drive health" ref={panel} className="@max-[8rem]:-mx-2">
       <TonalSurface className="grid gap-3 rounded-shape-panel-inner bg-surface p-1 @xs:p-3">
         <h4 className="flex flex-wrap items-center gap-2 text-title-medium font-semibold">
           <Icon name="hardDrive" className="size-5" />
@@ -136,6 +139,7 @@ export function DeviceHealth({
           <div className="max-w-sm min-w-0 flex-1 basis-48">
             <SelectField
               label="Disk"
+              className="@max-[8rem]:px-1!"
               value={name}
               onChange={(e) => {
                 stop()
@@ -151,6 +155,11 @@ export function DeviceHealth({
               ))}
             </SelectField>
           </div>
+          {name.length > 7 && (
+            <strong className="min-w-0 basis-full text-center text-label-large wrap-anywhere @min-[8rem]:hidden">
+              {name}
+            </strong>
+          )}
           <PillButton
             tone="tonal"
             disabled={!name}
