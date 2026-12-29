@@ -301,9 +301,9 @@ func (v variables) review() Report {
 		r.Reason = UnknownFlag
 		return r
 	}
-	r.ChargePercent, r.EstimatedRuntimeSeconds = v.charge, v.runtime
 	if f["OL"] || f["OB"] {
 		r.Status, r.Reason = StatusAvailable, Observed
+		r.ChargePercent, r.EstimatedRuntimeSeconds = v.charge, v.runtime
 		if f["OL"] {
 			r.Current = Online
 		} else {

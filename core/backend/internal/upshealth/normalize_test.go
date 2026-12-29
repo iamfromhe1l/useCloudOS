@@ -196,3 +196,14 @@ func FuzzNormalize(f *testing.F) {
 		}
 	})
 }
+
+func TestMissingInputKeepsWarningWithoutMetrics(t *testing.T) {
+	r := read("ups.status: RB\nbattery.charge: 75\nbattery.runtime: 900\n")
+	if r.Status != u.StatusIncomplete || r.Reason != u.MissingInput || r.Current != u.Unknown ||
+		!slices.Equal(r.Advisories, []u.Advisory{u.ReplaceBattery}) {
+		t.Fatalf("unexpected input or advisories: %+v", r)
+	}
+	if r.ChargePercent != nil || r.EstimatedRuntimeSeconds != nil {
+		t.Fatal("missing input retained battery metrics")
+	}
+}
