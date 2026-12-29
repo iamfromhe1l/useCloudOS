@@ -157,3 +157,36 @@ func TestFolderCompareTree(t *testing.T) {
 		t.Fatal("file parent")
 	}
 }
+
+func TestFolderCompareRepresentedBytes(t *testing.T) {
+	q := httptest.NewRequest("GET", folderURL, nil).URL.Query()
+	// The remaining rows include both sides of contentChanged and the larger side of sizeChanged.
+	for _, tc := range []struct {
+		size int64
+		want bool
+	}{{1<<53 - 4, true}, {1<<53 - 3, false}} {
+		body := strings.Replace(folderJSON, `"rightSize":0`, fmt.Sprintf(`"rightSize":%d`, tc.size), 1)
+		if (folderCompareBody([]byte(body), q) != nil) != tc.want {
+			t.Errorf("mixed rows with rightSize %d", tc.size)
+		}
+	}
+}
+
+func TestFolderCompareDepth(t *testing.T) {
+	q := httptest.NewRequest("GET", folderURL, nil).URL.Query()
+	for _, tc := range []struct {
+		key        string
+		dir, valid bool
+	}{
+		{"a", true, false}, {"b", true, false}, {"e", true, false}, {"b", false, true}, {"c", false, true},
+	} {
+		body := strings.Replace(folderJSON, `"sameDirectory":1`, `"sameDirectory":32`, 1)
+		body = strings.Replace(body, `"path":"`+tc.key+`"`, `"path":"`+strings.Repeat(tc.key+"/", 32)+"item"+`"`, 1)
+		if tc.key == "b" && tc.dir {
+			body = strings.Replace(body, `"rightKind":"file"`, `"rightKind":"directory"`, 1)
+		}
+		if (folderCompareBody([]byte(body), q) != nil) != tc.valid {
+			t.Errorf("path %s directory %t", tc.key, tc.dir)
+		}
+	}
+}

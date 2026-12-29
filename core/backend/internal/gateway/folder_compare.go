@@ -125,6 +125,7 @@ func (v folderComparison) validTotals() bool {
 	files := 2 * (s.SameContent + s.SameSize)
 	visited := files + 2*s.SameDirectory
 	remaining := int64(128 << 20)
+	logicalRemaining := int64(1<<53 - 1)
 	names := 64 << 10
 	// Sorted paths put every explicit parent before its descendants.
 	// An omitted parent must be a directory common to both trees.
@@ -133,8 +134,20 @@ func (v folderComparison) validTotals() bool {
 	last := ""
 	for _, d := range *v.Differences {
 		names -= len(d.Path)
-		if names < 0 || d.Path <= last || !duplicatePath(d.Path, v.Hidden) || strings.Count(d.Path, "/") > 32 {
+		// Files can visit files at depth 32 but cannot descend into another directory.
+		depth := strings.Count(d.Path, "/")
+		if names < 0 || d.Path <= last || !duplicatePath(d.Path, v.Hidden) || depth > 32 ||
+			depth == 32 && (d.LeftKind == "directory" || d.RightKind == "directory") {
 			return false
+		}
+		// Both trees share the logical byte budget, independently of hash reads.
+		for _, size := range []*int64{d.LeftSize, d.RightSize} {
+			if size != nil {
+				if *size < 0 || *size > logicalRemaining {
+					return false
+				}
+				logicalRemaining -= *size
+			}
 		}
 		last = d.Path
 		left, right := d.Status != "onlyRight", d.Status != "onlyLeft"
