@@ -3,6 +3,7 @@ import { createInterface } from 'node:readline'
 import { chromium, expect } from '@playwright/test'
 
 import { comparison } from './compare.mjs'
+import { duplicateBrowser } from './duplicate-browser.mjs'
 import { folderExport } from './folder-export.mjs'
 import { seedUsageTree, checkUsage } from './usage-tree.mjs'
 
@@ -26,6 +27,7 @@ try {
     release = resolve
   })
   const compare = comparison(page)
+  const duplicates = duplicateBrowser(page)
   const exports = folderExport(page)
   const measurements = []
   let target
@@ -130,6 +132,8 @@ try {
           ),
           body: Buffer.from(body || '', 'base64'),
         }
+        if (path === '/api/apps/files/duplicate-insights')
+          return duplicates.respond(route, response)
         if (u.searchParams.has('verify')) return compare.content(route, response)
         if (u.searchParams.has('compare')) return compare.respond(route, response)
         return route.fulfill(response)
@@ -232,6 +236,7 @@ try {
   )
   console.error('Explicit folder measurements', measurements)
   await verify()
+  await duplicates.run(origin, button, details, act)
   await page.goto(origin + '/files?export')
   await exports.run(button, details)
   assert.deepEqual(errors, [])

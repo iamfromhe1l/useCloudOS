@@ -106,3 +106,20 @@ Chromium checks Receipt.pdf, cancels a second check after staging the real
 reply, and checks the hidden file twice. Between the last two observations
 the harness temporarily moves that file out of Shared to exercise unknown.
 The four explicit checks are counted separately from the six metadata calls.
+
+### Shared folder duplicate insights
+
+The read-only Files view sends seven explicit checks through the protected
+gateway. An independent byte-by-byte fixture expects two groups, 19 logical
+bytes repeated (22 with hidden files), including empty files only in the file
+count. It compares the tree before and after, excluding access time. Chromium
+cancels a staged reply, switches folders, checks incomplete hard-link, symlink
+and depth results, then loses the read grant on a refresh. Only delivery of
+the late response is delayed. The scanner runs against temporary files.
+
+The synthetic database also supplies a regular reader via Login. After Files
+returns and before the final SQL snapshot, the test changes publisher trust,
+the installation row revision or the session. No results may escape. This
+tests revocation while a request is outstanding, without claiming a specific
+disk-read timing. The old proxy check sends the unchanged public path over
+the private socket. No previous Core binary is required.
