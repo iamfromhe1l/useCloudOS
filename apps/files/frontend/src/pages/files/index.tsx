@@ -21,6 +21,13 @@ export function FilesPage({ portal }: { portal: HTMLElement }) {
   const restoreFocus = useRef(false)
   useLayoutEffect(() => {
     if (!restoreFocus.current) return
+    // The Family header is already in its final position. A deferred
+    // focus here can steal Enter from the next action before paint.
+    if (current !== 'storage') {
+      restoreFocus.current = false
+      selected.current?.focus()
+      return
+    }
     // The Shared workspace measures its rail on mount. Focus the final
     // destination after the group has moved between header and rail.
     const frame = requestAnimationFrame(() => {
