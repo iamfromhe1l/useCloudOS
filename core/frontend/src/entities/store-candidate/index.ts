@@ -30,6 +30,7 @@ const accept = {
   jellyfin: 'application/json; profile="jellyfin-build-v1"',
   syncthing: 'application/json; profile="syncthing-review-v2"',
   paperless: 'application/json',
+  memos: 'application/json',
 } as const
 
 export async function readCandidate<T>(

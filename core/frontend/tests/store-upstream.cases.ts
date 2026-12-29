@@ -11,7 +11,7 @@ export async function checkUpstream(
   await expect(section.getByText('Not ready to install')).toBeVisible()
   await check(page)
   const summaries = section.locator('summary')
-  await expect(summaries).toHaveCount(4)
+  await expect(summaries).toHaveCount(5)
   await page.keyboard.press('Tab')
   await expect(page.getByRole('button', { name: 'Shared files and recovery' })).toBeFocused()
   await page.keyboard.press('Tab')

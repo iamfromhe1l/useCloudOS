@@ -1,3 +1,4 @@
+import note from '@material-symbols/svg-400/rounded/sticky_note_2.svg'
 import { lazy, Suspense, useState } from 'react'
 
 import { AppIcon } from '@/entities/application'
@@ -8,6 +9,7 @@ const reviews = {
   Jellyfin: lazy(() => import('@/features/jellyfin-review')),
   Syncthing: lazy(() => import('@/features/syncthing-review')),
   'Paperless-ngx': lazy(() => import('@/features/paperless-review')),
+  Memos: lazy(() => import('@/features/memos-review')),
   Immich: null,
 }
 export function UpstreamProjects({ candidateReview }: { candidateReview?: boolean | undefined }) {
@@ -41,8 +43,13 @@ export function UpstreamProjects({ candidateReview }: { candidateReview?: boolea
               <summary className="flex cursor-pointer list-none items-center gap-3 rounded-shape-row p-3 hover:bg-surface-container-highest focus-visible:outline-2 focus-visible:outline-primary">
                 <span className="shrink-0 [@media(max-width:300px)]:hidden">
                   <AppIcon
-                    application={{ icon: project.icon, colorRole: 'secondary' }}
+                    application={{
+                      icon: project.icon,
+                      colorRole: 'secondary',
+                      ...(project.name === 'Memos' ? { iconURL: note } : {}),
+                    }}
                     size="compact"
+                    className={project.name === 'Memos' ? '[[data-theme=dark]_&_img]:invert' : ''}
                   />
                 </span>
                 <span className="min-w-0 flex-1">
