@@ -13,7 +13,7 @@
   width: min(28rem, calc(100vw - 1rem));
   max-height: calc(100dvh - var(--system-bar-height) - 2rem);
   overflow: auto;
-  padding: 1.25rem;
+  padding: 1.25rem clamp(0.375rem, 15vw - 1.125rem, 1.25rem);
   border: 1px solid var(--uc-outline-variant);
   border-radius: var(--shape-extra-large);
   color: var(--uc-on-surface);
@@ -111,6 +111,7 @@
 }
 @media (max-width: 599px) {
   .panel {
+    container: controls / inline-size;
     top: auto;
     right: 0.5rem;
     left: 0.5rem;
@@ -128,21 +129,44 @@
   }
 }
 
-@media (width < 320px) {
-  .panel {
-    padding: 0.75rem;
-    overflow-wrap: anywhere;
+/* Measure the compact panel after padding and root text scaling. */
+@container controls (width < 18rem) {
+  .header {
+    gap: 0.25rem;
   }
   .identity,
   .notifications {
     flex-direction: column;
     align-items: flex-start;
-    padding: 0.75rem;
+    padding: 0.5rem;
+  }
+  .device {
+    width: 100%;
   }
   .device p {
     white-space: normal;
+    overflow-wrap: anywhere;
   }
   .quick {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container controls (width < 12rem) {
+  .panel > div > button[aria-controls] {
+    flex-wrap: wrap;
+    row-gap: 0.25rem;
+  }
+  .quick > button {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+    padding-inline: 0.5rem;
+  }
+  .status,
+  .panel > details {
+    padding-inline: 0.5rem;
+  }
+  .panel > * {
+    overflow-wrap: anywhere;
   }
 }
