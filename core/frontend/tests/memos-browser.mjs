@@ -2,10 +2,10 @@
 // Intercept only delivery timing, never substitute candidate data.
 import assert from 'node:assert/strict'
 import { expect } from '@playwright/test'
-import { memosOracle, memosPath } from './memos-oracle.mjs'
+import { memosMetadata, memosOracle, memosPath } from './memos-oracle.mjs'
 
-export function memosBrowser(page, contract, pins) {
-  const check = memosOracle(contract, pins)
+export function memosBrowser(page, contract) {
+  const check = memosOracle(contract)
   const steps = [200, 200, 503, 200, 403, 401]
   const seen = []
   const pending = Promise.withResolvers()
@@ -54,7 +54,12 @@ export function memosBrowser(page, contract, pins) {
     }
     await expect(unsafe).toHaveCount(0)
     await details.click()
-    for (const pin of [pins.index, pins.leaf, pins.revision]) {
+    for (const pin of [
+      memosMetadata.indexDigest,
+      memosMetadata.manifestDigest,
+      memosMetadata.linkedDigest,
+      memosMetadata.revision,
+    ]) {
       await expect(dialog.getByText(pin, { exact: true })).toBeVisible()
     }
   }
