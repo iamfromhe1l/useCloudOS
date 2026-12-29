@@ -48,18 +48,26 @@ func (g Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	requestPath := "/" + parts[1]
-	duplicate := parts[0] == "files" && requestPath == duplicatePublic
-	if parts[0] == "files" && (requestPath == duplicatePrivate || duplicate) {
-		w.Header().Set("Cache-Control", "no-store")
-		if !duplicate {
+	var check filesCheck
+	if parts[0] == "files" {
+		switch requestPath {
+		case duplicatePrivate, folderComparePrivate:
+			w.Header().Set("Cache-Control", "no-store")
 			Error(w, 403, "PERMISSION_DENIED", "Private route")
 			return
+		case duplicatePublic:
+			check = filesCheck{duplicatePublic, duplicatePrivate, 10 * time.Second, validDuplicateRequest, duplicateBody}
+		case folderComparePublic:
+			check = filesCheck{folderComparePublic, folderComparePrivate, 14 * time.Second, validFolderCompareRequest, folderCompareBody}
 		}
-		if !validDuplicateRequest(r) {
+	}
+	if check.public != "" {
+		w.Header().Set("Cache-Control", "no-store")
+		if !check.valid(r) {
 			Error(w, 400, "INVALID_QUERY", "Invalid folder check request")
 			return
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+		ctx, cancel := context.WithTimeout(r.Context(), check.timeout)
 		defer cancel()
 		r = r.WithContext(ctx)
 	}
@@ -141,8 +149,8 @@ func (g Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return (&net.Dialer{Timeout: 3 * time.Second}).DialContext(ctx, "unix", socket)
 	}, ResponseHeaderTimeout: 40 * time.Second, DisableKeepAlives: true}
 	defer transport.CloseIdleConnections()
-	if duplicate {
-		g.filesDuplicate(w, r, app, transport)
+	if check.public != "" {
+		g.filesCheck(w, r, app, transport, check)
 		return
 	}
 	if parts[0] == "backup" && requestPath == "/restore" {
