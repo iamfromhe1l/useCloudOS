@@ -124,7 +124,7 @@
   },
   "snapshot-bridge.yml": {
     "job": "snapshot",
-    "sha256": "8efa319accdfd8b5eb070d4cc2940dab886a5fbfcc4d60a84d2b75521946f29c",
+    "sha256": "02c7dd4c83b9c3ca3fc1b31887ba6f0e58cc04d127fadd059d40c6037b3f3bae",
     "paths": [
       ".github/workflows/snapshot-bridge.yml",
       "scripts/ci/snapshot-bridge/**",
@@ -137,6 +137,10 @@
       "apps/backup/frontend/src/pages/backup/SnapshotBrowser.tsx",
       "apps/backup/frontend/src/pages/backup/SnapshotDiff.tsx",
       "apps/backup/frontend/src/pages/backup/SnapshotDiff.test.tsx",
+      "apps/backup/frontend/src/pages/backup/DiffResults.tsx",
+      "apps/backup/frontend/src/pages/backup/DiffResults.test.tsx",
+      "apps/backup/frontend/src/pages/backup/entryBudget.test.tsx",
+      "core/backend/internal/platform/backup_entry_test.go",
       "apps/backup/frontend/src/pages/backup/diffReport.ts",
       "apps/backup/frontend/src/pages/backup/diffReport.test.ts",
       "apps/backup/frontend/acceptance/diff-fixture.ts",

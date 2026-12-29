@@ -131,3 +131,19 @@ the installation row revision or the session. No results may escape. This
 tests revocation while a request is outstanding, without claiming a specific
 disk-read timing. The old proxy check sends the unchanged public path over
 the private socket. No previous Core binary is required.
+
+## Recovering a version from snapshot comparison
+
+The diff browser chooses From and To versions of the same four-byte file
+with different contents. It checks file-side eligibility for added, removed
+and type-changed entries. The authenticated gateway verifies the eight fields
+against the selected snapshot and revision. The test checks both digests and
+payloads independently and reads the resulting files from temporary Shared
+storage. Files runs as a compiled service with its own Unix socket.
+
+Five destination previews include a name conflict. Four explicit confirmations
+include a cancelled delivery and loss of the read grant at the final database
+check. Only two creates reach Files. The browser loses the second 201 response
+and must show an uncertain outcome without retrying. The original and the
+pre-existing destination must remain intact. The mandatory marker is emitted
+only after the browser exits and the final tree checks pass.

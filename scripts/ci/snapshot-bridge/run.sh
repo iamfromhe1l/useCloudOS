@@ -61,7 +61,10 @@ USECLOUD_TEST_DATABASE_URL="postgres:///postgres?host=$work&sslmode=disable" go 
 require_pass "$work/gate" TestProtectedDuplicateInsights TestDuplicateWire TestSubtreeSeparators TestSubtreeRequest TestSubtreeArchive TestSubtreeHiddenPAXPadding TestBackupComparisonBoundary TestDiffQuery TestDiffProjection
 require_pass "$work/gate" TestEntryEnvelope TestBackupEntryReadRevocation
 grep -Eq '^[[:space:]]+--- PASS: TestBackupComparisonBoundary/protected-entry [(]' "$work/gate"
-for fault in ok bad-checksum double-checksum wrong-length cancel read run reinstall publisher rotate logout; do
+for fault in ok bad-checksum double-checksum wrong-length cancel read run reinstall publisher rotate logout \
+  during-session-{unchanged,read,run,revision,publisher,session,blocked-registry} \
+  wrong-type partial encoded truncated error-409 error-413 error-422 old redirect early stream trailer \
+  oversize malformed revision repository role expired db; do
   grep -Eq "^[[:space:]]+--- PASS: TestBackupComparisonBoundary/protected-entry/$fault [(]" "$work/gate"
 done
 grep -Eq '^[[:space:]]+--- PASS: TestBackupComparisonBoundary/protected-diff [(]' "$work/gate"
