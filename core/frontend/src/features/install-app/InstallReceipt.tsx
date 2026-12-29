@@ -24,7 +24,8 @@ export function InstallReceipt({
   const [ref] = useState(() => readReference(storageKey))
   const checkButton = useRef<HTMLButtonElement>(null)
   useLayoutEffect(() => {
-    if (document.activeElement === document.body) checkButton.current?.focus()
+    // Entering this receipt replaces the review, including its focused control.
+    checkButton.current?.focus()
   }, [])
   const active = useRef<AbortController | null>(null)
   const [showUnavailable, setShowUnavailable] = useState(unavailable)
@@ -93,47 +94,63 @@ export function InstallReceipt({
   }
   return (
     <>
-      <Dialog.Description className="text-body-medium">
-        {ref
-          ? 'Read-only check · No installation or retry'
-          : 'Installation reference unavailable. Check Installed applications with an administrator.'}
-      </Dialog.Description>
-      {showUnavailable && (
-        <p role="alert">
-          Service is temporarily unavailable. The installation may still have been registered.
-        </p>
-      )}
-      <div role="status" className="grid gap-1 text-body-medium">
-        {ref && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-surface-container-high p-3">
-            <span className="text-label-large">
-              Version <bdi className="font-mono">{ref.version}</bdi>
-            </span>
-            <StatusChip tone={registration === 'Registered' ? 'info' : 'warning'}>
-              {registration ?? 'Registration unknown'}
-            </StatusChip>
-          </div>
+      <div
+        role="region"
+        aria-label="Registration details"
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Named scroll region requires keyboard access even when all actions are disabled.
+        tabIndex={0}
+        className="min-h-0 space-y-2 overflow-auto overscroll-contain rounded-shape-row p-1"
+      >
+        <Dialog.Description className="text-body-medium">
+          {ref
+            ? 'Read-only check · No installation or retry'
+            : 'Installation reference unavailable. Check Installed applications with an administrator.'}
+        </Dialog.Description>
+        {showUnavailable && (
+          <p
+            role="alert"
+            className="rounded-shape-row bg-error-container p-3 text-on-error-container"
+          >
+            Service is temporarily unavailable. The installation may still have been registered.
+          </p>
         )}
-        <div className="grid gap-1 rounded-2xl bg-surface-container-high p-3">
-          <span className="text-label-medium text-on-surface-variant">
-            Installed applications · Last check
-          </span>
-          {busy ? (
-            'Checking installation…'
-          ) : failed ? (
-            <>
-              <StatusChip tone="error">Startup or trust checks failed</StatusChip>
-              <strong>Package matched</strong>
-              <span>Check Settings → Installed applications</span>
-            </>
-          ) : (
-            message
+        <div role="status" className="grid gap-1 text-body-medium">
+          {ref && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-shape-panel bg-surface-container-high p-3">
+              <span className="text-label-large">
+                Version <bdi className="font-mono">{ref.version}</bdi>
+              </span>
+              <StatusChip tone={registration === 'Registered' ? 'info' : 'warning'}>
+                {registration ?? 'Registration unknown'}
+              </StatusChip>
+            </div>
           )}
+          <div className="grid gap-1 rounded-shape-panel bg-surface-container-high p-3">
+            <span className="text-label-medium text-on-surface-variant">
+              Installed applications · Last check
+            </span>
+            {busy ? (
+              'Checking installation…'
+            ) : failed ? (
+              <>
+                <StatusChip tone="error">Startup or trust checks failed</StatusChip>
+                <strong>Package matched</strong>
+                <span>Check Settings → Installed applications</span>
+              </>
+            ) : (
+              message
+            )}
+          </div>
         </div>
       </div>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-1">
         {ref && (
-          <PillButton ref={checkButton} aria-disabled={busy} onClick={() => void check()}>
+          <PillButton
+            tone="primary"
+            ref={checkButton}
+            aria-disabled={busy}
+            onClick={() => void check()}
+          >
             Check installation
           </PillButton>
         )}

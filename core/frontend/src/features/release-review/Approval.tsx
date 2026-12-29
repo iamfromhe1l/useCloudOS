@@ -10,7 +10,7 @@ const utc = new Intl.DateTimeFormat('en-GB', {
 
 export function Approval({ pin, note }: { pin?: Entry; note?: string }) {
   return (
-    <div className="space-y-2 rounded-shape-panel bg-surface-container-high p-3">
+    <div className="space-y-2 rounded-shape-panel bg-surface-container p-3 text-body-small">
       <StatusChip tone={pin?.status === 'recorded' ? 'info' : 'warning'}>
         {pin ? 'Approval ' + pin.status : 'No decision'}
       </StatusChip>

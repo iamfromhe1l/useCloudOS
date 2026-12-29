@@ -1,10 +1,11 @@
-import { type PackageMetadata, permissionMetadata, type TrustLevel } from '@usecloud/manifest'
+import { type PackageMetadata, type TrustLevel } from '@usecloud/manifest'
 import { useEffect, useRef } from 'react'
 
-import { TrustBadge, useApplicationRegistry, useCatalog } from '@/entities/application'
+import { useApplicationRegistry, useCatalog } from '@/entities/application'
 import { formatBytes, useConfirmedRead } from '@/shared/lib'
 import { ErrorState, Icon, InfoRow, PillButton, SettingsSection } from '@/shared/ui'
 
+import { CatalogAccess } from './CatalogAccess'
 import { CatalogCard } from './CatalogCard'
 import { UpdateComparison } from './UpdateComparison'
 import { UpdateHistory } from './UpdateHistory'
@@ -106,8 +107,9 @@ export function CatalogDetail({
     backRef.current?.focus()
   }, [registry.isError])
   return (
-    <div className="@container/catalog mx-auto flex max-w-5xl flex-col gap-4">
+    <div className="@container/catalog mx-auto flex max-w-6xl flex-col gap-2">
       <PillButton
+        className="self-start"
         ref={backRef}
         tone="quiet"
         onClick={back}
@@ -150,70 +152,53 @@ export function CatalogDetail({
           }
         />
       )}
-      {/* The requested-access explanation precedes the application card in the
-          DOM so assistive reading order matches the compact visual order for
-          every user; sm:order-* restores the established desktop layout. */}
-      <div className="sm:order-3">
-        <SettingsSection
-          title={catalogStale ? 'Last known requested access' : 'Requested access'}
-          description={accessDescription}
-        >
-          {m.permissions.length === 0 ? (
-            <p className="text-body-medium">
-              {catalogStale
-                ? 'No permissions requested in the last known package information.'
-                : 'No permissions requested by this package.'}
+      <CatalogCard
+        candidate={candidate}
+        featured
+        detail
+        catalogStale={catalogStale}
+        registryStale={registryState === 'stale'}
+        detailUnconfirmed={!confirmed}
+      >
+        <div className="grid min-w-0 gap-x-4 @min-[40rem]/catalog:col-span-full @min-[48rem]/catalog:grid-cols-2">
+          <div className="min-w-0">
+            <p className="text-body-small text-on-surface-variant">
+              Application data is retained independently of the installed package.
             </p>
-          ) : (
-            <ul className="divide-y divide-outline-variant">
-              {m.permissions.map((id) => (
-                <li key={id} className="py-3 first:pt-0 last:pb-0">
-                  <p className="text-label-large">{permissionMetadata[id].title}</p>
-                  {permissionMetadata[id].description !== permissionMetadata[id].title && (
-                    <p className="mt-1 text-body-small text-on-surface-variant">
-                      {permissionMetadata[id].description}
-                    </p>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </SettingsSection>
-      </div>
-      <div className="sm:order-1">
-        <CatalogCard
-          candidate={candidate}
-          featured
-          detail
-          catalogStale={catalogStale}
-          registryStale={registryState === 'stale'}
-          detailUnconfirmed={!confirmed}
-        />
-      </div>
-      <div className="space-y-3 sm:order-2">
-        <p className="text-body-small text-on-surface-variant">
-          Application data is retained independently of the installed package.
-        </p>
-        <SettingsSection title="Publisher and package trust">
-          <dl>
-            <InfoRow label="Declared author" value={m.metadata.author} />
-            <InfoRow
-              label="Signing publisher"
-              value={candidate.signature?.publisherName ?? 'Not provided in package metadata'}
-            />
-            <InfoRow
-              label={catalogStale ? 'Last known verification status' : 'Verification status'}
-              value={<TrustBadge trust={candidate.trust} />}
-            />
-          </dl>
-          <p className="mt-3 text-body-small [overflow-wrap:anywhere] text-on-surface-variant">
-            {catalogStale ? 'Last known result: ' : ''}
-            {trustExplanation[candidate.trust]} The author is declared in the application metadata;
-            verification is about the signing key, not a grant of access.
-          </p>
-        </SettingsSection>
-      </div>
-      <div className="space-y-3 sm:order-4">
+            <SettingsSection title="Publisher and package trust">
+              <dl className="[&>div]:py-2">
+                <InfoRow
+                  label="Signing publisher"
+                  value={candidate.signature?.publisherName ?? 'Not provided in package metadata'}
+                />
+                <InfoRow label="Declared author" value={m.metadata.author} />
+              </dl>
+              <p className="mt-3 text-body-small [overflow-wrap:anywhere] text-on-surface-variant">
+                {catalogStale ? 'Last known result: ' : ''}
+                {trustExplanation[candidate.trust]} The author is declared in the application
+                metadata; verification is about the signing key, not a grant of access.
+              </p>
+            </SettingsSection>
+          </div>
+          <div className="min-w-0">
+            <SettingsSection
+              title={catalogStale ? 'Last known requested access' : 'Requested access'}
+              description={accessDescription}
+            >
+              <CatalogAccess
+                requested={m.permissions}
+                previous={
+                  updating && targetConfirmed && installedConfirmed
+                    ? installed.manifest.permissions
+                    : undefined
+                }
+                catalogStale={catalogStale}
+              />
+            </SettingsSection>
+          </div>
+        </div>
+      </CatalogCard>
+      <div className="min-w-0 space-y-3">
         {updating && (
           <UpdateComparison
             key={JSON.stringify([
@@ -229,6 +214,11 @@ export function CatalogDetail({
         )}
         <UpdateHistory id={m.metadata.id} installed={installedConfirmed} />
         <SettingsSection title="Technical details">
+          {catalogStale && (
+            <p className="mb-2 text-body-small">
+              <strong>Last known verification status</strong> · {candidate.trust}
+            </p>
+          )}
           <details>
             <summary className="cursor-pointer rounded-shape-row text-label-large">
               Version, runtime and package size
