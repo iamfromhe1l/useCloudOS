@@ -9,7 +9,15 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
 
   return {
-    resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
+    resolve: {
+      dedupe: [
+        '@radix-ui/react-slot',
+        '@radix-ui/react-context',
+        '@radix-ui/primitive',
+        '@radix-ui/react-primitive',
+      ],
+      alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+    },
     plugins: [
       react(),
       tailwindcss(),
