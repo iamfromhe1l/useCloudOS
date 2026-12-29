@@ -11,6 +11,7 @@ import { formatBytes, useConfirmedRead } from '@/shared/lib'
 import { ActionGroup, buttonClassName, ExpressiveSurface, Icon } from '@/shared/ui'
 import { QueryRetry } from '@/widgets/desktop'
 
+import { CapacityMeter } from './CapacityMeter'
 import { FilesPrompt } from './FilesPrompt'
 import { HomeAttention } from './HomeAttention'
 import styles from './HomeOverview.module.css'
@@ -78,44 +79,17 @@ export function HomeOverview() {
     Number.isFinite(disk.used_bytes) &&
     disk.used_bytes >= 0 &&
     disk.used_bytes <= disk.total_bytes
-  const percent = valid ? Math.round((100 * disk.available_bytes) / disk.total_bytes) : undefined
   return (
     <section aria-labelledby="home-overview" className={styles.overview}>
       <h2 id="home-overview" ref={heading} tabIndex={-1}>
         Your cloud <span>at home</span>
       </h2>
-      <ExpressiveSurface shape="callout" tone="neutral" className={styles.serverCard}>
-        <Icon name="cloud" className="size-6 shrink-0" />
-        <div>
-          <h3>Server</h3>
-          <p role="status">
-            {server.isError
-              ? 'Server status unavailable'
-              : server.isPending
-                ? 'Checking server…'
-                : 'Server responding'}
-          </p>
-          {server.isSuccess && server.data.hostname && <small>{server.data.hostname}</small>}
-          {server.isError && <small>Could not refresh server information.</small>}
-          <QueryRetry
-            label="Retry server"
-            failed={server.isError}
-            fetching={server.isFetching}
-            retry={() => void server.refetch()}
-          />
-        </div>
-      </ExpressiveSurface>
-      {showSetup && registry.data && (
-        <NasSetup
-          apps={registry.data.applications}
-          current={confirmed}
-          focus={guidanceFocus}
-          storage={storageHint(disk, storageCurrent, !!valid)}
-          feedback={!filesReady && <FilesPrompt {...prompt} insideSetup />}
-        />
-      )}
       <div className={styles.cards}>
-        <ExpressiveSurface shape="hero" tone="neutral" className={styles.storageCard}>
+        <ExpressiveSurface
+          shape="hero"
+          tone={valid && storageCurrent ? 'primary' : 'neutral'}
+          className={styles.storageCard}
+        >
           <div>
             <h3>Data storage</h3>
             <p role="status">
@@ -140,41 +114,33 @@ export function HomeOverview() {
             />
           </div>
           {valid && !storage.isError && !storage.isPending && (
-            <div
-              className={styles.capacity}
-              role="meter"
-              aria-label="Available data storage"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={percent}
-              aria-valuetext={formatBytes(disk.available_bytes) + ' available'}
-            >
-              <svg
-                className={styles.capacityShape}
-                viewBox="0 0 100 100"
-                aria-hidden="true"
-                focusable="false"
-              >
-                <path d="M50 5 C63 5 66 15 77 17 S95 30 92 43 S96 58 88 72 S70 86 60 92 S39 94 29 85 S9 78 8 64 S2 44 12 30 S27 16 36 9 S44 5 50 5Z" />
-              </svg>
-              <svg
-                className={styles.capacityRing}
-                viewBox="0 0 48 48"
-                aria-hidden="true"
-                focusable="false"
-              >
-                <circle cx="24" cy="24" r="19" className={styles.track} />
-                <circle
-                  cx="24"
-                  cy="24"
-                  r="19"
-                  pathLength="100"
-                  strokeDasharray={`${(100 * disk.available_bytes) / disk.total_bytes} 100`}
-                />
-              </svg>
-              <span aria-hidden="true">{percent}%</span>
-            </div>
+            <CapacityMeter available={disk.available_bytes} total={disk.total_bytes} />
           )}
+        </ExpressiveSurface>
+        <ExpressiveSurface
+          shape="callout"
+          tone={server.isSuccess ? 'tertiary' : 'neutral'}
+          className={styles.serverCard}
+        >
+          <Icon name="cloud" className="size-6 shrink-0" />
+          <div>
+            <h3>Server</h3>
+            <p role="status">
+              {server.isError
+                ? 'Server status unavailable'
+                : server.isPending
+                  ? 'Checking server…'
+                  : 'Server responding'}
+            </p>
+            {server.isSuccess && server.data.hostname && <small>{server.data.hostname}</small>}
+            {server.isError && <small>Could not refresh server information.</small>}
+            <QueryRetry
+              label="Retry server"
+              failed={server.isError}
+              fetching={server.isFetching}
+              retry={() => void server.refetch()}
+            />
+          </div>
         </ExpressiveSurface>
         {validUsed && !storage.isError && !storage.isPending && (
           <ExpressiveSurface shape="callout" tone="neutral" className={styles.usageCard}>
@@ -190,6 +156,15 @@ export function HomeOverview() {
           </ExpressiveSurface>
         )}
       </div>
+      {showSetup && registry.data && (
+        <NasSetup
+          apps={registry.data.applications}
+          current={confirmed}
+          focus={guidanceFocus}
+          storage={storageHint(disk, storageCurrent, !!valid)}
+          feedback={!filesReady && <FilesPrompt {...prompt} insideSetup />}
+        />
+      )}
       <HomeAttention
         readOnly={mountWarning === 'read-only' && !showSetup}
         fallback={heading}
@@ -237,9 +212,7 @@ export function HomeOverview() {
                     {app.id === 'files' ? 'Browse files' : 'Open Backup'}
                   </span>
                   <span id={'home-shortcut-' + app.id} className={styles.shortcutDescription}>
-                    {app.id === 'files'
-                      ? 'Find documents and folders in your storage.'
-                      : 'Manage backup plans and check your recovery options.'}
+                    {app.id === 'files' ? 'Documents and folders' : 'Plans and recovery options'}
                   </span>
                 </span>
                 <Icon name="chevronRight" className={styles.shortcutArrow} />
