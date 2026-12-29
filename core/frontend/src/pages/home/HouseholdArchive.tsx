@@ -49,7 +49,7 @@ export function HouseholdArchive({
       }}
       className="col-span-full rounded-shape-panel bg-surface-container-high px-4 text-on-surface"
     >
-      <summary ref={summary} className="text-title-small cursor-pointer py-3 font-semibold">
+      <summary ref={summary} className="cursor-pointer py-3 text-title-small font-semibold">
         Household archive
       </summary>
       <div className="space-y-3 pb-4 text-body-small">
