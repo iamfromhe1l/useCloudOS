@@ -113,12 +113,12 @@ export function RestoreCopy({
       aria-label="Restore as a copy"
     >
       <header className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-title-medium font-semibold">Restore as a copy</h3>
+        <h3 className="text-title-large font-semibold">Restore as a copy</h3>
         {step === 'review' && <StatusChip tone="info">Review destination</StatusChip>}
         {step === 'uncertain' && <StatusChip tone="warning">Not confirmed</StatusChip>}
       </header>
       <div className="grid min-w-0 gap-2 @min-[32rem]:grid-cols-[1fr_auto_1fr]">
-        <div className="grid min-w-0 content-center gap-1 rounded-shape-row bg-surface-container-high p-3">
+        <div className="grid min-w-0 content-center gap-1 rounded-shape-large bg-surface-container-high p-4">
           <span className="flex items-center gap-2 text-label-medium text-on-surface-variant">
             <Icon name="backup" className="size-5 shrink-0" />{' '}
             {point.file ? 'Saved file' : 'Historical file'}
@@ -134,7 +134,7 @@ export function RestoreCopy({
           name="arrowBack"
           className="size-5 -rotate-90 place-self-center text-on-surface-variant @min-[32rem]:rotate-180"
         />
-        <div className="grid min-w-0 content-center gap-2 rounded-shape-medium bg-secondary-container p-3 text-on-secondary-container">
+        <div className="grid min-w-0 content-center gap-2 rounded-shape-large bg-secondary-container p-4 text-on-secondary-container">
           <span className="flex items-center gap-2 text-label-medium">
             <Icon name="folder" className="size-5 shrink-0" /> New copy
           </span>

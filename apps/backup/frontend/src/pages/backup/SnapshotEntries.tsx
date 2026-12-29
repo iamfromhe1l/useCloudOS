@@ -80,7 +80,7 @@ export function SnapshotEntries({
           return (
             <li
               key={entry.name}
-              className="flex min-h-12 flex-wrap items-center gap-2 rounded-shape-row bg-surface-container px-3 py-1.5 has-[:checked]:bg-secondary-container has-[:checked]:text-on-secondary-container"
+              className="flex min-h-12 flex-wrap items-center gap-2 rounded-shape-row bg-surface-container px-3 py-1.5 first:rounded-t-shape-large last:rounded-b-shape-large has-[:checked]:bg-secondary-container has-[:checked]:text-on-secondary-container"
             >
               {entry.directory && <Icon name="folder" className="size-5 shrink-0" />}
               {entry.directory ? (

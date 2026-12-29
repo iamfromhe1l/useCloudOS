@@ -28,7 +28,9 @@ export function BackupRecoveryKit({
     >
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 text-title-medium font-semibold">
-          <Icon name="restartAlt" className="size-6 shrink-0" />
+          <span className="grid size-11 shrink-0 place-items-center rounded-shape-large bg-secondary-container text-on-secondary-container">
+            <Icon name="restartAlt" />
+          </span>
           Recovery kit
         </h3>
         {hasSnapshots && <StatusChip tone="neutral">External recovery not verified</StatusChip>}
@@ -59,7 +61,7 @@ export function BackupRecoveryKit({
           <h4 className="text-label-large font-semibold">
             For another computer · Keep separately from this guide
           </h4>
-          <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-2">
+          <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-1">
             <div className="rounded-shape-row bg-surface-container-high p-3">
               <dt className="flex items-center gap-2 font-semibold">
                 <Icon name="storage" className="size-5 shrink-0" />

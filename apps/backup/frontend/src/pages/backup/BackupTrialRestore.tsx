@@ -10,6 +10,7 @@ import {
 } from '@/shared/api'
 
 import { parseBackupTime } from './backupTime'
+import styles from './Workspace.module.css'
 
 export const trialOutcome: Record<TrialAttempt['status'], string> = {
   running: 'In progress',
@@ -171,11 +172,10 @@ export function BackupTrialRestore({
     >
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 text-title-medium font-semibold">
-          <Icon name="backup" className="size-6 shrink-0" />
+          <Icon name="backup" className="size-7 shrink-0 text-primary" />
           Trial restore
         </h3>
         <Button
-          className="w-fit"
           tone="tonal"
           disabled={disabled || stateUnconfirmed}
           aria-disabled={running || undefined}
@@ -216,7 +216,7 @@ export function BackupTrialRestore({
         </p>
       )}
       {verified && (
-        <div role="status" className="grid gap-2">
+        <div role="status" className={styles.trialReport}>
           <div className="flex flex-wrap items-center gap-2">
             <StatusChip tone={verified.contentVerified === true ? 'success' : 'neutral'}>
               {trialEvidence(verified)}

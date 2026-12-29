@@ -56,8 +56,8 @@ export function LatestOperation({
   const status = stale || kind === 'Operation' ? 'Status unknown' : statusLabel(operation.status)
 
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-shape-medium bg-surface-container-high p-3 [overflow-wrap:anywhere]">
-      <span className="font-semibold">
+    <div className="flex flex-wrap items-center gap-2 rounded-shape-large bg-surface-container p-4 [overflow-wrap:anywhere]">
+      <span className="text-title-medium font-semibold">
         {stale ? 'Last known' : 'Latest'}: {kind}
       </span>
       <StatusChip

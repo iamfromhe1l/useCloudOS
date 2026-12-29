@@ -92,7 +92,7 @@ export function BackupOverview({
       <header className={styles.overviewHeader}>
         <div className="grid min-w-0 gap-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 id="backup-overview-title" className="text-headline-small font-semibold">
+            <h2 id="backup-overview-title" className={styles.headline}>
               {last
                 ? 'Restore point available'
                 : blocked || stateUnavailable
@@ -177,7 +177,9 @@ export function BackupOverview({
             </div>
             <p className="text-label-large font-semibold">Tested restore</p>
             <div className="flex flex-wrap items-center gap-2">
-              <StatusChip tone={restoreChip.tone}>{restoreChip.label}</StatusChip>
+              <StatusChip tone={restoreChip.tone}>
+                <span className="text-title-medium font-semibold">{restoreChip.label}</span>
+              </StatusChip>
               {(restoreVerified || unconfirmed) && trialAt && (
                 <span className="text-body-small text-on-surface-variant">
                   Started <time dateTime={trialAt.toISOString()}>{trialAt.toLocaleString()}</time>

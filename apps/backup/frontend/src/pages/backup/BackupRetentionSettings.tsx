@@ -1,4 +1,4 @@
-import { Button, SelectField, TextField } from '@usecloud/ui'
+import { Button, Icon, SelectField, TextField } from '@usecloud/ui'
 import { useId, useState } from 'react'
 
 import { planRoute, request, type RetentionPoint, type RetentionValidation } from '@/shared/api'
@@ -47,7 +47,8 @@ export function BackupRetentionSettings({
 
   return (
     <section className={styles.panel + ' grid gap-4'} aria-labelledby={id}>
-      <h2 className="text-title-large font-semibold" id={id}>
+      <h2 className={styles.sectionTitle} id={id}>
+        <Icon name="backup" className="size-7 shrink-0 text-primary" />
         Retention preview
       </h2>
       <p>This preview uses Backup history. Saving a policy leaves the repository untouched.</p>
@@ -120,9 +121,12 @@ export function BackupRetentionSettings({
               </p>
             )}
           </div>
-          <ul className="divide-y divide-outline-variant">
+          <ul className="grid gap-1">
             {points.slice(0, visible).map((point) => (
-              <li key={point.snapshot} className="flex flex-wrap justify-between gap-2 py-3">
+              <li
+                key={point.snapshot}
+                className="flex flex-wrap justify-between gap-2 rounded-shape-row bg-surface-container p-3"
+              >
                 <time dateTime={point.time}>{new Date(point.time).toLocaleString()}</time>
                 <span>{point.keep ? 'Keep' : 'Eligible for removal'}</span>
                 {current && (

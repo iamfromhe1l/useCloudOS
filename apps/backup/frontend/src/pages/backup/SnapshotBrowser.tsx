@@ -101,7 +101,7 @@ export function SnapshotBrowser({ planId, snapshot, copy, compare }: BrowserProp
   const segments = folder ? folder.split('/') : []
   return (
     <section className="grid min-w-0 gap-3" aria-label="Snapshot contents">
-      <h3 ref={heading} tabIndex={-1} className="text-title-medium font-medium">
+      <h3 ref={heading} tabIndex={-1} className="text-title-large font-semibold">
         Snapshot contents
       </h3>
       {picked && copy && (

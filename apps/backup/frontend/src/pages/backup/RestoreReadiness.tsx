@@ -1,4 +1,4 @@
-import { Button, Skeleton, StatusChip } from '@usecloud/ui'
+import { Button, Icon, Skeleton, StatusChip } from '@usecloud/ui'
 import { useEffect, useState } from 'react'
 
 import { type PlanList, request } from '@/shared/api'
@@ -45,8 +45,11 @@ export function RestoreReadiness({
   }, [onCatalog])
 
   return (
-    <section className="grid gap-4" aria-label="Restore readiness">
-      <h2 className="text-title-large font-semibold">Restore readiness</h2>
+    <section className="grid gap-3" aria-label="Restore readiness">
+      <h2 className={styles.sectionTitle}>
+        <Icon name="restartAlt" className="size-7 shrink-0 text-primary" />
+        Restore readiness
+      </h2>
       <p className="text-body-small text-on-surface-variant">
         Trials apply to the tested version on this server. Open a plan for repository details.
       </p>
@@ -78,11 +81,9 @@ export function RestoreReadiness({
           </div>
           <SourceComparison plan={plan} plans={catalog.plans} stale={Boolean(error)} />
           <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-2 [overflow-wrap:anywhere]">
-            <div className="rounded-shape-row bg-surface-container-high p-3">
-              <dt className="mb-2 text-label-medium text-on-surface-variant">
-                Last successful backup
-              </dt>
-              <dd className="grid justify-items-start gap-2 font-medium">
+            <div className="rounded-shape-large bg-secondary-container p-4 text-on-secondary-container">
+              <dt className="mb-2 text-label-medium">Last successful backup</dt>
+              <dd className="grid justify-items-start gap-2 text-title-large font-semibold">
                 {plan.latestBackup ? <LocalTime value={plan.latestBackup.time} /> : 'None yet'}
               </dd>
             </div>

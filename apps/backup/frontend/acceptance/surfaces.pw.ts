@@ -88,6 +88,21 @@ for (const theme of ['dark', 'light']) {
     empty = false
     await page.reload()
     await expect(page.getByText('No backup yet', { exact: true })).toBeVisible()
+    if (info.project.name === 'compact') {
+      const sections = page.getByRole('navigation', { name: 'Backup sections' }).getByRole('button')
+      await expect(sections).toHaveCount(4)
+      const bounds = await sections.evaluateAll((buttons) =>
+        buttons.map((button) => {
+          const { top, height } = button.getBoundingClientRect()
+          return { top, height }
+        }),
+      )
+      expect(new Set(bounds.map(({ top }) => top)).size).toBe(1)
+      expect(bounds.every(({ height }) => height >= 48)).toBe(true)
+      await expect(page.getByRole('button', { name: 'Back up now', exact: true })).toBeInViewport({
+        ratio: 1,
+      })
+    }
     await shot('first')
     unknown = true
     await expect(page.getByText('Schedule availability unconfirmed')).toBeVisible()

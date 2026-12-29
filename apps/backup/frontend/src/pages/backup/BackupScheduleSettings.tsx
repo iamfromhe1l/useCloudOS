@@ -1,4 +1,4 @@
-import { Button, SelectField, StatusChip, TextField } from '@usecloud/ui'
+import { Button, Icon, SelectField, StatusChip, TextField } from '@usecloud/ui'
 import { useState } from 'react'
 
 import type { Schedule } from '@/shared/api'
@@ -29,7 +29,10 @@ export function BackupScheduleSettings({
   const cadence = draft ?? saved
   return (
     <section className={styles.panel + ' grid gap-3'}>
-      <h2 className="text-title-large font-semibold">Plan settings</h2>
+      <h2 className={styles.sectionTitle}>
+        <Icon name="settings" className="size-7 shrink-0 text-primary" />
+        Plan settings
+      </h2>
       <form
         className="flex flex-wrap items-end gap-3"
         onSubmit={async (event) => {
@@ -53,7 +56,7 @@ export function BackupScheduleSettings({
           Save plan name
         </Button>
       </form>
-      <div className="grid gap-3 rounded-shape-row bg-surface-container-high p-3 [overflow-wrap:anywhere]">
+      <div className="grid gap-3 rounded-shape-large bg-surface-container p-4 [overflow-wrap:anywhere]">
         <header className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-title-medium font-semibold">Backup schedule</h3>
           <StatusChip tone={stale || schedule?.paused ? 'warning' : 'neutral'}>

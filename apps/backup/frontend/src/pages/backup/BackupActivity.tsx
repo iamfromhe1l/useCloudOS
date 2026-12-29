@@ -60,11 +60,11 @@ export function BackupActivity({
   }
   return (
     <section aria-labelledby={heading} className={className + ' grid gap-4'}>
-      <div className="space-y-1">
-        <h2 id={heading} className="text-headline-small font-semibold">
+      <div className="grid gap-1 rounded-shape-large bg-secondary-container p-4 text-on-secondary-container">
+        <h2 id={heading} className="text-display-small font-semibold">
           Activity
         </h2>
-        <p className="text-body-small text-on-surface-variant">
+        <p className="text-body-small">
           A completed backup does not by itself confirm a tested restore.
         </p>
       </div>
@@ -92,7 +92,7 @@ export function BackupActivity({
             Recorded history
           </h3>
           {jobs.length === 0 && !stateUnavailable && (
-            <p className="text-body-small text-on-surface-variant">
+            <p className="rounded-shape-large bg-surface-container p-4 text-body-medium">
               No recorded attempts for this plan yet.
             </p>
           )}
@@ -101,7 +101,7 @@ export function BackupActivity({
               <div
                 role="group"
                 aria-label="Review history"
-                className="flex flex-wrap items-end gap-2"
+                className="flex flex-wrap items-end gap-2 rounded-shape-large bg-surface-container p-3"
               >
                 {(['kind', 'outcome', 'order'] as const).map((field) => (
                   <div key={field} className="min-w-0 flex-[1_1_14rem]">
@@ -181,7 +181,7 @@ export function BackupActivity({
                   {rows.map(({ job, index, kind, outcome, unconfirmed }) => (
                     <OperationHistoryRow
                       key={index}
-                      className="items-center gap-y-1 rounded-shape-control bg-surface-container px-3 first:rounded-t-shape-large last:rounded-b-shape-large"
+                      className="items-center gap-y-1 rounded-shape-row bg-surface-container px-4 py-3 first:rounded-t-shape-large last:rounded-b-shape-large"
                       trailing={
                         <StatusChip
                           className="capitalize"

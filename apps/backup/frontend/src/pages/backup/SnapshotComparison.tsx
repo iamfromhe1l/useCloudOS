@@ -84,9 +84,9 @@ export function useSnapshotComparison(
   return {
     rows: state.rows,
     controls: (
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-shape-medium bg-surface-container p-3">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-shape-large bg-surface-container-high p-4">
         <div className="grid min-w-0 flex-1 basis-48 gap-1 wrap-anywhere">
-          <span className="text-label-large">Snapshot → Now · This page</span>
+          <span className="text-title-medium font-semibold">Snapshot → Now · This page</span>
           <span role="status" className="text-body-small text-on-surface-variant">
             {state.pending
               ? 'Checking file sizes…'
