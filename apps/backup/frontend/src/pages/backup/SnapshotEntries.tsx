@@ -64,7 +64,7 @@ export function SnapshotEntries({
     <>
       {' '}
       {controls}
-      <ul className="divide-y divide-outline-variant">
+      <ul className="grid gap-1">
         {entries.map((entry) => {
           const current = rows?.get(entry.name)
           const fullPath = folder ? folder + '/' + entry.name : entry.name
@@ -78,16 +78,20 @@ export function SnapshotEntries({
             validCopyPath(source) &&
             !entry.name.includes('/')
           return (
-            <li key={entry.name} className="flex min-h-12 flex-wrap items-center gap-3 py-1.5">
+            <li
+              key={entry.name}
+              className="flex min-h-12 flex-wrap items-center gap-2 rounded-shape-row bg-surface-container px-3 py-1.5 first:rounded-t-shape-large last:rounded-b-shape-large has-[:checked]:bg-secondary-container has-[:checked]:text-on-secondary-container"
+            >
               {entry.directory && <Icon name="folder" className="size-5 shrink-0" />}
               {entry.directory ? (
-                <button
+                <Button
+                  tone="quiet"
                   type="button"
-                  className="min-w-0 grow rounded-shape-row py-2 text-left break-all hover:text-primary"
+                  className="min-w-0 grow basis-24 justify-start px-0 text-left [overflow-wrap:anywhere]"
                   onClick={() => navigate(fullPath)}
                 >
                   {entry.name}
-                </button>
+                </Button>
               ) : (
                 <>
                   <div className="grid min-w-0 grow basis-24">
@@ -104,7 +108,7 @@ export function SnapshotEntries({
                   </div>
                   {eligible && (
                     <Button
-                      tone="neutral"
+                      tone="outlined"
                       aria-label={'Restore as a copy: ' + entry.name}
                       onClick={(e) =>
                         open(e.currentTarget, { path: fullPath, source, size: entry.size })

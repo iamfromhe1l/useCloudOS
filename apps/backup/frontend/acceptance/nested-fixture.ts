@@ -12,11 +12,9 @@ const plan = { id: 'family', name: 'Family documents', source: 'Documents' }
 const snapshot = 'fixture-snapshot'
 const time = '2026-11-01T09:00:00Z'
 
-export async function openSnapshot(
+export async function prepareBackup(
   page: import('@playwright/test').Page,
   theme: 'light' | 'dark',
-  eligible = true,
-  anotherPlan = false,
 ) {
   await preparePage(page, theme)
   await page.route('**/api/v1/apps', (route) =>
@@ -41,6 +39,15 @@ export async function openSnapshot(
     const name = new URL(route.request().url()).pathname.split('/').pop()!
     return route.fulfill({ path: new URL('../dist/' + name, import.meta.url).pathname })
   })
+}
+
+export async function openSnapshot(
+  page: import('@playwright/test').Page,
+  theme: 'light' | 'dark',
+  eligible = true,
+  anotherPlan = false,
+) {
+  await prepareBackup(page, theme)
   const point = { snapshot, revision: 'a'.repeat(64) }
   const other = { ...plan, id: 'other', name: 'Other documents', source: 'Other' }
   const calls: string[] = []

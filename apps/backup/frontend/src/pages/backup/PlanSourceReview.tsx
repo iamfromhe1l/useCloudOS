@@ -21,7 +21,7 @@ export function SourceComparison({
         return relation ? [{ other, relation }] : []
       })
   return (
-    <div className="grid min-w-0 gap-1 text-sm">
+    <div className="grid min-w-0 gap-1 text-body-small">
       <p className="flex flex-wrap items-center gap-2 text-on-surface-variant">
         <Icon name="folder" className="size-5 shrink-0" />
         {stale ? 'Last known Shared source' : 'Shared source'} ·{' '}
@@ -62,7 +62,7 @@ export function SourceComparison({
 export function SourceReview({ state, stale }: { state: BackupState; stale: boolean }) {
   const destination = repositoryLabel(state.destination, state.mediaConfigured)
   return (
-    <details className="min-w-0 text-sm [overflow-wrap:anywhere]">
+    <details className="min-w-0 text-body-small [overflow-wrap:anywhere]">
       <summary className="cursor-pointer py-3 font-medium text-primary">
         Review source and repository
       </summary>

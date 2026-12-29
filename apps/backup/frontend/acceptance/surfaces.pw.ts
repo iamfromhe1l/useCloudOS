@@ -22,6 +22,8 @@ for (const theme of ['dark', 'light']) {
     let stale = false
     let unknown = false
     let tested = false
+    const evidence = { folder: false, bytes: 3, files: 1, directories: 0, contentVerified: false }
+    let result: typeof evidence | undefined = undefined
     const writes: string[] = []
     await page.route('**/api/v1/apps', (route) =>
       route.fulfill({
@@ -61,7 +63,7 @@ for (const theme of ['dark', 'light']) {
           latestOperation: unknown ? { kind: 'backup', status: 'unknown' } : undefined,
           scheduleError: unknown ? 'Schedule availability unconfirmed' : undefined,
           jobs: copied ? [{ kind: 'backup', status: 'succeeded', snapshot, time }] : [],
-          trials: tested ? [{ status: 'succeeded', snapshot, time }] : [],
+          trials: tested ? [{ status: 'succeeded', snapshot, time, result }] : [],
           schedule: { cadence: 'weekly', next: time, paused: true },
         },
       })
@@ -86,6 +88,21 @@ for (const theme of ['dark', 'light']) {
     empty = false
     await page.reload()
     await expect(page.getByText('No backup yet', { exact: true })).toBeVisible()
+    if (info.project.name === 'compact') {
+      const sections = page.getByRole('navigation', { name: 'Backup sections' }).getByRole('button')
+      await expect(sections).toHaveCount(4)
+      const bounds = await sections.evaluateAll((buttons) =>
+        buttons.map((button) => {
+          const { top, height } = button.getBoundingClientRect()
+          return { top, height }
+        }),
+      )
+      expect(new Set(bounds.map(({ top }) => top)).size).toBe(1)
+      expect(bounds.every(({ height }) => height >= 48)).toBe(true)
+      await expect(page.getByRole('button', { name: 'Back up now', exact: true })).toBeInViewport({
+        ratio: 1,
+      })
+    }
     await shot('first')
     unknown = true
     await expect(page.getByText('Schedule availability unconfirmed')).toBeVisible()
@@ -99,7 +116,11 @@ for (const theme of ['dark', 'light']) {
     await expect(page.getByText('Not verified yet', { exact: true })).toBeVisible()
     await shot('confirmed')
     tested = true
+    await expect(page.getByText('Result not confirmed', { exact: true })).toBeVisible()
+    await expect(page.getByText('Trial passed', { exact: true })).toHaveCount(0)
+    result = evidence
     await expect(page.getByText('Trial passed', { exact: true })).toBeVisible()
+    await expect(page.getByText(/not a guarantee of a full or future restore/)).toBeVisible()
     const violations = (await new AxeBuilder({ page }).include('usecloud-backup-v0-16-0').analyze())
       .violations
     expect(violations.filter((v) => ['critical', 'serious'].includes(v.impact ?? ''))).toEqual([])
@@ -117,7 +138,12 @@ for (const theme of ['dark', 'light']) {
     ]) {
       await nav.getByRole('button', { name: section, exact: true }).click()
       await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible()
-      if (section === 'Restore') await page.getByLabel('Backup date').selectOption(snapshot)
+      if (section === 'Restore') {
+        await page.getByLabel('Backup date').selectOption(snapshot)
+        await expect(
+          page.getByText('Readability and file size only. SHA-256 not checked.'),
+        ).toBeVisible()
+      }
       await shot(section.toLowerCase())
     }
     const readiness = page.getByRole('button', { name: 'Restore readiness', exact: true })

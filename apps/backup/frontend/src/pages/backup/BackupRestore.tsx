@@ -1,4 +1,4 @@
-import { buttonClassName } from '@usecloud/ui'
+import { buttonClassName, Icon, SelectField } from '@usecloud/ui'
 import { useRef } from 'react'
 
 import { RestoreCopy } from '@/features/restore-copy'
@@ -8,7 +8,7 @@ import { BackupRecoveryKit } from './BackupRecoveryKit'
 import { parseBackupTime } from './backupTime'
 import { BackupTrialRestore, type TrialReadOrder } from './BackupTrialRestore'
 import { SnapshotBrowser } from './SnapshotBrowser'
-
+import styles from './Workspace.module.css'
 export function BackupRestore({
   planId,
   state,
@@ -70,30 +70,32 @@ export function BackupRestore({
 
   return (
     <section className={surface + ' grid gap-4'}>
-      <h2 className="text-xl font-medium">Restore points</h2>
-      {!snapshots.length && (
-        <div className="grid gap-1">
-          {repositoryBlockedReason ? (
-            <>
-              <p>No restore points are listed in the last known history.</p>
-              <p role="status">{repositoryBlockedReason}</p>
-            </>
-          ) : (
-            <>
-              <p>Run a backup to create your first restore point.</p>
-              <p className="text-sm text-on-surface-variant">
-                A restore point is a saved version of your files that you can restore later. Create
-                one from the Overview tab.
-              </p>
-            </>
-          )}
-        </div>
-      )}
-      {snapshots.length > 0 && (
-        <label className="grid gap-2">
-          Backup date
-          <select
-            className="min-w-0 rounded-shape-control border border-[var(--uc-outline)] bg-[var(--uc-surface)] p-3"
+      <header className={styles.restoreHead}>
+        <h2 className={styles.sectionTitle}>
+          <Icon name="restartAlt" className="size-7 shrink-0" />
+          Restore points
+        </h2>
+        {!snapshots.length && (
+          <div className="grid gap-1">
+            {repositoryBlockedReason ? (
+              <>
+                <p>No restore points are listed in the last known history.</p>
+                <p role="status">{repositoryBlockedReason}</p>
+              </>
+            ) : (
+              <>
+                <p>Run a backup to create your first restore point.</p>
+                <p className="text-body-small text-on-surface-variant">
+                  A restore point is a saved version of your files that you can restore later.
+                  Create one from the Overview tab.
+                </p>
+              </>
+            )}
+          </div>
+        )}
+        {snapshots.length > 0 && (
+          <SelectField
+            label="Backup date"
             value={selected}
             onChange={(event) => setSelected(event.target.value)}
           >
@@ -103,23 +105,22 @@ export function BackupRestore({
                 {new Date(point.time).toLocaleString()}
               </option>
             ))}
-          </select>
-        </label>
-      )}
+          </SelectField>
+        )}
+        {reportDate && (
+          <time dateTime={reportDate} className={styles.selectedDate}>
+            {new Date(reportDate).toLocaleString()}
+          </time>
+        )}
+      </header>
       {selected && (
-        <div className="grid gap-3">
+        <div className={styles.restoreGrid}>
           {repositoryBlockedReason ? (
             <p role="status">{repositoryBlockedReason}</p>
           ) : (
             <>
-              {!canCopy && (
-                <p>
-                  Download a copy of <strong className="break-all">{state.source}</strong> from the
-                  selected date. The source stays in place.
-                </p>
-              )}
               {state.sourceKind === 'directory' && eligible && !copy && (
-                <p role="status" className="text-sm text-on-surface-variant">
+                <p role="status" className="text-body-small text-on-surface-variant">
                   This browser can’t verify copies here. Use HTTPS with Web Crypto or download the
                   file.
                 </p>
@@ -144,32 +145,43 @@ export function BackupRestore({
               blocked={!!repositoryBlockedReason || !!stateUnconfirmed}
             />
           )}
-          <BackupTrialRestore
-            key={selected}
-            planId={planId}
-            snapshot={selected}
-            folder={state.sourceKind === 'directory'}
-            readOrder={readOrder}
-            stateUnconfirmed={stateUnconfirmed}
-            attempt={state.trials?.find((trial) => trial.snapshot === selected)}
-            disabled={Boolean(repositoryBlockedReason)}
-            onOpenRecoveryKit={
-              repositoryBlockedReason ? undefined : () => recoveryKit.current?.focus()
-            }
-          />
-          {!repositoryBlockedReason && (
-            <a
-              className={buttonClassName({
-                tone: canCopy ? 'neutral' : 'primary',
-                className: 'w-fit',
-              })}
-              href={'/api/apps/backup/' + planRoute('restore', planId, { snapshot: selected })}
-            >
-              {state.sourceKind === 'directory'
-                ? 'Download folder archive'
-                : 'Download restored file'}
-            </a>
-          )}
+          <div className={styles.restoreTools}>
+            {!repositoryBlockedReason && (
+              <div className={styles.saved}>
+                <Icon name="backup" className="size-8 text-primary" />{' '}
+                {!canCopy && (
+                  <p>
+                    Download a copy of <strong className="break-all">{state.source}</strong> from
+                    the selected date. The source stays in place.
+                  </p>
+                )}
+                <a
+                  className={buttonClassName({
+                    tone: canCopy ? 'neutral' : 'primary',
+                    className: 'w-fit',
+                  })}
+                  href={'/api/apps/backup/' + planRoute('restore', planId, { snapshot: selected })}
+                >
+                  {state.sourceKind === 'directory'
+                    ? 'Download folder archive'
+                    : 'Download restored file'}
+                </a>
+              </div>
+            )}
+            <BackupTrialRestore
+              key={selected}
+              planId={planId}
+              snapshot={selected}
+              folder={state.sourceKind === 'directory'}
+              readOrder={readOrder}
+              stateUnconfirmed={stateUnconfirmed}
+              attempt={state.trials?.find((trial) => trial.snapshot === selected)}
+              disabled={Boolean(repositoryBlockedReason)}
+              onOpenRecoveryKit={
+                repositoryBlockedReason ? undefined : () => recoveryKit.current?.focus()
+              }
+            />
+          </div>
         </div>
       )}
       <BackupRecoveryKit

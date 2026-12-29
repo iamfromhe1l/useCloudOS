@@ -29,7 +29,7 @@ export function BackupSectionNavigation({
             key={section}
             className={`uc-selectable ${styles.sectionButton}`}
             ref={(button) => registerButton(section, button)}
-            tone="quiet"
+            tone={selected === section ? 'tonal' : 'quiet'}
             aria-pressed={selected === section}
             onClick={() => onSelect(section)}
           >

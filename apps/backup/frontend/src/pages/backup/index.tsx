@@ -1,4 +1,4 @@
-import { AppLayout, Button, Skeleton } from '@usecloud/ui'
+import { AppLayout, Button, Field, Icon, Skeleton } from '@usecloud/ui'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { CopySession } from '@/features/restore-copy'
@@ -76,38 +76,54 @@ function Workspace() {
     }
   }
 
-  const selectedPlan = catalog?.plans.find((plan) => plan.id === planId)
   const showSetup = catalog && (creating || catalog.plans.length === 0)
+  const selectedPlan = catalog?.plans.find((plan) => plan.id === planId)
   const header = catalog && catalog.plans.length > 0 && (
     <div className={styles.planPicker}>
-      {selectedPlan && !readiness && !creating && (
-        <h2 className={styles.planTitle}>{selectedPlan.name}</h2>
-      )}
-      <label className={styles.planLabel}>
-        <span className="text-label-medium text-on-surface-variant">Backup plan</span>
-        <select
-          ref={planControl}
-          className={styles.planSelect}
-          value={planId}
-          onChange={(event) => {
-            restoreHeaderFocus.current = 'plan'
-            setPlanId(event.target.value)
-            setReadiness(false)
-            setCreating(false)
-            setError('')
-          }}
-          disabled={pending}
-        >
-          {catalog.plans.map((plan) => (
-            <option key={plan.id} value={plan.id}>
-              {planLabel(plan, catalog.plans)}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className={styles.planLabel}>
+        <Field label="Backup plan">
+          {(control) => (
+            <>
+              {/* Let the entire disambiguated label wrap while the native picker owns input. */}
+              <span
+                aria-hidden="true"
+                className="col-start-1 row-start-2 flex min-h-8 items-center justify-between gap-1 text-on-surface"
+              >
+                <span className="min-w-0 text-body-medium wrap-anywhere">
+                  {selectedPlan && planLabel(selectedPlan, catalog.plans)}
+                </span>
+                <Icon name="chevronRight" className="size-4 shrink-0 rotate-90" />
+              </span>
+              <select
+                {...control}
+                data-field="filled"
+                className="uc-field col-start-1 row-start-2 m-0 h-full w-full min-w-0 cursor-pointer opacity-0 disabled:cursor-default"
+                ref={planControl}
+                value={planId}
+                onChange={(event) => {
+                  restoreHeaderFocus.current = 'plan'
+                  setPlanId(event.target.value)
+                  setReadiness(false)
+                  setCreating(false)
+                  setError('')
+                }}
+                disabled={pending}
+              >
+                {catalog.plans.map((plan) => (
+                  <option key={plan.id} value={plan.id}>
+                    {planLabel(plan, catalog.plans)}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
+        </Field>
+      </div>
       <Button
         ref={readinessControl}
-        tone={readiness ? 'primary' : 'quiet'}
+        aria-label="Restore readiness"
+        title="Restore readiness"
+        tone={readiness ? 'tonal' : 'quiet'}
         disabled={pending}
         aria-pressed={readiness}
         onClick={() => {
@@ -116,11 +132,14 @@ function Workspace() {
           setReadiness(!readiness)
         }}
       >
-        Restore readiness
+        <Icon name="restartAlt" className="size-5 shrink-0" />
+        <span className={styles.actionLabel}>Restore readiness</span>
       </Button>
       <Button
         ref={addControl}
-        tone="neutral"
+        aria-label={creating ? 'Cancel new plan' : 'Add plan'}
+        title={creating ? 'Cancel new plan' : 'Add plan'}
+        tone="outlined"
         disabled={pending}
         onClick={() => {
           restoreHeaderFocus.current = 'add'
@@ -129,7 +148,8 @@ function Workspace() {
           setError('')
         }}
       >
-        {creating ? 'Cancel new plan' : 'Add plan'}
+        <Icon name={creating ? 'close' : 'add'} className="size-5 shrink-0" />
+        <span className={styles.actionLabel}>{creating ? 'Cancel new plan' : 'Add plan'}</span>
       </Button>
     </div>
   )
@@ -151,18 +171,30 @@ function Workspace() {
       bodyClassName={styles.body}
       header={header}
     >
-      {error && (
-        <p role="alert" className="text-error">
+      {catalog && error && (
+        <p
+          role="alert"
+          className="rounded-shape-row bg-error-container p-3 text-body-medium text-on-error-container"
+        >
           {error}
         </p>
       )}
       {!catalog &&
         (error ? (
-          <div>
-            <Button onClick={() => void loadPlans()}>Retry</Button>
-          </div>
+          <section className={styles.catalogState}>
+            <Icon name="error" className="size-10 text-error" />
+            <h2>Can’t load backup plans</h2>
+            <p role="alert">{error}</p>
+            <Button tone="primary" onClick={() => void loadPlans()}>
+              Retry
+            </Button>
+          </section>
         ) : (
-          <Skeleton className="h-48 w-full rounded-shape-panel" />
+          <div role="status" className={styles.catalogState}>
+            <Icon name="backup" className="size-10 text-primary" />
+            Loading backup plans…
+            <Skeleton className="h-3 w-full rounded-full" />
+          </div>
         ))}
       {showSetup && (
         <BackupSetup
