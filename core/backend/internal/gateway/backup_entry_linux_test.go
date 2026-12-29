@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"usecloudos/backend/internal/auth"
@@ -18,7 +19,7 @@ import (
 )
 
 // The real manifest gates state and restore differently. Observe exactly what
-// the gateway forwards, leaving entry authorization to Backup's handler tests.
+// the gateway forwards for legacy copies. Entry copies require a live session.
 func TestBackupEntryReadRevocation(t *testing.T) {
 	root := t.TempDir()
 	if err := os.Mkdir(filepath.Join(root, "backup"), 0700); err != nil {
@@ -72,7 +73,20 @@ func TestBackupEntryReadRevocation(t *testing.T) {
 		}
 	}
 	const state = "state?plan=example"
-	const restore = "restore?copy=entry&plan=example&revision=cached&entry=sub%2Ffile"
+	const restore = "restore?copy=1&plan=default&snapshot=snap&source=docs"
+	denyEntry := func() {
+		t.Helper()
+		for route, code := range map[string]int{
+			"restore?copy=entry&plan=example&revision=cached&entry=sub%2Ffile": 400,
+			strings.TrimPrefix(entryURL, "/api/apps/backup/"):                  403,
+		} {
+			w := get(route)
+			if w.Code != code || w.Header().Get("X-Observed-Route") != "" || w.Header().Get(entryChecksum) != "" || w.Header().Get("Cache-Control") != "no-store" {
+				t.Fatal("entry forwarded without protected authority", w.Code)
+			}
+		}
+	}
+	denyEntry()
 	check(state, "storage.shared.read,background.run")
 	check(restore, "storage.shared.read,background.run")
 	app.Grants = []string{"background.run"}
@@ -82,6 +96,7 @@ func TestBackupEntryReadRevocation(t *testing.T) {
 	if w := get(state); w.Code != http.StatusForbidden || w.Header().Get("X-Observed-Route") != "" {
 		t.Fatalf("revoked state: %d", w.Code)
 	}
-	// Restore still reaches Backup, but without the revoked read grant.
+	denyEntry()
+	// The legacy single-file route still reaches Backup without the revoked grant.
 	check(restore, "background.run")
 }
