@@ -2,9 +2,13 @@ package gateway
 
 import (
 	"bufio"
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"net"
+	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
@@ -65,10 +69,7 @@ func TestProtectedDiffBridge(t *testing.T) {
 	app := registry.Application{Manifest: m, Status: "running", Grants: []string{"background.run", "storage.shared.read"}, InstalledAt: time.Now(), UpdatedAt: time.Now(), Digest: "fixture", Trust: "verified", PublisherKey: "fixture"}
 	must(db.Save(ctx, app))
 	const route = "/api/apps/backup/restore?"
-	request := func(raw string, status int, fault string) *httptest.ResponseRecorder {
-		t.Helper()
-		w := httptest.NewRecorder()
-		r := httptest.NewRequest("GET", origin+route+raw, nil)
+	serve := func(w *httptest.ResponseRecorder, r *http.Request, fault string) int {
 		r.AddCookie(cookie)
 		gate := Gateway{Repository: db, SocketRoot: root, KeyAllowed: db.KeyAllowed, CompareSession: a.CurrentAdminSessionDeadline}
 		checks := 0
@@ -98,6 +99,13 @@ func TestProtectedDiffBridge(t *testing.T) {
 			return db.BackupComparisonSnapshot(c, actor, subject, gen)
 		}
 		a.Protect(gate).ServeHTTP(w, r)
+		return checks
+	}
+	request := func(raw string, status int, fault string) *httptest.ResponseRecorder {
+		t.Helper()
+		w := httptest.NewRecorder()
+		r := httptest.NewRequest("GET", origin+route+raw, nil)
+		checks := serve(w, r, fault)
 		if w.Code != status || w.Header().Get("Cache-Control") != "no-store" || w.Header().Get("Content-Disposition") != "" || w.Header().Get("X-Usecloud-Copy-SHA256") != "" || w.Body.Len() > 512<<10 {
 			t.Fatal("unexpected diff response", status, w.Code, fault, checks)
 		}
@@ -162,6 +170,15 @@ func TestProtectedDiffBridge(t *testing.T) {
 		request(load(name).Encode(), 413, "")
 	}
 	q = load("pair")
+	raw, err = os.ReadFile("../../../../apps/files/manifest/manifest.yaml")
+	must(err)
+	files := app
+	files.Manifest, err = manifest.Parse(raw)
+	must(err)
+	files.Grants = []string{"storage.shared.read", "storage.shared.write"}
+	must(db.Save(ctx, files))
+	storage := startRecoveryFiles(t, root, must)
+	step := 0
 	browserCtx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
 	ui := exec.CommandContext(browserCtx, "node", "scripts/ci/snapshot-bridge/diff-browser.mjs")
@@ -178,6 +195,18 @@ func TestProtectedDiffBridge(t *testing.T) {
 	count := 0
 	verified := false
 	for reader.Scan() {
+		if reader.Bytes()[0] == '{' {
+			if count != 1 || verified {
+				t.Fatal("unexpected copy outside forward comparison")
+			}
+			step++
+			w := checkRecovery(t, step, q, reader.Bytes(), serve, must)
+			if step == 8 {
+				must(db.Save(ctx, app))
+			}
+			must(json.NewEncoder(send).Encode(map[string]any{"status": w.Code, "headers": w.Header(), "body": w.Body.Bytes()}))
+			continue
+		}
 		var target string
 		must(json.Unmarshal(reader.Bytes(), &target))
 		if target == "DIFF_UI_VERIFIED" && count == 5 && !verified {
@@ -240,6 +269,22 @@ func TestProtectedDiffBridge(t *testing.T) {
 	if count != 5 || !verified {
 		t.Fatal("browser diff requests", count)
 	}
+	if step != 11 {
+		t.Fatal("unexpected copy count", step)
+	}
+	entries, err := os.ReadDir(filepath.Join(storage, "Recovered"))
+	must(err)
+	if len(entries) != 3 {
+		t.Fatal("unexpected writes")
+	}
+	for path, want := range map[string]string{"Album/Folder/雪.bin": "current", "Recovered/taken.bin": "existing", "Recovered/from.bin": "AB\x00C", "Recovered/to.bin": "AB\x00D"} {
+		data, err := os.ReadFile(filepath.Join(storage, path))
+		must(err)
+		if string(data) != want {
+			t.Fatal("incorrect recovery contents", path)
+		}
+	}
+	t.Log("Protected diff recovery: 5 previews, 4 confirmed reads, 2 creates, collision, cancel, late denial and lost response")
 	t.Log("Protected diff UI: 5 explicit comparisons, both directions, cancelled, stale, denied")
 	for _, fault := range []string{"read", "run", "publisher", "reinstall", "session"} {
 		request(q.Encode(), 403, fault)
@@ -247,4 +292,94 @@ func TestProtectedDiffBridge(t *testing.T) {
 	must(in.Close())
 	must(cmd.Wait())
 	t.Log("Protected snapshot diff: both directions, stale pair, separators, integrity, bounds and five late denials verified")
+}
+
+func startRecoveryFiles(t *testing.T, root string, must func(error)) string {
+	storage := t.TempDir()
+	must(os.MkdirAll(filepath.Join(storage, "Album/Folder"), 0700))
+	must(os.Mkdir(filepath.Join(storage, "Recovered"), 0700))
+	must(os.WriteFile(filepath.Join(storage, "Album/Folder/雪.bin"), []byte("current"), 0600))
+	must(os.WriteFile(filepath.Join(storage, "Recovered/taken.bin"), []byte("existing"), 0600))
+	must(os.Mkdir(filepath.Join(root, "files"), 0700))
+	socket := filepath.Join(root, "files/files.sock")
+	cmd := exec.CommandContext(t.Context(), filepath.Join(os.Getenv("BRIDGE_BIN"), "files"))
+	cmd.Env = []string{"USECLOUD_STORAGE_ROOT=" + storage, "USECLOUD_STORAGE_WRITE=1", "USECLOUD_APP_SOCKET=" + socket}
+	must(cmd.Start())
+	t.Cleanup(func() { cmd.Process.Kill(); cmd.Wait() })
+	until := time.Now().Add(5 * time.Second)
+	for {
+		conn, err := net.DialTimeout("unix", socket, time.Second)
+		if err == nil {
+			conn.Close()
+			return storage
+		}
+		if time.Now().After(until) {
+			t.Fatal(err)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// Require exact browser request order. Neither the body nor digest comes from the service under test.
+func checkRecovery(t *testing.T, step int, pair url.Values, data []byte, serve func(*httptest.ResponseRecorder, *http.Request, string) int, must func(error)) *httptest.ResponseRecorder {
+	t.Helper()
+	var msg struct {
+		Path, Method, Hash, Type string
+		Body                     []byte
+	}
+	must(json.Unmarshal(data, &msg))
+	if step > 11 {
+		t.Fatal("unexpected retry")
+	}
+	snapshot, revision, want := "before", pair.Get("fromRevision"), "AB\x00C"
+	if step >= 7 {
+		snapshot, revision, want = "after", pair.Get("toRevision"), "AB\x00D"
+	}
+	digest := fmt.Sprintf("%x", sha256.Sum256([]byte("usecloud-copy-v1\x00"+want)))
+	const entry = "Folder/雪.bin"
+	file := []string{"", "taken", "cancel", "", "from", "", "from", "denied", "", "to", "", "to"}[step]
+	method, path, status, fault := "POST", "/api/apps/files/restore-copy", 200, ""
+	params := url.Values{"source": {"Album/" + entry}, "target": {"Recovered/" + file + ".bin"}, "mode": {"preview"}}
+	body, hash := "", ""
+	switch step {
+	case 1:
+		status = 409
+	case 3, 5, 8, 10:
+		method, path = "GET", "/api/apps/backup/restore"
+		params = url.Values{"plan": {pair.Get("plan")}, "snapshot": {snapshot}, "revision": {revision}, "source": {"Album"}, "file": {"."}, "copy": {"entry"}, "entry": {entry}, "size": {"4"}}
+		if step == 8 {
+			status, fault = 403, "read"
+		}
+	case 6, 11:
+		params.Set("mode", "create")
+		status, body, hash = 201, want, digest
+		if msg.Type != "application/octet-stream" {
+			t.Fatal("create type")
+		}
+	}
+	u, err := url.ParseRequestURI(msg.Path)
+	must(err)
+	query, err := url.ParseQuery(u.RawQuery)
+	must(err)
+	if msg.Method != method || u.EscapedPath() != path || !reflect.DeepEqual(query, params) || strings.Count(u.RawQuery, "&") != len(params)-1 || string(msg.Body) != body || msg.Hash != hash {
+		t.Fatal("unexpected copy request", step)
+	}
+	w := httptest.NewRecorder()
+	r := httptest.NewRequest(method, "https://localhost"+msg.Path, bytes.NewReader(msg.Body))
+	r.Header.Set("Origin", "https://localhost")
+	if hash != "" {
+		r.Header.Set("X-Usecloud-Copy-SHA256", hash)
+		r.Header.Set("Content-Type", msg.Type)
+	}
+	checks := serve(w, r, fault)
+	if w.Code != status {
+		t.Fatal("copy response", step, w.Code)
+	}
+	if method == "GET" {
+		sum := w.Header().Get("X-Usecloud-Copy-SHA256")
+		if checks != 2 || status == 200 && (sum != digest || w.Body.String() != want || w.Header().Get("Content-Length") != "4") || status == 403 && (sum != "" || w.Header().Get("Content-Disposition") != "" || bytes.Contains(w.Body.Bytes(), []byte(want))) {
+			t.Fatal("unverified copy response", step)
+		}
+	}
+	return w
 }

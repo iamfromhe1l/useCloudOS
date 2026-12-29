@@ -94,6 +94,9 @@ func (h HTTP) bind(system http.Handler, github http.RoundTripper) http.Handler {
 		if r.URL.Path == gateway.FilesDuplicatePath || r.URL.Path == gateway.FilesFolderComparePath {
 			w.Header().Set("Cache-Control", "no-store")
 		}
+		if gateway.IsBackupEntryRequest(r) {
+			w.Header().Set("Cache-Control", "no-store")
+		}
 		authorized.ServeHTTP(w, r)
 	}))
 	return rejectMemosAliases(public)

@@ -1,6 +1,6 @@
 import { Button, Icon } from '@usecloud/ui'
 
-import { validCopyPath } from '@/features/restore-copy'
+import { entryCopyPoint } from '@/features/restore-copy'
 import { planRoute } from '@/shared/api'
 
 import { SizeComparison, useSnapshotComparison } from './SnapshotComparison'
@@ -18,7 +18,7 @@ export type BrowserProps = {
   copy?: SnapshotCopy
   compare?: Pick<SnapshotCopy, 'source' | 'revision'>
 }
-export type PickedFile = { path: string; source: string; size: number }
+export type PickedFile = NonNullable<ReturnType<typeof entryCopyPoint>>
 
 export function SnapshotEntries({
   planId,
@@ -30,6 +30,7 @@ export function SnapshotEntries({
   navigate,
   copy,
   comparison,
+  busy,
   open,
 }: {
   planId: string
@@ -41,6 +42,7 @@ export function SnapshotEntries({
   navigate: (path: string) => void
   copy: SnapshotCopy | undefined
   comparison?: BrowserProps['compare'] & { after: string; next?: string }
+  busy?: boolean
   open: (trigger: HTMLButtonElement, file: PickedFile) => void
 }) {
   const { controls, rows, content } = useSnapshotComparison(
@@ -68,15 +70,16 @@ export function SnapshotEntries({
         {entries.map((entry) => {
           const current = rows?.get(entry.name)
           const fullPath = folder ? folder + '/' + entry.name : entry.name
-          const source = copy ? copy.source + '/' + fullPath : ''
           const eligible =
             copy &&
             entry.directory === false &&
-            Number.isSafeInteger(entry.size) &&
-            entry.size >= 0 &&
-            entry.size <= 8 * 1024 * 1024 &&
-            validCopyPath(source) &&
-            !entry.name.includes('/')
+            !entry.name.includes('/') &&
+            entryCopyPoint(planId, snapshot, {
+              directory: copy.source,
+              entry: fullPath,
+              size: entry.size,
+              revision: copy.revision,
+            })
           return (
             <li
               key={entry.name}
@@ -111,11 +114,10 @@ export function SnapshotEntries({
                   </div>
                   {eligible && (
                     <Button
+                      disabled={busy}
                       tone="outlined"
                       aria-label={'Restore as a copy: ' + entry.name}
-                      onClick={(e) =>
-                        open(e.currentTarget, { path: fullPath, source, size: entry.size })
-                      }
+                      onClick={(e) => open(e.currentTarget, eligible)}
                     >
                       Restore as a copy
                     </Button>

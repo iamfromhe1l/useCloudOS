@@ -48,6 +48,9 @@ func (g Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	requestPath := "/" + parts[1]
+	if IsBackupEntryRequest(r) {
+		w.Header().Set("Cache-Control", "no-store")
+	}
 	var check filesCheck
 	if parts[0] == "files" {
 		switch requestPath {
@@ -154,11 +157,14 @@ func (g Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if parts[0] == "backup" && requestPath == "/restore" {
-		// ReverseProxy.Rewrite drops malformed query fields. Never downgrade a
-		// malformed comparison to a legacy browse or whole archive response.
+		// Reject malformed fields before proxy rewriting can discard them.
 		q, err := url.ParseQuery(r.URL.RawQuery)
 		if err != nil {
 			Error(w, 400, "INVALID_QUERY", "Invalid restore request")
+			return
+		}
+		if entryRequested(q) {
+			g.backupEntry(w, r, q, app, transport)
 			return
 		}
 		if q.Has("diff") {
