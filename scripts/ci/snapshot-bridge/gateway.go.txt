@@ -523,7 +523,7 @@ func TestSnapshotGateway(t *testing.T) {
 				case "publisher":
 					execSQL("UPDATE publisher_keys SET trusted=false WHERE key_id='fixture'")
 				case "session":
-					execSQL("UPDATE sessions SET revoked_at=now() WHERE revoked_at IS NULL")
+					execSQL("UPDATE sessions SET revoked_at=now() WHERE user_id='owner' AND revoked_at IS NULL")
 				default:
 					t.Fatal("unknown subtree fault")
 				}
