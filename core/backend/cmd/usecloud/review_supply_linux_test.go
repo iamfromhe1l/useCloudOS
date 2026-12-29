@@ -155,3 +155,49 @@ func TestReviewSupplyCLI(t *testing.T) {
 		invoke(false, replace(5, p)...)
 	}
 }
+
+func TestReviewRejectsSubstituteProcBeforeIO(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "self", "fd")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	input := filepath.Join(root, "input")
+	if err := os.WriteFile(input, []byte("synthetic"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	fd, err := unix.Open(input, unix.O_PATH|unix.O_CLOEXEC, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unix.Close(fd)
+	trap := filepath.Join(dir, fmt.Sprint(fd))
+	if err := unix.Mkfifo(trap, 0600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(root, "alias")
+	if err := os.Symlink("/proc", link); err != nil {
+		t.Fatal(err)
+	}
+	watch, err := unix.InotifyInit1(unix.IN_NONBLOCK | unix.IN_CLOEXEC)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unix.Close(watch)
+	if _, err := unix.InotifyAddWatch(watch, trap, unix.IN_OPEN); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{root, filepath.Join(root, "absent"), input, link, "/proc/self", fmt.Sprintf("/proc/%d", os.Getpid())} {
+		n, err := reopenReport(path, fd)
+		if n >= 0 {
+			unix.Close(n)
+			t.Fatal("unexpected descriptor")
+		}
+		if err != errReviewInput {
+			t.Fatal("expected fixed refusal")
+		}
+	}
+	if _, err := unix.Read(watch, make([]byte, 4096)); err != unix.EAGAIN {
+		t.Fatal("unexpected FIFO access or watch failure")
+	}
+}
