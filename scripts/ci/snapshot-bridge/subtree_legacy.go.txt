@@ -1,0 +1,55 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"testing"
+)
+
+// Overlay only on the pre-subtree revision. The unsafe control never leaves
+// this recorder. It proves that an ignored parameter could return the full TAR.
+func TestLegacySubtreeSentinels(t *testing.T) {
+	s := newFixture(t)
+	s.engine = filepath.Join(s.data, "fixture")
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(os.WriteFile(s.engine, []byte(contentFixture), 0700))
+	root := filepath.Join(s.root, "Album")
+	must(os.MkdirAll(filepath.Join(root, "Photos", "2025"), 0700))
+	must(os.WriteFile(filepath.Join(root, "Photos", "2025", "frame.bin"), []byte("inside-269"), 0600))
+	must(os.WriteFile(filepath.Join(root, "frame.bin"), []byte("outside-269"), 0600))
+	plans, err := loadPlans(s)
+	must(err)
+	h := plans.handler()
+	plan := createTestPlan(t, h, `{"source":"Album","sourceKind":"directory"}`)
+	snap := waitForSnapshot(t, h, plan)
+	state := serveBackup(h, "GET", "/state?plan="+plan, "")
+	var response struct {
+		Points []entryCopyPoint `json:"entryCopyPoints"`
+	}
+	must(json.Unmarshal(state.Body.Bytes(), &response))
+	if state.Code != 200 || len(response.Points) != 1 || response.Points[0].Snapshot != snap || !regexp.MustCompile("^[0-9a-f]{64}$").MatchString(response.Points[0].Revision) {
+		t.Fatal("missing reviewed snapshot")
+	}
+	q := url.Values{"plan": {plan}, "snapshot": {snap}, "subtree": {"Photos/2025"}}
+	unsafe := serveBackup(h, "GET", "/restore?"+q.Encode(), "")
+	if unsafe.Code != 200 || !bytes.Contains(unsafe.Body.Bytes(), []byte("inside-269")) || !bytes.Contains(unsafe.Body.Bytes(), []byte("outside-269")) {
+		t.Fatal("legacy whole-download control", unsafe.Code)
+	}
+	q.Set("file", ".")
+	q.Set("pick", ".")
+	q.Set("source", "Album")
+	q.Set("revision", response.Points[0].Revision)
+	denied := serveBackup(h, "GET", "/restore?"+q.Encode(), "")
+	if denied.Code != 400 || denied.Header().Get("Content-Disposition") != "" || denied.Header().Get("Content-Type") == "application/x-tar" || bytes.Contains(denied.Body.Bytes(), []byte("-269")) {
+		t.Fatal("legacy fallback", denied.Code)
+	}
+}
