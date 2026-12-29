@@ -46,7 +46,8 @@ require_pass() {
     grep -q "^--- PASS: $name (" "$log" || { echo "Missing PASS: $name" >&2; return 1; }
   done
 }
-go test -race -overlay "$work/overlay.json" -count=1 -v -run '^Test(FolderUsage.*|BridgeUsageBusy|Duplicate.*)$' "./$fs" | tee "$work/usage"
+go test -race -overlay "$work/overlay.json" -count=1 -v -run '^Test(FolderUsage.*|BridgeUsageBusy|Duplicate.*|Compare.*)$' "./$fs" | tee "$work/usage"
+require_pass "$work/usage" TestCompareTreesWire TestCompareBoundary TestCompareIncomplete TestCompareReplacedAndCancelled TestCompareEncodedLimitAndDeadline TestCompareNoOverBudgetRead
 require_pass "$work/usage" TestDuplicateInsightsBoundary TestDuplicateInsightsLimitsAndUnsafe TestDuplicateInsightsChange TestDuplicateInsightsCancel TestDuplicateResponseBoundAndDeadline
 require_pass "$work/usage" TestFolderUsage TestFolderUsageIncomplete TestFolderUsageCancelReleasesSlot \
   TestFolderUsageRankingAndGrants TestFolderUsageDirectoryReplacement TestFolderUsagePathBudget TestBridgeUsageBusy
@@ -57,6 +58,7 @@ for app in files backup; do git show "HEAD:apps/$app/manifest/manifest.yaml" > "
 "$bin/initdb" -D "$work/data" --auth-local=peer --auth-host=reject -E UTF8 --no-locale >/dev/null
 "$bin/pg_ctl" -D "$work/data" -l "$work/postgres.log" -o "-c listen_addresses='' -k $work" -w -t 30 start
 export BRIDGE_BIN=$work
+bash "$src/folder-compare.sh"
 USECLOUD_TEST_DATABASE_URL="postgres:///postgres?host=$work&sslmode=disable" go test -race -count=1 -v -run '^Test(ProtectedDuplicateInsights|DuplicateWire|BackupComparisonBoundary|Subtree.*|DiffQuery|DiffProjection)$' "./$gw" | tee "$work/gate"
 require_pass "$work/gate" TestProtectedDuplicateInsights TestDuplicateWire TestSubtreeSeparators TestSubtreeRequest TestSubtreeArchive TestSubtreeHiddenPAXPadding TestBackupComparisonBoundary TestDiffQuery TestDiffProjection
 grep -Eq '^[[:space:]]+--- PASS: TestBackupComparisonBoundary/protected-diff [(]' "$work/gate"
@@ -77,6 +79,7 @@ python3 -IB "$src/subtree_fixture.py" fingerprint "$work/shared/Album" > "$work/
 cmp "$work/before" "$work/after"
 grep -Fxq "Protected subtree: 5 explicit requests, 2 verified downloads, cancelled, denied, stale" "$work/gateway"
 grep -Fq "Protected subtree: grants, publisher, reinstall and session denied before release" "$work/gateway"
+grep -Fxq 'Protected folder comparison UI: 6 explicit reads, both modes, reversed, cancelled, incomplete, late denial' "$work/gateway"
 grep -Fxq 'Protected duplicates UI: 7 explicit requests, hidden, partial, cancelled, denied' "$work/gateway"
 grep -Fq 'Protected duplicates: reader, grant, publisher, reinstall, session, private and legacy routes verified' "$work/gateway"
 grep -Fxq 'Protected comparison: 6 explicit requests, 2 late replies, 2 pages' "$work/gateway"

@@ -1,3 +1,4 @@
+import { readFolderReport } from './folder-report'
 import { safeFolder } from './folder-usage'
 
 const reasons = ['limit', 'changed', 'unsupported', 'unavailable'] as const
@@ -91,55 +92,14 @@ export function decodeMatches(data: unknown, path: string, hidden: boolean): Mat
     : 'unavailable'
 }
 
-async function boundedJSON(body: ReadableStream<Uint8Array>) {
-  const reader = body.getReader()
-  const decoder = new TextDecoder('utf-8', { fatal: true })
-  let text = ''
-  let left = 256 * 1024
-  try {
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) return JSON.parse(text + decoder.decode()) as unknown
-      left -= value.byteLength
-      if (left < 0) return null
-      text += decoder.decode(value, { stream: true })
-    }
-  } finally {
-    void reader.cancel().catch(() => {})
-  }
-}
-
 export async function findMatches(
   path: string,
   hidden: boolean,
   cancel: AbortSignal,
 ): Promise<MatchResult> {
   if (!safeFolder(path, hidden)) return 'unavailable'
-  const signal = AbortSignal.any([cancel, AbortSignal.timeout(12000)])
-  try {
-    const query = new URLSearchParams({ path, hidden: hidden ? '1' : '0' })
-    const response = await fetch('/api/apps/files/duplicate-insights?' + query, {
-      signal,
-      cache: 'no-store',
-      credentials: 'same-origin',
-      mode: 'same-origin',
-      redirect: 'error',
-      headers: { Accept: 'application/json' },
-    })
-    if (response.status === 401 || response.status === 403) return 'denied'
-    if (response.status === 429) return 'busy'
-    if (response.status === 408) return 'cancelled'
-    if (response.status === 504) return 'timeout'
-    if (
-      response.status !== 200 ||
-      !response.body ||
-      response.headers.get('content-type')?.split(';')[0] !== 'application/json'
-    )
-      return 'unavailable'
-    const data = await boundedJSON(response.body)
-    signal.throwIfAborted()
-    return decodeMatches(data, path, hidden)
-  } catch {
-    return cancel.aborted ? 'cancelled' : signal.aborted ? 'timeout' : 'unavailable'
-  }
+  const query = new URLSearchParams({ path, hidden: hidden ? '1' : '0' })
+  return readFolderReport('duplicate-insights', query, cancel, (data) =>
+    decodeMatches(data, path, hidden),
+  )
 }

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptrace"
 	"net/textproto"
+	"net/url"
 	"reflect"
 	"slices"
 	"strings"
@@ -16,12 +17,20 @@ import (
 	"usecloudos/backend/internal/registry"
 )
 
-type duplicatePin struct {
+// Constructed only by the exact Files route switch in ServeHTTP.
+type filesCheck struct {
+	public, private string
+	timeout         time.Duration
+	valid           func(*http.Request) bool
+	project         func([]byte, url.Values) []byte
+}
+
+type filesReadPin struct {
 	generation auth.SessionGeneration
 	revision   [3]string
 }
 
-func duplicateApplication(app registry.Application) bool {
+func (check filesCheck) application(app registry.Application) bool {
 	m := app.Manifest
 	if m.Metadata.ID != "files" || m.Metadata.Name != "Files" || m.Metadata.Version == "" ||
 		app.Status != "running" || app.Trust != "verified" || app.PublisherKey == "" || app.PublisherRevoked ||
@@ -32,7 +41,7 @@ func duplicateApplication(app registry.Application) bool {
 	}
 	matches := 0
 	for _, route := range m.Backend.Routes {
-		if route.Path == duplicatePrivate {
+		if route.Path == check.private {
 			return false
 		}
 		if route.Method != "GET" {
@@ -40,11 +49,11 @@ func duplicateApplication(app registry.Application) bool {
 		}
 		if strings.HasSuffix(route.Path, "/*") {
 			prefix := strings.TrimSuffix(route.Path, "*")
-			if strings.HasPrefix(duplicatePublic, prefix) || strings.HasPrefix(duplicatePrivate, prefix) {
+			if strings.HasPrefix(check.public, prefix) || strings.HasPrefix(check.private, prefix) {
 				return false
 			}
 		}
-		if route.Path == duplicatePublic {
+		if route.Path == check.public {
 			if route.Permission != duplicateRead {
 				return false
 			}
@@ -54,9 +63,9 @@ func duplicateApplication(app registry.Application) bool {
 	return matches == 1
 }
 
-func (g Gateway) duplicateAuthority(ctx context.Context, app registry.Application) (duplicatePin, time.Time, bool) {
-	var none duplicatePin
-	if g.FilesDB == nil || g.KeyAllowed == nil || !duplicateApplication(app) {
+func (g Gateway) filesAuthority(ctx context.Context, app registry.Application, check filesCheck) (filesReadPin, time.Time, bool) {
+	var none filesReadPin
+	if g.FilesDB == nil || g.KeyAllowed == nil || !check.application(app) {
 		return none, time.Time{}, false
 	}
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
@@ -72,16 +81,23 @@ func (g Gateway) duplicateAuthority(ctx context.Context, app registry.Applicatio
 	if err != nil || !reflect.DeepEqual(current, app) || ctx.Err() != nil || !time.Now().Before(until) {
 		return none, time.Time{}, false
 	}
-	return duplicatePin{gen, revision}, until, true
+	return filesReadPin{gen, revision}, until, true
 }
 
 // Never stream this request via the general proxy. Only Core can select the
 // private path. No browser headers, additional grants or upstream errors,
 // redirects, cookies, hints or response metadata cross this boundary.
-func (g Gateway) filesDuplicate(w http.ResponseWriter, r *http.Request, app registry.Application, tr *http.Transport) {
-	deny := func() { Error(w, 403, "PERMISSION_DENIED", "Folder check access unavailable") }
-	unavailable := func() { Error(w, 503, "APP_UNAVAILABLE", "Folder check unavailable") }
-	first, deadline, ok := g.duplicateAuthority(r.Context(), app)
+func (g Gateway) filesCheck(w http.ResponseWriter, r *http.Request, app registry.Application, tr *http.Transport, check filesCheck) {
+	fail := func(status int, code, message string) {
+		if check.public == folderComparePublic && errors.Is(r.Context().Err(), context.DeadlineExceeded) {
+			Error(w, 504, "INSIGHTS_TIMEOUT", "Folder check timed out")
+			return
+		}
+		Error(w, status, code, message)
+	}
+	deny := func() { fail(403, "PERMISSION_DENIED", "Folder check access unavailable") }
+	unavailable := func() { fail(503, "APP_UNAVAILABLE", "Folder check unavailable") }
+	first, deadline, ok := g.filesAuthority(r.Context(), app, check)
 	if !ok {
 		deny()
 		return
@@ -90,10 +106,10 @@ func (g Gateway) filesDuplicate(w http.ResponseWriter, r *http.Request, app regi
 	defer cancel()
 	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{Got1xxResponse: func(int, textproto.MIMEHeader) error { return errors.New("unexpected informational response") }})
 	q := r.URL.Query()
-	if !q.Has("hidden") {
+	if check.public == duplicatePublic && !q.Has("hidden") {
 		q.Set("hidden", "0")
 	}
-	req, err := http.NewRequestWithContext(ctx, "GET", "http://application"+duplicatePrivate+"?"+q.Encode(), nil)
+	req, err := http.NewRequestWithContext(ctx, "GET", "http://application"+check.private+"?"+q.Encode(), nil)
 	if err != nil {
 		unavailable()
 		return
@@ -116,10 +132,18 @@ func (g Gateway) filesDuplicate(w http.ResponseWriter, r *http.Request, app regi
 		return
 	}
 	defer res.Body.Close()
+	if check.public == folderComparePublic {
+		for _, key := range []string{"Content-Range", "Location", "Upgrade"} {
+			if len(res.Header.Values(key)) != 0 {
+				unavailable()
+				return
+			}
+		}
+	}
 	switch res.StatusCode {
 	case 200:
 	case 400, 403, 408, 429, 504:
-		Error(w, res.StatusCode, "INSIGHTS_UNAVAILABLE", "Folder check unavailable")
+		fail(res.StatusCode, "INSIGHTS_UNAVAILABLE", "Folder check unavailable")
 		return
 	default:
 		unavailable()
@@ -139,12 +163,12 @@ func (g Gateway) filesDuplicate(w http.ResponseWriter, r *http.Request, app regi
 		unavailable()
 		return
 	}
-	body = duplicateBody(body, q)
+	body = check.project(body, q)
 	if body == nil {
 		unavailable()
 		return
 	}
-	last, until, ok := g.duplicateAuthority(ctx, app)
+	last, until, ok := g.filesAuthority(ctx, app, check)
 	if !ok || first != last || ctx.Err() != nil || !time.Now().Before(until) || !time.Now().Before(deadline) {
 		deny()
 		return

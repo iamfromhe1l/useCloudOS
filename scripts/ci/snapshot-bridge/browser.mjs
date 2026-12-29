@@ -4,6 +4,7 @@ import { chromium, expect } from '@playwright/test'
 
 import { subtreeBrowser } from './subtree-browser.mjs'
 import { comparison } from './compare.mjs'
+import { folderComparison } from './folder-compare-browser.mjs'
 import { duplicateBrowser } from './duplicate-browser.mjs'
 import { folderExport } from './folder-export.mjs'
 import { seedUsageTree, checkUsage } from './usage-tree.mjs'
@@ -28,6 +29,7 @@ try {
     release = resolve
   })
   const compare = comparison(page)
+  const folders = folderComparison(page)
   const duplicates = duplicateBrowser(page)
   let exports
   const subtree = subtreeBrowser(page)
@@ -121,7 +123,8 @@ try {
           measurements.push(u.search)
           if (measurements.length === 2) await held
         }
-        if (mode || entry) calls.push([mode || 'read', status])
+        if ((mode && path !== '/api/apps/files/folder-compare') || entry)
+          calls.push([mode || 'read', status])
         if (
           mode === 'create' &&
           u.searchParams.get('target') === 'Recovered/lost.bin' &&
@@ -135,6 +138,7 @@ try {
           ),
           body: Buffer.from(body || '', 'base64'),
         }
+        if (path === '/api/apps/files/folder-compare') return folders.respond(route, response)
         if (path === '/api/apps/files/duplicate-insights')
           return duplicates.respond(route, response)
         if (u.searchParams.has('subtree')) return subtree.respond(route, response)
@@ -257,6 +261,7 @@ try {
   console.error('Explicit folder measurements', measurements)
   await verify()
   await duplicates.run(origin, button, details, act)
+  await folders.run(origin, details, act)
   await page.goto(origin + '/files?export')
   await exports.run(button, details)
   assert.deepEqual(errors, [])
