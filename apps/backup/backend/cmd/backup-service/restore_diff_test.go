@@ -117,13 +117,13 @@ func TestSnapshotDiff(t *testing.T) {
 		t.Fatal(d)
 	}
 	raw, _ := json.Marshal(d.Changes)
-	if string(raw) != `[{"path":"folder/雪","change":"changed","fromSize":7,"toSize":7},{"path":"mixed","change":"typeChanged","fromKind":"directory","fromSize":0,"toKind":"file","toSize":0},{"path":"new","change":"added","toKind":"directory","toSize":0},{"path":"old","change":"removed","fromKind":"file","fromSize":0},{"path":"tail","change":"changed","fromSize":1,"toSize":2}]` {
+	if string(raw) != `[{"path":"folder/雪","status":"changed","fromSize":7,"toSize":7},{"path":"mixed","status":"typeChanged","fromKind":"directory","fromSize":0,"toKind":"file","toSize":0},{"path":"new","status":"added","toKind":"directory","toSize":0},{"path":"old","status":"removed","fromKind":"file","fromSize":0},{"path":"tail","status":"changed","fromSize":1,"toSize":2}]` {
 		t.Fatal(string(raw))
 	}
 	q["from"], q["to"] = q["to"], q["from"]
 	q["fromRevision"], q["toRevision"] = q["toRevision"], q["fromRevision"]
 	reverse := checkDiff(t, s, diffRequest(q), 200)
-	if reverse.Changes[2].Change != "removed" || reverse.Changes[3].Change != "added" || reverse.Changes[1].FromKind != "file" {
+	if reverse.Changes[2].Status != "removed" || reverse.Changes[3].Status != "added" || reverse.Changes[1].FromKind != "file" {
 		t.Fatal(reverse)
 	}
 	empty := diffTar(t, 1)
@@ -335,5 +335,18 @@ func TestSnapshotDiffBudgetAndDeadline(t *testing.T) {
 	}
 	if remaining != 0 {
 		t.Fatal(remaining)
+	}
+}
+
+func TestSnapshotDiffCanonicalRow(t *testing.T) {
+	s, q := diffFixture(t, diffTar(t, 1, "notes.txt=abc"), diffTar(t, 2, "notes.txt=xyz"))
+	w := httptest.NewRecorder()
+	s.handler().ServeHTTP(w, diffRequest(q))
+	var response struct {
+		Changes []json.RawMessage `json:"changes"`
+	}
+	const want = `{"path":"notes.txt","status":"changed","fromSize":3,"toSize":3}`
+	if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &response) != nil || len(response.Changes) != 1 || string(response.Changes[0]) != want {
+		t.Fatalf("HTTP %d, expected exactly %s, got %s", w.Code, want, response.Changes)
 	}
 }

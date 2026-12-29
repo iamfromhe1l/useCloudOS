@@ -49,7 +49,7 @@ type diffSummary struct {
 }
 type diffChange struct {
 	Path     string `json:"path"`
-	Change   string `json:"change"`
+	Status   string `json:"status"`
 	FromKind string `json:"fromKind,omitempty"`
 	FromSize *int64 `json:"fromSize,omitempty"`
 	ToKind   string `json:"toKind,omitempty"`
@@ -249,17 +249,17 @@ func encodeDiff(ctx context.Context, q url.Values, a, b diffIndex) ([]byte, int)
 		c := diffChange{Path: name, FromSize: &x.size}
 		switch {
 		case !exists:
-			c.Change = "removed"
+			c.Status = "removed"
 			c.FromKind = x.kind
 			d.Summary.Removed++
 		case x.kind != y.kind:
-			c.Change = "typeChanged"
+			c.Status = "typeChanged"
 			c.FromKind = x.kind
 			c.ToKind = y.kind
 			c.ToSize = &y.size
 			d.Summary.TypeChanged++
 		case x != y:
-			c.Change = "changed"
+			c.Status = "changed"
 			c.ToSize = &y.size
 			d.Summary.Changed++
 		default:
@@ -277,7 +277,7 @@ func encodeDiff(ctx context.Context, q url.Values, a, b diffIndex) ([]byte, int)
 		if _, exists := a[name]; exists {
 			continue
 		}
-		if !add(diffChange{Path: name, Change: "added", ToKind: y.kind, ToSize: &y.size}) {
+		if !add(diffChange{Path: name, Status: "added", ToKind: y.kind, ToSize: &y.size}) {
 			return nil, 413
 		}
 		d.Summary.Added++
