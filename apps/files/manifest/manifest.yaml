@@ -22,6 +22,7 @@ backend:
     - { method: GET, path: /entries, permission: storage.shared.read }
     - { method: GET, path: /folder-usage, permission: storage.shared.read }
     - { method: GET, path: /duplicate-insights, permission: storage.shared.read }
+    - { method: GET, path: /folder-compare, permission: storage.shared.read }
     - { method: GET, path: /content, permission: storage.shared.read }
     - { method: POST, path: /archive, permission: storage.shared.read }
     - { method: PUT, path: /content, permission: storage.shared.write }
