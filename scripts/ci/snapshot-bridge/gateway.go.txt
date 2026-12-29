@@ -501,11 +501,70 @@ func TestSnapshotGateway(t *testing.T) {
 			t.Fatal("scan recheck", calls, w.Code)
 		}
 	}
+	// Authorize the actual staged TAR twice using the same protected SQL boundary.
+	folderGate := func(w *httptest.ResponseRecorder, r *http.Request, change string) {
+		t.Helper()
+		checks := 0
+		gate := Gateway{Repository: db, SocketRoot: filepath.Join(bin, "run"), KeyAllowed: db.KeyAllowed, CompareSession: a.CurrentAdminSessionDeadline}
+		gate.CompareSnapshot = func(c context.Context, actor, subject string, gen [16]byte) (registry.Application, time.Time, error) {
+			checks++
+			if checks == 2 && change != "" {
+				if w.Body.Len() != 0 || w.Header().Get("Content-Disposition") != "" {
+					t.Fatal("early subtree release")
+				}
+				changed := trusted
+				switch change {
+				case "read":
+					changed.Grants = []string{"background.run"}
+				case "background":
+					changed.Grants = []string{"storage.shared.read"}
+				case "reinstall":
+					changed.InstalledAt = changed.InstalledAt.Add(time.Second)
+				case "publisher":
+					execSQL("UPDATE publisher_keys SET trusted=false WHERE key_id='fixture'")
+				case "session":
+					execSQL("UPDATE sessions SET revoked_at=now() WHERE revoked_at IS NULL")
+				default:
+					t.Fatal("unknown subtree fault")
+				}
+				if change != "publisher" && change != "session" {
+					must(db.Save(c, changed))
+				}
+			}
+			return db.BackupComparisonSnapshot(c, actor, subject, gen)
+		}
+		a.Protect(gate).ServeHTTP(w, r)
+		if change != "" {
+			if checks != 2 || w.Code != 403 || w.Header().Get("Content-Disposition") != "" || w.Header().Get("Cache-Control") != "no-store" || strings.Contains(w.Body.String(), "ustar") || strings.Contains(w.Body.String(), "frame.bin") {
+				t.Fatal("subtree disclosure", change, checks, w.Code)
+			}
+			execSQL("UPDATE publisher_keys SET trusted=true WHERE key_id='fixture'")
+			must(db.Save(ctx, trusted))
+		}
+	}
+	for _, change := range []string{"read", "background", "publisher", "reinstall", "session"} {
+		r := httptest.NewRequest("GET", origin+"/api/apps/"+base+"&file=.&pick=.&subtree=Photos%2F2025&source=Album&revision="+q.Get("revision"), nil)
+		r.AddCookie(cookie)
+		folderGate(httptest.NewRecorder(), r, change)
+	}
+	cookie = signIn()
+	t.Log("Protected subtree: grants, publisher, reinstall and session denied before release")
+	rotateFolder := func(action string) {
+		_, err := fmt.Fprintln(in, action)
+		must(err)
+		var ack string
+		_, err = fmt.Fscanln(out, &ack)
+		must(err)
+		if ack != "ready" {
+			t.Fatal("subtree rotation")
+		}
+	}
+	folders := 0
 	// Carry actual browser traffic to the protected gateway over stdio.
 	browser := exec.CommandContext(ctx, "node", "scripts/ci/snapshot-bridge/browser.mjs")
 	browser.Dir = "../../../.."
 	browser.Stderr = os.Stderr
-	browser.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + os.Getenv("HOME"), "TMPDIR=" + bin, "CHROMIUM_EXECUTABLE_PATH=" + os.Getenv("CHROMIUM_EXECUTABLE_PATH"), "BRIDGE_PLAN=" + plan}
+	browser.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + os.Getenv("HOME"), "TMPDIR=" + bin, "CHROMIUM_EXECUTABLE_PATH=" + os.Getenv("CHROMIUM_EXECUTABLE_PATH"), "BRIDGE_PLAN=" + plan, "BRIDGE_REVISION=" + q.Get("revision")}
 	writer, err := browser.StdinPipe()
 	must(err)
 	reader, err := browser.StdoutPipe()
@@ -561,7 +620,7 @@ func TestSnapshotGateway(t *testing.T) {
 					t.Fatal("wrong browser selection")
 				}
 				reads++
-			} else if r.URL.Query().Get("browse") != "1" {
+			} else if !r.URL.Query().Has("subtree") && r.URL.Query().Get("browse") != "1" {
 				t.Fatal("unexpected restore")
 			}
 		case "POST /api/apps/files/restore-copy":
@@ -577,7 +636,20 @@ func TestSnapshotGateway(t *testing.T) {
 			t.Fatal("unexpected browser request", msg.Method, r.URL.Path)
 		}
 		w := httptest.NewRecorder()
-		if r.URL.Path == "/api/apps/backup/restore" && r.URL.Query().Has("compare") {
+		if r.URL.Path == "/api/apps/backup/restore" && r.URL.Query().Has("subtree") {
+			folders++
+			change := ""
+			if folders == 4 {
+				change = "read"
+			}
+			if folders == 5 {
+				rotateFolder("invalidate")
+			}
+			folderGate(w, r, change)
+			if folders == 5 {
+				rotateFolder("reset")
+			}
+		} else if r.URL.Path == "/api/apps/backup/restore" && r.URL.Query().Has("compare") {
 			if r.URL.Query().Has("verify") {
 				if checked >= len(checks) || len(msg.Body) != 0 || msg.Hash != "" {
 					t.Fatal("unexpected content request")
@@ -646,6 +718,9 @@ func TestSnapshotGateway(t *testing.T) {
 	}
 	must(scan.Err())
 	must(browser.Wait())
+	if folders != 5 {
+		t.Fatal("subtree count", folders)
+	}
 	if scans != 7 {
 		t.Fatal("missing duplicate checks", scans)
 	}

@@ -21,14 +21,14 @@ MEMBERS = {
 
 def seed(source: Path):
     """Call only inside an empty bridge work directory before snapshot creation."""
-    source.mkdir(mode=0o700)
+    source.mkdir(mode=0o700, exist_ok=True)
     for name, data in MEMBERS.items():
         path = source / SELECTED / name
         if data is None:
             path.mkdir(parents=True)
         else:
             path.write_bytes(data)
-    for other in ["Photos/20250", "Photos/2024", "Other/2025"]:
+    for other in ["Photos/20250", "Photos/2024", "Outside/2025"]:
         sibling = source / other / "North"
         sibling.mkdir(parents=True)
         (sibling / "frame.bin").write_bytes(b"outside:" + other.encode())
@@ -41,7 +41,7 @@ def fingerprint(path: Path):
     if path.is_symlink():
         raise ValueError("unexpected link")
     if path.is_dir():
-        value = {child.name: fingerprint(child) for child in path.iterdir()}
+        value = {child.name: fingerprint(child) for child in sorted(path.iterdir())}
     elif path.is_file() and s.st_size < 1024:
         value = path.read_bytes()
     else:
@@ -104,6 +104,10 @@ if __name__ == "__main__":
 
     if sys.argv[1] == "seed":
         seed(Path(sys.argv[2]))
+    elif sys.argv[1] == "fingerprint":
+        import hashlib
+        for item in ["Photos", "Outside", "frame.bin"]:
+            print(hashlib.sha256(repr(fingerprint(Path(sys.argv[2]) / item)).encode()).hexdigest())
     elif sys.argv[1] == "verify":
         folder = sys.argv[2]
         if folder not in (SELECTED, SELECTED + "/Empty"):

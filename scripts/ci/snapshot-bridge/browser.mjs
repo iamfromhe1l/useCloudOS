@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { createInterface } from 'node:readline'
 import { chromium, expect } from '@playwright/test'
 
+import { subtreeBrowser } from './subtree-browser.mjs'
 import { comparison } from './compare.mjs'
 import { duplicateBrowser } from './duplicate-browser.mjs'
 import { folderExport } from './folder-export.mjs'
@@ -28,7 +29,8 @@ try {
   })
   const compare = comparison(page)
   const duplicates = duplicateBrowser(page)
-  const exports = folderExport(page)
+  let exports
+  const subtree = subtreeBrowser(page)
   const measurements = []
   let target
   let queue = Promise.resolve()
@@ -58,6 +60,7 @@ try {
       const asset = path.match(/^\/(files|backup)\/([\w-]+\.(?:js|css))$/)
       if (asset) return route.fulfill({ path: 'apps/' + asset[1] + '/frontend/dist/' + asset[2] })
       if (path.startsWith('/api/apps/')) {
+        subtree.before(req)
         const headers = req.headers()
         const mode = u.searchParams.get('mode')
         if (path === '/api/apps/files/restore-copy') {
@@ -134,6 +137,7 @@ try {
         }
         if (path === '/api/apps/files/duplicate-insights')
           return duplicates.respond(route, response)
+        if (u.searchParams.has('subtree')) return subtree.respond(route, response)
         if (u.searchParams.has('verify')) return compare.content(route, response)
         if (u.searchParams.has('compare')) return compare.respond(route, response)
         return route.fulfill(response)
@@ -143,7 +147,7 @@ try {
     return route.abort()
   })
   const button = (name) => page.getByRole('button', { name, exact: true })
-  for (const name of ['compare', 'created', 'lost', 'denied', 'stale']) {
+  for (const name of ['subtree', 'compare', 'created', 'lost', 'denied', 'stale']) {
     target = 'Recovered/' + name + '.bin'
     await page.goto(origin + '/backup')
     await page
@@ -154,6 +158,16 @@ try {
       .getByRole('button', { name: 'Restore', exact: true })
       .press('Enter')
     await page.getByLabel('Backup date').selectOption('fixture')
+    if (name === 'subtree') {
+      await subtree.run(button, {
+        plan: process.env.BRIDGE_PLAN,
+        snapshot: 'fixture',
+        source: 'Album',
+        revision: process.env.BRIDGE_REVISION,
+      })
+      exports = folderExport(page)
+      continue
+    }
     if (name === 'compare') {
       await compare.run(button)
       continue

@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"usecloudos/backend/internal/registry"
 )
 
 const subtreeURL = "/api/apps/backup/restore?plan=default&snapshot=snap&source=docs&file=.&pick=.&subtree=Photos&revision=" + compareRevision
@@ -38,6 +40,18 @@ func testSubtree(t *testing.T, names ...string) []byte {
 		t.Fatal(err)
 	}
 	return b.Bytes()
+}
+
+func TestSubtreeSeparators(t *testing.T) {
+	for _, target := range []string{subtreeURL + "&", strings.Replace(subtreeURL, "&", "&&", 1)} {
+		r := httptest.NewRequest("GET", target, nil)
+		w := httptest.NewRecorder()
+		// Nil transport: invalid raw queries must stop before authority or upstream.
+		Gateway{}.backupSubtree(w, r, r.URL.Query(), registry.Application{}, nil)
+		if w.Code != 400 || w.Header().Get("Content-Disposition") != "" || strings.Contains(w.Body.String(), "ustar") {
+			t.Fatal("empty query segment", w.Code)
+		}
+	}
 }
 
 func TestSubtreeRequest(t *testing.T) {

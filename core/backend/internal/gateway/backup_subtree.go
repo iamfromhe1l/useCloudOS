@@ -46,7 +46,7 @@ func subtreePath(name string) bool {
 
 func validSubtreeRequest(r *http.Request, q url.Values) bool {
 	if r.Method != "GET" || r.URL.EscapedPath() != "/api/apps/backup/restore" ||
-		len(r.URL.RawQuery) > 8192 || r.ContentLength != 0 || len(r.TransferEncoding) != 0 ||
+		len(r.URL.RawQuery) > 8192 || strings.Count(r.URL.RawQuery, "&") != 6 || r.ContentLength != 0 || len(r.TransferEncoding) != 0 ||
 		len(r.Trailer) != 0 || len(q) != 7 {
 		return false
 	}
