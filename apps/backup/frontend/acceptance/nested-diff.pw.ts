@@ -1,8 +1,17 @@
 import AxeBuilder from '@axe-core/playwright'
-import { chromium, expect, test } from '@playwright/test'
+import { chromium, expect, type Locator, test } from '@playwright/test'
 
 import { report, setup } from './diff-fixture'
 
+async function checkDirection(region: Locator, reverse: boolean) {
+  const from = reverse ? '10/3/2026' : '3/1/2026'
+  const to = reverse ? '3/1/2026' : '10/3/2026'
+  await expect(region.getByText('From snapshot · ' + from)).toBeVisible()
+  await expect(region.getByText('To snapshot · ' + to)).toBeVisible()
+  const rows = region.getByRole('listitem')
+  await expect(rows.filter({ hasText: 'Empty' })).toContainText(reverse ? 'Removed' : 'Added')
+  await expect(rows.filter({ hasText: 'Old.pdf' })).toContainText(reverse ? 'Added' : 'Removed')
+}
 for (const theme of ['light', 'dark'] as const) {
   test('diff keyboard ' + theme, async ({ page }, info) => {
     const { button, region, choose, calls } = await setup(page, theme)
@@ -14,6 +23,7 @@ for (const theme of ['light', 'dark'] as const) {
     await button('Compare').press('Enter')
     await expect(button('Compare again')).toBeFocused()
     await expect(region.getByText('4 changes')).toBeVisible()
+    await checkDirection(region, false)
     await expect(region.getByText('25 B → 25 B')).toBeVisible()
     await expect(region.getByText('Empty')).toBeVisible()
     await expect(region.getByText('4 B → Folder')).toBeVisible()
@@ -34,6 +44,17 @@ for (const theme of ['light', 'dark'] as const) {
     expect(calls).toHaveLength(1)
   })
 }
+test('diff reversed dates keyboard', async ({ page }, info) => {
+  const { button, region, choose, calls } = await setup(page, 'dark')
+  await choose(true)
+  await button('Compare').press('Enter')
+  await expect(button('Compare again')).toBeFocused()
+  await checkDirection(region, true)
+  await expect(region.getByText('Folder → 4 B')).toBeVisible()
+  await region.evaluate((e) => e.scrollIntoView({ block: 'start' }))
+  await page.screenshot({ path: info.outputPath('reverse.png') })
+  expect(calls).toHaveLength(1)
+})
 test('diff interrupted and replaced', async ({ page }) => {
   const { date, button, region, choose, calls, respond, release } = await setup(page, 'dark')
   await choose()
@@ -97,12 +118,17 @@ for (const theme of ['dark', 'light'] as const)
           document.documentElement.style.fontSize = '200%'
         })
       expect(await page.evaluate(() => innerWidth)).toBe(zoom ? 160 : 320)
-      await choose()
+      await choose(true)
       await button('Compare').press('Enter')
       await expect(button('Compare again')).toBeFocused()
       await expect(region.getByText('4 changes')).toBeVisible()
+      await checkDirection(region, true)
+      await region
+        .getByText('From snapshot · 10/3/2026')
+        .evaluate((e) => e.scrollIntoView({ block: 'start' }))
+      await page.screenshot({ path: info.outputPath('direction.png') })
       await region.locator('summary').first().press('Enter')
-      await expect(region.getByText(report.fromRevision)).toBeVisible()
+      await expect(region.getByText(report.toRevision)).toBeVisible()
       await region.locator('summary').first().press('Enter')
       await button('Compare again').evaluate((e) => e.scrollIntoView({ block: 'start' }))
       expect(await region.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1)

@@ -95,7 +95,7 @@ function Run({ pair }: { pair: Pair }) {
       controller.abort()
       active.current = null
       setResult('Comparison timed out.')
-    }, 30000)
+    }, 45_000)
     try {
       const report = await compareSnapshots(pair, controller.signal)
       if (active.current === controller) setResult(report)
@@ -160,7 +160,7 @@ function Chooser({
           <h3 className="text-title-medium font-semibold">
             Whole folder · <bdi>{source}</bdi>
           </h3>
-          <SelectField label="Before snapshot" value={id} onChange={(e) => setId(e.target.value)}>
+          <SelectField label="From snapshot" value={id} onChange={(e) => setId(e.target.value)}>
             <option value="">Choose a snapshot</option>
             {others.map((p) => (
               <option key={p.id} value={p.id}>
@@ -169,8 +169,8 @@ function Chooser({
             ))}
           </SelectField>
           <div className="grid min-w-0 gap-2 @md:grid-cols-2">
-            {from && <PointLabel label="Before" point={from} />}
-            <PointLabel label="After" point={to} />
+            {from && <PointLabel label="From snapshot" point={from} />}
+            <PointLabel label="To snapshot" point={to} />
           </div>
           {from && (
             <Run

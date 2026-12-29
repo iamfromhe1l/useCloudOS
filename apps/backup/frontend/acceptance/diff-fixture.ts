@@ -42,6 +42,7 @@ export async function setup(page: Page, theme: 'dark' | 'light') {
   ]
   const calls: string[] = []
   let response: unknown = report
+  let direction = pair
   let code = 200
   let release!: () => void
   const hold = new Promise<void>((r) => {
@@ -73,7 +74,7 @@ export async function setup(page: Page, theme: 'dark' | 'light') {
     if (params.has('browse'))
       return route.fulfill({ json: { entries: [{ name: 'Notes', directory: true, size: 0 }] } })
     expect(params.size).toBe(9)
-    expect(Object.fromEntries(params)).toEqual({ diff: '1', ...pair, file: '.', pick: '.' })
+    expect(Object.fromEntries(params)).toEqual({ diff: '1', ...direction, file: '.', pick: '.' })
     calls.push(req.url())
     const status = code,
       json = response
@@ -91,9 +92,36 @@ export async function setup(page: Page, theme: 'dark' | 'light') {
   await page.evaluate(() => document.fonts.ready)
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   const region = page.getByRole('region', { name: 'Snapshot comparison' })
-  async function choose() {
+  async function choose(reverse = false) {
+    if (reverse) {
+      direction = {
+        ...pair,
+        from: pair.to,
+        fromRevision: pair.toRevision,
+        to: pair.from,
+        toRevision: pair.fromRevision,
+      }
+      response = {
+        ...report,
+        ...direction,
+        changes: [
+          { path: 'Empty', status: 'removed', fromKind: 'directory', fromSize: 0 },
+          {
+            path: 'Inbox',
+            status: 'typeChanged',
+            fromKind: 'directory',
+            fromSize: 0,
+            toKind: 'file',
+            toSize: 4,
+          },
+          report.changes[2],
+          { path: 'Old.pdf', status: 'added', toKind: 'file', toSize: 300 },
+        ],
+      }
+      await date.selectOption(direction.to)
+    }
     await button('Compare snapshots').press('Enter')
-    await page.getByLabel('Before snapshot').selectOption(pair.from)
+    await page.getByLabel('From snapshot').selectOption(direction.from)
     expect(calls).toHaveLength(0)
   }
   return {

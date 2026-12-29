@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 
@@ -21,6 +21,7 @@ const view = (entryCopyPoints = entries, snapshots = jobs) => (
 )
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 it('does not offer comparison for legacy, repeated or malformed points', () => {
@@ -51,5 +52,29 @@ it('invalidates a held request when the earlier revision changes', async () => {
   root.rerender(view([{ snapshot: 'A', revision: 'c'.repeat(64) }, entries[1]!]))
   expect(init.signal?.aborted).toBe(true)
   expect(screen.queryByRole('combobox')).toBeNull()
+  expect(get).toHaveBeenCalledTimes(1)
+})
+it('waits beyond the gateway deadline and aborts at 45 seconds without retry', () => {
+  vi.useFakeTimers()
+  const get = vi.fn((_url: string, _init: RequestInit) => new Promise<Response>(() => {}))
+  vi.stubGlobal('fetch', get)
+  render(view())
+  fireEvent.click(screen.getByText('Compare snapshots'))
+  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'A' } })
+  fireEvent.click(screen.getByText('Compare'))
+  const signal = get.mock.calls[0]![1].signal!
+  act(() => {
+    vi.advanceTimersByTime(44_999)
+  })
+  expect(signal.aborted).toBe(false)
+  expect(screen.getByRole('status').textContent).toBe('Comparing snapshots…')
+  act(() => {
+    vi.advanceTimersByTime(1)
+  })
+  expect(signal.aborted).toBe(true)
+  expect(screen.getByRole('status').textContent).toBe('Comparison timed out.')
+  act(() => {
+    vi.advanceTimersByTime(45_000)
+  })
   expect(get).toHaveBeenCalledTimes(1)
 })
