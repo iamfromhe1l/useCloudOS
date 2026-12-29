@@ -1,3 +1,4 @@
+import note from '@material-symbols/svg-400/rounded/sticky_note_2.svg'
 import { lazy, Suspense, useState } from 'react'
 
 import { AppIcon } from '@/entities/application'
@@ -8,6 +9,7 @@ const reviews = {
   Jellyfin: lazy(() => import('@/features/jellyfin-review')),
   Syncthing: lazy(() => import('@/features/syncthing-review')),
   'Paperless-ngx': lazy(() => import('@/features/paperless-review')),
+  Memos: lazy(() => import('@/features/memos-review')),
   Immich: null,
 }
 export function UpstreamProjects({ candidateReview }: { candidateReview?: boolean | undefined }) {
@@ -36,27 +38,34 @@ export function UpstreamProjects({ candidateReview }: { candidateReview?: boolea
                     }
                   : undefined
               }
-              className="group rounded-shape-row bg-surface-container-high"
+              className="group @container rounded-shape-row bg-surface-container-high"
             >
-              <summary className="flex cursor-pointer list-none items-center gap-3 rounded-shape-row p-3 hover:bg-surface-container-highest focus-visible:outline-2 focus-visible:outline-primary">
-                <span className="shrink-0 [@media(max-width:300px)]:hidden">
+              <summary className="flex cursor-pointer list-none items-center gap-3 rounded-shape-row p-3 hover:bg-surface-container-highest focus-visible:outline-2 focus-visible:outline-primary @max-[12rem]:grid @max-[12rem]:grid-cols-[minmax(0,1fr)_auto] @max-[12rem]:gap-0 @max-[12rem]:px-1 @max-[12rem]:py-2">
+                <span className="shrink-0 @max-[15rem]:hidden">
                   <AppIcon
-                    application={{ icon: project.icon, colorRole: 'secondary' }}
+                    application={{
+                      icon: project.icon,
+                      colorRole: 'secondary',
+                      ...(project.name === 'Memos' ? { iconURL: note } : {}),
+                    }}
                     size="compact"
+                    className={project.name === 'Memos' ? '[[data-theme=dark]_&_img]:invert' : ''}
                   />
                 </span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex flex-wrap items-baseline gap-x-2">
-                    <span className="text-title-small font-semibold">{project.name}</span>
+                <span className="min-w-0 flex-1 @max-[12rem]:contents">
+                  <span className="flex flex-wrap items-baseline gap-x-2 @max-[12rem]:contents">
+                    <span className="text-title-small font-semibold @max-[12rem]:col-span-full">
+                      {project.name}
+                    </span>
                     <span className="text-label-medium text-primary">{project.tag}</span>
                   </span>
-                  <span className="block text-body-small text-on-surface-variant">
+                  <span className="block text-body-small text-on-surface-variant @max-[12rem]:col-span-full">
                     {project.task}
                   </span>
                 </span>
                 <Icon
                   name="chevronRight"
-                  className="size-5 shrink-0 group-open:rotate-90 motion-safe:transition-transform"
+                  className="size-5 shrink-0 group-open:rotate-90 motion-safe:transition-transform @max-[12rem]:col-start-2 @max-[12rem]:row-start-2"
                 />
               </summary>
               <div className="space-y-2 px-3 pb-3 text-body-small">

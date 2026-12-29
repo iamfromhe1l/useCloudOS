@@ -68,6 +68,7 @@ func (h HTTP) bind(system http.Handler, github http.RoundTripper) http.Handler {
 	protected.Handle(jellyfinPath, h.jellyfinEvidence(upstreamlock.JellyfinSnapshot))
 	protected.Handle(syncthingPath, h.syncthingEvidence(upstreamlock.SyncthingSnapshot))
 	protected.Handle(paperlessPath, h.paperlessEvidence(upstreamlock.PaperlessSnapshot))
+	protected.Handle(memosPath, h.memosEvidence(upstreamlock.MemosSnapshot))
 	protected.Handle("POST /api/v1/catalog/github/preview", githubPreview(github))
 	protected.HandleFunc("POST /api/v1/catalog/{id}/install", h.catalogInstall)
 	protected.HandleFunc("POST /api/v1/catalog/{id}/update", h.catalogInstall)
@@ -95,7 +96,7 @@ func (h HTTP) bind(system http.Handler, github http.RoundTripper) http.Handler {
 		}
 		authorized.ServeHTTP(w, r)
 	}))
-	return public
+	return rejectMemosAliases(public)
 }
 
 func (h HTTP) events(w http.ResponseWriter, r *http.Request) {

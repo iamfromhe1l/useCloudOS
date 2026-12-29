@@ -1,0 +1,13 @@
+{
+  "id": 461337761,
+  "tag_name": "26.11.3",
+  "html_url": "https://github.com/usememos/memos/releases/tag/26.11.3",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2026-11-28T05:54:50Z",
+  "ref": "refs/tags/26.11.3",
+  "revision": "09a874553a767d0b627c430b896809cf4cf8c3e6",
+  "license": "MIT",
+  "repository": "ghcr.io/usememos/memos",
+  "tag": "26.11.3"
+}
