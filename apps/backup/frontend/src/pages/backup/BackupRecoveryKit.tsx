@@ -27,8 +27,10 @@ export function BackupRecoveryKit({
       aria-label="Recovery kit"
     >
       <header className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 text-lg font-semibold">
-          <Icon name="restartAlt" className="size-6 shrink-0" />
+        <h3 className="flex items-center gap-2 text-title-medium font-semibold">
+          <span className="grid size-11 shrink-0 place-items-center rounded-shape-large bg-secondary-container text-on-secondary-container">
+            <Icon name="restartAlt" />
+          </span>
           Recovery kit
         </h3>
         {hasSnapshots && <StatusChip tone="neutral">External recovery not verified</StatusChip>}
@@ -42,10 +44,12 @@ export function BackupRecoveryKit({
       ) : (
         <>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm">Selected date · Instructions only, no files or password.</p>
+            <p className="text-body-small">
+              Selected date · Instructions only, no files or password.
+            </p>
             {snapshot ? (
               <a
-                className={buttonClassName({ tone: 'neutral' })}
+                className={buttonClassName({ tone: 'tonal' })}
                 href={'/api/apps/backup/' + planRoute('recovery-kit', planId, { snapshot })}
               >
                 Download recovery instructions
@@ -57,22 +61,22 @@ export function BackupRecoveryKit({
           <h4 className="text-label-large font-semibold">
             For another computer · Keep separately from this guide
           </h4>
-          <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-2">
-            <div className="rounded-shape-medium bg-surface p-3">
+          <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-1">
+            <div className="rounded-shape-row bg-surface-container-high p-3">
               <dt className="flex items-center gap-2 font-semibold">
                 <Icon name="storage" className="size-5 shrink-0" />
                 Repository copy
               </dt>
-              <dd className="mt-1 text-sm">
+              <dd className="mt-1 text-body-small">
                 Keep a complete copy of the backup repository outside this NAS.
               </dd>
             </div>
-            <div className="rounded-shape-medium bg-surface p-3">
+            <div className="rounded-shape-row bg-surface-container-high p-3">
               <dt className="flex items-center gap-2 font-semibold">
                 <Icon name="settings" className="size-5 shrink-0" />
                 Recovery password
               </dt>
-              <dd className="mt-1 text-sm">Settings → Backup repository</dd>
+              <dd className="mt-1 text-body-small">Settings → Backup repository</dd>
             </div>
           </dl>
           {snapshot &&
@@ -88,7 +92,7 @@ export function BackupRecoveryKit({
                 Inventory check unavailable until Backup confirms this point.
               </p>
             ))}
-          <details className="text-sm text-on-surface-variant">
+          <details className="text-body-small text-on-surface-variant">
             <summary className="cursor-pointer py-3 font-medium">
               What the guide cannot verify
             </summary>

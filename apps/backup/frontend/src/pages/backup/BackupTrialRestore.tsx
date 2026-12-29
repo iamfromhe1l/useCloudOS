@@ -10,6 +10,7 @@ import {
 } from '@/shared/api'
 
 import { parseBackupTime } from './backupTime'
+import styles from './Workspace.module.css'
 
 export const trialOutcome: Record<TrialAttempt['status'], string> = {
   running: 'In progress',
@@ -167,16 +168,15 @@ export function BackupTrialRestore({
   return (
     <section
       aria-label="Trial restore"
-      className="grid min-w-0 gap-2 border-y border-outline-variant py-3 [overflow-wrap:anywhere]"
+      className="grid min-w-0 gap-2 rounded-shape-panel bg-surface-container p-4 [overflow-wrap:anywhere]"
     >
       <header className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 text-lg font-semibold">
-          <Icon name="backup" className="size-6 shrink-0" />
+        <h3 className="flex items-center gap-2 text-title-medium font-semibold">
+          <Icon name="backup" className="size-7 shrink-0 text-primary" />
           Trial restore
         </h3>
         <Button
-          className="w-fit rounded-shape-control"
-          tone="neutral"
+          tone="tonal"
           disabled={disabled || stateUnconfirmed}
           aria-disabled={running || undefined}
           onClick={() => void run()}
@@ -186,7 +186,7 @@ export function BackupTrialRestore({
       </header>
       {running && <p role="status">Checking the stored {folder ? 'folder archive' : 'file'}…</p>}
       {(stateUnconfirmed || visibleAttempt || !current || server) && (
-        <p role="status" className="text-sm text-on-surface-variant">
+        <p role="status" className="text-body-small text-on-surface-variant">
           {stateUnconfirmed && 'Current trial status is unknown. '}
           {visibleAttempt ? (
             <>
@@ -216,12 +216,14 @@ export function BackupTrialRestore({
         </p>
       )}
       {verified && (
-        <div role="status" className="grid gap-2">
+        <div role="status" className={styles.trialReport}>
           <div className="flex flex-wrap items-center gap-2">
             <StatusChip tone={verified.contentVerified === true ? 'success' : 'neutral'}>
               {trialEvidence(verified)}
             </StatusChip>
-            <span className="text-sm text-on-surface-variant">Results apply to this server.</span>
+            <span className="text-body-small text-on-surface-variant">
+              Results apply to this server.
+            </span>
           </div>
           <p className="font-medium">
             Trial restore passed. Read {verified.bytes.toLocaleString()} bytes
@@ -232,7 +234,7 @@ export function BackupTrialRestore({
           {response && (
             <>
               {' '}
-              <span className="text-sm text-on-surface-variant">
+              <span className="text-body-small text-on-surface-variant">
                 Response received{' '}
                 <time dateTime={response.receivedAt}>
                   {new Date(response.receivedAt).toLocaleString()}
@@ -244,7 +246,7 @@ export function BackupTrialRestore({
         </div>
       )}
       {verified && onOpenRecoveryKit && (
-        <Button className="w-fit rounded-shape-control" tone="neutral" onClick={onOpenRecoveryKit}>
+        <Button className="w-fit" tone="neutral" onClick={onOpenRecoveryKit}>
           Go to recovery kit for this snapshot
         </Button>
       )}
@@ -256,9 +258,9 @@ export function BackupTrialRestore({
           {current.detail && ' ' + current.detail}
         </p>
       )}
-      <details className="text-sm">
+      <details className="text-body-small">
         <summary className="cursor-pointer py-3 font-medium">Optional check · How it works</summary>
-        <p className="text-sm text-on-surface-variant">
+        <p className="text-body-small text-on-surface-variant">
           {folder ? 'Reads and checks the folder archive' : 'Reads the selected file'} in temporary
           storage on this server. The source and repository stay unchanged. A trial restore is an
           optional check. Downloading a copy does not require one.

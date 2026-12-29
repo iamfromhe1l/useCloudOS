@@ -2,11 +2,12 @@
   container-type: inline-size;
   color: var(--uc-on-window-surface, var(--uc-on-surface));
   background: transparent;
+  font: var(--type-body-md);
 }
 .body {
   display: grid;
   align-content: start;
-  gap: 1rem;
+  gap: 0.625rem;
   overflow-wrap: anywhere;
 }
 .planPicker {
@@ -24,29 +25,18 @@
   margin-inline-end: auto;
   min-width: 0;
 }
-.planSelect {
-  min-width: 0;
-  min-height: 2.75rem;
-  max-width: 100%;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--uc-outline);
-  border-radius: var(--shape-control);
-  background: var(--uc-glass-pane, var(--uc-surface-container, var(--uc-surface)));
-  color: var(--uc-on-surface);
-  font: var(--type-title-md);
-}
 .sections,
 .pane,
 .facts,
 .overview {
   display: grid;
   min-width: 0;
-  gap: 0.75rem;
+  gap: 0.625rem;
   align-content: start;
 }
 .sections {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
-  gap: 0.5rem;
+  gap: 0.25rem;
 }
 .sections button {
   min-width: 0;
@@ -56,27 +46,32 @@
 }
 .sectionButton {
   border-radius: var(--shape-row);
-  flex-direction: column;
+  background: var(--uc-surface-container);
+  color: var(--uc-on-surface);
+  min-block-size: 3rem;
+  flex-direction: row;
   gap: 0.25rem;
   padding: 0.4rem;
 }
 .sectionButton[aria-pressed='true'] {
+  border-radius: var(--shape-pill);
   background: var(--uc-selection);
   color: var(--uc-on-selection);
   border-color: var(--uc-primary);
 }
 .panel {
   min-width: 0;
-  padding: clamp(0.875rem, 2.2cqi, 1.5rem);
+  padding: clamp(0.875rem, 2cqi, 1.25rem);
+  color: var(--uc-on-surface);
   border-radius: var(--shape-panel);
   background: var(--uc-surface-container-low);
 }
 .overview {
-  gap: 1rem;
+  gap: 0.625rem;
 }
 .overviewHeader {
   display: grid;
-  gap: 0.75rem;
+  gap: 0.625rem;
   align-items: start;
 }
 .overviewActions {
@@ -92,13 +87,8 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .copy {
-  background: var(--uc-glass-pane, var(--uc-surface-container, var(--uc-surface)));
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  border: 1px solid var(--uc-outline-variant);
   display: grid;
-  align-content: start;
+  align-content: center;
   gap: 0.625rem;
   min-width: 0;
   padding: clamp(1rem, 2cqi, 1.5rem);
@@ -107,18 +97,19 @@
 .recoveryEmblem {
   display: grid;
   place-items: center;
-  width: 3rem;
-  height: 3rem;
+  width: 3.5rem;
+  height: 3.5rem;
   border-radius: var(--shape-pill);
 }
 .copyEmblem {
+  border-radius: 50% 50% 18% 50%;
   color: var(--uc-on-primary);
   background: var(--uc-primary);
 }
 .copyTime {
   display: grid;
-  gap: 0.125rem;
-  font: var(--type-heading);
+  gap: 0.25rem;
+  font: var(--type-display-sm);
   color: inherit;
   overflow-wrap: anywhere;
 }
@@ -128,8 +119,8 @@
 }
 .recovery {
   display: grid;
-  align-content: start;
-  gap: 0.625rem;
+  align-content: center;
+  gap: 0.375rem;
   min-width: 0;
   padding: 1rem;
   border-radius: var(--shape-panel);
@@ -144,19 +135,20 @@
 }
 .planFacts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
-  gap: 0.625rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.25rem;
 }
 .planFacts > div {
   display: block;
   padding: 0.625rem 0.875rem;
   border: 0;
   border-radius: var(--shape-row);
-  background: var(--uc-glass-pane, var(--uc-surface-container, var(--uc-surface)));
-  box-shadow: inset 0 0 0 1px var(--uc-glass-edge, var(--uc-outline-variant));
+  background: var(--uc-surface-container-low);
+  color: var(--uc-on-surface);
   min-width: 0;
 }
 .planFacts dd {
+  font-weight: 600;
   margin-block-start: 0.25rem;
   overflow-wrap: anywhere;
 }
@@ -179,148 +171,10 @@
 .activityRow time {
   margin-inline-start: auto;
 }
-@container uc-app-layout (min-width: 52.5rem) {
-  .body,
-  .overview {
-    gap: 0.75rem;
-  }
-  .planLabel {
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    gap: 0.75rem;
-  }
-  .planPicker {
-    padding-block-end: 0.625rem;
-  }
-  .sections {
-    grid-template-columns: 1fr;
-  }
-  .sectionButton {
-    flex-direction: row;
-    justify-content: start;
-    gap: 0.625rem;
-    padding-inline: 0.75rem;
-  }
-  .overviewHeader {
-    grid-template-columns: minmax(0, 1fr) minmax(15rem, 0.8fr);
-  }
-  .overviewActions {
-    justify-content: flex-end;
-    align-content: start;
-  }
-  .overviewActions p {
-    text-align: end;
-  }
-  .facts:has(.recovery) {
-    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
-  }
-  .copy,
-  .recovery {
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 0.375rem 0.875rem;
-    padding: 1rem;
-  }
-  .copyEmblem,
-  .recoveryEmblem {
-    grid-row: 1 / span 2;
-  }
-  .copy > :not(.copyEmblem),
-  .recovery > :not(.recoveryEmblem) {
-    grid-column: 2;
-  }
-  .copyTime {
-    font: var(--type-display);
-  }
-  .planFacts {
-    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr);
-  }
-}
-@media (forced-colors: active) {
-  .recovery {
-    border: 1px solid CanvasText;
-  }
-}
 
-@container uc-app-layout (max-width: 52.49rem) {
-  .body,
-  .overview {
-    gap: 0.625rem;
-  }
-  .planPicker {
-    padding-block-end: 0.5rem;
-  }
-  .sectionButton {
-    flex-direction: row;
-    min-height: 2.75rem;
-  }
-  .sectionButton > [aria-hidden='true'] {
-    display: none;
-  }
-  .overviewHeader {
-    gap: 0.5rem;
-  }
-  .copy,
-  .recovery {
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 0.35rem 0.75rem;
-    padding: 0.875rem;
-  }
-  .copyEmblem,
-  .recoveryEmblem {
-    grid-row: 1 / span 2;
-  }
-  .copy > :not(.copyEmblem),
-  .recovery > :not(.recoveryEmblem) {
-    grid-column: 2;
-  }
-  .copyClock {
-    font: var(--type-title-md);
-  }
-}
-
-.copyArtwork {
-  position: absolute;
-  z-index: -1;
-  pointer-events: none;
-  inset: 0 0 0 auto;
-  inline-size: 35%;
-  overflow: hidden;
-}
-.copyArtwork i {
-  position: absolute;
-  display: block;
-  inline-size: 6rem;
-  block-size: 11rem;
-  border-radius: 50%;
-  background: var(--uc-secondary-container);
-  transform: rotate(-35deg);
-  opacity: 0.75;
-}
-.copyArtwork i:first-child {
-  inset: -28% 0 auto auto;
-}
-.copyArtwork i:last-child {
-  inset: 47% 35% auto auto;
-}
-@container uc-app-layout (max-width: 52.49rem) {
-  .copyArtwork {
-    display: none;
-  }
-}
-@media (forced-colors: active) {
-  .copyArtwork {
-    display: none;
-  }
-}
-
-.planTitle {
-  flex: 1 1 14rem;
-  min-width: 0;
-  font: var(--type-heading);
-  overflow-wrap: anywhere;
-}
 .planFacts dt {
-  font: var(--type-label-lg);
+  font: var(--type-body-sm);
+  color: var(--uc-on-surface-variant);
 }
 .overviewActions > [role='group'] {
   gap: 0.625rem;
@@ -330,17 +184,386 @@
   display: flex;
   flex-direction: column;
   min-block-size: 100%;
-  gap: 1rem;
+  gap: 0.625rem;
 }
 .sectionContext {
   display: none;
   margin-block-start: auto;
   padding-block-start: 1rem;
-  border-block-start: 1px solid var(--uc-glass-edge, var(--uc-outline-variant));
+  padding: 0.875rem;
+  background: var(--uc-surface-container-low);
+  border-radius: var(--shape-panel);
 }
 @container uc-app-layout (min-width: 52.5rem) {
   .sectionContext {
     display: grid;
     gap: 0.375rem;
+  }
+}
+.setup,
+.stage,
+.settings,
+.restoreGrid,
+.intro {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  align-content: start;
+}
+.setup {
+  max-inline-size: 66rem;
+  margin: auto;
+}
+.intro,
+.stage,
+.restoreHead {
+  padding: clamp(1rem, 3cqi, 2rem);
+  border-radius: var(--shape-panel);
+}
+.intro,
+.restoreHead {
+  color: var(--uc-on-secondary-container);
+  background: var(--uc-secondary-container);
+  border-radius: var(--shape-hero-major) var(--shape-hero-minor);
+}
+.stage {
+  background: var(--uc-surface-container);
+  color: var(--uc-on-surface);
+}
+.step,
+.sectionTitle {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  font: var(--type-title-lg);
+}
+.step {
+  font: var(--type-title-md);
+  flex-wrap: wrap;
+}
+.step > span:first-child {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--shape-pill);
+  background: var(--uc-secondary-container);
+  color: var(--uc-on-secondary-container);
+}
+.restoreHead {
+  display: grid;
+  align-items: center;
+  gap: 0.875rem;
+  padding: 1rem 1.25rem;
+}
+.restoreGrid {
+  align-items: start;
+}
+.settings > section {
+  align-content: start;
+  min-width: 0;
+}
+.settings > section:last-child {
+  grid-column: 1/-1;
+}
+.planFacts > div:first-child {
+  border-start-start-radius: var(--shape-panel);
+  border-end-start-radius: var(--shape-panel);
+}
+.planFacts > div:last-child {
+  border-start-end-radius: var(--shape-panel);
+  border-end-end-radius: var(--shape-panel);
+}
+.copy,
+.recovery {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.25rem 0.875rem;
+  padding: 1rem;
+}
+.copyEmblem,
+.recoveryEmblem {
+  grid-row: span 2;
+  align-self: center;
+}
+.copy > :not(.copyEmblem),
+.recovery > :not(.recoveryEmblem) {
+  grid-column: 2;
+}
+.recovery > p:last-child {
+  grid-column: 1/-1;
+}
+.recovery {
+  border-radius: var(--shape-hero-minor) var(--shape-hero-major);
+}
+@container uc-app-layout (min-width: 25rem) and (max-width: 52.49rem) {
+  .planFacts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container uc-app-layout (min-width:52.5rem) {
+  .body,
+  .overview {
+    gap: 0.5rem;
+  }
+  .sections {
+    grid-template-columns: 1fr;
+  }
+  .sectionButton {
+    justify-content: start;
+    gap: 0.875rem;
+    padding-inline: 1rem;
+    min-block-size: 3.5rem;
+    font: var(--type-title-md);
+  }
+  .sectionButton:first-child:not([aria-pressed='true']) {
+    border-start-start-radius: var(--shape-panel);
+    border-start-end-radius: var(--shape-panel);
+  }
+  .sectionButton:last-child:not([aria-pressed='true']) {
+    border-end-start-radius: var(--shape-panel);
+    border-end-end-radius: var(--shape-panel);
+  }
+  .overviewHeader {
+    grid-template-columns: minmax(0, 1fr) minmax(15rem, 0.85fr);
+  }
+  .overviewActions {
+    justify-content: flex-end;
+    align-content: start;
+  }
+  .overviewActions p {
+    text-align: end;
+  }
+  .facts:has(.recovery) {
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  }
+  .copyTime {
+    font: var(--type-display-lg);
+  }
+  .copyEmblem {
+    height: 4.5rem;
+    width: 4.5rem;
+  }
+  .copyEmblem > span {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+  .planFacts {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .setup {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+  .fields {
+    grid-area: 1/2/3/3;
+  }
+  .review {
+    grid-area: 2/1;
+    align-self: start;
+  }
+  .setup {
+    grid-template-rows: 1fr auto;
+  }
+  .intro {
+    align-content: center;
+    gap: 1.25rem;
+  }
+  .intro h2 {
+    font: var(--type-display-lg);
+  }
+  .restoreHead {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  }
+  .sectionTitle {
+    font: var(--type-headline-sm);
+  }
+}
+@container uc-app-layout (min-width:65rem) {
+  .settings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container uc-app-layout (max-width:52.49rem) {
+  .planPicker {
+    padding-block-end: 0.5rem;
+  }
+  .sectionButton > [aria-hidden='true'] {
+    display: none;
+  }
+
+  .copyClock {
+    font: var(--type-title-md);
+  }
+  .overviewHeader {
+    gap: 0.5rem;
+  }
+  .copy,
+  .recovery {
+    padding: 0.875rem;
+    gap: 0.375rem 0.75rem;
+  }
+  .intro {
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .intro p {
+    grid-column: 1/-1;
+  }
+}
+@container uc-app-layout (max-width:23rem) {
+  .copy,
+  .recovery,
+  .intro {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .copy > :not(.copyEmblem),
+  .recovery > :not(.recoveryEmblem) {
+    grid-column: 1;
+  }
+  .copyTime,
+  .intro h2 {
+    font: var(--type-title-lg);
+  }
+}
+@media (forced-colors: active) {
+  .sectionButton,
+  .recovery,
+  .stage,
+  .intro,
+  .restoreHead {
+    border: 1px solid CanvasText;
+  }
+}
+
+.headline {
+  font: var(--type-headline-sm);
+}
+.fields,
+.review,
+.restoreTools,
+.saved,
+.trialReport {
+  display: grid;
+  min-width: 0;
+  gap: 0.875rem;
+  align-content: start;
+}
+.trialReport,
+.saved {
+  padding: 1rem;
+  border-radius: var(--shape-large);
+  background: var(--uc-surface-container-high);
+}
+.saved {
+  justify-items: start;
+  border-radius: var(--shape-hero-minor) var(--shape-hero-major);
+}
+
+@container uc-app-layout (min-width:60rem) {
+  .restoreTools:has(.saved) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+  .saved {
+    align-content: center;
+  }
+  .headline {
+    font: var(--type-display-sm);
+  }
+}
+@container uc-app-layout (max-width:38rem) {
+  .actionLabel {
+    display: none;
+  }
+  .planPicker > button {
+    padding: 0.5rem;
+    min-width: 3rem;
+    min-height: 3rem;
+  }
+  .planLabel {
+    flex-basis: 10rem;
+  }
+}
+@container uc-app-layout (min-width:22rem) and (max-width:52.49rem) {
+  .sections {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.125rem;
+  }
+  .sectionButton {
+    font: var(--type-label-md);
+    padding-inline: 0.125rem;
+  }
+}
+
+.catalogState {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+  max-inline-size: 38rem;
+  margin: clamp(1rem, 6cqi, 5rem) auto;
+  padding: clamp(1rem, 4cqi, 2.5rem);
+  border-radius: var(--shape-hero-major) var(--shape-hero-minor);
+  background: var(--uc-surface-container);
+  color: var(--uc-on-surface);
+}
+.catalogState h2 {
+  font: var(--type-headline-sm);
+}
+
+.selectedDate {
+  display: none;
+}
+@container uc-app-layout (max-width: 21.99rem) {
+  .selectedDate {
+    display: block;
+    font: var(--type-label-lg);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* At 200% browser zoom a portrait phone has about 195 CSS pixels.
+   Keep the tap areas and text scale, spend less width on nested surfaces. */
+@container uc-app-layout (max-width: 21.99rem) {
+  .panel {
+    padding: 0.25rem;
+  }
+  .stage,
+  .intro,
+  .restoreHead,
+  .trialReport,
+  .saved,
+  .catalogState,
+  .copy,
+  .recovery {
+    padding: 0.625rem;
+    border-radius: var(--shape-panel);
+  }
+  .setup,
+  .fields,
+  .review,
+  .restoreTools {
+    gap: 0.5rem;
+  }
+  .sections {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.5rem), 1fr));
+    gap: 0.125rem;
+  }
+  .sectionButton {
+    font: var(--type-label-md);
+    padding-inline: 0.125rem;
+  }
+  .sectionTitle {
+    flex-wrap: wrap;
+  }
+  .planPicker {
+    gap: 0.25rem;
+    padding-block-end: 0;
+  }
+  .planLabel {
+    flex-basis: 100%;
+  }
+  .copyEmblem,
+  .recoveryEmblem {
+    width: 2.5rem;
+    height: 2.5rem;
   }
 }

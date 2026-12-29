@@ -219,7 +219,7 @@ export function BackupPlan({ planId, reloadPlans, header, pageError }: BackupPla
             />
           )}
           {tab === 'Settings' && (
-            <>
+            <div className={styles.settings}>
               <BackupScheduleSettings
                 schedule={state.schedule}
                 stale={Boolean(loadError)}
@@ -246,7 +246,7 @@ export function BackupPlan({ planId, reloadPlans, header, pageError }: BackupPla
                 disabled={!last || Boolean(repositoryBlockedReason)}
                 runCheck={() => void act('check')}
               />
-            </>
+            </div>
           )}
         </div>
       )}

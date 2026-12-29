@@ -1,4 +1,11 @@
-import { ActionGroup, Button, ExpressiveSurface, Icon, StatusChip } from '@usecloud/ui'
+import {
+  ActionGroup,
+  Button,
+  ExpressiveSurface,
+  Icon,
+  StatusChip,
+  TonalSurface,
+} from '@usecloud/ui'
 
 import { type BackupState, type Job } from '@/shared/api'
 
@@ -85,7 +92,7 @@ export function BackupOverview({
       <header className={styles.overviewHeader}>
         <div className="grid min-w-0 gap-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 id="backup-overview-title" className="text-headline-small font-semibold">
+            <h2 id="backup-overview-title" className={styles.headline}>
               {last
                 ? 'Restore point available'
                 : blocked || stateUnavailable
@@ -110,7 +117,6 @@ export function BackupOverview({
         <div className={styles.overviewActions}>
           <ActionGroup aria-label="Backup actions">
             <Button
-              shape="control"
               tone="primary"
               disabled={blocked}
               aria-describedby="backup-now-caption"
@@ -121,8 +127,7 @@ export function BackupOverview({
             </Button>
             {last && !blocked && !stateUnavailable && !trialRunning && (
               <Button
-                shape="control"
-                tone="neutral"
+                tone="outlined"
                 onClick={onReviewRestore}
                 icon={<Icon name="restartAlt" className="size-5" />}
               >
@@ -137,13 +142,11 @@ export function BackupOverview({
       </header>
 
       <div className={styles.facts}>
-        <ExpressiveSurface shape="hero" tone="neutral" className={styles.copy}>
-          {confirmedAt && !stateUnavailable && (
-            <div aria-hidden="true" className={styles.copyArtwork}>
-              <i />
-              <i />
-            </div>
-          )}
+        <ExpressiveSurface
+          shape="hero"
+          tone={confirmedAt && !stateUnavailable ? 'secondary' : 'neutral'}
+          className={styles.copy}
+        >
           <div className={styles.copyEmblem}>
             <Icon name="backup" className="size-8" />
           </div>
@@ -168,13 +171,15 @@ export function BackupOverview({
           )}
         </ExpressiveSurface>
         {last && (
-          <div className={styles.recovery}>
+          <TonalSurface className={styles.recovery}>
             <div className={styles.recoveryEmblem}>
               <Icon name="restartAlt" className="size-6" />
             </div>
             <p className="text-label-large font-semibold">Tested restore</p>
             <div className="flex flex-wrap items-center gap-2">
-              <StatusChip tone={restoreChip.tone}>{restoreChip.label}</StatusChip>
+              <StatusChip tone={restoreChip.tone}>
+                <span className="text-title-medium font-semibold">{restoreChip.label}</span>
+              </StatusChip>
               {(restoreVerified || unconfirmed) && trialAt && (
                 <span className="text-body-small text-on-surface-variant">
                   Started <time dateTime={trialAt.toISOString()}>{trialAt.toLocaleString()}</time>
@@ -207,7 +212,7 @@ export function BackupOverview({
                 server.
               </p>
             )}
-          </div>
+          </TonalSurface>
         )}
       </div>
 

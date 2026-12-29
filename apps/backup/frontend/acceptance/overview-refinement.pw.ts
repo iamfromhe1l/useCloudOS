@@ -117,10 +117,27 @@ for (const theme of ['dark', 'light']) {
     await assertBodySurface(page.getByRole('region', { name: 'Backup content' }))
     await expect(rail).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
     if (info.project.name === 'desktop') {
-      await assertOpaqueLegacySurface(page.locator(manifest.frontend.element), [
-        'select',
-        '[data-shape=hero]',
-      ])
+      // A filled SelectField paints its label, not the nested native input.
+      const host = page.locator(manifest.frontend.element)
+      await assertOpaqueLegacySurface(host, ['label:has(> select[data-field="filled"])'])
+      const hero = host.locator('[data-shape=hero]')
+      const colors = await hero.evaluate((element) => {
+        const probe = document.createElement('span')
+        probe.style.backgroundColor = 'var(--uc-secondary-container)'
+        probe.style.color = 'var(--uc-on-secondary-container)'
+        element.append(probe)
+        try {
+          const { backgroundColor, color } = getComputedStyle(probe)
+          return { backgroundColor, color }
+        } finally {
+          probe.remove()
+        }
+      })
+      expect(colors.backgroundColor).toMatch(/^rgb\(/)
+      expect(colors.color).not.toBe(colors.backgroundColor)
+      await expect(hero).toHaveCSS('background-color', colors.backgroundColor)
+      await expect(hero).toHaveCSS('color', colors.color)
+      await expect(hero).toHaveCSS('backdrop-filter', 'none')
       const context = rail.getByLabel('Plan context')
       await expect(context).toContainText(plan.source)
       const railBox = await rail.boundingBox()
@@ -221,7 +238,13 @@ for (const theme of ['dark', 'light']) {
       })
     }
     stale = true
-    await expect(page.getByText('Last known', { exact: true })).toBeVisible()
+    const overview = page.getByRole('region', { name: 'Restore point available', exact: true })
+    const schedule = page
+      .getByRole('region', { name: 'First protection steps' })
+      .getByRole('listitem')
+      .filter({ hasText: 'Regular backups (optional)' })
+    await expect(overview.getByText('Last known', { exact: true })).toBeVisible()
+    await expect(schedule.getByText('Last known', { exact: true })).toBeVisible()
     if (info.project.name === 'desktop')
       await expect(rail.getByLabel('Plan context')).toContainText('Last known plan source')
     await expect(backup).toBeDisabled()

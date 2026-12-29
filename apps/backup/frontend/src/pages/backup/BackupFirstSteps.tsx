@@ -98,14 +98,23 @@ export function BackupFirstSteps({
   }
 
   return (
-    <section className={styles.panel + ' grid gap-3'} aria-labelledby="backup-first-steps-title">
-      <h2 id="backup-first-steps-title" className="text-title-large font-medium">
+    <section
+      className={styles.panel + ' @container grid gap-3'}
+      aria-labelledby="backup-first-steps-title"
+    >
+      <h2 id="backup-first-steps-title" className="text-title-large font-semibold">
         First protection steps
       </h2>
-      <ol className="grid gap-2">
-        {steps.map((step) => (
-          <li key={step.label} className="flex flex-wrap items-center gap-2">
-            <StatusChip tone={step.chip.tone}>{step.chip.label}</StatusChip>
+      <ol className="grid gap-1 @min-[28rem]:grid-cols-2 @min-[56rem]:grid-cols-4">
+        {steps.map((step, index) => (
+          <li
+            key={step.label}
+            className="grid content-start justify-items-start gap-2 rounded-shape-row bg-surface-container p-3 first:rounded-tl-shape-large last:rounded-br-shape-large"
+          >
+            <div className={styles.step}>
+              <span aria-hidden="true">{index + 1}</span>
+              <StatusChip tone={step.chip.tone}>{step.chip.label}</StatusChip>
+            </div>
             <span className="min-w-0 [overflow-wrap:anywhere]">{step.label}</span>
           </li>
         ))}
@@ -115,7 +124,7 @@ export function BackupFirstSteps({
         {next.section && next.action && (
           <Button
             shape="control"
-            tone="neutral"
+            tone="tonal"
             onClick={() => onOpenSection(next.section as 'Restore' | 'Settings')}
           >
             {next.action}
