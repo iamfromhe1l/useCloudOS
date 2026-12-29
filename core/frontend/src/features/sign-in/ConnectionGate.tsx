@@ -145,7 +145,7 @@ export function ConnectionGate({
           ref={dialog}
           aria-labelledby="connection-title"
           onCancel={(event) => event.preventDefault()}
-          className="fixed inset-0 m-auto w-[min(24rem,90vw)] rounded-shape-panel bg-surface-container p-6 text-on-surface backdrop:bg-surface"
+          className="fixed inset-0 m-auto w-[min(24rem,90vw)] max-w-[calc(100%-1rem)] rounded-shape-panel bg-surface-container px-[clamp(0.75rem,calc(15vw-0.75rem),1.5rem)] py-6 wrap-anywhere text-on-surface backdrop:bg-surface"
         >
           <Icon name="cloud" className="size-8" />
           <p id="connection-title" role="status" className="my-3 text-title-large">

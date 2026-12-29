@@ -1,10 +1,12 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page, test } from '@playwright/test'
 
+import { registerEntryReflowTests } from './entry-reflow'
 import { preparePage } from './helpers'
 import { registerSystemBarReflowTests } from './system-bar-reflow'
 
 registerSystemBarReflowTests()
+registerEntryReflowTests()
 
 const endpoints = ['system/info', 'apps', 'storage/filesystems', 'notifications'] as const
 
