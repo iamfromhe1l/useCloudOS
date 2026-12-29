@@ -124,7 +124,7 @@
   },
   "snapshot-bridge.yml": {
     "job": "snapshot",
-    "sha256": "43fa7939f663df0ddcd17eb290692064184b90ec62244943c035187ea8f76ba7",
+    "sha256": "5d0644d7e47676f42c1659051c2e0b50ad5a8795ea27ccb2d03f31b4a3d32655",
     "paths": [
       ".github/workflows/snapshot-bridge.yml",
       "scripts/ci/snapshot-bridge/**",
