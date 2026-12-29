@@ -50,7 +50,7 @@ func (a *API) deviceHealth(w http.ResponseWriter, r *http.Request) {
 		deny()
 		return
 	}
-	if err != nil || ctx.Err() != nil {
+	if err != nil || ctx.Err() != nil || !inv.UniqueDeviceNames() {
 		unavailable()
 		return
 	}

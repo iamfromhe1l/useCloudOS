@@ -173,3 +173,15 @@ func TestHealthWire(t *testing.T) {
 	h.CurrentVerdict = "failed"
 	check(h.ForResponse(now, now, false), `{"status":"unknown"}`)
 }
+
+func TestHealthTemperatureBounds(t *testing.T) {
+	now := time.Now()
+	for _, v := range []int{-129, -128, 0, 254, 255, 999999} {
+		h := DeviceHealth{Status: "passed", CurrentVerdict: "passed", ObservedAt: &now, TemperatureC: &v}
+		got := h.ForResponse(now, now, false)
+		valid := v >= -128 && v <= 254
+		if got.Status != "passed" || (got.TemperatureC != nil) != valid || valid && *got.TemperatureC != v {
+			t.Errorf("temperature %d, projected %v", v, got.TemperatureC)
+		}
+	}
+}

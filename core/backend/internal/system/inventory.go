@@ -43,6 +43,24 @@ func (s *Service) Inventory(ctx context.Context) (Inventory, error) {
 	return reader.Inventory(ctx)
 }
 
+const maxDevices = 128
+
+// UniqueDeviceNames bounds the entire inventory, including rows without
+// health evidence, before a selected observation can be returned.
+func (inv Inventory) UniqueDeviceNames() bool {
+	if len(inv.Devices) > maxDevices {
+		return false
+	}
+	seen := make(map[string]bool, len(inv.Devices))
+	for _, d := range inv.Devices {
+		if !ValidDeviceName(d.Name) || seen[d.Name] {
+			return false
+		}
+		seen[d.Name] = true
+	}
+	return true
+}
+
 var kernelName = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.+-]{0,62}$`)
 
 func ValidDeviceName(name string) bool { return kernelName.MatchString(name) }
@@ -148,7 +166,9 @@ func (h DeviceHealth) ForResponse(start, end time.Time, partial bool) DeviceHeal
 		v := *h.HistoryWarning
 		out.HistoryWarning = &v
 	}
-	if h.TemperatureC != nil {
+	// Only the common wire range is known here. Protocol-specific
+	// restrictions (including nonnegative SCSI readings) belong to the parser.
+	if h.TemperatureC != nil && *h.TemperatureC >= -128 && *h.TemperatureC <= 254 {
 		v := *h.TemperatureC
 		out.TemperatureC = &v
 	}

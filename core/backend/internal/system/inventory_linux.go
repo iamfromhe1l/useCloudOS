@@ -12,8 +12,6 @@ import (
 	"strings"
 )
 
-const maxDevices = 128
-
 var devNumber = regexp.MustCompile(`^(0|[1-9][0-9]*):(0|[1-9][0-9]*)$`)
 
 func (p *linuxProvider) Inventory(ctx context.Context) (Inventory, error) {

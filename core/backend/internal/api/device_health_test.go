@@ -22,6 +22,7 @@ type healthFake struct {
 	fakeSystemService
 	calls  int
 	during func()
+	extra  []system.BlockDevice
 }
 
 func (f *healthFake) HealthInventory(ctx context.Context, name string) (system.Inventory, error) {
@@ -33,7 +34,7 @@ func (f *healthFake) HealthInventory(ctx context.Context, name string) (system.I
 	if f.during != nil {
 		f.during()
 	}
-	return system.Inventory{Devices: []system.BlockDevice{{Kind: "disk", Name: "sda", Health: &system.DeviceHealth{Status: "passed", CurrentVerdict: "passed", ObservedAt: &now}}}}, nil
+	return system.Inventory{Devices: append([]system.BlockDevice{{Kind: "disk", Name: "sda", Health: &system.DeviceHealth{Status: "passed", CurrentVerdict: "passed", ObservedAt: &now}}}, f.extra...)}, nil
 }
 func TestHealthSession(t *testing.T) {
 	f := &healthFake{}
@@ -104,6 +105,25 @@ func TestHealthSession(t *testing.T) {
 			h := a.Protect(New(f, nil, buildinfo.Info{}).WithHealthAuth(a).Handler())
 			request(t, h, nil, 401)
 			request(t, h, cookie, 200)
+			for _, tc := range []struct {
+				name   string
+				extra  []system.BlockDevice
+				status int
+			}{
+				{"duplicate selected", []system.BlockDevice{{Name: "sda"}}, 503},
+				{"duplicate other", []system.BlockDevice{{Name: "sdb"}, {Name: "sdb"}}, 503},
+				{"invalid other", []system.BlockDevice{{Name: "../private"}}, 503},
+				{"exact limit", inventoryExtras(127), 200},
+				{"over limit", inventoryExtras(128), 503},
+			} {
+				t.Run(tc.name, func(t *testing.T) {
+					fake := &healthFake{extra: tc.extra}
+					request(t, a.Protect(New(fake, nil, buildinfo.Info{}).WithHealthAuth(a).Handler()), cookie, tc.status)
+					if fake.calls != 1 {
+						t.Fatal(fake.calls)
+					}
+				})
+			}
 			original := target
 			for _, suffix := range []string{"&device=sda", "&other=1", "/../sdb", "%zz"} {
 				target = original + suffix
@@ -142,4 +162,12 @@ func TestHealthSession(t *testing.T) {
 			}
 		})
 	}
+}
+
+func inventoryExtras(n int) []system.BlockDevice {
+	rows := make([]system.BlockDevice, n)
+	for i := range rows {
+		rows[i] = system.BlockDevice{Name: fmt.Sprintf("disk%d", i), Kind: "disk"}
+	}
+	return rows
 }
