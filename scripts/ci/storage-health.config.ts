@@ -7,7 +7,7 @@ import core from '../../core/frontend/playwright.config'
 export default {
   ...core,
   testDir: fileURLToPath(new URL('../../core/frontend/tests/', import.meta.url)),
-  testMatch: 'storage-overview.spec.ts',
+  testMatch: ['storage-overview.spec.ts', 'power-contract.spec.ts'],
   webServer: undefined,
   retries: 0,
 }
