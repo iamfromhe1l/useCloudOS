@@ -75,4 +75,42 @@ export function registerWorkspacePreviewTests() {
     await expect(network).toHaveAttribute('aria-selected', 'true')
     await expect(network).toBeInViewport({ ratio: 1 })
   })
+
+  for (const resize of [false, true]) {
+    test(`Settings tabs keep keyboard focus through lazy panel loading (resize ${resize})`, async ({
+      page,
+    }) => {
+      await preparePage(page, 'dark')
+      await page.goto('/settings?section=network')
+      const network = page.getByRole('tab', { name: 'Network' })
+      const current = async (name: string) => {
+        const tab = page.getByRole('tab', { name, exact: true })
+        await expect(tab).toHaveAttribute('aria-selected', 'true')
+        await expect(tab).toBeFocused()
+        await expect(tab).toBeInViewport({ ratio: 1 })
+      }
+      await network.focus()
+      await current('Network')
+      const viewport = page.viewportSize()!
+      if (resize) {
+        for (const width of [390, 1440, 768, viewport.width]) {
+          await page.setViewportSize({ ...viewport, width })
+          await current('Network')
+        }
+      }
+      await page.keyboard.press('Home')
+      // Check after the lazy wallpaper controls mount, not just on keydown.
+      await expect(page.getByRole('button', { name: 'Choose image' })).toBeEnabled()
+      await current('Appearance')
+      await page.keyboard.press('End')
+      await current('Network')
+      const horizontal = (await network.getAttribute('data-orientation')) === 'horizontal'
+      await page.keyboard.press(horizontal ? 'ArrowLeft' : 'ArrowUp')
+      await current('About')
+      await page.goBack()
+      await current('Network')
+      await page.goForward()
+      await current('About')
+    })
+  }
 }

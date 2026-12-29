@@ -1,8 +1,10 @@
+import { Suspense } from 'react'
+
 import { ColorSeedSelector } from '@/features/accent-selector'
 import { ThemeSwitcher } from '@/features/theme-switcher'
 import { useWallpaper, WallpaperSelector } from '@/features/wallpaper'
 import { useTheme } from '@/shared/config/theme'
-import { ExpressiveSurface, Icon, PillButton } from '@/shared/ui'
+import { ExpressiveSurface, Icon, LoadingState, PillButton } from '@/shared/ui'
 import { Switch } from '@/shared/ui/selection'
 
 import { SettingRow } from './SettingRow'
@@ -67,7 +69,10 @@ export function AppearanceSettings() {
           <p className="text-body-small text-on-surface-variant">
             Stored in this browser. Images up to 10 MB and 24 megapixels.
           </p>
-          <WallpaperSelector />
+          {/* Keep the focused tab mounted and visible while the picker loads. */}
+          <Suspense fallback={<LoadingState message="Loading wallpaper controls…" />}>
+            <WallpaperSelector />
+          </Suspense>
         </section>
       </div>
       <section className={styles.appearanceGroup}>
