@@ -74,7 +74,7 @@ async function openHealth(page: Page, theme: 'dark' | 'light', target = 'sda') {
     },
   }
 }
-const zoom = test.extend({
+export const zoom = test.extend({
   page: async ({ viewport, baseURL }, runPage) => {
     const ctx = await chromium.launchPersistentContext('', {
       executablePath: process.env.USECLOUD_CHROMIUM,

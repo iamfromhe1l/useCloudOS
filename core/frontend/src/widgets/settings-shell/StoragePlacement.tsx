@@ -1,6 +1,8 @@
 import { type Inventory, placement } from '@/entities/storage'
 import { Icon, StatusChip } from '@/shared/ui'
 
+import { StoragePaths } from './StoragePaths'
+
 const labels = {
   same: 'Same mount',
   sharedDevice: 'Same device · two mounts',
@@ -15,7 +17,7 @@ export function StoragePlacement({ reading, stale }: { reading: Inventory; stale
   return (
     <section
       aria-label="Storage placement"
-      className="grid min-w-0 gap-2 rounded-shape-panel-inner bg-surface p-3"
+      className="grid min-w-0 gap-2 rounded-shape-panel-inner bg-surface p-3 @max-[10rem]:-mx-2 @max-[10rem]:px-1"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-title-medium font-semibold">Storage placement</h4>
@@ -30,7 +32,10 @@ export function StoragePlacement({ reading, stale }: { reading: Inventory; stale
             ['Data', '/data', data],
           ] as const
         ).map(([title, path, location]) => (
-          <div key={title} className="min-w-0 rounded-shape-control bg-surface-container p-3">
+          <div
+            key={title}
+            className="min-w-0 rounded-shape-control bg-surface-container p-3 @max-[10rem]:px-1"
+          >
             <dt className="flex flex-wrap items-center gap-2 text-label-large text-on-surface-variant">
               <Icon name="hardDrive" className="size-4" />
               <span>
@@ -49,6 +54,7 @@ export function StoragePlacement({ reading, stale }: { reading: Inventory; stale
           </div>
         ))}
       </dl>
+      <StoragePaths reading={reading} stale={stale} />
       <p className="text-body-small text-on-surface-variant">
         {!stale &&
           !reading.partial &&
