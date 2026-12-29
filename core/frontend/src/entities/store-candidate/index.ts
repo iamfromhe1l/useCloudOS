@@ -1,4 +1,5 @@
 export { CandidateReview } from './CandidateReview'
+export { SupplyEvidence } from './SupplyEvidence'
 function same(actual: unknown, reference: unknown): boolean {
   if (actual === reference) return true
   if (Array.isArray(reference))

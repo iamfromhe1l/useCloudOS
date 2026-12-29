@@ -1,4 +1,4 @@
-import { CandidateReview } from '@/entities/store-candidate'
+import { CandidateReview, SupplyEvidence } from '@/entities/store-candidate'
 import { StatusChip } from '@/shared/ui'
 
 import { readSnapshot, type Snapshot } from './snapshot'
@@ -7,7 +7,7 @@ export default function PaperlessReview() {
   return <CandidateReview name="Paperless-ngx" read={readSnapshot} Evidence={Evidence} />
 }
 
-function Evidence({ value }: { value: Snapshot }) {
+function Evidence({ value, onDenied }: { value: Snapshot; onDenied: () => void }) {
   const m = value.metadata
   return (
     <>
@@ -20,6 +20,7 @@ function Evidence({ value }: { value: Snapshot }) {
         <p className="text-title-small font-semibold">PostgreSQL image index unsupported</p>
         <p>Storage layout, credentials and web access blocked.</p>
       </div>
+      <SupplyEvidence image={{ app: 'paperless', metadata: m }} onDenied={onDenied} />
       <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,max(9rem,45%)),1fr))] gap-2">
         {[
           ['Russian OCR', 'Unverified · Language pack unknown'],

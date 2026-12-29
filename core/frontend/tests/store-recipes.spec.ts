@@ -12,6 +12,7 @@ import { recipeFixture } from './store-recipe-fixture'
 import { registerRecipeSourceTests } from './store-recipe-source.cases'
 import { registerReleaseTests } from './store-release.cases'
 import { registerPollTests } from './store-release-poll.cases'
+import { registerSupply } from './store-supply.cases'
 import { registerSyncthing } from './store-syncthing.cases'
 import { checkUpstream } from './store-upstream.cases'
 
@@ -251,5 +252,5 @@ for (const theme of ['light', 'dark']) {
   })
 }
 registerReleaseTests()
-registerPollTests()
+for (const register of [registerPollTests, registerSupply]) register()
 for (const register of [registerJellyfin, registerSyncthing, registerPaperless]) register()
