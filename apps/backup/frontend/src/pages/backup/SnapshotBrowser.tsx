@@ -12,9 +12,10 @@ import {
   type SnapshotEntry,
 } from './SnapshotEntries'
 import { SnapshotFolder } from './SnapshotFolder'
+import { SnapshotSearch } from './SnapshotSearch'
 type SnapshotPage = { entries: SnapshotEntry[]; next?: string }
 
-export function SnapshotBrowser({ planId, snapshot, copy, compare }: BrowserProps) {
+export function SnapshotBrowser({ planId, snapshot, copy, compare, searchTime }: BrowserProps) {
   const { picked, open, close, busy } = useCopyEditor<PickedFile>()
   const heading = useRef<HTMLHeadingElement>(null)
   const [files, setFiles] = useState(new Map<string, number>())
@@ -112,6 +113,16 @@ export function SnapshotBrowser({ planId, snapshot, copy, compare }: BrowserProp
       )}
       <div hidden={!!picked && !!copy}>
         <div className="grid min-w-0 gap-3">
+          {searchTime && compare && page && !error && (
+            <SnapshotSearch
+              key={JSON.stringify([planId, snapshot, compare.source, compare.revision, searchTime])}
+              scope={{ plan: planId, snapshot, source: compare.source, revision: compare.revision }}
+              time={searchTime}
+              busy={!!busy}
+              canCopy={!!copy}
+              open={open}
+            />
+          )}
           <p className="text-body-small text-on-surface-variant">
             Select up to 32 files (8 MiB total) across folders for one TAR download.
           </p>

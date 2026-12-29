@@ -106,6 +106,17 @@ func TestLegacyDiffSentinels(t *testing.T) {
 	}
 	t.Log("distinct reviewed points, both historical controls 200, nine-key request without snapshot 400, no TAR")
 	if sock := os.Getenv("DIFF_SOCKET"); sock != "" {
+		var alternate string
+		if os.Getenv("SEARCH_VECTORS") != "" {
+			must(os.Mkdir(filepath.Join(s.root, "Other"), 0700))
+			must(os.WriteFile(filepath.Join(s.root, "Other/item"), []byte("other"), 0600))
+			alternate = createTestPlan(t, h, `{"source":"Other","sourceKind":"directory"}`)
+			for _, id := range []string{"before", "after"} {
+				if waitForSnapshot(t, h, alternate) != id {
+					t.Fatal("other snapshot")
+				}
+			}
+		}
 		listener, err := net.Listen("unix", sock)
 		must(err)
 		server := http.Server{Handler: h}
@@ -120,6 +131,14 @@ func TestLegacyDiffSentinels(t *testing.T) {
 				if filepath.Base(variant) != variant || strings.Contains(variant, "..") {
 					t.Fatal("variant")
 				}
+				target := plan
+				source := "Album"
+				if variant == "other-plan" && alternate != "" {
+					target, source = alternate, "Other"
+				}
+				q.Set("source", source)
+				q.Set("plan", target)
+				service := plans.plans[target]
 				service.mu.Lock()
 				for i, j := range service.state.Jobs {
 					id := j.Snapshot

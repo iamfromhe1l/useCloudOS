@@ -80,6 +80,7 @@ func (h HTTP) bind(system http.Handler, github http.RoundTripper) http.Handler {
 	protected.HandleFunc("POST /api/v1/apps/{id}/notifications", h.notify)
 	protected.Handle("/api/apps/", gateway.Gateway{
 		FilesDB:         h.Database,
+		SearchDB:        h.Database,
 		CompareSession:  h.Auth.CurrentAdminSessionDeadline,
 		CompareSnapshot: h.Database.BackupComparisonSnapshot,
 		Repository:      h.Manager.Repository, SocketRoot: h.SocketRoot, KeyAllowed: h.Database.KeyAllowed, Audit: h.Auth.Audit, AllowUntrusted: h.Manager.AllowUnsignedEmbedded, FamilyDirectory: auth.PostgresHousehold{Pool: h.Auth.Pool}, FamilyEnabled: h.FamilyEnabled})
@@ -94,7 +95,7 @@ func (h HTTP) bind(system http.Handler, github http.RoundTripper) http.Handler {
 		if r.URL.Path == gateway.FilesDuplicatePath || r.URL.Path == gateway.FilesFolderComparePath {
 			w.Header().Set("Cache-Control", "no-store")
 		}
-		if gateway.IsBackupEntryRequest(r) {
+		if gateway.SensitiveRestoreRequest(r) {
 			w.Header().Set("Cache-Control", "no-store")
 		}
 		authorized.ServeHTTP(w, r)

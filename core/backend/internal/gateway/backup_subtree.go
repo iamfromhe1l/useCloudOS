@@ -33,8 +33,10 @@ var subtreePlan = regexp.MustCompile("^(default|[A-Z2-7]{26})$")
 var subtreeSnapshot = regexp.MustCompile("^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$")
 var subtreeRevision = regexp.MustCompile("^[0-9a-f]{64}$")
 
-func subtreePath(name string) bool {
-	if name == "." || len(name) > 4096 || !fs.ValidPath(name) || strings.ContainsAny(name, "\\:%") || strings.IndexFunc(name, unicode.IsControl) >= 0 || !norm.NFC.IsNormalString(name) || strings.Count(name, "/") >= 64 {
+func subtreePath(name string) bool { return validArchivePath(name) && norm.NFC.IsNormalString(name) }
+
+func validArchivePath(name string) bool {
+	if name == "." || len(name) > 4096 || !fs.ValidPath(name) || strings.ContainsAny(name, "\\:%") || strings.IndexFunc(name, unicode.IsControl) >= 0 || strings.Count(name, "/") >= 64 {
 		return false
 	}
 	for part := range strings.SplitSeq(name, "/") {
@@ -170,10 +172,13 @@ func (g Gateway) backupSubtree(w http.ResponseWriter, r *http.Request, q url.Val
 // body is released before both validation and the second live authority check.
 func (g Gateway) serveStagedRestore(w http.ResponseWriter, r *http.Request, q url.Values, pin registry.Application, tr *http.Transport, mode stagedRestore) {
 	w.Header().Set("Cache-Control", "no-store")
+	ctx, cancel := context.WithTimeout(r.Context(), 40*time.Second)
 	fail := func(status int) {
+		if mode.route == searchInternal && errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			status = 504
+		}
 		Error(w, status, mode.code, mode.message)
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 40*time.Second)
 	defer cancel()
 	gen, deadline, ok := g.compareAuthority(ctx, pin)
 	if !ok {

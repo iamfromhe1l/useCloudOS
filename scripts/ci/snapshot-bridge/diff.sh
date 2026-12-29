@@ -31,8 +31,9 @@ cp "$src/diff_core_legacy.go.txt" "$work/pre/$gw/diff_bridge_test.go"
 (cd "$work/pre/$gw" && GOWORK=off DIFF_BACKUP="$work/legacy-backup" go test -race -count=1 -v -run '^TestLegacyDiffGateway$' .) | tee "$work/old-diff"
 require_test "$work/old-diff" TestLegacyDiffGateway
 
-printf '{"Replace":{"%s":"%s","%s":"%s","%s":"%s"}}' \
+printf '{"Replace":{"%s":"%s","%s":"%s","%s":"%s","%s":"%s"}}' \
   "$PWD/$bk/diff_bridge_test.go" "$src/diff_legacy.go.txt" \
+  "$PWD/$gw/search_protected_test.go" "$src/search_gateway.go.txt" \
   "$PWD/$gw/diff_bridge_test.go" "$src/diff_core_legacy.go.txt" \
   "$PWD/$gw/diff_protected_test.go" "$src/diff_gateway.go.txt" > "$work/diff-overlay.json"
 go test -race -overlay "$work/diff-overlay.json" -c -o "$work/new-backup" "./$bk"

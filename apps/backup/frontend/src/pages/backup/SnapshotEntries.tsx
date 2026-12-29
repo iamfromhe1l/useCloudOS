@@ -17,6 +17,7 @@ export type BrowserProps = {
   snapshot: string
   copy?: SnapshotCopy
   compare?: Pick<SnapshotCopy, 'source' | 'revision'>
+  searchTime?: string
 }
 export type PickedFile = NonNullable<ReturnType<typeof entryCopyPoint>>
 

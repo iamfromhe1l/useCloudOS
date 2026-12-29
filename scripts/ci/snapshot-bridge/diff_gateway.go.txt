@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -46,61 +47,9 @@ func TestProtectedDiffBridge(t *testing.T) {
 		}
 		return q
 	}
-	db, err := database.Open(ctx, "postgres:///diff?host="+os.Getenv("BRIDGE_BIN")+"&sslmode=disable")
-	must(err)
-	defer db.Pool.Close()
+	db, app, sql, serve := protectedBackup(t, root, "diff", must, nil)
 	const origin = "https://localhost"
-	a := auth.Auth{Pool: db.Pool, Origin: origin, SecureCookie: true}
-	must(a.Bootstrap(ctx, "synthetic-test-only"))
-	login := httptest.NewRequest("POST", origin+"/api/v1/login", strings.NewReader(`{"username":"owner","password":"synthetic-test-only"}`))
-	login.Header.Set("Origin", origin)
-	rec := httptest.NewRecorder()
-	a.Login(rec, login)
-	if rec.Code != 200 || len(rec.Result().Cookies()) != 1 {
-		t.Fatal("login", rec.Code)
-	}
-	cookie := rec.Result().Cookies()[0]
-	sql := func(query string) { _, err := db.Pool.Exec(ctx, query); must(err) }
-	sql("INSERT INTO publisher_keys(key_id,publisher_id,publisher_name,public_key,trusted,source) VALUES ('fixture','sample','sample','fixture',true,'test')")
-	raw, err := os.ReadFile("../../../../apps/backup/manifest/manifest.yaml")
-	must(err)
-	m, err := manifest.Parse(raw)
-	must(err)
-	app := registry.Application{Manifest: m, Status: "running", Grants: []string{"background.run", "storage.shared.read"}, InstalledAt: time.Now(), UpdatedAt: time.Now(), Digest: "fixture", Trust: "verified", PublisherKey: "fixture"}
-	must(db.Save(ctx, app))
 	const route = "/api/apps/backup/restore?"
-	serve := func(w *httptest.ResponseRecorder, r *http.Request, fault string) int {
-		r.AddCookie(cookie)
-		gate := Gateway{Repository: db, SocketRoot: root, KeyAllowed: db.KeyAllowed, CompareSession: a.CurrentAdminSessionDeadline}
-		checks := 0
-		gate.CompareSnapshot = func(c context.Context, actor, subject string, gen [16]byte) (registry.Application, time.Time, error) {
-			checks++
-			if w.Body.Len() != 0 {
-				t.Fatal("early release")
-			}
-			if checks == 2 {
-				changed := app
-				switch fault {
-				case "read":
-					changed.Grants = []string{"background.run"}
-				case "run":
-					changed.Grants = []string{"storage.shared.read"}
-				case "reinstall":
-					changed.InstalledAt = changed.InstalledAt.Add(time.Second)
-				case "publisher":
-					sql("UPDATE publisher_keys SET trusted=false")
-				case "session":
-					sql("UPDATE sessions SET revoked_at=now() WHERE user_id='owner'")
-				}
-				if fault == "read" || fault == "run" || fault == "reinstall" {
-					must(db.Save(c, changed))
-				}
-			}
-			return db.BackupComparisonSnapshot(c, actor, subject, gen)
-		}
-		a.Protect(gate).ServeHTTP(w, r)
-		return checks
-	}
 	request := func(raw string, status int, fault string) *httptest.ResponseRecorder {
 		t.Helper()
 		w := httptest.NewRecorder()
@@ -170,28 +119,9 @@ func TestProtectedDiffBridge(t *testing.T) {
 		request(load(name).Encode(), 413, "")
 	}
 	q = load("pair")
-	raw, err = os.ReadFile("../../../../apps/files/manifest/manifest.yaml")
-	must(err)
-	files := app
-	files.Manifest, err = manifest.Parse(raw)
-	must(err)
-	files.Grants = []string{"storage.shared.read", "storage.shared.write"}
-	must(db.Save(ctx, files))
-	storage := startRecoveryFiles(t, root, must)
+	storage := recoveryStorage(t, root, db, app, must)
 	step := 0
-	browserCtx, cancel := context.WithTimeout(ctx, 60*time.Second)
-	defer cancel()
-	ui := exec.CommandContext(browserCtx, "node", "scripts/ci/snapshot-bridge/diff-browser.mjs")
-	ui.Dir = "../../../.."
-	ui.Env = append(os.Environ(), "BRIDGE_PLAN="+q.Get("plan"))
-	ui.Stderr = os.Stderr
-	send, err := ui.StdinPipe()
-	must(err)
-	receive, err := ui.StdoutPipe()
-	must(err)
-	must(ui.Start())
-	defer ui.Process.Kill()
-	reader := bufio.NewScanner(receive)
+	reader, send, finish := startRestoreBrowser(t, "diff", q.Get("plan"), must)
 	count := 0
 	verified := false
 	for reader.Scan() {
@@ -255,17 +185,14 @@ func TestProtectedDiffBridge(t *testing.T) {
 			}
 			w = httptest.NewRecorder()
 			r := httptest.NewRequest("GET", origin+target, nil)
-			r.AddCookie(cookie)
-			a.Protect(Gateway{Repository: db, SocketRoot: root, KeyAllowed: db.KeyAllowed}).ServeHTTP(w, r)
+			serve(w, r, "")
 			if w.Code != 200 {
 				t.Fatal("browser setup", u.Path, w.Code)
 			}
 		}
 		must(json.NewEncoder(send).Encode(map[string]any{"status": w.Code, "contentType": w.Header().Get("Content-Type"), "body": w.Body.Bytes()}))
 	}
-	must(reader.Err())
-	must(send.Close())
-	must(ui.Wait())
+	finish()
 	if count != 5 || !verified {
 		t.Fatal("browser diff requests", count)
 	}
@@ -323,10 +250,7 @@ func startRecoveryFiles(t *testing.T, root string, must func(error)) string {
 // Require exact browser request order. Neither the body nor digest comes from the service under test.
 func checkRecovery(t *testing.T, step int, pair url.Values, data []byte, serve func(*httptest.ResponseRecorder, *http.Request, string) int, must func(error)) *httptest.ResponseRecorder {
 	t.Helper()
-	var msg struct {
-		Path, Method, Hash, Type string
-		Body                     []byte
-	}
+	var msg browserMessage
 	must(json.Unmarshal(data, &msg))
 	if step > 11 {
 		t.Fatal("unexpected retry")
@@ -382,4 +306,112 @@ func checkRecovery(t *testing.T, step int, pair url.Values, data []byte, serve f
 		}
 	}
 	return w
+}
+
+type backupRequest func(*httptest.ResponseRecorder, *http.Request, string) int
+
+func protectedBackup(t *testing.T, root, name string, must func(error), configure func(*Gateway, *database.Database)) (*database.Database, registry.Application, func(string), backupRequest) {
+	ctx := t.Context()
+	db, err := database.Open(ctx, "postgres:///"+name+"?host="+os.Getenv("BRIDGE_BIN")+"&sslmode=disable")
+	must(err)
+	t.Cleanup(db.Pool.Close)
+	const origin = "https://localhost"
+	a := auth.Auth{Pool: db.Pool, Origin: origin, SecureCookie: true}
+	must(a.Bootstrap(ctx, "synthetic-test-only"))
+	login := httptest.NewRequest("POST", origin+"/api/v1/login", strings.NewReader(`{"username":"owner","password":"synthetic-test-only"}`))
+	login.Header.Set("Origin", origin)
+	rec := httptest.NewRecorder()
+	a.Login(rec, login)
+	if rec.Code != 200 || len(rec.Result().Cookies()) != 1 {
+		t.Fatal("login", rec.Code)
+	}
+	cookie := rec.Result().Cookies()[0]
+	sql := func(query string) { _, err := db.Pool.Exec(ctx, query); must(err) }
+	sql("INSERT INTO publisher_keys(key_id,publisher_id,publisher_name,public_key,trusted,source) VALUES ('fixture','sample','sample','fixture',true,'test')")
+	raw, err := os.ReadFile("../../../../apps/backup/manifest/manifest.yaml")
+	must(err)
+	m, err := manifest.Parse(raw)
+	must(err)
+	app := registry.Application{Manifest: m, Status: "running", Grants: []string{"background.run", "storage.shared.read"}, InstalledAt: time.Now(), UpdatedAt: time.Now(), Digest: "fixture", Trust: "verified", PublisherKey: "fixture"}
+	must(db.Save(ctx, app))
+
+	serve := func(w *httptest.ResponseRecorder, r *http.Request, fault string) int {
+		r.AddCookie(cookie)
+		gate := Gateway{Repository: db, SocketRoot: root, KeyAllowed: db.KeyAllowed, CompareSession: a.CurrentAdminSessionDeadline}
+		if configure != nil {
+			configure(&gate, db)
+		}
+		checks := 0
+		gate.CompareSnapshot = func(c context.Context, actor, subject string, gen [16]byte) (registry.Application, time.Time, error) {
+			checks++
+			if w.Body.Len() != 0 {
+				t.Fatal("early release")
+			}
+			if checks == 2 {
+				changed := app
+				switch fault {
+				case "read":
+					changed.Grants = []string{"background.run"}
+				case "run":
+					changed.Grants = []string{"storage.shared.read"}
+				case "reinstall":
+					changed.InstalledAt = changed.InstalledAt.Add(time.Second)
+				case "publisher":
+					sql("UPDATE publisher_keys SET trusted=false")
+				case "session":
+					sql("UPDATE sessions SET revoked_at=now() WHERE user_id='owner'")
+				}
+				if fault == "read" || fault == "run" || fault == "reinstall" {
+					must(db.Save(c, changed))
+				}
+			}
+			return db.BackupComparisonSnapshot(c, actor, subject, gen)
+		}
+		a.Protect(gate).ServeHTTP(w, r)
+		return checks
+	}
+
+	return db, app, sql, serve
+}
+
+func recoveryStorage(t *testing.T, root string, db *database.Database, app registry.Application, must func(error)) string {
+	ctx := t.Context()
+	raw, err := os.ReadFile("../../../../apps/files/manifest/manifest.yaml")
+	must(err)
+	files := app
+	files.Manifest, err = manifest.Parse(raw)
+	must(err)
+	files.Grants = []string{"storage.shared.read", "storage.shared.write"}
+	must(db.Save(ctx, files))
+	storage := startRecoveryFiles(t, root, must)
+
+	return storage
+}
+func startRestoreBrowser(t *testing.T, feature, plan string, must func(error)) (*bufio.Scanner, io.WriteCloser, func()) {
+	ctx := t.Context()
+	browserCtx, cancel := context.WithTimeout(ctx, 60*time.Second)
+	t.Cleanup(cancel)
+	ui := exec.CommandContext(browserCtx, "node", "scripts/ci/snapshot-bridge/"+feature+"-browser.mjs")
+	ui.Dir = "../../../.."
+	ui.Env = append(os.Environ(), "BRIDGE_PLAN="+plan)
+	ui.Stderr = os.Stderr
+	send, err := ui.StdinPipe()
+	must(err)
+	receive, err := ui.StdoutPipe()
+	must(err)
+	must(ui.Start())
+	t.Cleanup(func() {
+		if ui.ProcessState == nil {
+			ui.Process.Kill()
+			ui.Wait()
+		}
+	})
+	reader := bufio.NewScanner(receive)
+
+	return reader, send, func() { must(reader.Err()); must(send.Close()); must(ui.Wait()) }
+}
+
+type browserMessage struct {
+	Path, Method, Hash, Type string
+	Body                     []byte
 }
