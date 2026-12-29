@@ -52,11 +52,12 @@ func protectedComparison(t *testing.T, dsn, target string) {
 	subtree := target == subtreeURL
 	verify := strings.Contains(target, "&verify=")
 	internal := compareInternal
-	var archive, outside []byte
+	var archive, outside, badPadding []byte
 	if subtree {
 		internal = subtreeInternal
-		archive = testSubtree(t, "Photos/", "Photos/private")
-		outside = testSubtree(t, "Others/", "Others/private")
+		archive = testSubtree(t, "Photos/", "Photos/текст")
+		badPadding = corruptSubtreePAXPadding(t, archive)
+		outside = testSubtree(t, "Others/", "Others/текст")
 	}
 	ctx := t.Context()
 	must := func(err error) {
@@ -157,6 +158,14 @@ func protectedComparison(t *testing.T, dsn, target string) {
 			w.Header().Set("Content-Type", "application/octet-stream")
 		case "truncated":
 			w.Header().Set("Content-Length", strconv.Itoa(len(archive)+512))
+		case "pax-padding":
+			_, _ = w.Write(badPadding)
+			return
+		case "trailing":
+			w.Header().Set("Content-Length", strconv.Itoa(len(archive)+512))
+			_, _ = w.Write(archive)
+			_, _ = w.Write(make([]byte, 512))
+			return
 		case "outside":
 			_, _ = w.Write(outside)
 			return
@@ -218,7 +227,7 @@ func protectedComparison(t *testing.T, dsn, target string) {
 			}
 			return
 		}
-		if subtree && want >= 400 && (strings.Contains(w.Body.String(), "Photos") || w.Header().Get("Content-Disposition") != "") {
+		if subtree && want >= 400 && (strings.Contains(w.Body.String(), "Photos") || strings.Contains(w.Body.String(), "Others") || strings.Contains(w.Body.String(), "текст") || strings.Contains(w.Body.String(), "ustar") || w.Header().Get("Content-Disposition") != "") {
 			t.Fatal("released archive")
 		}
 		if w.Code != want || w.Header().Get("X-Leak") != "" && want != 204 || want == 200 && (!verify && w.Body.String() != compareJSON || verify && !validComparisonResponse(w.Body.Bytes(), httptest.NewRequest("GET", target, nil).URL.Query(), time.Time{})) || want >= 400 && (strings.Contains(w.Body.String(), "observedAt") || strings.Contains(w.Body.String(), "private") || strings.Contains(w.Body.String(), "entries") || strings.Contains(w.Body.String(), "currentSize")) {
@@ -314,7 +323,7 @@ func protectedComparison(t *testing.T, dsn, target string) {
 	}
 	modes := []string{"ok", "old", "redirect", "early", "stream", "trailer", "oversize", "malformed", "read", "run", "reinstall", "publisher", "revision", "repository", "role", "expired", "rotate", "logout", "db"}
 	if subtree {
-		modes = append([]string{"partial", "encoded", "wrong-type", "outside", "truncated"}, modes...)
+		modes = append([]string{"partial", "encoded", "wrong-type", "outside", "truncated", "pax-padding", "trailing"}, modes...)
 	}
 	if verify {
 		modes = append([]string{"legacy-page"}, modes...)
@@ -341,7 +350,7 @@ func protectedComparison(t *testing.T, dsn, target string) {
 				want = 200
 			case "old":
 				want = 404
-			case "partial", "encoded", "wrong-type", "outside", "truncated", "legacy-page", "redirect", "early", "stream", "trailer", "oversize", "malformed":
+			case "partial", "encoded", "wrong-type", "outside", "truncated", "pax-padding", "trailing", "legacy-page", "redirect", "early", "stream", "trailer", "oversize", "malformed":
 				want = 503
 			case "read":
 				changed.Grants = []string{"background.run"}

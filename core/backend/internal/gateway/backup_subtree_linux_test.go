@@ -5,7 +5,9 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -126,5 +128,44 @@ func TestSubtreeArchive(t *testing.T) {
 	}
 	if valid(testSubtree(t, names...)) {
 		t.Fatal("path budget")
+	}
+}
+
+// The first block is the root directory. The next one is the local PAX
+// header for the Unicode file. Alter just the first byte after its payload.
+func corruptSubtreePAXPadding(t *testing.T, archive []byte) []byte {
+	t.Helper()
+	const block = 512
+	if len(archive) < 3*block || archive[block+156] != tar.TypeXHeader {
+		t.Fatal("missing PAX header")
+	}
+	size, err := strconv.ParseUint(strings.TrimRight(string(archive[block+124:block+136]), "\x00 "), 8, 64)
+	if err != nil || size == 0 || size >= block || archive[2*block+size] != 0 {
+		t.Fatal("expected one padded PAX record")
+	}
+	bad := bytes.Clone(archive)
+	bad[2*block+size] = 0x41
+	return bad
+}
+
+func TestSubtreeHiddenPAXPadding(t *testing.T) {
+	original := testSubtree(t, "Photos/", "Photos/текст")
+	bad := corruptSubtreePAXPadding(t, original)
+	// The ordinary logical reader still sees exactly the expected entries.
+	r := tar.NewReader(bytes.NewReader(bad))
+	for _, name := range []string{"Photos/", "Photos/текст"} {
+		h, err := r.Next()
+		if err != nil || h.Name != name {
+			t.Fatal("unexpected logical entry", err)
+		}
+	}
+	if data, err := io.ReadAll(r); err != nil || string(data) != "x" {
+		t.Fatal("file changed")
+	}
+	if _, err := r.Next(); err != io.EOF {
+		t.Fatal("unexpected logical tail", err)
+	}
+	if !validSubtreeArchive(t.Context(), original, "Photos") || validSubtreeArchive(t.Context(), bad, "Photos") {
+		t.Fatal("PAX padding not enforced")
 	}
 }
