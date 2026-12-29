@@ -65,15 +65,26 @@
   container: files-dialog / inline-size;
   inset: 0.75rem;
 }
-.files-details {
-  inset-block-start: max(
+.files-details,
+.files-go-to-folder {
+  --files-safe-start: max(
     0.75rem,
     calc(var(--system-bar-height, 0px) + var(--workspace-top-gap, 0px))
   );
-  inset-block-end: max(
+  --files-safe-end: max(
     0.75rem,
     calc(var(--dock-height, 0px) + var(--dock-bottom, 0px) + var(--workspace-bottom-gap, 0px))
   );
+  inset-block: var(--files-safe-start) var(--files-safe-end);
+}
+.files-go-to-folder {
+  inset-inline: 0;
+  margin: auto;
+  inline-size: min(94vw, 440px);
+  block-size: fit-content;
+  max-block-size: calc(100dvh - var(--files-safe-start) - var(--files-safe-end));
+  padding: min(5vw, 1.25rem);
+  overflow-wrap: anywhere;
 }
 @media (min-width: 60rem) {
   .files-preview {
@@ -258,9 +269,20 @@
   background: var(--uc-secondary-container);
   color: var(--uc-on-secondary-container);
 }
+.files-folder-row {
+  container: folder-row / inline-size;
+}
 .files-location-row [aria-label='Folder navigation'] {
   border-radius: var(--shape-pill);
   background: var(--uc-surface-container-low);
+}
+/* Four theme controls take 11rem. Keep the original keyboard order. */
+@container folder-row (width < 11rem) {
+  .files-location-row [aria-label='Folder navigation'] {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    border-radius: var(--shape-panel-inner);
+  }
 }
 .files-search label {
   border-radius: var(--shape-pill);
