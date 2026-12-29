@@ -24,6 +24,7 @@ import (
 
 type Gateway struct {
 	FilesDB         *database.Database
+	SearchDB        *database.Database
 	Repository      registry.Repository
 	SocketRoot      string
 	KeyAllowed      func(context.Context, string) bool
@@ -48,7 +49,7 @@ func (g Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	requestPath := "/" + parts[1]
-	if IsBackupEntryRequest(r) {
+	if SensitiveRestoreRequest(r) {
 		w.Header().Set("Cache-Control", "no-store")
 	}
 	var check filesCheck
@@ -74,7 +75,7 @@ func (g Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		defer cancel()
 		r = r.WithContext(ctx)
 	}
-	if parts[0] == "backup" && (requestPath == compareInternal || requestPath == subtreeInternal || requestPath == diffInternal) {
+	if parts[0] == "backup" && (requestPath == compareInternal || requestPath == subtreeInternal || requestPath == diffInternal || requestPath == searchInternal) {
 		Error(w, 403, "PERMISSION_DENIED", "Private route")
 		return
 	}
@@ -161,6 +162,10 @@ func (g Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		q, err := url.ParseQuery(r.URL.RawQuery)
 		if err != nil {
 			Error(w, 400, "INVALID_QUERY", "Invalid restore request")
+			return
+		}
+		if searchRequested(q) {
+			g.backupSearch(w, r, q, app, transport)
 			return
 		}
 		if entryRequested(q) {
