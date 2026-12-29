@@ -119,10 +119,15 @@ const errors: Record<number, string> = {
   408: 'Comparison interrupted.',
   504: 'Comparison timed out.',
 }
-export async function comparePage(page: ComparedPage, signal: AbortSignal) {
+export async function readComparison(page: ComparedPage, signal: AbortSignal, verify?: string) {
   const { plan, ...rest } = page.identity
   if (!eligiblePage(page)) invalid()
-  const route = planRoute('restore', plan, { ...rest, browse: '1', compare: '1' })
+  const route = planRoute('restore', plan, {
+    ...rest,
+    browse: '1',
+    compare: '1',
+    ...(verify === undefined ? {} : { verify }),
+  })
   const response = await fetch('/api/apps/backup/' + route, {
     cache: 'no-store',
     redirect: 'error',
@@ -131,5 +136,9 @@ export async function comparePage(page: ComparedPage, signal: AbortSignal) {
   })
   if (response.status !== 200)
     throw new ComparisonError(errors[response.status] ?? 'Comparison unavailable.')
+  return response
+}
+export async function comparePage(page: ComparedPage, signal: AbortSignal) {
+  const response = await readComparison(page, signal)
   return decodeComparison(await response.json(), page)
 }

@@ -5,16 +5,21 @@ import hashlib
 import json
 import os
 import stat
+import struct
 from contextlib import contextmanager
 
 # Paths within Album. Page boundaries are deliberate, not inferred from a reply.
 SAVED = {
     "Compare/.hidden": b"abc",
-    "Compare/equal.bin": b"then",
+    "Compare/Receipt.pdf": b"then",
     "Compare/gone": b"was",
     "Compare/link": b"safe",
     "Compare/resized": b"x",
     "Compare/was-file": b"file",
+    "Verify/legacy": b"old",
+    "Verify/empty": b"",
+    "Verify/boundary": b"A" * (8 << 20),
+    "Verify/oversize": b"B" * ((8 << 20) + 1),
     "Locked/item": b"item",
     "Replaced/item": b"item",
     **{f"Pages/p{i:03}": b"x" for i in range(101)},
@@ -32,11 +37,15 @@ def seed(album):
 
 def change(album):
     """Call once after snapshot completion, before establishing the read guard."""
+    # The only differing byte is at the inclusive 8 MiB boundary.
+    with (album / "Verify/boundary").open("r+b") as f:
+        f.seek(-1, os.SEEK_END)
+        f.write(b"Z")
     folder = album / "Compare"
-    (folder / "equal.bin").write_bytes(b"now!")
+    (folder / "Receipt.pdf").write_bytes(b"now!")
     (folder / "gone").unlink()
     (folder / "link").unlink()
-    (folder / "link").symlink_to("equal.bin")
+    (folder / "link").symlink_to("Receipt.pdf")
     (folder / "resized").write_bytes(b"larger")
     (folder / "was-file").unlink()
     (folder / "was-file").mkdir()
@@ -57,7 +66,7 @@ def row(name, status, size=None):
 PAGES = {
     ("Compare", ""): ("", [
         row(".hidden", "same_size", 3),
-        row("equal.bin", "same_size", 4),
+        row("Receipt.pdf", "same_size", 4),
         row("gone", "missing"),
         row("link", "unknown"),
         row("resized", "size_changed", 6),
@@ -100,7 +109,7 @@ def fingerprint(path):
 
 
 @contextmanager
-def guarded(album):
+def guarded(album, selected=None):
     """Linux non-root bridge only. Fingerprints run outside the monitored interval."""
     locked = album / "Locked"
     mode = stat.S_IMODE(locked.stat().st_mode)
@@ -110,6 +119,7 @@ def guarded(album):
     if fd < 0:
         raise OSError(ctypes.get_errno(), "inotify_init1")
     try:
+        chosen = None
         for path in [album, *album.rglob("*")]:
             if path.is_symlink():
                 continue
@@ -117,18 +127,31 @@ def guarded(album):
             mask = 0x002 | 0x0C0 | 0x300
             if path.is_file():
                 mask |= 0x001 | 0x020
-            if libc.inotify_add_watch(fd, os.fsencode(path), mask) < 0:
+            wd = libc.inotify_add_watch(fd, os.fsencode(path), mask)
+            if selected is not None and path == album / selected:
+                chosen = wd
+            if wd < 0:
                 raise OSError(ctypes.get_errno(), "inotify_add_watch")
         locked.chmod(0)
         if os.access(locked, os.X_OK):
             raise AssertionError("fixture requires an unprivileged process")
         yield
-        try:
-            os.read(fd, 4096)
-        except BlockingIOError:
-            pass
-        else:
-            raise AssertionError("current content accessed or tree changed")
+        seen = 0
+        while True:
+            try:
+                events = os.read(fd, 65536)
+            except BlockingIOError:
+                break
+            offset = 0
+            while offset < len(events):
+                wd, event, _, length = struct.unpack_from("iIII", events, offset)
+                offset += 16 + length
+                if wd != chosen or event & ~(0x001 | 0x020):
+                    raise AssertionError("current content accessed or tree changed")
+                seen |= event
+        if selected is not None and (not seen & 0x020 or
+                                     (SAVED[selected] and not seen & 0x001)):
+            raise AssertionError("expected selected file read")
     finally:
         os.close(fd)
         locked.chmod(mode)
@@ -156,15 +179,24 @@ if __name__ == "__main__":
     elif sys.argv[1] == "change":
         change(album)
     else:
-        with guarded(album):
+        selection = json.loads(sys.argv[2])
+        with guarded(album, selection.get("read")):
             print("watching", flush=True)
             body = json.load(sys.stdin)
             status = int(sys.argv[1])
             if status == 200:
-                verify(body, **json.loads(sys.argv[2]))
+                if "name" in selection:
+                    selection.pop("read", None)
+                    # Go independently bounds and parses the observation time.
+                    if not body.pop("observedAt") or body != selection:
+                        raise AssertionError("unexpected content response")
+                else:
+                    verify(body, **selection)
             else:
                 code, message = {
                     403: ("PERMISSION_DENIED", "Comparison access unavailable"),
+                    422: ("COMPARISON_UNAVAILABLE", "Comparison unavailable"),
+                    503: ("APP_UNAVAILABLE", "Comparison unavailable"),
                     409: ("COMPARISON_UNAVAILABLE", "Comparison unavailable"),
                 }[status]
                 verify_rejection(status, body, expected_status=status,

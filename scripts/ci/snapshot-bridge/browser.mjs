@@ -130,6 +130,7 @@ try {
           ),
           body: Buffer.from(body || '', 'base64'),
         }
+        if (u.searchParams.has('verify')) return compare.content(route, response)
         if (u.searchParams.has('compare')) return compare.respond(route, response)
         return route.fulfill(response)
       }

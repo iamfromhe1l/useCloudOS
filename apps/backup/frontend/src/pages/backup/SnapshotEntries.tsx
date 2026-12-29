@@ -43,7 +43,7 @@ export function SnapshotEntries({
   comparison?: BrowserProps['compare'] & { after: string; next?: string }
   open: (trigger: HTMLButtonElement, file: PickedFile) => void
 }) {
-  const { controls, rows } = useSnapshotComparison(
+  const { controls, rows, content } = useSnapshotComparison(
     comparison
       ? {
           identity: {
@@ -107,6 +107,7 @@ export function SnapshotEntries({
                       </span>
                     </label>
                     {current && <SizeComparison current={current} saved={entry.size} />}
+                    {content?.(entry)}
                   </div>
                   {eligible && (
                     <Button

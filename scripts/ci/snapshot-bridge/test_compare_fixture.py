@@ -27,9 +27,9 @@ class CompareFixture(unittest.TestCase):
 
     def test_tar_and_current(self):
         self.assertEqual(self.entries, SAVED)
-        current = self.album / "Compare/equal.bin"
-        self.assertNotEqual(current.read_bytes(), self.entries["Compare/equal.bin"])
-        self.assertEqual(current.stat().st_size, len(self.entries["Compare/equal.bin"]))
+        current = self.album / "Compare/Receipt.pdf"
+        self.assertNotEqual(current.read_bytes(), self.entries["Compare/Receipt.pdf"])
+        self.assertEqual(current.stat().st_size, len(self.entries["Compare/Receipt.pdf"]))
         with guarded(self.album):
             with self.assertRaises(FileNotFoundError):
                 (self.album / "Compare/gone").stat()
@@ -45,10 +45,33 @@ class CompareFixture(unittest.TestCase):
             finally:
                 os.close(fd)
 
+    def test_content_boundaries(self):
+        boundary = self.entries["Verify/boundary"]
+        self.assertEqual(len(boundary), 8 << 20)
+        self.assertEqual((self.album / "Verify/boundary").read_bytes(), boundary[:-1] + b"Z")
+        self.assertEqual(len(self.entries["Verify/oversize"]), (8 << 20) + 1)
+        for name in ("Verify/empty", "Compare/.hidden"):
+            self.assertEqual(self.entries[name], (self.album / name).read_bytes())
+
+    def test_content_scope(self):
+        selected = "Compare/Receipt.pdf"
+        with guarded(self.album, selected):
+            (self.album / selected).read_bytes()
+        with self.assertRaisesRegex(AssertionError, "expected selected"):
+            with guarded(self.album, selected):
+                pass
+        with self.assertRaisesRegex(AssertionError, "content accessed"):
+            with guarded(self.album, selected):
+                (self.album / selected).read_bytes()
+                (self.album / "Compare/.hidden").read_bytes()
+        with self.assertRaisesRegex(AssertionError, "content accessed"):
+            with guarded(self.album, selected):
+                (self.album / selected).write_bytes(b"now!")
+
     def test_watch_read(self):
         with self.assertRaisesRegex(AssertionError, "content accessed"):
             with guarded(self.album):
-                (self.album / "Compare/equal.bin").read_bytes()
+                (self.album / "Compare/Receipt.pdf").read_bytes()
 
     def test_watch_transient_write(self):
         with self.assertRaisesRegex(AssertionError, "tree changed"):

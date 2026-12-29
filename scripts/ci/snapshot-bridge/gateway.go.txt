@@ -90,14 +90,17 @@ func TestSnapshotGateway(t *testing.T) {
 	defer db.Pool.Close()
 	a := auth.Auth{Pool: db.Pool, Origin: origin, SecureCookie: true}
 	must(a.Bootstrap(ctx, "synthetic-test-only"))
-	login := httptest.NewRequest("POST", origin+"/api/v1/login", strings.NewReader(`{"username":"owner","password":"synthetic-test-only"}`))
-	login.Header.Set("Origin", origin)
-	rec := httptest.NewRecorder()
-	a.Login(rec, login)
-	if len(rec.Result().Cookies()) != 1 {
-		t.Fatal("login", rec.Code)
+	signIn := func() *http.Cookie {
+		login := httptest.NewRequest("POST", origin+"/api/v1/login", strings.NewReader(`{"username":"owner","password":"synthetic-test-only"}`))
+		login.Header.Set("Origin", origin)
+		rec := httptest.NewRecorder()
+		a.Login(rec, login)
+		if len(rec.Result().Cookies()) != 1 {
+			t.Fatal("login", rec.Code)
+		}
+		return rec.Result().Cookies()[0]
 	}
-	cookie := rec.Result().Cookies()[0]
+	cookie := signIn()
 	h := a.Protect(Gateway{Repository: repo, SocketRoot: filepath.Join(bin, "run"), AllowUntrusted: true})
 	request := func(method, path string, body []byte, hash string, want int) *httptest.ResponseRecorder {
 		t.Helper()
@@ -310,17 +313,33 @@ func TestSnapshotGateway(t *testing.T) {
 	trusted.PublisherKey = "fixture"
 	trusted.Trust = "verified"
 	must(db.Save(ctx, trusted))
-	compare := func(r *http.Request, w *httptest.ResponseRecorder, folder, after string, want int) {
+	type contentCase struct {
+		folder, name, status, fault string
+		code                        int
+	}
+	inspect := func(r *http.Request, w *httptest.ResponseRecorder, folder, after string, want int, file *contentCase) {
 		t.Helper()
 		revision := q.Get("revision")
-		if want == 409 {
+		if want == 409 && file == nil {
 			revision = strings.Repeat("0", 64)
 		}
 		expected := url.Values{"plan": {plan}, "snapshot": {snap}, "source": {"Album"}, "browse": {"1"}, "compare": {"1"}, "revision": {revision}, "folder": {folder}, "after": {after}}
-		if r.Method != "GET" || r.URL.Query().Encode() != expected.Encode() {
-			t.Fatal("unexpected compare selection", r.URL.RawQuery)
+		if file != nil {
+			expected.Set("verify", file.name)
 		}
-		selection, err := json.Marshal(map[string]string{"plan": plan, "snapshot": snap, "revision": revision, "folder": folder, "after": after})
+		if r.Method != "GET" || r.URL.Query().Encode() != expected.Encode() {
+			t.Fatal("unexpected compare selection")
+		}
+		fields := map[string]string{"plan": plan, "snapshot": snap, "revision": revision, "folder": folder, "after": after}
+		if file != nil {
+			fields["source"] = "Album"
+			fields["name"] = file.name
+			fields["status"] = file.status
+			if file.status == "match" || file.status == "different" {
+				fields["read"] = folder + "/" + file.name
+			}
+		}
+		selection, err := json.Marshal(fields)
 		must(err)
 		watch := fixture(fmt.Sprint(want), string(selection))
 		input, err := watch.StdinPipe()
@@ -346,17 +365,46 @@ func TestSnapshotGateway(t *testing.T) {
 			reads++
 			if want == 403 && reads == 2 {
 				// Revoke after the real service response is staged, before the final SQL read.
-				denied := trusted
-				denied.Grants = []string{"background.run"}
-				must(db.Save(c, denied))
+				if file != nil && file.fault == "session" {
+					_, err := db.Pool.Exec(c, "UPDATE sessions SET revoked_at=now() WHERE revoked_at IS NULL")
+					must(err)
+				} else {
+					denied := trusted
+					denied.Grants = []string{"background.run"}
+					if file != nil && file.fault == "background" {
+						denied.Grants = []string{"storage.shared.read"}
+					}
+					must(db.Save(c, denied))
+				}
 			}
 			return db.BackupComparisonSnapshot(c, actor, subject, gen)
 		}
+		started := time.Now()
 		a.Protect(g).ServeHTTP(w, r)
 		if want == 403 {
 			must(db.Save(ctx, trusted))
 		}
-		if w.Code != want || w.Header().Get("Cache-Control") != "no-store" || reads != 2 && !(want == 409 && reads == 1) {
+		if file != nil {
+			for _, key := range []string{"Content-Disposition", "X-Usecloud-Copy-SHA256", "ETag", "Digest", "Content-Range"} {
+				if w.Header().Get(key) != "" {
+					t.Fatal("unexpected content header", key)
+				}
+			}
+			if want == 200 {
+				var v struct{ ObservedAt string }
+				must(json.Unmarshal(w.Body.Bytes(), &v))
+				observed, err := time.Parse(time.RFC3339Nano, v.ObservedAt)
+				must(err)
+				if observed.Before(started) || observed.After(time.Now()) || observed.UTC().Format(time.RFC3339Nano) != v.ObservedAt {
+					t.Fatal("invalid observation time")
+				}
+			}
+		}
+		wantReads := 2
+		if want == 409 || want == 422 || want == 503 {
+			wantReads = 1
+		}
+		if w.Code != want || w.Header().Get("Cache-Control") != "no-store" || reads != wantReads {
 			t.Fatalf("compare %s: status %d, reads %d, want %d", folder, w.Code, reads, want)
 		}
 		_, err = input.Write(w.Body.Bytes())
@@ -364,6 +412,35 @@ func TestSnapshotGateway(t *testing.T) {
 		must(input.Close())
 		must(watch.Wait())
 	}
+	compare := func(r *http.Request, w *httptest.ResponseRecorder, folder, after string, want int) {
+		inspect(r, w, folder, after, want, nil)
+	}
+	probe := func(tc contentCase) {
+		t.Helper()
+		query := url.Values{"plan": {plan}, "snapshot": {snap}, "source": {"Album"}, "browse": {"1"}, "compare": {"1"}, "revision": {q.Get("revision")}, "folder": {tc.folder}, "after": {""}, "verify": {tc.name}}
+		r := httptest.NewRequest("GET", origin+"/api/apps/backup/restore?"+query.Encode(), nil)
+		r.AddCookie(cookie)
+		inspect(r, httptest.NewRecorder(), tc.folder, "", tc.code, &tc)
+	}
+	for _, tc := range []contentCase{
+		{"Compare", "Receipt.pdf", "different", "", 200},
+		{"Compare", ".hidden", "match", "", 200},
+		{"Verify", "empty", "match", "", 200},
+		{"Verify", "boundary", "different", "", 200},
+		{"Verify", "oversize", "", "", 422},
+		{"Verify", "legacy", "", "", 503},
+		{"Compare", "link", "unknown", "", 200},
+		{"Compare", "resized", "unknown", "", 200},
+		{"Compare", "gone", "unknown", "", 200},
+		{"Pages", "p100", "", "", 422},
+		{"Compare", "Receipt.pdf", "different", "read", 403},
+		{"Compare", "Receipt.pdf", "different", "background", 403},
+		{"Compare", "Receipt.pdf", "different", "session", 403},
+	} {
+		probe(tc)
+	}
+	cookie = signIn()
+	t.Log("Protected content: selection, limits, legacy, grants and session verified")
 	for _, folder := range []string{"Locked", "Replaced", "Compare"} {
 		want, rev := 200, q.Get("revision")
 		if folder == "Compare" {
@@ -380,6 +457,13 @@ func TestSnapshotGateway(t *testing.T) {
 		{"Compare", "", 200}, {"Compare", "", 403}, {"Compare", "", 200}, {"Compare", "", 200}, {"Pages", "", 200}, {"Pages", "p099", 200},
 	}
 	compared := 0
+	checks := []contentCase{
+		{"Compare", "Receipt.pdf", "different", "", 200},
+		{"Compare", "Receipt.pdf", "different", "", 200},
+		{"Compare", ".hidden", "match", "", 200},
+		{"Compare", ".hidden", "unknown", "missing", 200},
+	}
+	checked := 0
 
 	// Carry actual browser traffic to the protected gateway over stdio.
 	browser := exec.CommandContext(ctx, "node", "scripts/ci/snapshot-bridge/browser.mjs")
@@ -453,12 +537,29 @@ func TestSnapshotGateway(t *testing.T) {
 		}
 		w := httptest.NewRecorder()
 		if r.URL.Path == "/api/apps/backup/restore" && r.URL.Query().Has("compare") {
-			if compared >= len(comparisons) {
-				t.Fatal("implicit compare")
+			if r.URL.Query().Has("verify") {
+				if checked >= len(checks) || len(msg.Body) != 0 || msg.Hash != "" {
+					t.Fatal("unexpected content request")
+				}
+				tc := checks[checked]
+				// Stage disappearance between observations, outside both guarded intervals.
+				original, held := filepath.Join(root, "Album", tc.folder, tc.name), filepath.Join(bin, "held")
+				if tc.fault == "missing" {
+					must(os.Rename(original, held))
+				}
+				inspect(r, w, tc.folder, "", tc.code, &tc)
+				if tc.fault == "missing" {
+					must(os.Rename(held, original))
+				}
+				checked++
+			} else {
+				if compared >= len(comparisons) {
+					t.Fatal("implicit compare")
+				}
+				tc := comparisons[compared]
+				compare(r, w, tc.folder, tc.after, tc.status)
+				compared++
 			}
-			tc := comparisons[compared]
-			compare(r, w, tc.folder, tc.after, tc.status)
-			compared++
 		} else if r.URL.Path == "/api/apps/files/folder-usage" {
 			check := watchDocuments(t, root)
 			h.ServeHTTP(w, r)
@@ -497,6 +598,9 @@ func TestSnapshotGateway(t *testing.T) {
 	}
 	must(scan.Err())
 	must(browser.Wait())
+	if checked != len(checks) {
+		t.Fatal("missing content requests")
+	}
 	if compared != len(comparisons) {
 		t.Fatal("missing comparisons")
 	}
@@ -559,6 +663,26 @@ func TestSnapshotGateway(t *testing.T) {
 	}
 	must(json.Unmarshal(get("backup/state?plan="+plan).Body.Bytes(), &state))
 	q.Set("revision", state.EntryCopyPoints[0].Revision)
+	command := func(send, want string) {
+		_, err := fmt.Fprintln(in, send)
+		must(err)
+		var ack string
+		_, err = fmt.Fscanln(out, &ack)
+		must(err)
+		if ack != want {
+			t.Fatal("unexpected probe state")
+		}
+	}
+	command("arm", "armed")
+	probe(contentCase{"Compare", "Receipt.pdf", "", "", 409})
+	var changed string
+	_, err = fmt.Fscanln(out, &changed)
+	must(err)
+	if changed != "changed" {
+		t.Fatal("missing revision barrier")
+	}
+	must(json.Unmarshal(get("backup/state?plan="+plan).Body.Bytes(), &state))
+	q.Set("revision", state.EntryCopyPoints[0].Revision)
 	restore = "backup/restore?" + q.Encode()
 	_, err = fmt.Fprintln(in, "corrupt")
 	must(err)
@@ -570,6 +694,8 @@ func TestSnapshotGateway(t *testing.T) {
 	}
 	request("GET", base+"&file="+entry, nil, "", 422)
 	reject(restore, 422)
+	probe(contentCase{"Compare", "Receipt.pdf", "", "", 422})
+	t.Log("Protected content: revision during dump and corrupt archive rejected")
 	_, err = db.Pool.Exec(ctx, "UPDATE sessions SET revoked_at=now() WHERE revoked_at IS NULL")
 	must(err)
 	request("POST", dest+"create", verified.Body.Bytes(), sum, 401)

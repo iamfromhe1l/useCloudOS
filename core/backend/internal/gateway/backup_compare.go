@@ -48,6 +48,10 @@ func validComparisonQuery(r *http.Request) bool {
 		}
 		switch k {
 		case "plan", "snapshot", "revision", "compare", "browse":
+		case "verify":
+			if !validVerifyPaths(q) {
+				return false
+			}
 		case "source", "folder", "after":
 			name := v[0]
 			if name != "" && (name == "." || path.Clean(name) != name || strings.HasPrefix(name, "/") || name == ".." || strings.HasPrefix(name, "../") || strings.ContainsAny(name, "\\:") || k == "after" && path.Base(name) != name) {
@@ -124,6 +128,7 @@ func (g Gateway) backupCompare(w http.ResponseWriter, r *http.Request, pin regis
 	req.Header.Set("X-Usecloud-Permissions", strings.Join(pin.Grants, ","))
 	tr.DisableCompression = true
 	tr.MaxResponseHeaderBytes = 16 << 10
+	started := time.Now()
 	res, err := tr.RoundTrip(req)
 	if err != nil {
 		unavailable()
@@ -145,7 +150,7 @@ func (g Gateway) backupCompare(w http.ResponseWriter, r *http.Request, pin regis
 		return
 	}
 	body, err := io.ReadAll(io.LimitReader(res.Body, maxComparisonBody+1))
-	if err != nil || int64(len(body)) != res.ContentLength || !validComparisonBody(body, r.URL.Query()) {
+	if err != nil || int64(len(body)) != res.ContentLength || !validComparisonResponse(body, r.URL.Query(), started) {
 		unavailable()
 		return
 	}
@@ -161,6 +166,13 @@ func (g Gateway) backupCompare(w http.ResponseWriter, r *http.Request, pin regis
 
 // Private v1 has one canonical encoding. Reject unknown or repeated fields,
 // legacy browse responses, and results for a different request.
+func validComparisonResponse(body []byte, q url.Values, started time.Time) bool {
+	if q.Has("verify") {
+		return validVerifyBody(body, q, started)
+	}
+	return validComparisonBody(body, q)
+}
+
 func validComparisonBody(body []byte, q url.Values) bool {
 	var page struct {
 		Entries []struct {
@@ -220,4 +232,48 @@ func validComparisonBody(body []byte, q url.Values) bool {
 	}
 	encoded, err := json.Marshal(page)
 	return i == len(c.Files) && (page.Next == "" || len(page.Entries) == 100 && page.Next == previous) && err == nil && bytes.Equal(body, encoded)
+}
+
+// Verification takes a single basename, never a second source path.
+func validVerifyPaths(q url.Values) bool {
+	name, folder, after := q.Get("verify"), q.Get("folder"), q.Get("after")
+	if strings.Contains(name, "/") || name == "" || name == "." || name == ".." || path.Base(name) != name || path.Base(after) != after && after != "" {
+		return false
+	}
+	full := path.Join(q.Get("source"), folder, name)
+	if len(full) > 4096 || len(after) > 255 {
+		return false
+	}
+	for part := range strings.SplitSeq(full+"/"+after, "/") {
+		if len(part) > 255 || strings.HasPrefix(part, ".upload-") || strings.ContainsAny(part, "\\:%") {
+			return false
+		}
+	}
+	return true
+}
+
+func validVerifyBody(body []byte, q url.Values, started time.Time) bool {
+	var v struct {
+		Plan       string `json:"plan"`
+		Snapshot   string `json:"snapshot"`
+		Source     string `json:"source"`
+		Revision   string `json:"revision"`
+		Folder     string `json:"folder"`
+		After      string `json:"after"`
+		Name       string `json:"name"`
+		Status     string `json:"status"`
+		ObservedAt string `json:"observedAt"`
+	}
+	if json.Unmarshal(body, &v) != nil || v.Plan != q.Get("plan") || v.Snapshot != q.Get("snapshot") || v.Source != q.Get("source") || v.Revision != q.Get("revision") || v.Folder != q.Get("folder") || v.After != q.Get("after") || v.Name != q.Get("verify") {
+		return false
+	}
+	if v.Status != "match" && v.Status != "different" && v.Status != "unknown" {
+		return false
+	}
+	at, err := time.Parse(time.RFC3339Nano, v.ObservedAt)
+	if err != nil || at.IsZero() || at.Before(started) || at.After(time.Now()) || at.UTC().Format(time.RFC3339Nano) != v.ObservedAt {
+		return false
+	}
+	encoded, err := json.Marshal(v)
+	return err == nil && bytes.Equal(body, encoded)
 }

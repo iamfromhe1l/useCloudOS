@@ -110,10 +110,15 @@ func openBackupEntry(parent int, name string) (*os.File, error) {
 	}
 	switch info.Mode & unix.S_IFMT {
 	case unix.S_IFREG, unix.S_IFDIR:
-		return os.Open(fmt.Sprintf("/proc/self/fd/%d", fd))
+		return reopenPinned(fd)
 	default:
 		return nil, errors.New("source contains an unsupported file type")
 	}
+}
+
+// Only for an inspected O_PATH descriptor held open by the caller.
+func reopenPinned(fd int) (*os.File, error) {
+	return os.Open(fmt.Sprintf("/proc/self/fd/%d", fd))
 }
 
 func archiveEntry(ctx context.Context, archive *tar.Writer, dir *os.File, name, archivePath string, depth int, remaining *int, measure bool) error {
