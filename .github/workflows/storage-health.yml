@@ -19,6 +19,19 @@ on:
       - 'core/backend/internal/system/types.go'
       - 'core/backend/internal/system/parsers.go'
       - 'core/backend/internal/api/api.go'
+      - 'core/backend/internal/api/ups*.go'
+      - 'core/backend/internal/upshealth/**'
+      - 'core/backend/internal/system/ups*.go'
+      - 'core/backend/internal/platform/power_contract_test.go'
+      - 'core/frontend/tests/power-contract.ts'
+      - 'core/frontend/tests/power-contract.spec.ts'
+      - 'core/frontend/tests/settings-power.ts'
+      - 'core/frontend/tests/settings-friendly-ux.spec.ts'
+      - 'core/frontend/src/entities/system/index.ts'
+      - 'core/frontend/src/entities/system/power.ts'
+      - 'core/frontend/src/entities/system/power.test.ts'
+      - 'core/frontend/src/widgets/settings-shell/PowerEvidence.tsx'
+      - 'core/frontend/src/widgets/settings-shell/SystemSettings.tsx'
       - 'core/backend/internal/api/device_health*.go'
       - 'core/backend/internal/api/health_capture_test.go'
       - 'core/backend/internal/platform/storage_health_contract_test.go'
@@ -97,5 +110,5 @@ jobs:
       - run: npm run build:shared
       - run: npm run build -w @usecloud/core-frontend
       - run: ./node_modules/.bin/playwright install chromium
-      - name: Protected disk health with Chromium and private PostgreSQL
+      - name: Protected disk health and UPS evidence with Chromium and private PostgreSQL
         run: bash scripts/ci/storage-health.sh

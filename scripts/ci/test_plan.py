@@ -1,6 +1,7 @@
 import json
 import os
 from pathlib import Path
+import runpy
 import shutil
 import subprocess
 import sys
@@ -197,6 +198,43 @@ class Matrix(unittest.TestCase):
                 self.assertIn(job, required(classify(f"packages/{package}/{suffix}")))
         for path in ["packages/ui/stories/button.tsx", "packages/theme/README.md", "core/backend/internal/system/x.go"]:
             self.assertNotIn(job, required(classify(path)))
+
+    def test_protected_health_matrix(self):
+        verify = runpy.run_path(str(Path(__file__).with_name("storage-health-report.py")))["verify"]
+        specs = [
+            {"title": title + theme, "tests": [
+                {"projectName": project, "expectedStatus": "passed", "status": "expected",
+                 "results": [{"status": "passed"}]}]}
+            for title in ("Protected drive health ", "Protected UPS evidence ")
+            for project in ("compact", "desktop") for theme in ("dark", "light")
+        ]
+        verify({"specs": specs, "errors": []})
+        for partial in [specs[:4], specs[4:], specs[:-1], specs + [specs[-1]]]:
+            with self.assertRaises(ValueError):
+                verify({"specs": partial, "errors": []})
+        for outcomes in [("skipped",), ("failed", "passed"), ("passed", "passed")]:
+            specs[-1]["tests"][0]["results"] = [{"status": status} for status in outcomes]
+            with self.assertRaises(ValueError):
+                verify({"specs": specs, "errors": []})
+
+    def test_protected_power(self):
+        for path in ["core/backend/internal/upshealth/normalize.go",
+                     "core/backend/internal/upshealth/normalize_test.go",
+                     "core/backend/internal/system/ups_capture.go",
+                     "core/backend/internal/system/ups_capture_test.go",
+                     "core/backend/internal/api/ups.go", "core/backend/internal/api/ups_test.go",
+                     "core/backend/internal/system/ups.go", "core/backend/internal/system/ups_test.go",
+                     "core/backend/internal/platform/power_contract_test.go",
+                     "core/frontend/tests/power-contract.ts", "core/frontend/tests/power-contract.spec.ts",
+                     "core/frontend/tests/settings-power.ts",
+                     "core/frontend/tests/settings-friendly-ux.spec.ts",
+                     "core/frontend/src/entities/system/index.ts",
+                     "core/frontend/src/entities/system/power.ts",
+                     "core/frontend/src/entities/system/power.test.ts",
+                     "core/frontend/src/widgets/settings-shell/PowerEvidence.tsx",
+                     "core/frontend/src/widgets/settings-shell/SystemSettings.tsx"]:
+            with self.subTest(path=path):
+                self.assertIn("storage-health.yml/health", required(classify(path)))
 
     def test_protected_storage_health(self):
         job = "storage-health.yml/health"

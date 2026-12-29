@@ -41,7 +41,7 @@ export function SettingsApp() {
         apps: <AppsSettings adminId={session.fetchStatus === 'idle' ? adminId : undefined} />,
         users: <AccountSettings />,
         accessibility: <AccessibilitySettings />,
-        system: <SystemSettings />,
+        system: <SystemSettings adminId={session.fetchStatus === 'idle' ? adminId : undefined} />,
         about: (
           <AboutSettings adminId={adminId} sessionConfirmed={session.fetchStatus === 'idle'} />
         ),

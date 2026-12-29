@@ -9,6 +9,7 @@ import { registerDeveloperVisibilityTests } from './settings-developer-visibilit
 import { registerPausedDeviceTests } from './settings-device-paused'
 import { registerMigrationTests } from './settings-migration'
 import { registerNetworkTests } from './settings-network'
+import { registerPowerTests } from './settings-power'
 import { registerRuntimeTests } from './settings-runtime'
 
 async function evidence(page: Page, project: string, theme: string, state: string) {
@@ -247,3 +248,4 @@ registerAppearanceTests()
 registerWorkspacePreviewTests()
 registerNetworkTests()
 registerRuntimeTests(evidence)
+registerPowerTests(evidence)

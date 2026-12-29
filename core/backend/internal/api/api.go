@@ -20,6 +20,7 @@ type SystemService interface {
 type API struct {
 	systemService SystemService
 	healthAuth    *auth.Auth
+	upsReader     *system.UPSReader
 	logger        *slog.Logger
 	version       buildinfo.Info
 }
@@ -38,6 +39,7 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("/api/v1/version", a.getOnly(a.getVersion))
 	mux.HandleFunc("/api/v1/system/core-update-plan", a.getOnly(a.coreUpdatePlan))
 	mux.HandleFunc("/api/v1/system/info", a.getOnly(a.systemInfo))
+	mux.HandleFunc("/api/v1/system/ups", a.ups)
 	mux.HandleFunc("/api/v1/system/resources", a.getOnly(a.systemResources))
 	mux.HandleFunc("/api/v1/storage/filesystems", a.getOnly(a.filesystems))
 	mux.HandleFunc("/api/v1/storage/devices", a.getOnly(a.devices))
