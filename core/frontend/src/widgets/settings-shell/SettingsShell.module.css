@@ -38,6 +38,7 @@
   height: 0;
 }
 .layout[data-compact='true'] .navigation {
+  container: sections / inline-size;
   flex-direction: row;
   flex: none;
   overflow-x: auto;
@@ -76,5 +77,20 @@
     outline: 2px solid Highlight;
     outline-offset: -3px;
     text-decoration: underline;
+  }
+}
+
+@container sections (width < 11rem) {
+  .layout[data-compact='true'] .navItem {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.125rem;
+    padding: 0.375rem;
+    text-align: center;
+  }
+}
+@container settings (width < 9rem) {
+  .pane h2 {
+    font: var(--type-title-lg);
   }
 }

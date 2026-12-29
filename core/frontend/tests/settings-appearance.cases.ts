@@ -3,6 +3,51 @@ import { expect, test } from '@playwright/test'
 import { assertShellGeometry, preparePage } from './helpers'
 
 export function registerAppearanceTests() {
+  test('Narrow Settings keeps each navigation and heading word intact at double text', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 844 })
+    await preparePage(page, 'dark')
+    await page.goto('/settings')
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%'
+    })
+    const tab = page.getByRole('tab', { name: 'Appearance' })
+    await tab.focus()
+    for (const name of ['Appearance', 'Accessibility', 'Network']) {
+      const target = page.getByRole('tab', { name, exact: true })
+      await target.press('Enter')
+      await expect(target).toHaveAttribute('aria-selected', 'true')
+      await expect(target).toBeInViewport({ ratio: 0.99 })
+      await page.evaluate(() => document.fonts.ready)
+      for (const label of [
+        target.locator('span').last(),
+        page.getByRole('heading', {
+          name: name === 'Network' ? 'Local access' : name,
+          exact: true,
+        }),
+        ...(name === 'Network' ? [page.getByText('Unencrypted connection', { exact: true })] : []),
+      ]) {
+        await expect(label).toBeVisible()
+        expect(
+          await label.evaluate((el) => {
+            const text = Array.from(el.childNodes).find(
+              (n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim(),
+            )
+            if (!text || el.scrollWidth > el.clientWidth) return false
+            const range = document.createRange()
+            return Array.from(text.textContent!.matchAll(/\S+/g)).every((word) => {
+              range.setStart(text, word.index)
+              range.setEnd(text, word.index + word[0].length)
+              return range.getClientRects().length === 1
+            })
+          }),
+        ).toBe(true)
+      }
+      await assertShellGeometry(page)
+    }
+  })
+
   test('appearance previews reflect the selected mode and generated palette', async ({ page }) => {
     await preparePage(page, 'dark')
     await page.goto('/settings')

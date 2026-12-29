@@ -95,6 +95,9 @@ export async function request<T>(
     signal,
   })
   if (!response.ok) {
+    if (response.status === 403 && !body && route.startsWith('state?')) {
+      throw new BackupResponseError(403, 'Access to Backup status was denied.')
+    }
     if (response.headers.get('Content-Type')?.startsWith('text/plain')) {
       throw new BackupResponseError(response.status, (await response.text()).trim())
     }
