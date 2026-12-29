@@ -18,3 +18,12 @@ describe('semantic utility composition', () => {
     )
   })
 })
+
+it('keeps each material type role independent of foreground color', () => {
+  for (const family of ['display', 'headline', 'title', 'body', 'label']) {
+    for (const size of ['small', 'medium', 'large']) {
+      const role = 'text-' + family + '-' + size
+      expect(cn('text-body-medium', role, 'text-on-surface')).toBe(role + ' text-on-surface')
+    }
+  }
+})

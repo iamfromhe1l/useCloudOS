@@ -60,7 +60,7 @@ export function RecoverySteps({
               <h4
                 ref={icon === 'folder' ? steps : undefined}
                 tabIndex={icon === 'folder' ? -1 : undefined}
-                className="text-title-small scroll-mt-4 font-semibold"
+                className="scroll-mt-4 text-title-small font-semibold"
               >
                 {title}
               </h4>

@@ -48,7 +48,7 @@ export function SegmentedControl<T extends string>({
           key={option.value}
           value={option.value}
           className={cn(
-            'uc-selectable group min-h-11 max-w-full min-w-0 rounded-shape-panel-inner border border-transparent bg-transparent px-4 py-2 text-label-large font-semibold [overflow-wrap:anywhere] text-on-surface-variant data-[state=on]:rounded-shape-panel-inner data-[state=on]:bg-selection data-[state=on]:text-on-selection',
+            'uc-selectable group min-h-[var(--control-min-size,2.75rem)] max-w-full min-w-0 rounded-shape-panel-inner border border-transparent bg-transparent px-4 py-2 text-label-large font-semibold [overflow-wrap:anywhere] text-on-surface-variant data-[state=on]:rounded-shape-panel-inner data-[state=on]:bg-selection data-[state=on]:text-on-selection',
             visual &&
               'flex min-w-0 flex-[1_1_9rem] flex-col items-stretch gap-2 rounded-shape-panel border-outline-variant bg-surface-container p-[calc(var(--shape-panel-gap,0.5rem)-1px)] text-left data-[state=on]:rounded-shape-panel data-[state=on]:border-focus-ring',
           )}
