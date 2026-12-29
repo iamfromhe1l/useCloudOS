@@ -567,7 +567,23 @@ func (s *service) restore(w http.ResponseWriter, r *http.Request) {
 	selection := query.Has("pick")
 	copySource := ""
 	var entryQuery url.Values
-	if query.Has("copy") || query.Has("entry") {
+	compare := query.Has("compare")
+	if compare != (r.URL.Path == compareInternal) {
+		http.Error(w, "Unsupported restore mode.", 400)
+		return
+	}
+	if compare {
+		if parseErr != nil || !s.validCompare(r, query) {
+			http.Error(w, "Invalid comparison request.", 400)
+			return
+		}
+		if !comparisonAllowed(r) {
+			http.Error(w, "Comparison permissions required.", 403)
+			return
+		}
+		entryQuery = query
+		copySource = query.Get("source")
+	} else if query.Has("copy") || query.Has("entry") {
 		if !s.validCopyRequest(r, query) {
 			http.Error(w, "Invalid copy request.", http.StatusBadRequest)
 			return
@@ -609,6 +625,9 @@ func (s *service) restore(w http.ResponseWriter, r *http.Request) {
 	}
 	f, filename, status, err := s.prepareRestore(ctx, query.Get("snapshot"), browse || selected != "", result, r.Method == http.MethodPost, copySource, entryQuery)
 	if err != nil {
+		if compare && comparisonCancelled(ctx, w) {
+			return
+		}
 		http.Error(w, err.Error(), status)
 		return
 	}
@@ -619,8 +638,15 @@ func (s *service) restore(w http.ResponseWriter, r *http.Request) {
 	}
 	if browse {
 		page, err := listSnapshot(ctx, f, folder, after)
+		if compare && comparisonCancelled(ctx, w) {
+			return
+		}
 		if err != nil {
 			writeSnapshotError(w, err)
+			return
+		}
+		if compare {
+			s.comparePage(ctx, w, r, query, page)
 			return
 		}
 		writeJSON(w, http.StatusOK, page)
@@ -699,6 +725,7 @@ func (s *service) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) })
 	mux.HandleFunc("GET /restore", s.restore)
+	mux.HandleFunc("GET "+compareInternal, s.restore)
 	mux.HandleFunc("POST /restore", s.restore)
 	mux.HandleFunc("GET /recovery-kit", s.recoveryKit)
 	mux.HandleFunc("GET /recovery", func(w http.ResponseWriter, r *http.Request) {

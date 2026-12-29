@@ -4,10 +4,12 @@ import (
 	"archive/tar"
 	"bufio"
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
@@ -15,6 +17,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"golang.org/x/sys/unix"
 
@@ -289,6 +292,95 @@ func TestSnapshotGateway(t *testing.T) {
 	if get("files/content?path=Recovered/solo").Body.String() != saved || get("files/content?path=solo").Body.String() != "now" || get("files/content?path=Album/"+entry).Body.String() != "now" {
 		t.Fatal("source or target changed")
 	}
+	// Only comparisons use the database-backed registry. Preserve the existing
+	// copy and export controls with their independently mutable test repository.
+	fixture := func(args ...string) *exec.Cmd {
+		cmd := exec.CommandContext(ctx, "python3", append([]string{"-IB", "scripts/ci/snapshot-bridge/compare_fixture.py"}, args...)...)
+		cmd.Dir = "../../../.."
+		cmd.Stderr = os.Stderr
+		return cmd
+	}
+	must(fixture("change").Run())
+	_, err = db.Pool.Exec(ctx, "INSERT INTO publisher_keys(key_id,publisher_id,publisher_name,public_key,trusted,source) VALUES ('fixture','sample','sample','fixture',true,'test')")
+	must(err)
+	trusted := backup
+	trusted.InstalledAt = time.Now()
+	trusted.UpdatedAt = trusted.InstalledAt
+	trusted.Digest = "fixture"
+	trusted.PublisherKey = "fixture"
+	trusted.Trust = "verified"
+	must(db.Save(ctx, trusted))
+	compare := func(r *http.Request, w *httptest.ResponseRecorder, folder, after string, want int) {
+		t.Helper()
+		revision := q.Get("revision")
+		if want == 409 {
+			revision = strings.Repeat("0", 64)
+		}
+		expected := url.Values{"plan": {plan}, "snapshot": {snap}, "source": {"Album"}, "browse": {"1"}, "compare": {"1"}, "revision": {revision}, "folder": {folder}, "after": {after}}
+		if r.Method != "GET" || r.URL.Query().Encode() != expected.Encode() {
+			t.Fatal("unexpected compare selection", r.URL.RawQuery)
+		}
+		selection, err := json.Marshal(map[string]string{"plan": plan, "snapshot": snap, "revision": revision, "folder": folder, "after": after})
+		must(err)
+		watch := fixture(fmt.Sprint(want), string(selection))
+		input, err := watch.StdinPipe()
+		must(err)
+		output, err := watch.StdoutPipe()
+		must(err)
+		must(watch.Start())
+		defer func() {
+			if watch.ProcessState == nil {
+				input.Close()
+				watch.Wait()
+			}
+		}()
+		var ready string
+		_, err = fmt.Fscanln(output, &ready)
+		must(err)
+		if ready != "watching" {
+			t.Fatal("missing metadata guard")
+		}
+		reads := 0
+		g := Gateway{Repository: db, SocketRoot: filepath.Join(bin, "run"), KeyAllowed: db.KeyAllowed, CompareSession: a.CurrentAdminSessionDeadline}
+		g.CompareSnapshot = func(c context.Context, actor, subject string, gen [16]byte) (registry.Application, time.Time, error) {
+			reads++
+			if want == 403 && reads == 2 {
+				// Revoke after the real service response is staged, before the final SQL read.
+				denied := trusted
+				denied.Grants = []string{"background.run"}
+				must(db.Save(c, denied))
+			}
+			return db.BackupComparisonSnapshot(c, actor, subject, gen)
+		}
+		a.Protect(g).ServeHTTP(w, r)
+		if want == 403 {
+			must(db.Save(ctx, trusted))
+		}
+		if w.Code != want || w.Header().Get("Cache-Control") != "no-store" || reads != 2 && !(want == 409 && reads == 1) {
+			t.Fatalf("compare %s: status %d, reads %d, want %d", folder, w.Code, reads, want)
+		}
+		_, err = input.Write(w.Body.Bytes())
+		must(err)
+		must(input.Close())
+		must(watch.Wait())
+	}
+	for _, folder := range []string{"Locked", "Replaced", "Compare"} {
+		want, rev := 200, q.Get("revision")
+		if folder == "Compare" {
+			want, rev = 409, strings.Repeat("0", 64)
+		}
+		r := httptest.NewRequest("GET", origin+"/api/apps/"+base+"&source=Album&browse=1&compare=1&folder="+folder+"&after=&revision="+rev, nil)
+		r.AddCookie(cookie)
+		compare(r, httptest.NewRecorder(), folder, "", want)
+	}
+	comparisons := []struct {
+		folder, after string
+		status        int
+	}{
+		{"Compare", "", 200}, {"Compare", "", 403}, {"Compare", "", 200}, {"Compare", "", 200}, {"Pages", "", 200}, {"Pages", "p099", 200},
+	}
+	compared := 0
+
 	// Carry actual browser traffic to the protected gateway over stdio.
 	browser := exec.CommandContext(ctx, "node", "scripts/ci/snapshot-bridge/browser.mjs")
 	browser.Dir = "../../../.."
@@ -360,7 +452,14 @@ func TestSnapshotGateway(t *testing.T) {
 			t.Fatal("unexpected browser request", msg.Method, r.URL.Path)
 		}
 		w := httptest.NewRecorder()
-		if r.URL.Path == "/api/apps/files/folder-usage" {
+		if r.URL.Path == "/api/apps/backup/restore" && r.URL.Query().Has("compare") {
+			if compared >= len(comparisons) {
+				t.Fatal("implicit compare")
+			}
+			tc := comparisons[compared]
+			compare(r, w, tc.folder, tc.after, tc.status)
+			compared++
+		} else if r.URL.Path == "/api/apps/files/folder-usage" {
 			check := watchDocuments(t, root)
 			h.ServeHTTP(w, r)
 			check()
@@ -398,6 +497,10 @@ func TestSnapshotGateway(t *testing.T) {
 	}
 	must(scan.Err())
 	must(browser.Wait())
+	if compared != len(comparisons) {
+		t.Fatal("missing comparisons")
+	}
+	t.Log("Protected snapshot comparison verified")
 	if exports != 13 || oracle("check", "", nil) != before {
 		t.Fatal("missing browser exports or changed source")
 	}

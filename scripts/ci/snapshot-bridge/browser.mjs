@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { createInterface } from 'node:readline'
 import { chromium, expect } from '@playwright/test'
 
+import { comparison } from './compare.mjs'
 import { folderExport } from './folder-export.mjs'
 import { seedUsageTree, checkUsage } from './usage-tree.mjs'
 
@@ -24,6 +25,7 @@ try {
   const held = new Promise((resolve) => {
     release = resolve
   })
+  const compare = comparison(page)
   const exports = folderExport(page)
   const measurements = []
   let target
@@ -121,20 +123,22 @@ try {
           status === 201
         )
           return route.abort('failed')
-        return route.fulfill({
+        const response = {
           status,
           headers: Object.fromEntries(
             Object.entries(raw).map(([key, val]) => [key, val.join(', ')]),
           ),
           body: Buffer.from(body || '', 'base64'),
-        })
+        }
+        if (u.searchParams.has('compare')) return compare.respond(route, response)
+        return route.fulfill(response)
       }
     }
     unexpected.push(path)
     return route.abort()
   })
   const button = (name) => page.getByRole('button', { name, exact: true })
-  for (const name of ['created', 'lost', 'denied', 'stale']) {
+  for (const name of ['compare', 'created', 'lost', 'denied', 'stale']) {
     target = 'Recovered/' + name + '.bin'
     await page.goto(origin + '/backup')
     await page
@@ -145,6 +149,10 @@ try {
       .getByRole('button', { name: 'Restore', exact: true })
       .press('Enter')
     await page.getByLabel('Backup date').selectOption('fixture')
+    if (name === 'compare') {
+      await compare.run(button)
+      continue
+    }
     await button('nested').press('Enter')
     await button('Restore as a copy: report.bin').press('Enter')
     const region = page.getByRole('region', { name: 'Restore as a copy' })

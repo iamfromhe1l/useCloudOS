@@ -16,6 +16,9 @@ src=$PWD/scripts/ci/snapshot-bridge
 python3 -IB -m unittest discover -s "$src" -p test_folder_export.py -v 2>&1 | tee "$work/oracle"
 grep -qx 'Ran 6 tests in .*s' "$work/oracle"
 grep -qx 'OK' "$work/oracle"
+python3 -IB -m unittest discover -s "$src" -p test_compare_fixture.py -v 2>&1 | tee "$work/compare"
+grep -qx 'Ran 6 tests in .*s' "$work/compare"
+grep -qx 'OK' "$work/compare"
 bk=apps/backup/backend/cmd/backup-service
 gw=core/backend/internal/gateway
 fs=apps/files/backend/internal/files
@@ -43,8 +46,11 @@ for app in files backup; do git show "HEAD:apps/$app/manifest/manifest.yaml" > "
 "$bin/initdb" -D "$work/data" --auth-local=peer --auth-host=reject -E UTF8 --no-locale >/dev/null
 "$bin/pg_ctl" -D "$work/data" -l "$work/postgres.log" -o "-c listen_addresses='' -k $work" -w -t 30 start
 export BRIDGE_BIN=$work
+python3 -IB "$src/compare_fixture.py" seed
 go test -race -overlay "$work/overlay.json" -count=1 -timeout 90s -v -run '^TestSnapshotGateway$' "./$gw" | tee "$work/gateway"
 require_pass "$work/gateway" TestSnapshotGateway
+grep -Fxq 'Protected comparison: 6 explicit requests, 2 late replies, 2 pages' "$work/gateway"
+grep -Fq 'Protected snapshot comparison verified' "$work/gateway"
 grep -Fq 'Protected folder exports: 13 requests, 3 verified downloads' "$work/gateway"
 for fault in symlink fifo reserved collision; do
   grep -Fxq "Rejected ZIP metadata: $fault" "$work/gateway"

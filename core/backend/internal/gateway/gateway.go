@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httputil"
+	"net/url"
 	"os"
 	"path"
 	"path/filepath"
@@ -28,6 +29,8 @@ type Gateway struct {
 	AllowUntrusted  bool
 	FamilyDirectory auth.FamilyDirectory
 	FamilyEnabled   bool
+	CompareSnapshot func(context.Context, string, string, [16]byte) (registry.Application, time.Time, error)
+	CompareSession  func(context.Context) (auth.SessionGeneration, time.Time, bool)
 }
 
 func Error(w http.ResponseWriter, status int, code, message string) {
@@ -43,6 +46,10 @@ func (g Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	requestPath := "/" + parts[1]
+	if parts[0] == "backup" && requestPath == compareInternal {
+		Error(w, 403, "PERMISSION_DENIED", "Private route")
+		return
+	}
 	if path.Clean(requestPath) != requestPath || strings.Contains(requestPath, "\\") {
 		Error(w, 400, "INVALID_PATH", "Invalid application path")
 		return
@@ -117,6 +124,19 @@ func (g Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return (&net.Dialer{Timeout: 3 * time.Second}).DialContext(ctx, "unix", socket)
 	}, ResponseHeaderTimeout: 40 * time.Second, DisableKeepAlives: true}
 	defer transport.CloseIdleConnections()
+	if parts[0] == "backup" && requestPath == "/restore" {
+		// ReverseProxy.Rewrite drops malformed query fields. Never downgrade a
+		// malformed comparison to a legacy browse or whole archive response.
+		q, err := url.ParseQuery(r.URL.RawQuery)
+		if err != nil {
+			Error(w, 400, "INVALID_QUERY", "Invalid restore request")
+			return
+		}
+		if q.Has("compare") {
+			g.backupCompare(w, r, app, transport)
+			return
+		}
+	}
 	proxy := &httputil.ReverseProxy{Transport: transport, ModifyResponse: func(response *http.Response) error {
 		if r.Method != "GET" && response.StatusCode >= 400 && g.Audit != nil {
 			g.Audit(r, "app.operation.failed", parts[0], "failed")

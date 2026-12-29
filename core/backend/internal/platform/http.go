@@ -75,7 +75,10 @@ func (h HTTP) bind(system http.Handler, github http.RoundTripper) http.Handler {
 	protected.HandleFunc("GET /api/v1/notifications", h.notifications)
 	protected.HandleFunc("GET /api/v1/events", h.events)
 	protected.HandleFunc("POST /api/v1/apps/{id}/notifications", h.notify)
-	protected.Handle("/api/apps/", gateway.Gateway{Repository: h.Manager.Repository, SocketRoot: h.SocketRoot, KeyAllowed: h.Database.KeyAllowed, Audit: h.Auth.Audit, AllowUntrusted: h.Manager.AllowUnsignedEmbedded, FamilyDirectory: auth.PostgresHousehold{Pool: h.Auth.Pool}, FamilyEnabled: h.FamilyEnabled})
+	protected.Handle("/api/apps/", gateway.Gateway{
+		CompareSession:  h.Auth.CurrentAdminSessionDeadline,
+		CompareSnapshot: h.Database.BackupComparisonSnapshot,
+		Repository:      h.Manager.Repository, SocketRoot: h.SocketRoot, KeyAllowed: h.Database.KeyAllowed, Audit: h.Auth.Audit, AllowUntrusted: h.Manager.AllowUnsignedEmbedded, FamilyDirectory: auth.PostgresHousehold{Pool: h.Auth.Pool}, FamilyEnabled: h.FamilyEnabled})
 	protected.HandleFunc("GET /app-assets/{id}/{version}/{asset...}", h.asset)
 	protected.Handle("/", system)
 	public := http.NewServeMux()

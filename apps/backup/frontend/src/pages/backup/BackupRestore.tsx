@@ -127,6 +127,7 @@ export function BackupRestore({
               {state.sourceKind === 'directory' && (
                 <SnapshotBrowser
                   key={JSON.stringify([planId, selected, copy?.source, copy?.time, copy?.revision])}
+                  compare={eligible ? { source: state.source, revision } : undefined}
                   copy={copy}
                   planId={planId}
                   snapshot={selected}
