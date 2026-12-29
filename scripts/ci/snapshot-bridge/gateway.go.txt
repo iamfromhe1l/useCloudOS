@@ -57,7 +57,9 @@ func TestSnapshotGateway(t *testing.T) {
 		} else {
 			backup = app
 		}
-		must(repo.Save(ctx, app))
+		if id == "files" {
+			must(repo.Save(ctx, app))
+		}
 		dir := filepath.Join(bin, "run", id)
 		must(os.MkdirAll(dir, 0700))
 		socket := filepath.Join(dir, id+".sock")
@@ -103,7 +105,24 @@ func TestSnapshotGateway(t *testing.T) {
 	}
 	signIn := func() *http.Cookie { return loginAs("owner") }
 	cookie := signIn()
-	h := a.Protect(Gateway{Repository: repo, SocketRoot: filepath.Join(bin, "run"), AllowUntrusted: true})
+	_, err = db.Pool.Exec(ctx, "INSERT INTO publisher_keys(key_id,publisher_id,publisher_name,public_key,trusted,source) VALUES ('fixture','sample','sample','fixture',true,'test')")
+	must(err)
+	trusted := backup
+	trusted.InstalledAt = time.Now()
+	trusted.UpdatedAt = trusted.InstalledAt
+	trusted.Digest = "fixture"
+	trusted.PublisherKey = "fixture"
+	trusted.Trust = "verified"
+	must(db.Save(ctx, trusted))
+	backupGate := Gateway{Repository: db, SocketRoot: filepath.Join(bin, "run"), KeyAllowed: db.KeyAllowed, CompareSession: a.CurrentAdminSessionDeadline, CompareSnapshot: db.BackupComparisonSnapshot}
+	filesGate := Gateway{Repository: repo, SocketRoot: filepath.Join(bin, "run"), AllowUntrusted: true}
+	h := a.Protect(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/api/apps/backup/") {
+			backupGate.ServeHTTP(w, r)
+			return
+		}
+		filesGate.ServeHTTP(w, r)
+	}))
 	request := func(method, path string, body []byte, hash string, want int) *httptest.ResponseRecorder {
 		t.Helper()
 		r := httptest.NewRequest(method, origin+"/api/apps/"+path, bytes.NewReader(body))
@@ -165,6 +184,31 @@ func TestSnapshotGateway(t *testing.T) {
 		q.Set(tc.key, old)
 	}
 	reject(restore+"&entry=other", 400)
+	// Verify the inclusive size boundaries against independent saved bytes.
+	for _, tc := range []struct {
+		name string
+		n    int
+	}{{"empty", 0}, {"boundary", 8 << 20}} {
+		fields, err := url.ParseQuery(q.Encode())
+		must(err)
+		fields.Set("entry", "Verify/"+tc.name)
+		fields.Set("size", fmt.Sprint(tc.n))
+		w := get("backup/restore?" + fields.Encode())
+		want := bytes.Repeat([]byte{'A'}, tc.n)
+		digest := fmt.Sprintf("%x", sha256.Sum256(append([]byte("usecloud-copy-v1\x00"), want...)))
+		if !bytes.Equal(w.Body.Bytes(), want) || w.Header().Get("Content-Length") != fmt.Sprint(tc.n) || w.Header().Get("X-Usecloud-Copy-SHA256") != digest || w.Header().Get("Cache-Control") != "no-store" {
+			t.Fatal("entry boundary", tc.name)
+		}
+	}
+	// The synthetic service damages only the checksum of this real saved file.
+	bad, err := url.ParseQuery(q.Encode())
+	must(err)
+	bad.Set("entry", "Verify/legacy")
+	bad.Set("size", "3")
+	failed := request("GET", "backup/restore?"+bad.Encode(), nil, "", 503)
+	if failed.Header().Get("Content-Disposition") != "" || len(failed.Header().Values("X-Usecloud-Copy-SHA256")) != 0 || bytes.Contains(failed.Body.Bytes(), []byte("old")) || failed.Header().Get("Cache-Control") != "no-store" {
+		t.Fatal("bad checksum disclosure")
+	}
 	const target = "Recovered/report.bin"
 	dest := "files/restore-copy?" + url.Values{"source": {"Album/" + entry}, "target": {target}}.Encode() + "&mode="
 	absent := func() {
@@ -195,12 +239,12 @@ func TestSnapshotGateway(t *testing.T) {
 		}
 		absent()
 	}
-	noRead := backup
+	noRead := trusted
 	noRead.Grants = []string{"background.run"}
-	must(repo.Save(ctx, noRead))
+	must(db.Save(ctx, noRead))
 	deniedRead("read grant revoked", "", nil, 403)
 	deniedRead("untrusted permission header", "X-Usecloud-Permissions", []string{"background.run,storage.shared.read"}, 403)
-	must(repo.Save(ctx, backup))
+	must(db.Save(ctx, trusted))
 	for _, header := range [][2]string{
 		{"Range", "bytes=0-1"}, {"If-Range", `"previous"`}, {"If-Match", "*"}, {"If-None-Match", "*"},
 		{"If-Modified-Since", "Wed, 21 Oct 2015 07:28:00 GMT"}, {"If-Unmodified-Since", "Wed, 21 Oct 2015 07:28:00 GMT"},
@@ -306,15 +350,6 @@ func TestSnapshotGateway(t *testing.T) {
 		return cmd
 	}
 	must(fixture("change").Run())
-	_, err = db.Pool.Exec(ctx, "INSERT INTO publisher_keys(key_id,publisher_id,publisher_name,public_key,trusted,source) VALUES ('fixture','sample','sample','fixture',true,'test')")
-	must(err)
-	trusted := backup
-	trusted.InstalledAt = time.Now()
-	trusted.UpdatedAt = trusted.InstalledAt
-	trusted.Digest = "fixture"
-	trusted.PublisherKey = "fixture"
-	trusted.Trust = "verified"
-	must(db.Save(ctx, trusted))
 	type contentCase struct {
 		folder, name, status, fault string
 		code                        int
@@ -501,16 +536,16 @@ func TestSnapshotGateway(t *testing.T) {
 			t.Fatal("scan recheck", calls, w.Code)
 		}
 	}
-	// Authorize the actual staged TAR twice using the same protected SQL boundary.
-	folderGate := func(w *httptest.ResponseRecorder, r *http.Request, change string) {
+	// Revoke only after staging the actual TAR or entry, before the final SQL read.
+	restoreGate := func(w *httptest.ResponseRecorder, r *http.Request, change string) {
 		t.Helper()
 		checks := 0
-		gate := Gateway{Repository: db, SocketRoot: filepath.Join(bin, "run"), KeyAllowed: db.KeyAllowed, CompareSession: a.CurrentAdminSessionDeadline}
+		gate := backupGate
 		gate.CompareSnapshot = func(c context.Context, actor, subject string, gen [16]byte) (registry.Application, time.Time, error) {
 			checks++
 			if checks == 2 && change != "" {
-				if w.Body.Len() != 0 || w.Header().Get("Content-Disposition") != "" {
-					t.Fatal("early subtree release")
+				if w.Body.Len() != 0 || w.Header().Get("Content-Disposition") != "" || len(w.Header().Values("X-Usecloud-Copy-SHA256")) != 0 {
+					t.Fatal("early restore release")
 				}
 				changed := trusted
 				switch change {
@@ -535,8 +570,8 @@ func TestSnapshotGateway(t *testing.T) {
 		}
 		a.Protect(gate).ServeHTTP(w, r)
 		if change != "" {
-			if checks != 2 || w.Code != 403 || w.Header().Get("Content-Disposition") != "" || w.Header().Get("Cache-Control") != "no-store" || strings.Contains(w.Body.String(), "ustar") || strings.Contains(w.Body.String(), "frame.bin") {
-				t.Fatal("subtree disclosure", change, checks, w.Code)
+			if len(w.Header().Values("X-Usecloud-Copy-SHA256")) != 0 || bytes.Contains(w.Body.Bytes(), []byte(saved)) || checks != 2 || w.Code != 403 || w.Header().Get("Content-Disposition") != "" || w.Header().Get("Cache-Control") != "no-store" || strings.Contains(w.Body.String(), "ustar") || strings.Contains(w.Body.String(), "frame.bin") {
+				t.Fatal("restore disclosure", change, checks, w.Code)
 			}
 			execSQL("UPDATE publisher_keys SET trusted=true WHERE key_id='fixture'")
 			must(db.Save(ctx, trusted))
@@ -545,10 +580,17 @@ func TestSnapshotGateway(t *testing.T) {
 	for _, change := range []string{"read", "background", "publisher", "reinstall", "session"} {
 		r := httptest.NewRequest("GET", origin+"/api/apps/"+base+"&file=.&pick=.&subtree=Photos%2F2025&source=Album&revision="+q.Get("revision"), nil)
 		r.AddCookie(cookie)
-		folderGate(httptest.NewRecorder(), r, change)
+		restoreGate(httptest.NewRecorder(), r, change)
 	}
 	cookie = signIn()
 	t.Log("Protected subtree: grants, publisher, reinstall and session denied before release")
+	for _, change := range []string{"read", "background", "publisher", "reinstall", "session"} {
+		r := httptest.NewRequest("GET", origin+"/api/apps/"+restore, nil)
+		r.AddCookie(cookie)
+		restoreGate(httptest.NewRecorder(), r, change)
+	}
+	cookie = signIn()
+	t.Log("Protected entry: 0, 6, 8388608 bytes, stale revision, checksum and five late denials verified")
 	rotateFolder := func(action string) {
 		_, err := fmt.Fprintln(in, action)
 		must(err)
@@ -645,7 +687,7 @@ func TestSnapshotGateway(t *testing.T) {
 			if folders == 5 {
 				rotateFolder("invalidate")
 			}
-			folderGate(w, r, change)
+			restoreGate(w, r, change)
 			if folders == 5 {
 				rotateFolder("reset")
 			}
@@ -696,7 +738,7 @@ func TestSnapshotGateway(t *testing.T) {
 		if r.URL.Query().Get("mode") == "preview" && w.Code == 200 {
 			switch r.URL.Query().Get("target") {
 			case "Recovered/denied.bin":
-				must(repo.Save(ctx, noRead))
+				must(db.Save(ctx, noRead))
 			case "Recovered/stale.bin":
 				_, err = fmt.Fprintln(in, "rotate")
 				must(err)
@@ -712,7 +754,7 @@ func TestSnapshotGateway(t *testing.T) {
 			if w.Header().Get("Content-Disposition") != "" || w.Header().Get("X-Usecloud-Copy-SHA256") != "" || bytes.Contains(w.Body.Bytes(), []byte(saved)) {
 				t.Fatal("browser denial carried bytes")
 			}
-			must(repo.Save(ctx, backup))
+			must(db.Save(ctx, trusted))
 		}
 		must(json.NewEncoder(writer).Encode(map[string]any{"status": w.Code, "headers": w.Header(), "body": w.Body.Bytes()}))
 	}

@@ -15,8 +15,16 @@ LEGACY_BASE=e65dea8b8e659bd41f1cbdcca3201acc74611a56 bash scripts/ci/snapshot-br
 Go overlays compile the two test sources into their owning packages without installing
 anything. The script creates a disposable PostgreSQL cluster on a private Unix socket.
 A synthetic owner logs in through Auth.Login. Auth.Protect checks requests and the
-gateway consults a test registry with the two checkout manifests. AllowUntrusted is
-limited to these fixture services. This does not test publisher trust or TLS delivery.
+gateway uses the checkout manifests. Backup uses the PostgreSQL registry with a
+synthetic publisher, CurrentAdminSessionDeadline and BackupComparisonSnapshot.
+AllowUntrusted is limited to the ordinary Files fixture. This does not verify
+real publisher identity or TLS delivery.
+
+The runner requires TestBackupComparisonBoundary/protected-entry and its negative
+controls. The compiled Backup fixture exercises 0, 6 and 8,388,608 bytes and counts
+entry requests at the Unix socket. A separate fault probe corrupts only the transfer
+checksum of a real fixture response. Late changes to either grant, the publisher,
+installation or session must deny release before any bytes or copy headers escape.
 
 Backup stages the directory through its contentFixture engine. The source changes
 after the snapshot. The test passes the returned bytes and transfer checksum to Files,
