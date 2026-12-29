@@ -26,3 +26,21 @@ Build with npm run build -w @usecloud/theme; inspect npm pack before publication
 The geometry contract adds semantic window, panel, control, row, overlay and shell
 radii to the existing shape scale, with adjacent inner radii computed from the
 outer radius minus the actual inset. See docs/design/ds3-geometry-contract.md.
+
+### Shared type and control scale
+
+The five Material families each expose large, medium and small roles.
+The CSS shorthand (for example `--type-title-md`) includes weight, family,
+size and line height. The Tailwind utility (`text-title-medium`) sets the same
+size and line height while allowing an explicit weight. Both entry points
+import `styles/type-scale.css`. Preserve the existing display, heading, caption,
+technical and metric aliases. See `docs/design/typography.md` in the repository.
+
+The default control minimum is 2.75rem. Keep the hit area when tightening
+desktop content. Panel, shell, overlay and window inner corners subtract the
+inset from the outer radius, clamped at zero. A dialog uses a dedicated
+24px inset at the default font size, giving a 4px concentric inset radius.
+Independent child controls retain their own shape roles. Field hover
+and press mix the foreground into an opaque tonal surface. Focus uses the
+existing independent focus token. Disabled, invalid and selected states must
+remain distinguishable with system colors.

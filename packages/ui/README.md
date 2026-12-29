@@ -18,13 +18,13 @@ controls use the shared 12px medium shape. `IconButton` requires `label` and `ic
 props. Use it for real icon actions, never static window identity. React 19 refs
 are forwarded as props for Radix composition and focus restoration.
 
-| Public primitive | API                              | Use / not use                                         | Accessibility / story                                         |
-| ---------------- | -------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------- |
-| Skeleton         | div props/className              | Initial absence only; not background refresh          | Decorative; parent live status; Foundations/Design System 3.0 |
-| Spinner          | label/className                  | Action pending only; not idle decoration              | Named status, reduced motion; overview                        |
-| Progress         | value/label                      | Measured 0–100 work; not invented install percentages | Bounded progressbar; overview                                 |
-| TextField        | label + native input props       | Simple text/search/auth fields; no domain fetch       | Generated input id and labelled focus; overview               |
-| IconButton       | label/icon + native button props | 44px named action; not fake window controls           | Native button; overview                                       |
+| Public primitive | API                              | Use / not use                                                    | Accessibility / story                                         |
+| ---------------- | -------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------- |
+| Skeleton         | div props/className              | Initial absence only; not background refresh                     | Decorative; parent live status; Foundations/Design System 3.0 |
+| Spinner          | label/className                  | Action pending only; not idle decoration                         | Named status, reduced motion; overview                        |
+| Progress         | value/label                      | Measured 0–100 work; not invented install percentages            | Bounded progressbar; overview                                 |
+| TextField        | label + native input props       | Simple text/search/auth fields; no domain fetch                  | Generated input id and labelled focus; overview               |
+| IconButton       | label/icon + native button props | 44px fine pointer, 48px coarse pointer; not fake window controls | Native button; overview                                       |
 
 `@usecloud/ui/overlays` exports Radix namespaces Dialog, DropdownMenu, ContextMenu,
 AlertDialog and Popover. Themed MenuContent, ContextMenuContent and PopoverContent
@@ -104,3 +104,62 @@ when two actions require identical geometry. Historical omitted-shape defaults s
 The outer host supplies bounded height; do not put an app-owned AppWindow
 or another shell inside the layout. New semantic radii retain fallbacks to
 the existing shape scale when mounted in an older compatible host.
+
+### Native fields and modal frames
+
+Use `TextField` or `SelectField` with a visible `label`, native props and optional
+`hint` and `error` strings. Errors add an alert and invalidate the control.
+An existing `aria-describedby` remains first, followed by the error and hint.
+Native select options, keyboard behavior, form submission and React 19 refs
+stay intact. For another single labelable element, spread the bindings from
+`Field` onto the control. Keep supporting text out of the accessible name.
+
+```tsx
+import { Button, Field, SelectField } from '@usecloud/ui'
+import { Dialog, DialogFrame } from '@usecloud/ui/overlays'
+
+function Preferences() {
+  return (
+    <Dialog.Root>
+      <Dialog.Trigger asChild>
+        <Button>Preferences</Button>
+      </Dialog.Trigger>
+      <DialogFrame title="Preferences" description="Choose where to save changes.">
+        <SelectField label="Location" name="location">
+          <option value="local">Local</option>
+          <option value="shared">Shared</option>
+        </SelectField>
+        <Field label="Notes">{(bindings) => <textarea {...bindings} />}</Field>
+        <Dialog.Close asChild>
+          <Button>Cancel</Button>
+        </Dialog.Close>
+      </DialogFrame>
+    </Dialog.Root>
+  )
+}
+```
+
+Use the optional `actions` slot for trailing, wrapping actions with a 24px
+body gap. Use a modal Dialog.Root and provide a visible dismissal action. DialogFrame
+owns the portal, scrolling overlay, accessible title and optional description.
+Keep trigger, open state, form and actions in the caller. Destructive decisions
+still require AlertDialog. See Controls/Fields in Storybook.
+
+For a new form, use `TextField variant="filled"` with the default filled
+`SelectField`. Choose `variant="outlined"` on both for higher boundary contrast.
+The TextField default preserves the external label on pre-existing forms.
+Keep a meaningful label even with a placeholder. Native list selection
+retains a raised label so a selected option always remains visible.
+Limit desktop form width at the layout boundary. Give destructive actions
+a clear name and keep warning or error details available until resolved.
+
+Use `Button` with primary (filled), tonal, elevated, outlined or quiet (text)
+tone. Neutral and danger remain compatible. Use IconButton for a single named
+icon and compose Tooltip when the icon needs explanation. SegmentedControl
+keeps the existing single-selection and arrow-key contract. Do not replace
+tabs with a group of unrelated actions.
+
+Run `node packages/ui/test/fields-browser.mjs <output-directory>` from the
+repository root with `DS3_STORYBOOK_URL` pointing at the locally served
+production Storybook. The test uses an isolated Chromium profile for real
+200% browser zoom. Set `DS3_CHROMIUM` to select the executable.

@@ -1,18 +1,27 @@
+@import './type-scale.css';
+
 :root {
   --type-tracking-title: -0.015em;
   --type-tracking-body: 0;
-  --type-body-md-size: 1rem;
-  --type-display: 650 2.5rem/1.15 var(--font-sans);
+  --type-display-lg: 650 var(--type-display-lg-size)/var(--type-display-lg-line) var(--font-sans);
+  --type-display-md: 650 var(--type-display-md-size)/var(--type-display-md-line) var(--font-sans);
+  --type-display-sm: 650 var(--type-display-sm-size)/var(--type-display-sm-line) var(--font-sans);
+  --type-headline-lg: 650 var(--type-headline-lg-size)/var(--type-headline-lg-line) var(--font-sans);
+  --type-headline-md: 650 var(--type-headline-md-size)/var(--type-headline-md-line) var(--font-sans);
+  --type-headline-sm: 650 var(--type-headline-sm-size)/var(--type-headline-sm-line) var(--font-sans);
+  --type-title-lg: 650 var(--type-title-lg-size)/var(--type-title-lg-line) var(--font-sans);
+  --type-title-md: 650 var(--type-title-md-size)/var(--type-title-md-line) var(--font-sans);
+  --type-title-sm: 650 var(--type-title-sm-size)/var(--type-title-sm-line) var(--font-sans);
+  --type-body-lg: 400 var(--type-body-lg-size)/var(--type-body-lg-line) var(--font-sans);
+  --type-body-md: 400 var(--type-body-md-size)/var(--type-body-md-line) var(--font-sans);
+  --type-body-sm: 400 var(--type-body-sm-size)/var(--type-body-sm-line) var(--font-sans);
+  --type-label-lg: 600 var(--type-label-lg-size)/var(--type-label-lg-line) var(--font-sans);
+  --type-label-md: 600 var(--type-label-md-size)/var(--type-label-md-line) var(--font-sans);
+  --type-label-sm: 600 var(--type-label-sm-size)/var(--type-label-sm-line) var(--font-sans);
+  /* Preserve established display, identity and caption weights. */
+  --type-display: var(--type-display-lg);
   --type-heading: 650 1.5rem/1.25 var(--font-sans);
-  --type-title-lg: 650 1.25rem/1.35 var(--font-sans);
-  --type-title-md: 650 1.125rem/1.4 var(--font-sans);
-  --type-title-sm: 650 1rem/1.4 var(--font-sans);
-  --type-body-lg: 400 1.0625rem/1.5 var(--font-sans);
-  --type-body-md: 400 1rem/1.5 var(--font-sans);
-  --type-body-sm: 400 0.9375rem/1.45 var(--font-sans);
-  --type-label-lg: 600 0.9375rem/1.4 var(--font-sans);
-  --type-label-md: 600 0.875rem/1.35 var(--font-sans);
-  --type-caption: 500 0.8125rem/1.4 var(--font-sans);
+  --type-caption: 500 var(--type-label-sm-size)/var(--type-label-sm-line) var(--font-sans);
   --type-mono-md: 400 0.875rem/1.5 var(--font-mono);
   --type-mono-sm: 400 0.8125rem/1.5 var(--font-mono);
   --type-metric-lg: 550 3rem/1.05 var(--font-sans);
