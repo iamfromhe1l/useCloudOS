@@ -67,12 +67,9 @@ export function FileSelectionBar({
     <section
       ref={section}
       aria-label="File selection"
-      className="files-selection-bar flex min-w-0 shrink-0 flex-wrap items-center gap-2 border-b border-outline-variant bg-surface-container px-3 py-2"
+      className="files-selection-bar flex min-w-0 shrink-0 flex-wrap items-center gap-2 rounded-shape-panel-inner bg-surface-container-high px-3 py-2"
     >
-      <p
-        role="status"
-        className="min-w-0 basis-full text-body-small text-on-surface-variant sm:basis-auto"
-      >
+      <p role="status" className="min-w-0 basis-full text-label-large text-primary sm:basis-auto">
         {count} {count === 1 ? 'item' : 'items'} selected
         {status ? ` · ${status}` : !clipboardAvailable ? ' · Clipboard unavailable' : ''}
       </p>

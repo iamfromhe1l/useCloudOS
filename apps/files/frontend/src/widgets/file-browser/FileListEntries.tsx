@@ -38,6 +38,14 @@ const DEFAULT_SORT_META: SortMeta = {
   description: 'Sorted by name, folders first, then A to Z',
 }
 
+function entrySummary(entry: FileEntry) {
+  return entry.kind === 'file'
+    ? formatBytes(entry.size)
+    : entry.kind === 'directory'
+      ? 'Folder'
+      : 'Symbolic link'
+}
+
 function SortArrow({ direction }: { direction: SortDirection }) {
   return (
     <span
@@ -148,7 +156,7 @@ export function FileListEntries({
             {(menu) =>
               layout === 'grid' ? (
                 <li
-                  className="group relative min-w-0 rounded-shape-panel-inner border border-transparent hover:bg-surface-container data-[selected=true]:border-secondary/30 data-[selected=true]:bg-selection data-[selected=true]:text-on-selection"
+                  className="group relative min-w-0 rounded-shape-panel-inner border border-transparent bg-surface-container-low hover:bg-surface-container data-[selected=true]:border-secondary/30 data-[selected=true]:bg-selection data-[selected=true]:text-on-selection"
                   data-selected={entrySelected(entry.path)}
                 >
                   <button
@@ -156,7 +164,7 @@ export function FileListEntries({
                     aria-pressed={entrySelected(entry.path)}
                     disabled={selectionDisabled}
                     onClick={(event) => openEntry(entry, event.currentTarget)}
-                    className="flex min-h-11 w-full min-w-0 flex-col items-center gap-2 rounded-shape-panel-inner px-3 pt-4 pb-3 text-center"
+                    className="flex min-h-11 w-full min-w-0 flex-col items-center gap-2 rounded-shape-panel-inner px-3 pt-10 pb-3 text-center"
                   >
                     <FileIcon
                       name={entry.name}
@@ -165,13 +173,13 @@ export function FileListEntries({
                     />
                     <span className="w-full min-w-0">
                       <span
-                        className="block text-body-medium font-medium wrap-anywhere"
+                        className="files-filename block text-body-medium font-medium wrap-anywhere"
                         title={entry.name}
                       >
                         {entry.name}
                       </span>
                       <span className="block text-body-small wrap-anywhere text-on-surface-variant group-data-[selected=true]:text-on-selection">
-                        {entry.kind === 'file' ? formatBytes(entry.size) : entry.kind}
+                        {entrySummary(entry)}
                       </span>
                     </span>
                   </button>
@@ -195,13 +203,13 @@ export function FileListEntries({
                       <FileIcon name={entry.name} directory={entry.kind === 'directory'} />
                       <span className="min-w-0">
                         <span
-                          className="block text-body-medium font-medium wrap-anywhere"
+                          className="files-filename block text-body-medium font-medium wrap-anywhere"
                           title={entry.name}
                         >
                           {entry.name}
                         </span>
                         <span className="files-list-compact-meta block text-body-small text-on-surface-variant group-data-[selected=true]:text-on-selection">
-                          {entry.kind === 'file' ? formatBytes(entry.size) : entry.kind}
+                          {entrySummary(entry)}
                         </span>
                       </span>
                     </span>

@@ -21,12 +21,12 @@ export function SharedFavorites({
   const heading = useRef<HTMLHeadingElement>(null)
   const current = paths.includes(path)
   return (
-    <section aria-label="Shared favorites" className="min-w-0 space-y-2">
+    <section aria-label="Shared favorites" className="files-favorites min-w-0 space-y-2">
       <h3 ref={heading} tabIndex={-1} className="text-title-medium">
         Favorites · {paths.length}/{favoriteLimit}
       </h3>
       <p className="text-body-small text-on-surface-variant">
-        Only while in Shared storage. Access is checked on open.
+        Session only · Access checked on open.
       </p>
       {!path && !paths.length && <p className="text-body-small">Open a folder to pin it here.</p>}
       {path &&

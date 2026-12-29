@@ -26,6 +26,7 @@ test('reviews and saves one Shared server archive or fails closed', async ({
   let mode = 'old'
   let downloads = 0
   page.on('download', () => downloads++)
+  const entriesReady = Promise.withResolvers<void>()
   const release = Promise.withResolvers<void>()
   await page.route('**/api/apps/files/**', async (route) => {
     const req = route.request()
@@ -40,8 +41,10 @@ test('reviews and saves one Shared server archive or fails closed', async ({
           maxUploadBytes: 100,
         },
       })
-    if (req.method() === 'GET' && url.pathname.endsWith('/entries'))
+    if (req.method() === 'GET' && url.pathname.endsWith('/entries')) {
+      await entriesReady.promise
       return route.fulfill({ json: { entries: files, total: 2, offset: 0, limit: 100 } })
+    }
     calls.push(mode)
     expect(url.pathname).toBe('/api/apps/files/archive')
     expect(req.method()).toBe('POST')
@@ -62,8 +65,21 @@ test('reviews and saves one Shared server archive or fails closed', async ({
   })
   await page.goto('/e2e/fixture.html?readonly=1&theme=' + colorScheme)
   const button = (name: string) => page.getByRole('button', { name, exact: true })
-  for (const name of ['Select items', 'notes.txt', '夏.bin', 'Download ZIP'])
-    await button(name).press('Enter')
+  const select = button('Select items')
+  await expect(select).toBeDisabled()
+  entriesReady.resolve()
+  // press() does not wait for a disabled button to become actionable.
+  await expect(select).toBeEnabled()
+  await select.press('Enter')
+  await expect(select).toHaveAttribute('aria-pressed', 'true')
+  for (const { name } of files) {
+    const entry = button(name)
+    await expect(entry).toBeEnabled()
+    await entry.press('Enter')
+    await expect(entry).toHaveAttribute('aria-pressed', 'true')
+  }
+  await expect(button('Download ZIP')).toBeEnabled()
+  await button('Download ZIP').press('Enter')
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByRole('button', { name: 'Close', exact: true })).toBeFocused()
   await page.keyboard.press('Shift+Tab')
