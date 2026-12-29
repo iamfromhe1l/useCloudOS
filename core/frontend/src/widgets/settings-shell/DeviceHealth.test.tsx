@@ -91,3 +91,19 @@ it('clears a successful result on inventory refresh even if the disk name stays 
   expect(screen.queryByText(/Read SSD|Current check passed/)).toBeNull()
   expect(get.mock.calls.filter(([url]) => url.includes('/health'))).toHaveLength(1)
 })
+
+it('clears a previous verdict when the next observation contradicts its topology', async () => {
+  let response: unknown = reading
+  const { user, get, ui } = await open(() => jsonResponse(response))
+  await screen.findByText('Current check passed')
+  response = {
+    ...reading,
+    devices: [...reading.devices, inventory.devices[1]],
+    backing: { sda: ['sdb'], sdb: [] },
+  }
+  await user.click(screen.getByText('Check again'))
+  await screen.findByText('Health unavailable')
+  expect(screen.queryByText('Current check passed')).toBeNull()
+  expect(ui.container.querySelector('time')).toBeNull()
+  expect(get).toHaveBeenCalledTimes(3)
+})

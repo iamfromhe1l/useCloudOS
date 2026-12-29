@@ -97,3 +97,28 @@ it('projects a new inventory without retaining per-disk health in the query', ()
   ])
   expect(inventory.devices[0]?.health).toEqual(passed)
 })
+
+it('rejects every observation on a disk with backing devices in this snapshot', () => {
+  const check = (health: object, backing = { sda: ['sdb'], sdb: [] as string[] }) =>
+    diskReading(
+      {
+        ...inventory,
+        backing,
+        devices: [
+          { ...disk, health },
+          { kind: 'disk', name: 'sdb', mount: 'unknown' },
+        ],
+      },
+      'sda',
+    ).health
+  for (const health of [
+    passed,
+    failed,
+    { ...failed, status: 'failed' },
+    { status: 'standby', observed_at },
+  ])
+    expect(() => check(health)).toThrow()
+  for (const status of ['unknown', 'stale', 'partial', 'unsupported'])
+    expect(check({ status })).toEqual({ status })
+  expect(check(passed, { sda: [], sdb: ['sda'] }).status).toBe('passed')
+})

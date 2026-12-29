@@ -133,6 +133,10 @@ export function diskReading(value: unknown, name: string) {
     return invalid()
   // A new observation replaces the entire device list, including topology.
   const snapshot = value as unknown as Inventory
+  const health = decode(disk.health, value.partial === true)
+  // The collector skips stacked targets, including standby observations.
+  const links = snapshot.backing?.[name]
+  if ('observed_at' in health && Array.isArray(links) && links.length > 0) return invalid()
   const inventory: Inventory = {
     ...snapshot,
     devices: snapshot.devices.map((device) => {
@@ -145,7 +149,7 @@ export function diskReading(value: unknown, name: string) {
     inventory,
     name: disk.name,
     model: typeof disk.model === 'string' ? disk.model : undefined,
-    health: decode(disk.health, value.partial === true),
+    health,
   }
 }
 export async function readDiskHealth(name: string, signal: AbortSignal) {
