@@ -9,6 +9,7 @@ import {
   useContainerDiscovery,
 } from '@/features/container-discovery'
 import { ContainerActions } from '@/features/container-lifecycle'
+import { PublishedPorts } from '@/features/published-ports'
 import { ApiError } from '@/shared/api'
 import {
   EmptyState,
@@ -24,7 +25,7 @@ import { AppContent } from '@/shared/ui/AppContent'
 import styles from './ContainersApp.module.css'
 import { DiscoveryBar } from './DiscoveryBar'
 const emptyContainers: never[] = []
-export function ContainersApp() {
+export function ContainersApp({ canRead = false }: { canRead?: boolean } = {}) {
   const query = useContainers()
   const location = useLocation()
   // Capture the route state once at mount: returning from details carries the
@@ -106,6 +107,7 @@ export function ContainersApp() {
       actions={
         <>
           {refresh}
+          {canRead && !saved && <PublishedPorts key={query.dataUpdatedAt} items={containers} />}
           <Link
             to={{ pathname: '/containers/compose-preview', search: location.search }}
             className="inline-flex min-h-11 items-center justify-center rounded-shape-control bg-secondary-container px-4 text-label-large font-semibold text-on-secondary-container focus-visible:outline-2 focus-visible:outline-primary"
