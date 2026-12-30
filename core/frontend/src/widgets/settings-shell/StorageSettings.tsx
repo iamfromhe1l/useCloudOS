@@ -1,4 +1,5 @@
 import { type Filesystem, useFilesystems } from '@/entities/storage'
+import { ApiError } from '@/shared/api'
 import { formatBytes, formatPercentage, useConfirmedRead } from '@/shared/lib'
 import {
   EmptyState,
@@ -12,6 +13,7 @@ import {
 
 import { capacityAt } from './storage-capacity'
 import { LocationAdvice, StorageEstimate } from './StorageCapacity'
+import { StorageComparison } from './StorageComparison'
 import { StorageInventory } from './StorageInventory'
 import { StorageMounts } from './StorageMounts'
 
@@ -100,7 +102,15 @@ function FilesystemCard({ filesystem, current }: { filesystem: Filesystem; curre
   )
 }
 
-export function StorageSettings({ adminId }: { adminId?: string }) {
+export function StorageSettings({
+  adminId,
+  subject,
+  checking,
+}: {
+  adminId?: string
+  subject?: string
+  checking?: boolean
+}) {
   const query = useFilesystems()
   const filesystems = Array.isArray(query.data?.filesystems) ? query.data.filesystems : undefined
   const valid =
@@ -113,6 +123,8 @@ export function StorageSettings({ adminId }: { adminId?: string }) {
     ) && new Set(filesystems.map((row) => row.mount_point)).size === filesystems.length
   const hasReadings = filesystems !== undefined && valid
   const unavailable = query.isError || (query.isSuccess && !hasReadings)
+  const failure = query.failureReason ?? query.error
+  const denied = failure instanceof ApiError && [401, 403].includes(failure.status)
   const paused = query.fetchStatus === 'paused'
   const busy = query.isFetching || query.isPending || paused
   const current = useConfirmedRead(query)
@@ -213,6 +225,7 @@ export function StorageSettings({ adminId }: { adminId?: string }) {
           </p>
         </section>
       )}
+      {subject && !denied && <StorageComparison key={subject} checking={checking} />}
     </div>
   )
 }
