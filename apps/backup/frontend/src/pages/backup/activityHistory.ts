@@ -40,7 +40,17 @@ function classify(job: Job, index: number, latest?: OperationSummary) {
           : 'unknown'
   const unconfirmed =
     job.status === 'running' &&
-    (index !== 0 || latest?.status !== 'running' || latest.kind !== job.kind)
+    (index !== 0 ||
+      latest?.status !== 'running' ||
+      latest.kind !== job.kind ||
+      (kind === 'subset' &&
+        (!Number.isInteger(job.part) ||
+          !job.part ||
+          job.part < 1 ||
+          job.part > 8 ||
+          latest.part !== job.part ||
+          !job.time ||
+          latest.startedAt !== job.time)))
   const outcome = unconfirmed || !Object.hasOwn(outcomes, job.status) ? 'unknown' : job.status
   return { job, index, kind, outcome, unconfirmed } as const
 }

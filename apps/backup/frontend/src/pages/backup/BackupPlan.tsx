@@ -1,7 +1,7 @@
 import { AppLayout, Button } from '@usecloud/ui'
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 
-import { type BackupState, checkSubset, planRoute, request } from '@/shared/api'
+import { type BackupState, planRoute, request } from '@/shared/api'
 
 import { BackupActivity } from './BackupActivity'
 import { BackupCopyStatus } from './BackupCopyStatus'
@@ -12,6 +12,7 @@ import { BackupRestore } from './BackupRestore'
 import { BackupRetentionSettings } from './BackupRetentionSettings'
 import { BackupScheduleSettings } from './BackupScheduleSettings'
 import { BackupSectionNavigation, useBackupSectionNavigation } from './BackupSectionNavigation'
+import { usePartialCheck } from './usePartialCheck'
 import styles from './Workspace.module.css'
 
 type BackupPlanProps = {
@@ -81,8 +82,7 @@ export function BackupPlan({ planId, reloadPlans, header, pageError }: BackupPla
     setPending(route)
     setError('')
     try {
-      if (route === 'check-subset') await checkSubset(planId, Number(parameters.part), signal)
-      else await request(planRoute(route, planId, parameters), body)
+      await request(planRoute(route, planId, parameters), body)
       if (signal.aborted) return false
       const refreshed = await readPlan(signal)
       if (signal.aborted) return false
@@ -97,6 +97,7 @@ export function BackupPlan({ planId, reloadPlans, header, pageError }: BackupPla
   }
 
   const jobs = state?.jobs ?? []
+  const partial = usePartialCheck(planId, scope, readPlan, setPending, jobs)
   const latestJob = jobs[0]
   const scheduledBackupFailed =
     latestJob?.kind === 'backup' && latestJob.scheduled && latestJob.status === 'failed'
@@ -146,6 +147,7 @@ export function BackupPlan({ planId, reloadPlans, header, pageError }: BackupPla
       {!scheduledBackupFailed &&
         (latestJob?.status === 'failed' || latestJob?.status === 'skipped') &&
         latestJob.error &&
+        !(tab === 'Settings' && latestJob.kind === 'check-subset') &&
         tab !== 'Activity' && (
           <p role="alert" className="text-error first-letter:uppercase">
             {latestJob.error}
@@ -246,7 +248,7 @@ export function BackupPlan({ planId, reloadPlans, header, pageError }: BackupPla
                 check={check}
                 disabled={!last || Boolean(repositoryBlockedReason)}
                 runCheck={() => void act('check')}
-                runSubset={(part) => void act('check-subset', {}, { part: String(part) })}
+                {...partial}
                 subset={subsetLabel(state, !!loadError)}
               />
             </div>

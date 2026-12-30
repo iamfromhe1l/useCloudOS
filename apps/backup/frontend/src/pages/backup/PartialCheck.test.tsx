@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 
 import { checkSubset, type Job } from '@/shared/api'
 
+import { activityHistory, defaultReview } from './activityHistory'
 import { subsetLabel } from './BackupRepositorySettings'
 import { render } from './testHelpers'
 
@@ -42,4 +43,32 @@ it('rejects invalid groups before sending and never retries lost responses', asy
     'Start not confirmed',
   )
   expect(send).toHaveBeenCalledTimes(1)
+})
+
+it('confirms running only for the same valid group and start time', () => {
+  const running: Job = { ...partial, status: 'running' }
+  const matching = { kind: running.kind, status: 'running', startedAt: running.time, part: 3 }
+  const outcome = (latest: typeof matching, job = running) =>
+    activityHistory([job], defaultReview, latest).rows[0]?.outcome
+  expect(outcome(matching)).toBe('running')
+  expect(outcome({ ...matching, part: 4 })).toBe('unknown')
+  expect(outcome({ ...matching, startedAt: '2026-12-01T10:00:01Z' })).toBe('unknown')
+  expect(outcome({ ...matching, part: 9 }, { ...running, part: 9 })).toBe('unknown')
+})
+it('bounds the start request without retrying a timeout', async () => {
+  const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort())
+  const send = vi.fn(async (_: string, init: RequestInit) => {
+    init.signal?.throwIfAborted()
+    return new Response(null, { status: 204 })
+  })
+  vi.stubGlobal('fetch', send)
+  try {
+    await expect(checkSubset('default', 2, new AbortController().signal)).rejects.toThrow(
+      'Start not confirmed',
+    )
+    expect(timeout).toHaveBeenCalledWith(15000)
+    expect(send).toHaveBeenCalledTimes(1)
+  } finally {
+    timeout.mockRestore()
+  }
 })

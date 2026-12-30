@@ -46,7 +46,7 @@ it using a trusted publisher key for production.
    and its start time come from the plan's Activity history and survive
    service restarts. Keep each password export with the matching repository.
 
-For a smaller manual read, select **Pack group** and **Check selected group**.
+For a smaller manual read, select **Pack group** and **Check group** with the selected number.
 Restic checks repository structure and reads group 1–8 of eight using
 `check --read-data-subset=n/8`. Pack groups can differ in size and change
 between checks. The repository is locked and the operation can cause

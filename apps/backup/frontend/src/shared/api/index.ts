@@ -117,7 +117,12 @@ export async function checkSubset(plan: string, part: number, signal: AbortSigna
   try {
     response = await fetch(
       '/api/apps/backup/' + planRoute('check-subset', plan, { part: String(part) }),
-      { method: 'POST', cache: 'no-store', redirect: 'error', signal },
+      {
+        method: 'POST',
+        cache: 'no-store',
+        redirect: 'error',
+        signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+      },
     )
   } catch {
     throw new Error('Start not confirmed. Review Activity before trying again.')

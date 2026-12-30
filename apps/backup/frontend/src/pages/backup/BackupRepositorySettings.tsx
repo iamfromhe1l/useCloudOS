@@ -1,5 +1,5 @@
 import { Button, Icon, InfoRow, SelectField } from '@usecloud/ui'
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 
 import { type BackupState, type Job, planRoute } from '@/shared/api'
 
@@ -51,6 +51,8 @@ export function BackupRepositorySettings({
   runCheck,
   runSubset,
   subset,
+  attempt,
+  receipt,
   className,
 }: {
   planId: string
@@ -61,9 +63,26 @@ export function BackupRepositorySettings({
   runCheck: () => void
   runSubset: (part: number) => void
   subset?: string
+  attempt?: { part: number; error?: string; previous?: string }
+  receipt?: Job
   className: string
 }) {
   const [part, setPart] = useState('')
+  const button = useRef<HTMLButtonElement>(null)
+  const feedback = useRef<HTMLDivElement>(null)
+  const accepted =
+    attempt &&
+    !attempt.error &&
+    (receipt?.time === attempt.previous || !receipt || receipt.part !== attempt.part)
+  const history = (
+    <p className="text-body-small text-on-surface-variant">
+      {subset ? 'Last partial check · ' + subset : 'No partial check recorded'}
+    </p>
+  )
+  useLayoutEffect(() => {
+    if (attempt && button.current?.matches(':focus'))
+      feedback.current?.scrollIntoView({ block: 'nearest' })
+  }, [attempt, accepted, subset])
   const started = check && new Date(check.time)
   return (
     <section className={className + ' @container'} aria-label="Backup repository">
@@ -110,7 +129,7 @@ export function BackupRepositorySettings({
           </Button>
         </div>
       </div>
-      <div className="mt-4 grid min-w-0 gap-3 rounded-shape-large bg-surface-container p-4 @min-[38rem]:grid-cols-2">
+      <div className="mt-4 grid min-w-0 gap-3 rounded-shape-large bg-surface-container p-1 @min-[16rem]:p-4 @min-[38rem]:grid-cols-2">
         <div className="grid content-start gap-2">
           <h3 className="text-title-medium font-semibold">Partial repository check</h3>
           <p className="text-body-small">
@@ -118,34 +137,53 @@ export function BackupRepositorySettings({
             can cause heavy I/O. Group sizes vary. Even eight runs don’t prove a full check or
             restore.
           </p>
-          <p role="status" className="text-body-medium">
-            {subset ? 'Last partial check · ' + subset : 'No partial check recorded'}
-          </p>
         </div>
-        <div className="grid min-w-0 content-start gap-3">
+        <div className="grid min-w-0 content-start gap-2">
           <SelectField
             label="Pack group"
+            className="px-1!"
             value={part}
             onChange={(event) => setPart(event.target.value)}
             disabled={disabled}
           >
-            <option value="">Choose a group</option>
+            <option value="">—</option>
             {Array.from({ length: 8 }, (_, i) => (
               <option key={i} value={i + 1}>
-                Group {i + 1} of 8
+                {i + 1} / 8
               </option>
             ))}
           </SelectField>
-          <Button
-            tone="tonal"
-            disabled={!part}
-            aria-disabled={disabled || !part}
-            onClick={() => {
-              if (!disabled && part) runSubset(Number(part))
-            }}
-          >
-            Check selected group
-          </Button>
+          <div ref={feedback} className="grid min-w-0 gap-2">
+            <Button
+              ref={button}
+              className="px-1!"
+              tone="tonal"
+              disabled={!part}
+              aria-disabled={disabled || !part}
+              onClick={() => {
+                if (!disabled && part) runSubset(Number(part))
+              }}
+            >
+              {part ? 'Check group ' + part : 'Check group'}
+            </Button>
+            <div role="status" className="text-body-small">
+              {attempt?.error ? (
+                <p className="font-semibold text-error">
+                  Group {attempt.part} · {attempt.error}
+                </p>
+              ) : accepted ? (
+                <p>Group {attempt.part} · Start accepted. Check Activity for the result.</p>
+              ) : (
+                <>
+                  {history}
+                  {receipt?.status === 'failed' && receipt.error && (
+                    <p className="text-error">{receipt.error}</p>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+          {(attempt?.error || accepted) && history}
         </div>
       </div>
     </section>
