@@ -14,13 +14,17 @@ import (
 // Pin before opening for I/O. No caller-supplied symlinks, including parents.
 // The only magic link followed is our own still-open descriptor in procfs.
 func readReport(path string) ([]byte, error) {
+	return readPinnedFile(path, supplychain.MaxBytes)
+}
+
+func readPinnedFile(path string, limit int64) ([]byte, error) {
 	fd, err := unix.Openat2(unix.AT_FDCWD, path, &unix.OpenHow{Flags: unix.O_PATH | unix.O_CLOEXEC, Resolve: unix.RESOLVE_NO_SYMLINKS | unix.RESOLVE_NO_MAGICLINKS})
 	if err != nil {
 		return nil, errReviewInput
 	}
 	defer unix.Close(fd)
 	var pin, before, after unix.Stat_t
-	if unix.Fstat(fd, &pin) != nil || pin.Mode&unix.S_IFMT != unix.S_IFREG || pin.Size <= 0 || pin.Size > supplychain.MaxBytes {
+	if unix.Fstat(fd, &pin) != nil || pin.Mode&unix.S_IFMT != unix.S_IFREG || pin.Size <= 0 || pin.Size > limit {
 		return nil, errReviewInput
 	}
 	readFD, err := reopenReport("/proc", fd)
@@ -35,7 +39,7 @@ func readReport(path string) ([]byte, error) {
 	if !stable(&before) {
 		return nil, errReviewInput
 	}
-	data, err := io.ReadAll(io.LimitReader(f, supplychain.MaxBytes+1))
+	data, err := io.ReadAll(io.LimitReader(f, limit+1))
 	if err != nil || int64(len(data)) != pin.Size || !stable(&after) {
 		return nil, errReviewInput
 	}
