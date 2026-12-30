@@ -107,8 +107,7 @@ export function CatalogCard({
           {currentVersion && currentVersion !== m.metadata.version && (
             <p className="mt-2 text-body-small">
               {registryStale ? 'Last known installed ' : 'Installed '}
-              {currentVersion} · {detailUnconfirmed ? 'Catalog version ' : 'Update available '}
-              {m.metadata.version}
+              {currentVersion} · Catalog version {m.metadata.version}
             </p>
           )}
         </div>

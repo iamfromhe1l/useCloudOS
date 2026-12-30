@@ -1,3 +1,5 @@
+import type { RefObject } from 'react'
+
 import { ActionGroup, PillButton } from '@/shared/ui'
 
 import { describeNoResults, describeResultCount } from './catalog-count'
@@ -54,5 +56,28 @@ export function CatalogResultCount({
         ? describeResultCount(count, search, installedOnly)
         : describeNoResults(search, installedOnly)}
     </p>
+  )
+}
+
+export function CatalogLinks({
+  recipesRef,
+  profilesRef,
+  recipes,
+  profiles,
+}: {
+  recipesRef: RefObject<HTMLButtonElement | null>
+  profilesRef: RefObject<HTMLButtonElement | null>
+  recipes: () => void
+  profiles: () => void
+}) {
+  return (
+    <div className="flex max-w-full flex-wrap items-center gap-1">
+      <PillButton ref={recipesRef} tone="quiet" onClick={recipes}>
+        Recipes
+      </PillButton>
+      <PillButton ref={profilesRef} tone="quiet" onClick={profiles}>
+        Setup profiles
+      </PillButton>
+    </div>
   )
 }
