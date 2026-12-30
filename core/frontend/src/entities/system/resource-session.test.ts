@@ -126,3 +126,43 @@ it('accepts real zero but rejects unsafe values and malformed results', () => {
     validateResources({ ...normal, memory: { ...normal.memory, used_bytes: 0 } }),
   ).toThrow()
 })
+
+it.each([
+  [0, 8, 0],
+  [8, 8, 100],
+  [3, 8, 37.5],
+  [1, 3, 33.3],
+  [2, 3, 66.7],
+  [1, 16, 6.3],
+])('accepts backend RAM rounding for %i of %i', (used, total, percent) => {
+  const data = {
+    ...normal,
+    memory: {
+      used_bytes: used,
+      total_bytes: total,
+      available_bytes: total - used,
+      usage_percent: percent,
+    },
+  }
+  expect(validateResources(data)).toBe(data)
+})
+
+it.each([
+  [3 * 1024 ** 3, 8 * 1024 ** 3, 99],
+  [0, 0, 0],
+  [1, 16, 6.2],
+  [1, 3, NaN],
+  [1, 2 ** 53, 0],
+])('records invalid RAM %i of %i at %s percent as a gap', async (used, total, percent) => {
+  start()
+  const memory = {
+    used_bytes: used,
+    total_bytes: total,
+    available_bytes: total - used,
+    usage_percent: percent,
+  }
+  await expect(read(async () => validateResources({ ...normal, memory }))).rejects.toThrow(
+    'Invalid system resource reading',
+  )
+  expect(sample?.events.map((e) => e.reading)).toEqual([undefined])
+})

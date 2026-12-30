@@ -28,7 +28,8 @@ export function validateResources(data: SystemResources) {
       (n) => Number.isSafeInteger(n) && n >= 0,
     ) ||
     !ram.total_bytes ||
-    ram.used_bytes + ram.available_bytes !== ram.total_bytes
+    ram.used_bytes !== ram.total_bytes - ram.available_bytes ||
+    ram.usage_percent !== Math.round((ram.used_bytes / ram.total_bytes) * 100 * 10) / 10
   )
     throw new Error('Invalid system resource reading')
   return data
