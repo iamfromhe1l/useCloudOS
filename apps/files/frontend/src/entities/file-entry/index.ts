@@ -1,4 +1,11 @@
-export { type FileEntry, fileKeys, type StorageRoot, useEntries, useStorageRoot } from './queries'
+export {
+  entriesRoute,
+  type FileEntry,
+  fileKeys,
+  type StorageRoot,
+  useEntries,
+  useStorageRoot,
+} from './queries'
 export function formatBytes(n: number) {
   if (!Number.isFinite(n) || n < 0) return '—'
   if (n === 0) return '0 B'

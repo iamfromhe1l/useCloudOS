@@ -28,13 +28,12 @@ interface EntriesPage {
   offset: number
   limit: number
 }
-export function useEntries(
+export function entriesRoute(
   path: string,
   sort: string,
   hidden: boolean,
   offset: number,
   search: string,
-  fresh = false,
 ) {
   const params = new URLSearchParams({
     path,
@@ -46,6 +45,16 @@ export function useEntries(
   if (search) params.set('q', search)
   // Keep data dots encoded so the SDK's API path guard sees only route syntax.
   const query = params.toString().replaceAll('.', '%2E')
+  return '/entries?' + query
+}
+export function useEntries(
+  path: string,
+  sort: string,
+  hidden: boolean,
+  offset: number,
+  search: string,
+  fresh = false,
+) {
   return useQuery<EntriesPage>({
     ...(fresh ? { staleTime: 0 } : {}),
     queryKey: [...fileKeys.all, 'entries', path, sort, hidden, search, offset],
@@ -56,6 +65,7 @@ export function useEntries(
       previousQuery.queryKey[5] === search
         ? previous
         : undefined,
-    queryFn: ({ signal }) => api.request<EntriesPage>('/entries?' + query, { signal }),
+    queryFn: ({ signal }) =>
+      api.request<EntriesPage>(entriesRoute(path, sort, hidden, offset, search), { signal }),
   })
 }

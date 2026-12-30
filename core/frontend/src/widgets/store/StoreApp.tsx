@@ -9,7 +9,7 @@ import { AppLayout, EmptyState, ErrorState, PillButton, Skeleton } from '@/share
 import { selectCatalog } from './catalog-discovery'
 import { CatalogCard } from './CatalogCard'
 import { CatalogDetail } from './CatalogDetail'
-import { CatalogFilters, CatalogResultCount } from './CatalogFilters'
+import { CatalogFilters, CatalogLinks, CatalogResultCount } from './CatalogFilters'
 import { CatalogRows, CatalogSkeleton } from './CatalogRows'
 import { CatalogSearch } from './CatalogSearch'
 import { FirstAppGuide } from './FirstAppGuide'
@@ -19,16 +19,19 @@ import { StoreMigrationView } from './StoreMigrationView'
 import { StoreOptions } from './StoreOptions'
 import { type SetupPlan, StoreProfileView } from './StoreProfileView'
 import { StoreRecipes } from './StoreRecipesView'
+import { UpdateInbox } from './UpdateInbox'
 import { useCatalogDetailNavigation } from './use-catalog-detail-navigation'
 import { useRetrySearchFocus } from './use-retry-search-focus'
+import { useUpdateInbox } from './useUpdateInbox'
 
 type LocalView = 'github' | 'recipes' | 'profiles' | 'migration'
 
 export function StoreApp() {
   const catalog = useCatalog()
   const registry = useApplicationRegistry()
+  const inbox = useUpdateInbox(catalog, registry)
   const [search, setSearch] = useState('')
-  const [installedOnly, setInstalledOnly] = useState(false)
+  const { installedOnly } = inbox
   const { selected, setSelected, rootRef, searchRef, backToCatalog, openFeatured } =
     useCatalogDetailNavigation()
   const [sideload, setSideload] = useState(false)
@@ -41,15 +44,15 @@ export function StoreApp() {
   const restoreLocalFocus = useRef<LocalView | null>(null)
   const catalogRetry = useRetrySearchFocus(catalog.isError, catalog.refetch, searchRef)
   const registryRetry = useRetrySearchFocus(registry.isError, registry.refetch, searchRef)
-  const apps = catalog.data?.applications ?? []
+  const apps = Array.isArray(catalog.data?.applications) ? catalog.data.applications : []
   const installedIds = installedOnly
-    ? new Set(registry.data?.applications.map((app) => app.manifest.metadata.id))
+    ? new Set(registry.data?.applications?.map((app) => app.manifest.metadata.id))
     : undefined
   const { featured, results } = selectCatalog(apps, search, installedIds)
   const filtered = search.trim().length > 0
   const visibleCount = results.length + (featured ? 1 : 0)
   const awaitingRegistry = installedOnly && !registry.data
-  const showResults = !awaitingRegistry && !!catalog.data
+  const showResults = !inbox.active && !awaitingRegistry && !!catalog.data
   // A failed refresh leaves stale data on screen; the status must not assert it as current.
   // Zero matches keep the live region mounted so the empty result is announced, not just shown.
   const showStatus = showResults && !catalog.isError && !(installedOnly && registry.isError)
@@ -68,6 +71,7 @@ export function StoreApp() {
   const openLocalView = (view: LocalView) => {
     catalogRetry.cancel()
     registryRetry.cancel()
+    inbox.close()
     setLocalView(view)
   }
   const backFromLocalView = () => {
@@ -96,23 +100,13 @@ export function StoreApp() {
                 />
               </header>
               <div className="flex min-w-0 flex-wrap items-center gap-1">
-                <CatalogFilters installedOnly={installedOnly} onChange={setInstalledOnly} />
-                <div className="flex max-w-full flex-wrap items-center gap-1">
-                  <PillButton
-                    ref={recipesRef}
-                    tone="quiet"
-                    onClick={() => openLocalView('recipes')}
-                  >
-                    Recipes
-                  </PillButton>
-                  <PillButton
-                    ref={profilesRef}
-                    tone="quiet"
-                    onClick={() => openLocalView('profiles')}
-                  >
-                    Setup profiles
-                  </PillButton>
-                </div>{' '}
+                <CatalogFilters installedOnly={installedOnly} onChange={inbox.filter} />
+                <CatalogLinks
+                  recipesRef={recipesRef}
+                  profilesRef={profilesRef}
+                  recipes={() => openLocalView('recipes')}
+                  profiles={() => openLocalView('profiles')}
+                />
                 <CatalogResultCount
                   visible={showStatus}
                   count={visibleCount}
@@ -140,7 +134,11 @@ export function StoreApp() {
             setReview={setMigration}
           />
         ) : detail ? (
-          <CatalogDetail candidate={detail} back={backToCatalog} />
+          <CatalogDetail
+            candidate={detail}
+            back={inbox.active ? () => void inbox.check({ back: backToCatalog }) : backToCatalog}
+            backLabel={inbox.active ? 'Back to versions' : undefined}
+          />
         ) : (
           <div ref={rootRef} className="@container/catalog mx-auto max-w-[76rem] space-y-2">
             {sideload && (
@@ -191,6 +189,7 @@ export function StoreApp() {
                 }
               />
             )}
+            {installedOnly && <UpdateInbox inbox={inbox} search={search} open={setSelected} />}
             {guide && <FirstAppGuide />}
             {showResults && featured && (
               <CatalogCard
