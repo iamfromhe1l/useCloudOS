@@ -26,6 +26,10 @@ func (h HTTP) publishers(w http.ResponseWriter, r *http.Request) {
 		}
 		result = append(result, p)
 	}
+	if rows.Err() != nil {
+		gateway.Error(w, 503, "TRUST_UNAVAILABLE", "Trust store unavailable")
+		return
+	}
 	JSON(w, 200, map[string]any{"publishers": result})
 }
 func (h HTTP) trustPublisher(w http.ResponseWriter, r *http.Request) {
