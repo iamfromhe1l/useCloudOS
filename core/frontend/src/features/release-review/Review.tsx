@@ -5,13 +5,14 @@ import { Icon, PillButton } from '@/shared/ui'
 import { check, denied, list, lookup, record } from './api'
 import { Approval } from './Approval'
 import { DecisionForm } from './DecisionForm'
+import { History } from './History'
 import { type Action, type Entry, type Target } from './model'
 import { Selector } from './Selector'
 
 type Screen =
   | { kind: 'busy' }
   | { kind: 'list'; rows: Entry[]; partial: boolean }
-  | { kind: 'error'; target?: Target; denied: boolean }
+  | { kind: 'error'; target?: Target; denied: boolean; stale?: boolean }
   | { kind: 'detail'; target: Target; pin?: Entry; note?: string; match?: boolean; action?: Action }
 
 export default function Review({ checking }: { checking: boolean }) {
@@ -90,7 +91,9 @@ export default function Review({ checking }: { checking: boolean }) {
           <p role="alert">
             {screen.denied
               ? 'Sign in again as an administrator.'
-              : 'No confirmed result. Refresh before making a decision.'}
+              : screen.stale
+                ? 'Release changed. Refresh to see the current decision.'
+                : 'No confirmed result. Refresh before making a decision.'}
           </p>
           {!screen.denied && (
             <PillButton
@@ -108,6 +111,14 @@ export default function Review({ checking }: { checking: boolean }) {
           checking={checking}
           screen={screen}
           back={browse}
+          invalidate={(denied) =>
+            set({
+              kind: 'error',
+              denied,
+              stale: !denied,
+              target: denied ? undefined : screen.target,
+            })
+          }
           refresh={() => choose(screen.target)}
           edit={(action) => set({ kind: 'detail', pin: screen.pin, target: screen.target, action })}
           verify={(pin) =>
@@ -144,6 +155,7 @@ function Detail({
   checking,
   screen,
   edit,
+  invalidate,
   back,
   refresh,
   verify,
@@ -152,6 +164,7 @@ function Detail({
   checking: boolean
   screen: Extract<Screen, { kind: 'detail' }>
   edit: (action?: Action) => void
+  invalidate: (denied: boolean) => void
   back: () => void
   refresh: () => void
   verify: (pin: Entry) => void
@@ -219,6 +232,11 @@ function Detail({
               Refresh
             </PillButton>
           </div>
+          {pin ? (
+            <History pin={pin} invalidate={invalidate} />
+          ) : (
+            <p className="text-body-small text-on-surface-variant">No decision history.</p>
+          )}
         </>
       )}
     </>

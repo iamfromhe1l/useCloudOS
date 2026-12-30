@@ -95,6 +95,9 @@ func (h HTTP) bind(system http.Handler, github http.RoundTripper) http.Handler {
 		if r.URL.Path == gateway.FilesDuplicatePath || r.URL.Path == gateway.FilesFolderComparePath {
 			w.Header().Set("Cache-Control", "no-store")
 		}
+		if strings.HasPrefix(r.URL.Path, releases+"/") && strings.Contains(r.URL.Path, "/history/") {
+			w.Header().Set("Cache-Control", "no-store")
+		}
 		if gateway.SensitiveRestoreRequest(r) {
 			w.Header().Set("Cache-Control", "no-store")
 		}
