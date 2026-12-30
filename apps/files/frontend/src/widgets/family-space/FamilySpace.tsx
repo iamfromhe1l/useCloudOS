@@ -26,6 +26,8 @@ export interface FamilySpaceProps {
   section: FamilySection
   ownerOverview?: ReactNode
   hideSectionSelector?: boolean
+  discovery?: ReactNode
+  filtered?: boolean
   onPageChange?: (offset: number) => void
   folders: ViewState<readonly FamilyFolderSummary[]>
   selected?: FamilyFolderView
@@ -84,10 +86,12 @@ export function FamilySpace(props: FamilySpaceProps) {
     <section aria-label="Family files" className="mx-auto max-w-4xl min-w-0 space-y-4">
       <header>
         <h2 className="text-title-large font-semibold">Family files</h2>
-        <p className="mt-1 text-body-small text-on-surface-variant">
-          My files are private unless you choose to share a folder. Shared with me shows folders
-          explicitly shared with you. Existing Shared storage is separate and unchanged.
-        </p>
+        {!selected && (
+          <p className="mt-1 text-body-small text-on-surface-variant">
+            My files are private unless you choose to share a folder. Shared with me shows folders
+            explicitly shared with you. Existing Shared storage is separate and unchanged.
+          </p>
+        )}
       </header>
       {!selected ? (
         <>
@@ -227,6 +231,8 @@ export function FamilySpace(props: FamilySpaceProps) {
             <FamilyContents
               key={selected.folder.id + '|' + selected.path}
               selected={selected}
+              discovery={props.discovery}
+              filtered={props.filtered}
               change={props.contentChange}
               onRetry={() => {
                 title.current?.focus()

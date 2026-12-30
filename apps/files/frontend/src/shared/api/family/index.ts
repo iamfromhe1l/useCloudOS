@@ -27,7 +27,13 @@ export interface FamilyFolderList {
   myFolders: FolderViewData[]
   sharedWithMe: FolderViewData[]
 }
+export interface FamilyFilter {
+  q: string
+  sort: 'name' | 'size' | 'modified' | 'type'
+}
 export interface FamilyEntriesPage {
+  q?: string
+  sort?: FamilyFilter['sort']
   entries: (EntryViewData & { size: number; modifiedAt: string })[]
   total: number
   offset: number
@@ -57,11 +63,45 @@ export const familyApi = {
     api.request<void>(route('grants', { folder }), json('PUT', { member, access })),
   revokeGrant: (folder: string, member: string) =>
     api.request<void>(route('grants', { folder, member }), { method: 'DELETE' }),
-  entries: (folder: string, path: string, offset = 0, limit = 100, signal?: AbortSignal) =>
-    api.request<FamilyEntriesPage>(
-      route('entries', { folder, path, offset: String(offset), limit: String(limit) }),
-      { signal },
-    ),
+  entries: async (
+    folder: string,
+    path: string,
+    offset = 0,
+    limit = 100,
+    signal?: AbortSignal,
+    filter?: FamilyFilter,
+  ) => {
+    const params: Record<string, string> = {
+      folder,
+      path,
+      offset: String(offset),
+      limit: String(limit),
+    }
+    const filtered = filter && (filter.q !== '' || filter.sort !== 'name')
+    if (filtered) {
+      if (filter.q) params.q = filter.q
+      params.sort = filter.sort
+    }
+    const page = await api.request<FamilyEntriesPage>(route('entries', params), {
+      signal,
+      cache: 'no-store',
+    })
+    // A legacy service can answer 200 with an unfiltered page.
+    if (
+      filtered &&
+      (page.q !== filter.q ||
+        page.sort !== filter.sort ||
+        page.offset !== offset ||
+        page.limit !== limit ||
+        !Number.isSafeInteger(page.total) ||
+        page.total < 0 ||
+        page.total > 50000 ||
+        page.entries.length !== Math.min(limit, Math.max(0, page.total - offset)))
+    ) {
+      throw new Error('Folder search was not confirmed.')
+    }
+    return page
+  },
   createDirectory: (folder: string, path: string) =>
     api.request<void>(route('directories', { folder }), json('POST', { path })),
   uploadNew: (folder: string, path: string, file: File) =>

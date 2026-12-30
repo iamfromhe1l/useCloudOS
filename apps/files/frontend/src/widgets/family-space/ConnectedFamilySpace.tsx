@@ -1,19 +1,21 @@
 import { useQuery } from '@tanstack/react-query'
-import { PillButton } from '@usecloud/ui'
+import { ApiError } from '@usecloud/app-sdk'
+import { ErrorState, PillButton } from '@usecloud/ui'
 import { useEffect, useRef, useState } from 'react'
 
 import { familyApi, familyAttachmentURL } from '@/shared/api/family'
 
 import { confirmed, viewState } from './family-query-state'
-import { distinctLabels, entrySummary, folderSummary } from './family-view-adapter'
+import { distinctLabels, folderSummary } from './family-view-adapter'
 import { FamilySharingPanel } from './FamilySharingPanel'
 import { FamilySpace } from './FamilySpace'
+import { FolderDiscovery } from './FolderDiscovery'
 import { SharedByMe } from './SharedByMe'
 import type { FamilyEntry, FamilyFolderView, FamilySection } from './types'
 import { useFamilyOperations } from './use-family-operations'
+import { useFolderEntries } from './use-folder-entries'
 import { useFolderSharing } from './use-folder-sharing'
 
-const pageSize = 100
 const unavailable = 'Current family folder information is unavailable. Try again.'
 
 export function ConnectedFamilySpace({
@@ -25,7 +27,6 @@ export function ConnectedFamilySpace({
 }) {
   const [folderId, setFolderId] = useState<string>()
   const [path, setPath] = useState('')
-  const [offset, setOffset] = useState(0)
   const operations = useFamilyOperations(onPendingChange)
   const { contentChange, sharePending, shareError, reset, runContent } = operations
   const [overview, setOverview] = useState(false)
@@ -55,46 +56,38 @@ export function ConnectedFamilySpace({
   )
   const selected =
     list.status === 'ready' ? list.value.find((item) => item.id === folderId) : undefined
-  const entries = useQuery({
-    queryKey: ['family', 'entries', selected?.id, path, offset],
-    queryFn: ({ signal }) => familyApi.entries(selected!.id, path, offset, pageSize, signal),
-    enabled: !!selected && !overview,
-    retry: false,
-    staleTime: 0,
-    gcTime: 0,
-  })
+  const { entries, page, results, apply, filter, navigate } = useFolderEntries(
+    selected?.id,
+    path,
+    !overview,
+  )
   const { sharing, sharingConfirmation, updateShare, retrySharing } = useFolderSharing(
     selected,
     operations,
   )
-  const page = entries.isSuccess && entries.fetchStatus === 'idle' ? entries.data : undefined
   const folderView: FamilyFolderView | undefined = selected
     ? {
         folder: selected,
         path,
-        entries: viewState(
-          entries,
-          (value) => value.entries.map(entrySummary),
-          'The current folder contents are unavailable. Try again.',
-        ),
+        entries: results,
         page: page ? { total: page.total, offset: page.offset, limit: page.limit } : undefined,
         sharing,
       }
     : undefined
-  const move = (id: string | undefined, nextPath = '', nextOffset = 0) => {
+  const move = (id: string | undefined, nextPath = '') => {
+    navigate()
     setFolderId(id)
     setPath(nextPath)
-    setOffset(nextOffset)
     reset()
   }
   useEffect(() => {
     if (folderId && list.status === 'ready' && !selected) {
+      navigate()
       setFolderId(undefined)
       setPath('')
-      setOffset(0)
       reset('The selected folder is no longer listed in the confirmed response.')
     }
-  }, [folderId, list.status, selected, reset])
+  }, [folderId, list.status, selected, reset, navigate])
   const add = (name: string, file?: File) => {
     if (!selected?.canAdd || !confirmed(entries)) return
     const destination = path ? path + '/' + name : name
@@ -122,6 +115,27 @@ export function ConnectedFamilySpace({
     link.click()
   }
   const busy = contentChange.status === 'pending' || sharePending
+  // A denial invalidates the folder details too. Return through a fresh
+  // catalog read, never through the previously cached title or permissions.
+  if (!overview && entries.error instanceof ApiError && [401, 403].includes(entries.error.status)) {
+    return (
+      <ErrorState
+        title="Folder contents unavailable"
+        message="Check which folders you can access now."
+        action={
+          <PillButton
+            disabled={busy}
+            onClick={() => {
+              void folders.refetch()
+              move(undefined)
+            }}
+          >
+            Refresh folders
+          </PillButton>
+        }
+      />
+    )
+  }
   if (overview && section === 'mine')
     return (
       <SharedByMe
@@ -175,6 +189,22 @@ export function ConnectedFamilySpace({
       hideSectionSelector
       folders={list}
       selected={folderView}
+      discovery={
+        selected && (
+          <FolderDiscovery
+            key={JSON.stringify([selected.id, path])}
+            filter={filter}
+            disabled={busy}
+            total={page?.total}
+            onApply={(next) => {
+              if (busy) return
+              reset()
+              apply(next)
+            }}
+          />
+        )
+      }
+      filtered={!!filter.q}
       canCreatePersonal={section === 'mine' && list.status === 'ready'}
       contentChange={contentChange}
       changePending={sharePending}
@@ -196,7 +226,10 @@ export function ConnectedFamilySpace({
         if (!busy && selected) move(selected.id, path.split('/').slice(0, -1).join('/'))
       }}
       onPageChange={(next) => {
-        if (!busy && selected) move(selected.id, path, next)
+        if (!busy && selected) {
+          navigate(next)
+          reset()
+        }
       }}
       onCreatePersonal={(name) => {
         if (section === 'mine' && list.status === 'ready' && !folderId)

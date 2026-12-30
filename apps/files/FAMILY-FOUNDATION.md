@@ -505,3 +505,23 @@ alignment; any later rebuilt distributable must have its immutable identity
 reviewed before publication. HostContext and manifest API remain v1. No
 signed install, package publication or private-root/native acceptance on
 this new pair is implied.
+
+## Find entries in the selected Family folder
+
+`GET /family/entries` accepts optional `q` and `sort` on the existing authorized
+folder and relative path. Search trims the query and matches a literal
+substring of each visible immediate name after Unicode lowercasing. A supplied
+query must be valid UTF-8, nonblank and at most 400 bytes, without control
+characters or path separators. Duplicate and unknown parameters are rejected.
+
+Folders come first. Choose `name` (default), `modified` (newest), `size`
+(largest) or `type` (file extension), with the existing name tie-breaker.
+The listing applies the 50,000-entry scan limit before filtering, sorts all
+matches before paging and reports the filtered total. Each page is a fresh
+listing, so concurrent changes can move entries between pages. No file
+contents, descendants or sibling roots are searched.
+
+Supplying either option adds both the applied `q` and `sort` to the response.
+The client requires this confirmation for nondefault requests so a legacy
+service cannot present an unfiltered page as a search result. The original
+response shape remains available when both options are omitted.

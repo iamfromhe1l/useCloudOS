@@ -13,6 +13,8 @@ export interface FamilyFolderSummary {
   canShare: boolean
 }
 export interface FamilyEntry {
+  size?: number
+  modifiedAt?: string
   path: string
   name: string
   kind: 'file' | 'folder' | 'other'

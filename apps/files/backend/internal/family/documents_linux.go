@@ -63,6 +63,10 @@ func documentPath(folderID, relative string, allowRoot bool) (string, error) {
 }
 
 func (d *Documents) List(actor, folderID, relative string, offset, limit int) (entries []files.Entry, total int, err error) {
+	return d.list(context.Background(), actor, folderID, relative, "name", "", offset, limit)
+}
+
+func (d *Documents) list(ctx context.Context, actor, folderID, relative, order, match string, offset, limit int) (entries []files.Entry, total int, err error) {
 	if offset < 0 || offset > 1000000 || limit < 1 || limit > 500 {
 		return nil, 0, ErrInvalid
 	}
@@ -71,14 +75,14 @@ func (d *Documents) List(actor, folderID, relative string, offset, limit int) (e
 		if e != nil {
 			return e
 		}
-		entries, total, e = d.storage.List(name, "name", false, offset, limit)
+		entries, total, e = d.storage.ListVisible(ctx, name, order, match, offset, limit)
 		if e != nil {
 			return e
 		}
 		for i := range entries {
 			entries[i].Path = strings.TrimPrefix(entries[i].Path, folderID+"/")
 		}
-		return nil
+		return ctx.Err()
 	})
 	return
 }
