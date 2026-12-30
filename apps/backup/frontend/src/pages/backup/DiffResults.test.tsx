@@ -1,5 +1,7 @@
 /** @vitest-environment jsdom */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import type { HostContext } from '@usecloud/app-sdk'
+import { AppContextProvider } from '@usecloud/app-sdk/react'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { CopySession } from '@/features/restore-copy'
@@ -84,13 +86,17 @@ it('offers no insecure copy and no other editor while one is active', () => {
     changes: [changed],
   }
   const view = () => (
-    <CopySession>
-      <DiffResults
-        pair={pair}
-        report={report}
-        times={{ from: '2026-03-01T01:02:03Z', to: '2026-04-01T01:02:03Z' }}
-      />
-    </CopySession>
+    <AppContextProvider
+      context={{ permissions: ['storage.shared.read', 'background.run'] } as HostContext}
+    >
+      <CopySession>
+        <DiffResults
+          pair={pair}
+          report={report}
+          times={{ from: '2026-03-01T01:02:03Z', to: '2026-04-01T01:02:03Z' }}
+        />
+      </CopySession>
+    </AppContextProvider>
   )
   vi.stubGlobal('crypto', {})
   const root = render(view())
