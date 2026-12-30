@@ -63,6 +63,7 @@ class Matrix(unittest.TestCase):
     def test_snapshot_bridge(self):
         job = "snapshot-bridge.yml/snapshot"
         for path in ["scripts/ci/snapshot-bridge/run.sh", "scripts/ci/snapshot-bridge/gateway.go.txt",
+                     "scripts/ci/snapshot-bridge/backup.go.txt",
                      "apps/backup/backend/cmd/backup-service/restore_entry_copy.go",
                      "scripts/ci/snapshot-bridge/folder-export.mjs",
                      "scripts/ci/snapshot-bridge/folder_export.py",
@@ -80,6 +81,18 @@ class Matrix(unittest.TestCase):
                      "apps/files/frontend/src/features/entry-actions/FolderCompare.tsx",
                      "apps/files/backend/internal/files/folder_compare_linux.go",
                      "core/backend/internal/gateway/folder_compare.go",
+                     "scripts/ci/snapshot-bridge/integrity.sh",
+                     "scripts/ci/snapshot-bridge/integrity-browser.mjs",
+                     "apps/files/frontend/e2e/integrity.spec.ts",
+                     "apps/files/frontend/src/features/entry-actions/FileIntegrity.tsx",
+                     "apps/files/frontend/src/features/entry-actions/integrity.ts",
+                     "apps/files/frontend/src/features/entry-actions/integrity.test.ts",
+                     "apps/files/frontend/src/features/entry-actions/entry-report.ts",
+                     "scripts/ci/snapshot-bridge/integrity.go.txt",
+                     "apps/files/backend/internal/files/integrity_linux.go",
+                     "apps/files/backend/internal/files/integrity_linux_test.go",
+                     "core/backend/internal/gateway/files_integrity.go",
+                     "core/backend/internal/gateway/files_integrity_test.go",
                      "scripts/ci/snapshot-bridge/folder-compare.sh",
                      "scripts/ci/snapshot-bridge/folder_compare.go.txt",
                      "scripts/ci/snapshot-bridge/folder-compare-browser.mjs",
@@ -508,9 +521,14 @@ class EntryPoint(unittest.TestCase):
             new.parent.mkdir()
             old.rename(new)
             deleted.unlink()
+            # A pure rename is resolved by object ID. An unmatched addition
+            # alongside a deletion also exercises inexact rename detection.
+            added = old.with_name("added.ts")
+            added.write_text("new.ts")
             git("add", "-A")
             git("commit", "-qm", "move")
             head = git("rev-parse", "HEAD")
+            blob = git("rev-parse", "HEAD:apps/files/frontend/added.ts")
             git("checkout", "-q", "main")
             (root / "not-on-topic").touch()
             git("add", ".")
@@ -522,7 +540,7 @@ class EntryPoint(unittest.TestCase):
             output = subprocess.check_output(cmd, cwd=root, env=env, text=True)
             expected = dict(IDENTITY, base=base, head=head, merge=git("rev-parse", "HEAD"))
             expected.update(classify("apps/files/frontend/old.ts", "apps/backup/backend/old.go",
-                                     "docs/new file.md"))
+                                     "docs/new file.md", "apps/files/frontend/added.ts"))
             self.assertEqual(output, json.dumps(expected, sort_keys=True, indent=2) + "\n")
             self.assertIn(output, (root / "summary").read_text())
             # Reproduce the workflow's shallow sparse checkout, including
@@ -554,10 +572,20 @@ class EntryPoint(unittest.TestCase):
                 done = complete(merge)
                 self.assertEqual(done.returncode, 0, done.stderr)
                 self.assertEqual(local("for-each-ref"), "")
+                local("config", "diff.renames", "true")
                 env = dict(env, GIT_ALLOW_PROTOCOL="")
+
+                def assert_missing():
+                    objects = local("rev-list", "--objects", "--missing=print", merge)
+                    self.assertIn("?" + blob, objects.splitlines())
+
+                assert_missing()
                 self.assertEqual(subprocess.check_output(cmd, cwd=checkout, env=env, text=True), output)
                 swapped = cmd[:-4] + ["--base", head, "--head", base]
-                self.assertNotEqual(subprocess.run(swapped, cwd=checkout, env=env, capture_output=True).returncode, 0)
+                rejected = subprocess.run(swapped, cwd=checkout, env=env, capture_output=True, text=True)
+                self.assertNotEqual(rejected.returncode, 0)
+                self.assertIn("merge parents", rejected.stderr)
+                assert_missing()
 
             evidence = root / "results.json"
             rows = [dict(**{k: expected[k] for k in IDENTITY}, event="pull_request", check=key,

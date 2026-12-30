@@ -29,7 +29,12 @@ import (
 	"usecloudos/backend/internal/registrytest"
 )
 
-func TestSnapshotGateway(t *testing.T) {
+func TestSnapshotGateway(t *testing.T)       { runSnapshotGateway(t, "copy") }
+func TestSnapshotReviewGateway(t *testing.T) { runSnapshotGateway(t, "review") }
+func TestFilesFoldersGateway(t *testing.T)   { runSnapshotGateway(t, "folders") }
+
+func runSnapshotGateway(t *testing.T, scenario string) {
+	copyCase, reviewCase, filesCase := scenario == "copy", scenario == "review", scenario == "folders"
 	ctx := t.Context()
 	must := func(err error) {
 		t.Helper()
@@ -46,6 +51,9 @@ func TestSnapshotGateway(t *testing.T) {
 	var out io.ReadCloser
 	var server *exec.Cmd
 	for _, id := range []string{"files", "backup"} {
+		if filesCase && id == "backup" {
+			continue
+		}
 		raw, err := os.ReadFile(filepath.Join(bin, id+".yaml"))
 		must(err)
 		m, err := manifest.Parse(raw)
@@ -68,7 +76,7 @@ func TestSnapshotGateway(t *testing.T) {
 		if id == "backup" {
 			server = cmd
 			cmd.Args = append(cmd.Args, "-test.run=^TestSnapshotServer$")
-			cmd.Env = []string{"TMPDIR=" + bin, "BRIDGE_ROOT=" + root, "BRIDGE_SOCKET=" + socket}
+			cmd.Env = []string{"TMPDIR=" + bin, "BRIDGE_ROOT=" + root, "BRIDGE_SOCKET=" + socket, "BRIDGE_SCENARIO=" + scenario}
 			in, err = cmd.StdinPipe()
 			must(err)
 			out, err = cmd.StdoutPipe()
@@ -85,10 +93,12 @@ func TestSnapshotGateway(t *testing.T) {
 		}()
 	}
 	var plan, snap, solo, one string
-	_, err := fmt.Fscanln(out, &plan, &snap, &solo, &one)
-	must(err)
+	if !filesCase {
+		_, err := fmt.Fscanln(out, &plan, &snap, &solo, &one)
+		must(err)
+	}
 	const origin = "https://localhost"
-	db, err := database.Open(ctx, "postgres:///postgres?host="+bin+"&sslmode=disable")
+	db, err := database.Open(ctx, "postgres:///snapshot_"+scenario+"?host="+os.Getenv("BRIDGE_PG_SOCKET")+"&sslmode=disable")
 	must(err)
 	defer db.Pool.Close()
 	a := auth.Auth{Pool: db.Pool, Origin: origin, SecureCookie: true}
@@ -113,7 +123,9 @@ func TestSnapshotGateway(t *testing.T) {
 	trusted.Digest = "fixture"
 	trusted.PublisherKey = "fixture"
 	trusted.Trust = "verified"
-	must(db.Save(ctx, trusted))
+	if !filesCase {
+		must(db.Save(ctx, trusted))
+	}
 	backupGate := Gateway{Repository: db, SocketRoot: filepath.Join(bin, "run"), KeyAllowed: db.KeyAllowed, CompareSession: a.CurrentAdminSessionDeadline, CompareSnapshot: db.BackupComparisonSnapshot}
 	filesGate := Gateway{Repository: repo, SocketRoot: filepath.Join(bin, "run"), AllowUntrusted: true}
 	h := a.Protect(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -143,27 +155,34 @@ func TestSnapshotGateway(t *testing.T) {
 	base := "backup/restore?plan=" + plan + "&snapshot=" + snap
 	const entry = "nested/report.bin"
 	const saved = "then\x00\xff"
-	if get(base+"&file="+entry).Body.String() != saved {
-		t.Fatal("wrong historical file")
+	if copyCase {
+		if get(base+"&file="+entry).Body.String() != saved {
+			t.Fatal("wrong historical file")
+		}
+		tr := tar.NewReader(get(base + "&file=.&pick=" + entry).Body)
+		hdr, err := tr.Next()
+		must(err)
+		data, err := io.ReadAll(tr)
+		must(err)
+		if _, err := tr.Next(); err != io.EOF || hdr.Name != entry || string(data) != saved {
+			t.Fatal("selection changed")
+		}
+		request("GET", base+"missing&file="+entry, nil, "", 404)
+		request("GET", base+"&file=../bad", nil, "", 400)
 	}
-	tr := tar.NewReader(get(base + "&file=.&pick=" + entry).Body)
-	hdr, err := tr.Next()
-	must(err)
-	data, err := io.ReadAll(tr)
-	must(err)
-	if _, err := tr.Next(); err != io.EOF || hdr.Name != entry || string(data) != saved {
-		t.Fatal("selection changed")
-	}
-	request("GET", base+"missing&file="+entry, nil, "", 404)
-	request("GET", base+"&file=../bad", nil, "", 400)
 	var state struct {
 		EntryCopyPoints []struct{ Snapshot, Revision string }
 	}
-	must(json.Unmarshal(get("backup/state?plan="+plan).Body.Bytes(), &state))
-	if len(state.EntryCopyPoints) != 1 || state.EntryCopyPoints[0].Snapshot != snap || len(state.EntryCopyPoints[0].Revision) != 64 {
-		t.Fatal("unbound folder point")
+	if !filesCase {
+		must(json.Unmarshal(get("backup/state?plan="+plan).Body.Bytes(), &state))
+		if len(state.EntryCopyPoints) != 1 || state.EntryCopyPoints[0].Snapshot != snap || len(state.EntryCopyPoints[0].Revision) != 64 {
+			t.Fatal("unbound folder point")
+		}
 	}
-	q := url.Values{"plan": {plan}, "snapshot": {snap}, "source": {"Album"}, "copy": {"entry"}, "file": {"."}, "entry": {entry}, "size": {"6"}, "revision": {state.EntryCopyPoints[0].Revision}}
+	q := url.Values{"plan": {plan}, "snapshot": {snap}, "source": {"Album"}, "copy": {"entry"}, "file": {"."}, "entry": {entry}, "size": {"6"}}
+	if !filesCase {
+		q.Set("revision", state.EntryCopyPoints[0].Revision)
+	}
 	restore := "backup/restore?" + q.Encode()
 	reject := func(path string, status int) {
 		t.Helper()
@@ -172,120 +191,130 @@ func TestSnapshotGateway(t *testing.T) {
 			t.Fatal("failed response carried file evidence")
 		}
 	}
-	for _, tc := range []struct {
-		key, value string
-		code       int
-	}{
-		{"snapshot", "missing", 409}, {"revision", strings.Repeat("0", 64), 409}, {"size", "5", 409}, {"entry", "nested", 404}, {"entry", "../bad", 400},
-	} {
-		old := q.Get(tc.key)
-		q.Set(tc.key, tc.value)
-		reject("backup/restore?"+q.Encode(), tc.code)
-		q.Set(tc.key, old)
-	}
-	reject(restore+"&entry=other", 400)
-	// Verify the inclusive size boundaries against independent saved bytes.
-	for _, tc := range []struct {
-		name string
-		n    int
-	}{{"empty", 0}, {"boundary", 8 << 20}} {
-		fields, err := url.ParseQuery(q.Encode())
-		must(err)
-		fields.Set("entry", "Verify/"+tc.name)
-		fields.Set("size", fmt.Sprint(tc.n))
-		w := get("backup/restore?" + fields.Encode())
-		want := bytes.Repeat([]byte{'A'}, tc.n)
-		digest := fmt.Sprintf("%x", sha256.Sum256(append([]byte("usecloud-copy-v1\x00"), want...)))
-		if !bytes.Equal(w.Body.Bytes(), want) || w.Header().Get("Content-Length") != fmt.Sprint(tc.n) || w.Header().Get("X-Usecloud-Copy-SHA256") != digest || w.Header().Get("Cache-Control") != "no-store" {
-			t.Fatal("entry boundary", tc.name)
-		}
-	}
-	// The synthetic service damages only the checksum of this real saved file.
-	bad, err := url.ParseQuery(q.Encode())
-	must(err)
-	bad.Set("entry", "Verify/legacy")
-	bad.Set("size", "3")
-	failed := request("GET", "backup/restore?"+bad.Encode(), nil, "", 503)
-	if failed.Header().Get("Content-Disposition") != "" || len(failed.Header().Values("X-Usecloud-Copy-SHA256")) != 0 || bytes.Contains(failed.Body.Bytes(), []byte("old")) || failed.Header().Get("Cache-Control") != "no-store" {
-		t.Fatal("bad checksum disclosure")
-	}
-	const target = "Recovered/report.bin"
-	dest := "files/restore-copy?" + url.Values{"source": {"Album/" + entry}, "target": {target}}.Encode() + "&mode="
-	absent := func() {
-		t.Helper()
-		if _, err := os.Lstat(filepath.Join(root, target)); !os.IsNotExist(err) {
-			t.Fatal("unexpected destination")
-		}
-	}
-	request("POST", dest+"preview", nil, "", 200)
-	absent()
-	// Replay the reviewed selection through the protected route with a changed grant
-	// or a conditional transfer. Neither may yield file bytes or the copy checksum.
-	deniedRead := func(label, key string, values []string, want int) {
-		t.Helper()
-		r := httptest.NewRequest("GET", origin+"/api/apps/"+restore, nil)
-		r.AddCookie(cookie)
-		r.Header.Set("Origin", origin)
-		if key != "" {
-			r.Header[key] = values
-		}
-		w := httptest.NewRecorder()
-		h.ServeHTTP(w, r)
-		checksum := len(w.Header().Values("X-Usecloud-Copy-SHA256")) != 0
-		disposition := len(w.Header().Values("Content-Disposition")) != 0
-		payload := w.Header().Get("Content-Type") == "application/octet-stream" || bytes.Contains(w.Body.Bytes(), []byte(saved))
-		if w.Code != want || checksum || disposition || payload {
-			t.Errorf("%s: status=%d want=%d checksum=%t disposition=%t payload=%t", label, w.Code, want, checksum, disposition, payload)
-		}
-		absent()
-	}
-	noRead := trusted
-	noRead.Grants = []string{"background.run"}
-	must(db.Save(ctx, noRead))
-	deniedRead("read grant revoked", "", nil, 403)
-	deniedRead("untrusted permission header", "X-Usecloud-Permissions", []string{"background.run,storage.shared.read"}, 403)
-	must(db.Save(ctx, trusted))
-	for _, header := range [][2]string{
-		{"Range", "bytes=0-1"}, {"If-Range", `"previous"`}, {"If-Match", "*"}, {"If-None-Match", "*"},
-		{"If-Modified-Since", "Wed, 21 Oct 2015 07:28:00 GMT"}, {"If-Unmodified-Since", "Wed, 21 Oct 2015 07:28:00 GMT"},
-	} {
-		for i, values := range [][]string{{header[1]}, {""}, {"", header[1]}, {"malformed"}} {
-			deniedRead(fmt.Sprintf("%s variant %d", header[0], i), header[0], values, 400)
-		}
-	}
-	verified := get(restore)
-	sum := verified.Header().Get("X-Usecloud-Copy-SHA256")
-	if verified.Body.String() != saved || verified.Header().Get("Content-Length") != "6" || sum != fmt.Sprintf("%x", sha256.Sum256([]byte("usecloud-copy-v1\x00"+saved))) {
-		t.Fatal("entry integrity")
-	}
-	revoked := files
-	revoked.Grants = []string{"storage.shared.read"}
-	must(repo.Save(ctx, revoked))
-	request("POST", dest+"create", verified.Body.Bytes(), sum, 403)
-	absent()
-	must(repo.Save(ctx, files))
-	request("POST", dest+"create", []byte("broken"), sum, 400)
-	absent()
-	request("POST", dest+"preview", nil, "", 200)
-	request("POST", dest+"create", verified.Body.Bytes(), sum, 201)
-	request("POST", dest+"preview", nil, "", 409)
-	request("POST", dest+"create", []byte("other"), fmt.Sprintf("%x", sha256.Sum256([]byte("usecloud-copy-v1\x00other"))), 409)
-	if get("files/content?path="+url.QueryEscape(target)).Body.String() != saved || get("files/content?path=Album/"+entry).Body.String() != "now" {
-		t.Fatal("wrong restored file or overwritten original")
-	}
-	// Baseline transfer control uses the released single-file contract only.
-	route := "files/restore-copy?source=solo&target=Recovered/solo&mode="
-	request("POST", route+"preview", nil, "", 200)
-	file := get("backup/restore?plan=" + solo + "&snapshot=" + one + "&copy=1&source=solo")
-	hash := file.Header().Get("X-Usecloud-Copy-SHA256")
-	if hash == "" || file.Body.String() != saved {
-		t.Fatal("missing verified bytes")
-	}
-	create := func(want int) { t.Helper(); request("POST", route+"create", file.Body.Bytes(), hash, want) }
 	ro := files
 	ro.Grants = []string{"storage.shared.read"}
-	must(repo.Save(ctx, ro))
-	create(403)
+	const target = "Recovered/report.bin"
+	dest := "files/restore-copy?" + url.Values{"source": {"Album/" + entry}, "target": {target}}.Encode() + "&mode="
+	noRead := trusted
+	noRead.Grants = []string{"background.run"}
+	var verified *httptest.ResponseRecorder
+	var sum string
+	if copyCase {
+		for _, tc := range []struct {
+			key, value string
+			code       int
+		}{
+			{"snapshot", "missing", 409}, {"revision", strings.Repeat("0", 64), 409}, {"size", "5", 409}, {"entry", "nested", 404}, {"entry", "../bad", 400},
+		} {
+			old := q.Get(tc.key)
+			q.Set(tc.key, tc.value)
+			reject("backup/restore?"+q.Encode(), tc.code)
+			q.Set(tc.key, old)
+		}
+		reject(restore+"&entry=other", 400)
+		// Verify the inclusive size boundaries against independent saved bytes.
+		for _, tc := range []struct {
+			name string
+			n    int
+		}{{"empty", 0}, {"boundary", 8 << 20}} {
+			fields, err := url.ParseQuery(q.Encode())
+			must(err)
+			fields.Set("entry", "Verify/"+tc.name)
+			fields.Set("size", fmt.Sprint(tc.n))
+			w := get("backup/restore?" + fields.Encode())
+			want := bytes.Repeat([]byte{'A'}, tc.n)
+			digest := fmt.Sprintf("%x", sha256.Sum256(append([]byte("usecloud-copy-v1\x00"), want...)))
+			if !bytes.Equal(w.Body.Bytes(), want) || w.Header().Get("Content-Length") != fmt.Sprint(tc.n) || w.Header().Get("X-Usecloud-Copy-SHA256") != digest || w.Header().Get("Cache-Control") != "no-store" {
+				t.Fatal("entry boundary", tc.name)
+			}
+		}
+		// The synthetic service damages only the checksum of this real saved file.
+		bad, err := url.ParseQuery(q.Encode())
+		must(err)
+		bad.Set("entry", "Verify/legacy")
+		bad.Set("size", "3")
+		failed := request("GET", "backup/restore?"+bad.Encode(), nil, "", 503)
+		if failed.Header().Get("Content-Disposition") != "" || len(failed.Header().Values("X-Usecloud-Copy-SHA256")) != 0 || bytes.Contains(failed.Body.Bytes(), []byte("old")) || failed.Header().Get("Cache-Control") != "no-store" {
+			t.Fatal("bad checksum disclosure")
+		}
+		absent := func() {
+			t.Helper()
+			if _, err := os.Lstat(filepath.Join(root, target)); !os.IsNotExist(err) {
+				t.Fatal("unexpected destination")
+			}
+		}
+		request("POST", dest+"preview", nil, "", 200)
+		absent()
+		// Replay the reviewed selection through the protected route with a changed grant
+		// or a conditional transfer. Neither may yield file bytes or the copy checksum.
+		deniedRead := func(label, key string, values []string, want int) {
+			t.Helper()
+			r := httptest.NewRequest("GET", origin+"/api/apps/"+restore, nil)
+			r.AddCookie(cookie)
+			r.Header.Set("Origin", origin)
+			if key != "" {
+				r.Header[key] = values
+			}
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, r)
+			checksum := len(w.Header().Values("X-Usecloud-Copy-SHA256")) != 0
+			disposition := len(w.Header().Values("Content-Disposition")) != 0
+			payload := w.Header().Get("Content-Type") == "application/octet-stream" || bytes.Contains(w.Body.Bytes(), []byte(saved))
+			if w.Code != want || checksum || disposition || payload {
+				t.Errorf("%s: status=%d want=%d checksum=%t disposition=%t payload=%t", label, w.Code, want, checksum, disposition, payload)
+			}
+			absent()
+		}
+		must(db.Save(ctx, noRead))
+		deniedRead("read grant revoked", "", nil, 403)
+		deniedRead("untrusted permission header", "X-Usecloud-Permissions", []string{"background.run,storage.shared.read"}, 403)
+		must(db.Save(ctx, trusted))
+		for _, header := range [][2]string{
+			{"Range", "bytes=0-1"}, {"If-Range", `"previous"`}, {"If-Match", "*"}, {"If-None-Match", "*"},
+			{"If-Modified-Since", "Wed, 21 Oct 2015 07:28:00 GMT"}, {"If-Unmodified-Since", "Wed, 21 Oct 2015 07:28:00 GMT"},
+		} {
+			for i, values := range [][]string{{header[1]}, {""}, {"", header[1]}, {"malformed"}} {
+				deniedRead(fmt.Sprintf("%s variant %d", header[0], i), header[0], values, 400)
+			}
+		}
+		verified = get(restore)
+		sum = verified.Header().Get("X-Usecloud-Copy-SHA256")
+		if verified.Body.String() != saved || verified.Header().Get("Content-Length") != "6" || sum != fmt.Sprintf("%x", sha256.Sum256([]byte("usecloud-copy-v1\x00"+saved))) {
+			t.Fatal("entry integrity")
+		}
+		revoked := files
+		revoked.Grants = []string{"storage.shared.read"}
+		must(repo.Save(ctx, revoked))
+		request("POST", dest+"create", verified.Body.Bytes(), sum, 403)
+		absent()
+		must(repo.Save(ctx, files))
+		request("POST", dest+"create", []byte("broken"), sum, 400)
+		absent()
+		request("POST", dest+"preview", nil, "", 200)
+		request("POST", dest+"create", verified.Body.Bytes(), sum, 201)
+		request("POST", dest+"preview", nil, "", 409)
+		request("POST", dest+"create", []byte("other"), fmt.Sprintf("%x", sha256.Sum256([]byte("usecloud-copy-v1\x00other"))), 409)
+		if get("files/content?path="+url.QueryEscape(target)).Body.String() != saved || get("files/content?path=Album/"+entry).Body.String() != "now" {
+			t.Fatal("wrong restored file or overwritten original")
+		}
+		// Baseline transfer control uses the released single-file contract only.
+		route := "files/restore-copy?source=solo&target=Recovered/solo&mode="
+		request("POST", route+"preview", nil, "", 200)
+		file := get("backup/restore?plan=" + solo + "&snapshot=" + one + "&copy=1&source=solo")
+		hash := file.Header().Get("X-Usecloud-Copy-SHA256")
+		if hash == "" || file.Body.String() != saved {
+			t.Fatal("missing verified bytes")
+		}
+		create := func(want int) { t.Helper(); request("POST", route+"create", file.Body.Bytes(), hash, want) }
+		must(repo.Save(ctx, ro))
+		create(403)
+		must(repo.Save(ctx, files))
+		create(201)
+		request("POST", route+"preview", nil, "", 409)
+		if get("files/content?path=Recovered/solo").Body.String() != saved || get("files/content?path=solo").Body.String() != "now" || get("files/content?path=Album/"+entry).Body.String() != "now" {
+			t.Fatal("source or target changed")
+		}
+	}
 	oracle := func(action, meta string, blob []byte) string {
 		t.Helper()
 		cmd := exec.CommandContext(ctx, "python3", "-IB", "scripts/ci/snapshot-bridge/folder_export.py", action, meta)
@@ -296,50 +325,49 @@ func TestSnapshotGateway(t *testing.T) {
 		must(err)
 		return string(result)
 	}
-	before := oracle("seed", "", nil)
-	archive := func(folder string, hidden bool, status int, code string) {
-		t.Helper()
-		body := fmt.Sprintf(`{"folder":{"path":"ExportCases/%s","hidden":%t}}`, folder, hidden)
-		if folder == "flat" {
-			body = `{"files":[{"path":"ExportCases/Export/zero.txt","size":0},{"path":"ExportCases/Export/North/отчёт №1.bin","size":7}]}`
-		}
-		w := request("POST", "files/archive", []byte(body), "", status)
-		if status != 200 {
-			var reply struct{ Error struct{ Code string } }
-			if json.Unmarshal(w.Body.Bytes(), &reply) != nil || (code != "" && reply.Error.Code != code) || w.Header().Get("Content-Disposition") != "" || w.Header().Get("X-Archive-CRC32") != "" {
-				t.Fatal("unexpected archive denial", folder, reply.Error.Code)
-			}
-			return
-		}
-		headers := map[string]string{}
-		for k := range w.Header() {
-			headers[k] = w.Header().Get(k)
-		}
-		meta, err := json.Marshal(map[string]any{"folder": folder, "hidden": hidden, "headers": headers, "sha256": fmt.Sprintf("%x", sha256.Sum256(w.Body.Bytes()))})
-		must(err)
-		if oracle("verify", string(meta), w.Body.Bytes()) != before {
-			t.Fatal("archive changed source")
-		}
-	}
-	archive("Export", false, 200, "")
-	archive("Export", true, 200, "")
-	archive("EmptyOnly", false, 200, "")
-	archive("flat", false, 200, "")
-	archive("Linked", false, 422, "ARCHIVE_UNSAFE")
-	archive("Special", false, 422, "ARCHIVE_UNSAFE")
-	archive("Deep", false, 413, "TOO_LARGE")
+	var before string
 	deniedArchive := ro
 	deniedArchive.Grants = nil
-	must(repo.Save(ctx, deniedArchive))
-	archive("Export", false, 403, "")
-	if oracle("check", "", nil) != before {
-		t.Fatal("archive rejection changed source")
-	}
-	must(repo.Save(ctx, files))
-	create(201)
-	request("POST", route+"preview", nil, "", 409)
-	if get("files/content?path=Recovered/solo").Body.String() != saved || get("files/content?path=solo").Body.String() != "now" || get("files/content?path=Album/"+entry).Body.String() != "now" {
-		t.Fatal("source or target changed")
+	if filesCase {
+		must(repo.Save(ctx, ro))
+		before = oracle("seed", "", nil)
+		archive := func(folder string, hidden bool, status int, code string) {
+			t.Helper()
+			body := fmt.Sprintf(`{"folder":{"path":"ExportCases/%s","hidden":%t}}`, folder, hidden)
+			if folder == "flat" {
+				body = `{"files":[{"path":"ExportCases/Export/zero.txt","size":0},{"path":"ExportCases/Export/North/отчёт №1.bin","size":7}]}`
+			}
+			w := request("POST", "files/archive", []byte(body), "", status)
+			if status != 200 {
+				var reply struct{ Error struct{ Code string } }
+				if json.Unmarshal(w.Body.Bytes(), &reply) != nil || (code != "" && reply.Error.Code != code) || w.Header().Get("Content-Disposition") != "" || w.Header().Get("X-Archive-CRC32") != "" {
+					t.Fatal("unexpected archive denial", folder, reply.Error.Code)
+				}
+				return
+			}
+			headers := map[string]string{}
+			for k := range w.Header() {
+				headers[k] = w.Header().Get(k)
+			}
+			meta, err := json.Marshal(map[string]any{"folder": folder, "hidden": hidden, "headers": headers, "sha256": fmt.Sprintf("%x", sha256.Sum256(w.Body.Bytes()))})
+			must(err)
+			if oracle("verify", string(meta), w.Body.Bytes()) != before {
+				t.Fatal("archive changed source")
+			}
+		}
+		archive("Export", false, 200, "")
+		archive("Export", true, 200, "")
+		archive("EmptyOnly", false, 200, "")
+		archive("flat", false, 200, "")
+		archive("Linked", false, 422, "ARCHIVE_UNSAFE")
+		archive("Special", false, 422, "ARCHIVE_UNSAFE")
+		archive("Deep", false, 413, "TOO_LARGE")
+		must(repo.Save(ctx, deniedArchive))
+		archive("Export", false, 403, "")
+		if oracle("check", "", nil) != before {
+			t.Fatal("archive rejection changed source")
+		}
+		must(repo.Save(ctx, files))
 	}
 	// Only comparisons use the database-backed registry. Preserve the existing
 	// copy and export controls with their independently mutable test repository.
@@ -349,7 +377,9 @@ func TestSnapshotGateway(t *testing.T) {
 		cmd.Stderr = os.Stderr
 		return cmd
 	}
-	must(fixture("change").Run())
+	if !filesCase {
+		must(fixture("change").Run())
+	}
 	type contentCase struct {
 		folder, name, status, fault string
 		code                        int
@@ -459,33 +489,35 @@ func TestSnapshotGateway(t *testing.T) {
 		r.AddCookie(cookie)
 		inspect(r, httptest.NewRecorder(), tc.folder, "", tc.code, &tc)
 	}
-	for _, tc := range []contentCase{
-		{"Compare", "Receipt.pdf", "different", "", 200},
-		{"Compare", ".hidden", "match", "", 200},
-		{"Verify", "empty", "match", "", 200},
-		{"Verify", "boundary", "different", "", 200},
-		{"Verify", "oversize", "", "", 422},
-		{"Verify", "legacy", "", "", 503},
-		{"Compare", "link", "unknown", "", 200},
-		{"Compare", "resized", "unknown", "", 200},
-		{"Compare", "gone", "unknown", "", 200},
-		{"Pages", "p100", "", "", 422},
-		{"Compare", "Receipt.pdf", "different", "read", 403},
-		{"Compare", "Receipt.pdf", "different", "background", 403},
-		{"Compare", "Receipt.pdf", "different", "session", 403},
-	} {
-		probe(tc)
-	}
-	cookie = signIn()
-	t.Log("Protected content: selection, limits, legacy, grants and session verified")
-	for _, folder := range []string{"Locked", "Replaced", "Compare"} {
-		want, rev := 200, q.Get("revision")
-		if folder == "Compare" {
-			want, rev = 409, strings.Repeat("0", 64)
+	if reviewCase {
+		for _, tc := range []contentCase{
+			{"Compare", "Receipt.pdf", "different", "", 200},
+			{"Compare", ".hidden", "match", "", 200},
+			{"Verify", "empty", "match", "", 200},
+			{"Verify", "boundary", "different", "", 200},
+			{"Verify", "oversize", "", "", 422},
+			{"Verify", "legacy", "", "", 503},
+			{"Compare", "link", "unknown", "", 200},
+			{"Compare", "resized", "unknown", "", 200},
+			{"Compare", "gone", "unknown", "", 200},
+			{"Pages", "p100", "", "", 422},
+			{"Compare", "Receipt.pdf", "different", "read", 403},
+			{"Compare", "Receipt.pdf", "different", "background", 403},
+			{"Compare", "Receipt.pdf", "different", "session", 403},
+		} {
+			probe(tc)
 		}
-		r := httptest.NewRequest("GET", origin+"/api/apps/"+base+"&source=Album&browse=1&compare=1&folder="+folder+"&after=&revision="+rev, nil)
-		r.AddCookie(cookie)
-		compare(r, httptest.NewRecorder(), folder, "", want)
+		cookie = signIn()
+		t.Log("Protected content: selection, limits, legacy, grants and session verified")
+		for _, folder := range []string{"Locked", "Replaced", "Compare"} {
+			want, rev := 200, q.Get("revision")
+			if folder == "Compare" {
+				want, rev = 409, strings.Repeat("0", 64)
+			}
+			r := httptest.NewRequest("GET", origin+"/api/apps/"+base+"&source=Album&browse=1&compare=1&folder="+folder+"&after=&revision="+rev, nil)
+			r.AddCookie(cookie)
+			compare(r, httptest.NewRecorder(), folder, "", want)
+		}
 	}
 	comparisons := []struct {
 		folder, after string
@@ -506,13 +538,16 @@ func TestSnapshotGateway(t *testing.T) {
 		_, err := db.Pool.Exec(ctx, query)
 		must(err)
 	}
-	execSQL("INSERT INTO users(id,username,password_hash,role) SELECT 'reader','reader',password_hash,'user' FROM users WHERE id='owner'")
-	readerCookie := loginAs("reader")
+	var readerCookie *http.Cookie
 	installed := ro
-	installed.Trust, installed.PublisherKey = "verified", "fixture"
-	installed.Digest, installed.ContentDigest = "fixture-files", "fixture-contents"
-	installed.InstalledAt, installed.UpdatedAt = time.Now(), time.Now()
-	must(db.Save(ctx, installed))
+	if filesCase {
+		execSQL("INSERT INTO users(id,username,password_hash,role) SELECT 'reader','reader',password_hash,'user' FROM users WHERE id='owner'")
+		readerCookie = loginAs("reader")
+		installed.Trust, installed.PublisherKey = "verified", "fixture"
+		installed.Digest, installed.ContentDigest = "fixture-files", "fixture-contents"
+		installed.InstalledAt, installed.UpdatedAt = time.Now(), time.Now()
+		must(db.Save(ctx, installed))
+	}
 	scanGate := Gateway{Repository: db, FilesDB: db, SocketRoot: filepath.Join(bin, "run"), KeyAllowed: db.KeyAllowed}
 	// Third key check is after the real Unix response is buffered and validated.
 	// Change the disposable DB before final authorization, never bypass it.
@@ -577,20 +612,24 @@ func TestSnapshotGateway(t *testing.T) {
 			must(db.Save(ctx, trusted))
 		}
 	}
-	for _, change := range []string{"read", "background", "publisher", "reinstall", "session"} {
-		r := httptest.NewRequest("GET", origin+"/api/apps/"+base+"&file=.&pick=.&subtree=Photos%2F2025&source=Album&revision="+q.Get("revision"), nil)
-		r.AddCookie(cookie)
-		restoreGate(httptest.NewRecorder(), r, change)
+	if reviewCase {
+		for _, change := range []string{"read", "background", "publisher", "reinstall", "session"} {
+			r := httptest.NewRequest("GET", origin+"/api/apps/"+base+"&file=.&pick=.&subtree=Photos%2F2025&source=Album&revision="+q.Get("revision"), nil)
+			r.AddCookie(cookie)
+			restoreGate(httptest.NewRecorder(), r, change)
+		}
+		cookie = signIn()
+		t.Log("Protected subtree: grants, publisher, reinstall and session denied before release")
 	}
-	cookie = signIn()
-	t.Log("Protected subtree: grants, publisher, reinstall and session denied before release")
-	for _, change := range []string{"read", "background", "publisher", "reinstall", "session"} {
-		r := httptest.NewRequest("GET", origin+"/api/apps/"+restore, nil)
-		r.AddCookie(cookie)
-		restoreGate(httptest.NewRecorder(), r, change)
+	if copyCase {
+		for _, change := range []string{"read", "background", "publisher", "reinstall", "session"} {
+			r := httptest.NewRequest("GET", origin+"/api/apps/"+restore, nil)
+			r.AddCookie(cookie)
+			restoreGate(httptest.NewRecorder(), r, change)
+		}
+		cookie = signIn()
+		t.Log("Protected entry: 0, 6, 8388608 bytes, stale revision, checksum and five late denials verified")
 	}
-	cookie = signIn()
-	t.Log("Protected entry: 0, 6, 8388608 bytes, stale revision, checksum and five late denials verified")
 	rotateFolder := func(action string) {
 		_, err := fmt.Fprintln(in, action)
 		must(err)
@@ -606,7 +645,7 @@ func TestSnapshotGateway(t *testing.T) {
 	browser := exec.CommandContext(ctx, "node", "scripts/ci/snapshot-bridge/browser.mjs")
 	browser.Dir = "../../../.."
 	browser.Stderr = os.Stderr
-	browser.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + os.Getenv("HOME"), "TMPDIR=" + bin, "CHROMIUM_EXECUTABLE_PATH=" + os.Getenv("CHROMIUM_EXECUTABLE_PATH"), "BRIDGE_PLAN=" + plan, "BRIDGE_REVISION=" + q.Get("revision")}
+	browser.Env = []string{"BRIDGE_SCENARIO=" + scenario, "PATH=" + os.Getenv("PATH"), "HOME=" + os.Getenv("HOME"), "TMPDIR=" + bin, "CHROMIUM_EXECUTABLE_PATH=" + os.Getenv("CHROMIUM_EXECUTABLE_PATH"), "BRIDGE_PLAN=" + plan, "BRIDGE_REVISION=" + q.Get("revision")}
 	writer, err := browser.StdinPipe()
 	must(err)
 	reader, err := browser.StdoutPipe()
@@ -620,6 +659,7 @@ func TestSnapshotGateway(t *testing.T) {
 	}()
 	scan := bufio.NewScanner(reader)
 	writes, reads := 0, 0
+	denialArmed, denialVerified := false, false
 	usageReads, exports := 0, 0
 	for scan.Scan() {
 		var msg struct {
@@ -633,25 +673,40 @@ func TestSnapshotGateway(t *testing.T) {
 		if msg.Hash != "" {
 			r.Header.Set("X-Usecloud-Copy-SHA256", msg.Hash)
 		}
+		if filesCase && !strings.HasPrefix(r.URL.Path, "/api/apps/files/") || reviewCase && !strings.HasPrefix(r.URL.Path, "/api/apps/backup/") {
+			t.Fatal("request outside scenario", scenario, r.URL.Path)
+		}
 		switch msg.Method + " " + r.URL.Path {
 		case "GET /api/apps/backup/state", "GET /api/apps/files/root", "GET /api/apps/files/entries":
 		case "POST /api/apps/files/archive":
+			if !filesCase {
+				t.Fatal("unexpected Files action", r.URL.Path)
+			}
 			exports++
 			r.Header.Set("Content-Type", "application/json")
 			if exports == 13 {
 				must(repo.Save(ctx, deniedArchive))
 			}
 		case "GET " + FilesFolderComparePath:
+			if !filesCase {
+				t.Fatal("unexpected Files action", r.URL.Path)
+			}
 			folderChecks++
 			if len(msg.Body) != 0 || msg.Hash != "" || folderChecks > 6 {
 				t.Fatal("unexpected folder comparison")
 			}
 		case "GET " + FilesDuplicatePath:
+			if !filesCase {
+				t.Fatal("unexpected Files action", r.URL.Path)
+			}
 			scans++
 			if len(msg.Body) != 0 || msg.Hash != "" || scans > 7 {
 				t.Fatal("unexpected duplicate request")
 			}
 		case "GET /api/apps/files/folder-usage":
+			if !filesCase {
+				t.Fatal("unexpected Files action", r.URL.Path)
+			}
 			usageReads++
 			if len(msg.Body) != 0 || msg.Hash != "" {
 				t.Fatal("unexpected measurement payload")
@@ -662,6 +717,9 @@ func TestSnapshotGateway(t *testing.T) {
 			}
 			must(repo.Save(ctx, current))
 		case "GET /api/apps/backup/restore":
+			if reviewCase && r.URL.Query().Has("copy") || copyCase && (r.URL.Query().Has("compare") || r.URL.Query().Has("subtree")) {
+				t.Fatal("unexpected restore mode")
+			}
 			if r.URL.Query().Has("copy") {
 				if r.URL.Query().Encode() != q.Encode() {
 					t.Fatal("wrong browser selection")
@@ -671,6 +729,9 @@ func TestSnapshotGateway(t *testing.T) {
 				t.Fatal("unexpected restore")
 			}
 		case "POST /api/apps/files/restore-copy":
+			if !copyCase {
+				t.Fatal("unexpected transfer")
+			}
 			if r.URL.Query().Get("mode") == "create" {
 				writes++
 				if string(msg.Body) != saved || msg.Hash != sum {
@@ -737,13 +798,25 @@ func TestSnapshotGateway(t *testing.T) {
 			if w.Code == 200 && w.Header().Get("Cache-Control") != "no-store" {
 				t.Fatal("cacheable usage response")
 			}
+		} else if denialArmed && r.URL.Query().Get("copy") == "entry" {
+			// Revoke at the confirmed read. A background status poll after preview
+			// must not invalidate the confirmation before the user submits it.
+			must(db.Save(ctx, noRead))
+			h.ServeHTTP(w, r)
+			if w.Code != http.StatusForbidden || writes != 2 || reads != 3 {
+				t.Fatal("expected denied third read without a write", w.Code, writes, reads)
+			}
+			denialArmed, denialVerified = false, true
 		} else {
 			h.ServeHTTP(w, r)
 		}
 		if r.URL.Query().Get("mode") == "preview" && w.Code == 200 {
 			switch r.URL.Query().Get("target") {
 			case "Recovered/denied.bin":
-				must(db.Save(ctx, noRead))
+				if denialArmed || denialVerified || writes != 2 || reads != 2 {
+					t.Fatal("unexpected denial preview")
+				}
+				denialArmed = true
 			case "Recovered/stale.bin":
 				_, err = fmt.Fprintln(in, "rotate")
 				must(err)
@@ -765,184 +838,206 @@ func TestSnapshotGateway(t *testing.T) {
 	}
 	must(scan.Err())
 	must(browser.Wait())
-	if folders != 5 {
-		t.Fatal("subtree count", folders)
-	}
-	if folderChecks != 6 {
-		t.Fatal("missing folder comparison checks", folderChecks)
-	}
-	if scans != 7 {
-		t.Fatal("missing duplicate checks", scans)
-	}
-	const album = FilesDuplicatePath + "?path=Albums&hidden=0"
-	probeScan := func(path string, session *http.Cookie, change string, code int) *httptest.ResponseRecorder {
-		t.Helper()
-		r := httptest.NewRequest("GET", origin+path, nil)
-		if session != nil {
-			r.AddCookie(session)
+	if reviewCase {
+		if folders != 5 {
+			t.Fatal("subtree count", folders)
 		}
-		r.Header.Set("X-Usecloud-User", "owner")
-		r.Header.Set("X-Usecloud-Role", "admin")
-		r.Header.Set("X-Usecloud-Permissions", duplicateRead)
-		w := httptest.NewRecorder()
-		if change != "" {
-			staged(w, r, change)
-		} else {
-			a.Protect(scanGate).ServeHTTP(w, r)
-		}
-		if w.Code != code || code != 200 && (strings.Contains(w.Body.String(), "Albums") || strings.Contains(w.Body.String(), "totals")) {
-			t.Fatal("invalid scan status or disclosure", w.Code, code)
-		}
-		return w
 	}
-	probeScan(album, nil, "", 401)
-	probeScan("/api/apps/files"+duplicatePrivate+"?path=Albums", readerCookie, "", 403)
-	for _, q := range []string{"path=../Albums", "path=Albums&root=family", "path=Albums&path=Outside"} {
-		probeScan(FilesDuplicatePath+"?"+q, readerCookie, "", 400)
-	}
-	if !strings.Contains(probeScan(album, readerCookie, "", 200).Body.String(), `"duplicateBytes":19`) {
-		t.Fatal("ordinary Shared reader")
-	}
-	for _, change := range []string{
-		"UPDATE publisher_keys SET trusted=false WHERE key_id='fixture'",
-		"UPDATE installed_apps SET record=record WHERE id='files'",
-		"UPDATE sessions SET revoked_at=now() WHERE user_id='reader'",
-	} {
-		probeScan(album, readerCookie, change, 403)
-		execSQL("UPDATE publisher_keys SET trusted=true WHERE key_id='fixture'")
-	}
-	probeScan(album, readerCookie, "", 401)
-	must(os.Mkdir(filepath.Join(root, "Special"), 0700))
-	must(unix.Mkfifo(filepath.Join(root, "Special", "pipe"), 0600))
-	partial := probeScan(FilesDuplicatePath+"?path=Special", cookie, "", 200)
-	if !strings.Contains(partial.Body.String(), `"reason":"unsupported"`) || strings.Contains(partial.Body.String(), "totals") {
-		t.Fatal("special file scan")
-	}
-	// A legacy Core would forward the unchanged public path to this socket.
-	conn, err := net.DialTimeout("unix", filepath.Join(bin, "run/files/files.sock"), time.Second)
-	must(err)
-	defer conn.Close()
-	must(conn.SetDeadline(time.Now().Add(2 * time.Second)))
-	_, err = fmt.Fprint(conn, "GET /duplicate-insights?path=Albums&hidden=0 HTTP/1.1\r\nHost: application\r\nX-Usecloud-User: reader\r\nX-Usecloud-Permissions: storage.shared.read\r\nConnection: close\r\n\r\n")
-	must(err)
-	legacyResponse, err := http.ReadResponse(bufio.NewReader(conn), nil)
-	must(err)
-	legacyBody, err := io.ReadAll(io.LimitReader(legacyResponse.Body, 4096))
-	must(err)
-	must(legacyResponse.Body.Close())
-	if legacyResponse.StatusCode != 404 || bytes.Contains(legacyBody, []byte("Albums")) {
-		t.Fatal("public socket route")
-	}
-	t.Log("Protected duplicates: reader, grant, publisher, reinstall, session, private and legacy routes verified")
-	if checked != len(checks) {
-		t.Fatal("missing content requests")
-	}
-	if compared != len(comparisons) {
-		t.Fatal("missing comparisons")
-	}
-	t.Log("Protected snapshot comparison verified")
-	if exports != 13 || oracle("check", "", nil) != before {
-		t.Fatal("missing browser exports or changed source")
-	}
-	t.Log("Protected folder export verified")
-	if usageReads != 6 {
-		t.Fatal("missing measurements")
-	}
-	must(repo.Save(ctx, ro))
 	const usage = "files/folder-usage?path=Documents&hidden=0"
-	for _, q := range []string{"path=../bad", "path=Documents&root=family", "path=Documents&hidden=2", "path=Documents&path=A", "path=Unsupported/link", "path=Documents/.hidden&hidden=0"} {
-		w := request("GET", "files/folder-usage?"+q, nil, "", 400)
-		if strings.Contains(w.Body.String(), "totals") {
-			t.Fatal("invalid measurement leaked totals")
+	if filesCase {
+		if folderChecks != 6 {
+			t.Fatal("missing folder comparison checks", folderChecks)
 		}
-	}
-	request("GET", "files/family/folder-usage?path=Documents", nil, "", 403)
-	missing := files
-	missing.Grants = nil
-	must(repo.Save(ctx, missing))
-	spoof := httptest.NewRequest("GET", origin+"/api/apps/"+usage, nil)
-	spoof.AddCookie(cookie)
-	spoof.Header.Set("X-Usecloud-Permissions", "storage.shared.read")
-	denied := httptest.NewRecorder()
-	h.ServeHTTP(denied, spoof)
-	if denied.Code != 403 || strings.Contains(denied.Body.String(), "totals") {
-		t.Fatal("usage after revoked read")
-	}
-	// Simulate a pre-feature manifest. Gateway must not forward an unknown route.
-	legacy := ro
-	backend := *files.Manifest.Backend
-	legacy.Manifest.Backend = &backend
-	legacy.Manifest.Backend.Routes = nil
-	for _, route := range files.Manifest.Backend.Routes {
-		if route.Path != "/folder-usage" {
-			legacy.Manifest.Backend.Routes = append(legacy.Manifest.Backend.Routes, route)
+		if scans != 7 {
+			t.Fatal("missing duplicate checks", scans)
 		}
-	}
-	must(repo.Save(ctx, legacy))
-	request("GET", usage, nil, "", 403)
-	must(repo.Save(ctx, files))
-	if writes != 2 || reads != 4 {
-		t.Fatalf("browser writes=%d reads=%d", writes, reads)
-	}
-	for _, name := range []string{"created", "lost"} {
-		if get("files/content?path=Recovered/"+name+".bin").Body.String() != saved {
-			t.Fatal("missing browser copy")
+		const album = FilesDuplicatePath + "?path=Albums&hidden=0"
+		probeScan := func(path string, session *http.Cookie, change string, code int) *httptest.ResponseRecorder {
+			t.Helper()
+			r := httptest.NewRequest("GET", origin+path, nil)
+			if session != nil {
+				r.AddCookie(session)
+			}
+			r.Header.Set("X-Usecloud-User", "owner")
+			r.Header.Set("X-Usecloud-Role", "admin")
+			r.Header.Set("X-Usecloud-Permissions", duplicateRead)
+			w := httptest.NewRecorder()
+			if change != "" {
+				staged(w, r, change)
+			} else {
+				a.Protect(scanGate).ServeHTTP(w, r)
+			}
+			if w.Code != code || code != 200 && (strings.Contains(w.Body.String(), "Albums") || strings.Contains(w.Body.String(), "totals")) {
+				t.Fatal("invalid scan status or disclosure", w.Code, code)
+			}
+			return w
 		}
-	}
-	if get("files/content?path=Album/"+entry).Body.String() != "now" {
-		t.Fatal("browser replaced original")
-	}
-	for _, name := range []string{"denied", "stale"} {
-		if _, err := os.Stat(filepath.Join(root, "Recovered", name+".bin")); !os.IsNotExist(err) {
-			t.Fatal("unexpected write")
+		probeScan(album, nil, "", 401)
+		probeScan("/api/apps/files"+duplicatePrivate+"?path=Albums", readerCookie, "", 403)
+		for _, q := range []string{"path=../Albums", "path=Albums&root=family", "path=Albums&path=Outside"} {
+			probeScan(FilesDuplicatePath+"?"+q, readerCookie, "", 400)
 		}
+		if !strings.Contains(probeScan(album, readerCookie, "", 200).Body.String(), `"duplicateBytes":19`) {
+			t.Fatal("ordinary Shared reader")
+		}
+		for _, change := range []string{
+			"UPDATE publisher_keys SET trusted=false WHERE key_id='fixture'",
+			"UPDATE installed_apps SET record=record WHERE id='files'",
+			"UPDATE sessions SET revoked_at=now() WHERE user_id='reader'",
+		} {
+			probeScan(album, readerCookie, change, 403)
+			execSQL("UPDATE publisher_keys SET trusted=true WHERE key_id='fixture'")
+		}
+		probeScan(album, readerCookie, "", 401)
+		must(os.Mkdir(filepath.Join(root, "Special"), 0700))
+		must(unix.Mkfifo(filepath.Join(root, "Special", "pipe"), 0600))
+		partial := probeScan(FilesDuplicatePath+"?path=Special", cookie, "", 200)
+		if !strings.Contains(partial.Body.String(), `"reason":"unsupported"`) || strings.Contains(partial.Body.String(), "totals") {
+			t.Fatal("special file scan")
+		}
+		// A legacy Core would forward the unchanged public path to this socket.
+		conn, err := net.DialTimeout("unix", filepath.Join(bin, "run/files/files.sock"), time.Second)
+		must(err)
+		defer conn.Close()
+		must(conn.SetDeadline(time.Now().Add(2 * time.Second)))
+		_, err = fmt.Fprint(conn, "GET /duplicate-insights?path=Albums&hidden=0 HTTP/1.1\r\nHost: application\r\nX-Usecloud-User: reader\r\nX-Usecloud-Permissions: storage.shared.read\r\nConnection: close\r\n\r\n")
+		must(err)
+		legacyResponse, err := http.ReadResponse(bufio.NewReader(conn), nil)
+		must(err)
+		legacyBody, err := io.ReadAll(io.LimitReader(legacyResponse.Body, 4096))
+		must(err)
+		must(legacyResponse.Body.Close())
+		if legacyResponse.StatusCode != 404 || bytes.Contains(legacyBody, []byte("Albums")) {
+			t.Fatal("public socket route")
+		}
+		t.Log("Protected duplicates: reader, grant, publisher, reinstall, session, private and legacy routes verified")
+		if exports != 13 || oracle("check", "", nil) != before {
+			t.Fatal("missing browser exports or changed source")
+		}
+		t.Log("Protected folder export verified")
+		if usageReads != 6 {
+			t.Fatal("missing measurements")
+		}
+		must(repo.Save(ctx, ro))
+		for _, q := range []string{"path=../bad", "path=Documents&root=family", "path=Documents&hidden=2", "path=Documents&path=A", "path=Unsupported/link", "path=Documents/.hidden&hidden=0"} {
+			w := request("GET", "files/folder-usage?"+q, nil, "", 400)
+			if strings.Contains(w.Body.String(), "totals") {
+				t.Fatal("invalid measurement leaked totals")
+			}
+		}
+		request("GET", "files/family/folder-usage?path=Documents", nil, "", 403)
+		missing := files
+		missing.Grants = nil
+		must(repo.Save(ctx, missing))
+		spoof := httptest.NewRequest("GET", origin+"/api/apps/"+usage, nil)
+		spoof.AddCookie(cookie)
+		spoof.Header.Set("X-Usecloud-Permissions", "storage.shared.read")
+		denied := httptest.NewRecorder()
+		h.ServeHTTP(denied, spoof)
+		if denied.Code != 403 || strings.Contains(denied.Body.String(), "totals") {
+			t.Fatal("usage after revoked read")
+		}
+		// Simulate a pre-feature manifest. Gateway must not forward an unknown route.
+		legacy := ro
+		backend := *files.Manifest.Backend
+		legacy.Manifest.Backend = &backend
+		legacy.Manifest.Backend.Routes = nil
+		for _, route := range files.Manifest.Backend.Routes {
+			if route.Path != "/folder-usage" {
+				legacy.Manifest.Backend.Routes = append(legacy.Manifest.Backend.Routes, route)
+			}
+		}
+		must(repo.Save(ctx, legacy))
+		request("GET", usage, nil, "", 403)
+		must(repo.Save(ctx, files))
+
+		t.Log("Protected folder usage: 6 explicit reads and legacy denial verified")
 	}
-	must(json.Unmarshal(get("backup/state?plan="+plan).Body.Bytes(), &state))
-	q.Set("revision", state.EntryCopyPoints[0].Revision)
-	command := func(send, want string) {
-		_, err := fmt.Fprintln(in, send)
+	if reviewCase {
+		if checked != len(checks) {
+			t.Fatal("missing content requests")
+		}
+		if compared != len(comparisons) {
+			t.Fatal("missing comparisons")
+		}
+		t.Log("Protected snapshot comparison verified")
+	}
+	if !copyCase && (writes != 0 || reads != 0) {
+		t.Fatal("unexpected copy")
+	}
+	if copyCase {
+		if !denialVerified || denialArmed {
+			t.Fatal("missing confirmed denial")
+		}
+		if writes != 2 || reads != 4 {
+			t.Fatalf("browser writes=%d reads=%d", writes, reads)
+		}
+		for _, name := range []string{"created", "lost"} {
+			if get("files/content?path=Recovered/"+name+".bin").Body.String() != saved {
+				t.Fatal("missing browser copy")
+			}
+		}
+		if get("files/content?path=Album/"+entry).Body.String() != "now" {
+			t.Fatal("browser replaced original")
+		}
+		for _, name := range []string{"denied", "stale"} {
+			if _, err := os.Stat(filepath.Join(root, "Recovered", name+".bin")); !os.IsNotExist(err) {
+				t.Fatal("unexpected write")
+			}
+		}
+		must(json.Unmarshal(get("backup/state?plan="+plan).Body.Bytes(), &state))
+		q.Set("revision", state.EntryCopyPoints[0].Revision)
+		command := func(send, want string) {
+			_, err := fmt.Fprintln(in, send)
+			must(err)
+			var ack string
+			_, err = fmt.Fscanln(out, &ack)
+			must(err)
+			if ack != want {
+				t.Fatal("unexpected probe state")
+			}
+		}
+		command("arm", "armed")
+		probe(contentCase{"Compare", "Receipt.pdf", "", "", 409})
+		var changed string
+		_, err = fmt.Fscanln(out, &changed)
+		must(err)
+		if changed != "changed" {
+			t.Fatal("missing revision barrier")
+		}
+		must(json.Unmarshal(get("backup/state?plan="+plan).Body.Bytes(), &state))
+		q.Set("revision", state.EntryCopyPoints[0].Revision)
+		restore = "backup/restore?" + q.Encode()
+		_, err = fmt.Fprintln(in, "corrupt")
 		must(err)
 		var ack string
 		_, err = fmt.Fscanln(out, &ack)
 		must(err)
-		if ack != want {
-			t.Fatal("unexpected probe state")
+		if ack != "corrupted" {
+			t.Fatal("probe failed")
 		}
+		request("GET", base+"&file="+entry, nil, "", 422)
+		reject(restore, 422)
+		probe(contentCase{"Compare", "Receipt.pdf", "", "", 422})
+		t.Log("Protected content: revision during dump and corrupt archive rejected")
 	}
-	command("arm", "armed")
-	probe(contentCase{"Compare", "Receipt.pdf", "", "", 409})
-	var changed string
-	_, err = fmt.Fscanln(out, &changed)
-	must(err)
-	if changed != "changed" {
-		t.Fatal("missing revision barrier")
-	}
-	must(json.Unmarshal(get("backup/state?plan="+plan).Body.Bytes(), &state))
-	q.Set("revision", state.EntryCopyPoints[0].Revision)
-	restore = "backup/restore?" + q.Encode()
-	_, err = fmt.Fprintln(in, "corrupt")
-	must(err)
-	var ack string
-	_, err = fmt.Fscanln(out, &ack)
-	must(err)
-	if ack != "corrupted" {
-		t.Fatal("probe failed")
-	}
-	request("GET", base+"&file="+entry, nil, "", 422)
-	reject(restore, 422)
-	probe(contentCase{"Compare", "Receipt.pdf", "", "", 422})
-	t.Log("Protected content: revision during dump and corrupt archive rejected")
 	_, err = db.Pool.Exec(ctx, "UPDATE sessions SET revoked_at=now() WHERE revoked_at IS NULL")
 	must(err)
-	request("POST", dest+"create", verified.Body.Bytes(), sum, 401)
-	request("GET", usage, nil, "", 401)
-	must(in.Close())
-	// A skipped or failing child must not be counted as a successful service.
-	tail, err := io.ReadAll(io.LimitReader(out, 4096))
-	must(err)
-	must(server.Wait())
-	if strings.TrimSpace(string(tail)) != "PASS" {
-		t.Fatal("unconfirmed Backup fixture shutdown")
+	if copyCase {
+		request("POST", dest+"create", verified.Body.Bytes(), sum, 401)
+	}
+	if filesCase {
+		request("GET", usage, nil, "", 401)
+	}
+	if !filesCase {
+		must(in.Close())
+		// A skipped or failing child must not be counted as a successful service.
+		tail, err := io.ReadAll(io.LimitReader(out, 4096))
+		must(err)
+		must(server.Wait())
+		if strings.TrimSpace(string(tail)) != "PASS" {
+			t.Fatal("unconfirmed Backup fixture shutdown")
+		}
 	}
 }
 

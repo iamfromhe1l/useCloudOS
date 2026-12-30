@@ -137,8 +137,9 @@ func TestProtectedSearchBridge(t *testing.T) {
 		prior.Set("revision", pair.Get("fromRevision"))
 		get(prior, vectors["previous"].Cases[0], "")
 		storage := recoveryStorage(t, root, db, app, must)
-		exerciseSearch(t, selected, pair, load, serve, storage, must)
-		must(db.Save(t.Context(), app))
+		exerciseSearch(t, selected, pair, load, serve, storage, must, func() {
+			must(db.Save(t.Context(), app))
+		})
 		for _, fault := range []string{"read", "run", "publisher", "reinstall", "session"} {
 			get(q, searchCase{Status: 403}, fault)
 			if fault != "session" {
@@ -152,7 +153,7 @@ func TestProtectedSearchBridge(t *testing.T) {
 	must(cmd.Wait())
 }
 
-func exerciseSearch(t *testing.T, v searchVector, pair url.Values, load func(string) url.Values, serve backupRequest, storage string, must func(error)) {
+func exerciseSearch(t *testing.T, v searchVector, pair url.Values, load func(string) url.Values, serve backupRequest, storage string, must func(error), restoreRead func()) {
 	const entry = "Семья/Отчёт 2026.pdf"
 	const target = "Recovered/report.pdf"
 	source := filepath.Join(storage, "Album", entry)
@@ -216,6 +217,11 @@ func exerciseSearch(t *testing.T, v searchVector, pair url.Values, load func(str
 				t.Fatal("search authority")
 			}
 			checkSearchReply(t, w, q, c)
+			// Bound the injected revocation to the verified denial. The next
+			// background state poll must see the original grants.
+			if searches == 7 {
+				restoreRead()
+			}
 			if searches == 6 {
 				load("selected")
 			}

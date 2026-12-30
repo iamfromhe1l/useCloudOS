@@ -30,6 +30,10 @@ func TestProtectedFolderCompare(t *testing.T) {
 	protectedFilesCheck(t, filesCheck{public: folderComparePublic, private: folderComparePrivate}, folderURL, folderJSON, folderIncomplete)
 }
 
+func TestProtectedFilesIntegrity(t *testing.T) {
+	protectedFilesCheck(t, filesCheck{public: integrityPublic, private: integrityPrivate}, integrityURL, privateDigest, "{}")
+}
+
 func protectedFilesCheck(t *testing.T, profile filesCheck, target, complete, partial string) {
 	dsn := os.Getenv("USECLOUD_TEST_DATABASE_URL")
 	if dsn == "" {
@@ -144,6 +148,12 @@ func protectedFilesCheck(t *testing.T, profile filesCheck, target, complete, par
 		case "bad":
 			_, _ = w.Write([]byte(`{"digest":"private"}`))
 			return
+		case "stale":
+			http.Error(w, "private", 409)
+			return
+		case "oversize":
+			http.Error(w, "private", 413)
+			return
 		case "busy":
 			http.Error(w, "private", 429)
 			return
@@ -223,6 +233,13 @@ func protectedFilesCheck(t *testing.T, profile filesCheck, target, complete, par
 	}
 	check := func(t *testing.T, w *httptest.ResponseRecorder, status int, body string) {
 		t.Helper()
+		if profile.public == integrityPublic {
+			if status == 200 {
+				body = publicDigest
+			} else if strings.Contains(w.Body.String(), syntheticDigest) || strings.Contains(w.Body.String(), "sha256") {
+				t.Fatal("digest disclosed")
+			}
+		}
 		if w.Code != status || w.Header().Get("X-Leak") != "" || w.Header().Get("Set-Cookie") != "" || w.Header().Get("Location") != "" || status != 401 && w.Header().Get("Cache-Control") != "no-store" || status == 200 && w.Body.String() != body || status != 200 && (strings.Contains(w.Body.String(), "Photos") || strings.Contains(w.Body.String(), "private") || strings.Contains(w.Body.String(), "groups") || strings.Contains(w.Body.String(), "differences") || strings.Contains(w.Body.String(), "summary")) {
 			t.Fatalf("unexpected response %d want %d or disclosure", w.Code, status)
 		}
@@ -266,11 +283,19 @@ func protectedFilesCheck(t *testing.T, profile filesCheck, target, complete, par
 		mode string
 		code int
 	}
-	responses := []responseCase{{"ok", 200}, {"partial", 200}, {"redirect", 503}, {"large", 503}, {"bad", 503}, {"busy", 429}, {"early", 503}, {"stream", 503}, {"trailer", 503}, {"chunked", 200}}
-	if profile.public == folderComparePublic {
+	responses := []responseCase{{"ok", 200}, {"redirect", 503}, {"large", 503}, {"bad", 503}, {"busy", 429}, {"early", 503}, {"stream", 503}, {"trailer", 503}, {"chunked", 200}}
+	if profile.public == integrityPublic {
+		responses = append(responses, responseCase{"partial", 503}, responseCase{"stale", 409}, responseCase{"oversize", 413})
+		check(t, request(a.Protect(g), "/api/apps/files/_internal/integrity", token), 403, "")
+	} else {
+		responses = append(responses, responseCase{"partial", 200})
+	}
+	if profile.public == folderComparePublic || profile.public == integrityPublic {
 		responses = append(responses, responseCase{"timeout", 504}, responseCase{"old", 503}, responseCase{"encoded", 503}, responseCase{"range", 503}, responseCase{"partial-status", 503}, responseCase{"wrong-type", 503}, responseCase{"wrong-scope", 503}, responseCase{"truncated", 503})
-		check(t, request(a.Protect(g), "/api/apps/files/_internal%2Ffolder-compare", token), 403, "")
-		check(t, request(a.Protect(g), "/api/apps/files/%66older-compare?left=A&right=B&hidden=0&mode=content", token), 400, "")
+		if profile.public == folderComparePublic {
+			check(t, request(a.Protect(g), "/api/apps/files/_internal%2Ffolder-compare", token), 403, "")
+			check(t, request(a.Protect(g), "/api/apps/files/%66older-compare?left=A&right=B&hidden=0&mode=content", token), 400, "")
+		}
 	} else {
 		responses = append(responses, responseCase{"actual", 200})
 	}
