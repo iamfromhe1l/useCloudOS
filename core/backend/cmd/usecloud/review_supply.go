@@ -22,25 +22,9 @@ func reviewSupply(args []string, out io.Writer) error {
 	if len(args) != 10 {
 		return errReviewUsage
 	}
-	opts := map[string]string{}
-	for i := 2; i < len(args); i += 2 {
-		key, value := args[i], args[i+1]
-		switch key {
-		case "--sbom", "--scan":
-			if value == "" || strings.HasPrefix(value, "-") {
-				return errReviewUsage
-			}
-		case "--expected-sbom", "--expected-scan":
-			if !reviewDigest.MatchString(value) {
-				return errReviewUsage
-			}
-		default:
-			return errReviewUsage
-		}
-		if _, duplicate := opts[key]; duplicate {
-			return errReviewUsage
-		}
-		opts[key] = value
+	opts := reportOptions(args[2:])
+	if opts == nil {
+		return errReviewUsage
 	}
 	subject, ok := upstreamlock.CandidateImage(args[0], args[1])
 	if !ok {
@@ -66,15 +50,23 @@ func reviewSupply(args []string, out io.Writer) error {
 
 // Explicit allowlist: never serialize the report, inventory or finding labels.
 func reviewSummary(id upstreamlock.ImageSubject, sbomPin, scanPin string, sbom, scan []byte, now time.Time) ([]byte, error) {
+	r, err := normalizeSupply(id, sbomPin, scanPin, sbom, scan, now)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(supplySummary(id, r))
+}
+
+func normalizeSupply(id upstreamlock.ImageSubject, sbomPin, scanPin string, sbom, scan []byte, now time.Time) (supplychain.Report, error) {
 	expected := supplychain.Expectation{
 		ManifestDigest: id.ManifestDigest, Platform: id.Platform,
 		SBOMDigest: sbomPin, ScanDigest: scanPin,
 	}
-	r, err := supplychain.Normalize(sbom, scan, expected, now)
-	if err != nil {
-		return nil, err
-	}
-	result := map[string]any{
+	return supplychain.Normalize(sbom, scan, expected, now)
+}
+
+func supplySummary(id upstreamlock.ImageSubject, r supplychain.Report) map[string]any {
+	return map[string]any{
 		"app": id.App, "service": id.Service, "version": id.Version, "revision": id.Revision,
 		"manifestDigest": id.ManifestDigest, "platform": id.Platform,
 		"origin": "unproven", "runtime": "unknown", "binding": r.Binding, "incomplete": r.Incomplete,
@@ -84,5 +76,31 @@ func reviewSummary(id upstreamlock.ImageSubject, sbomPin, scanPin string, sbom, 
 		"packageCount": r.PackageCount, "matchCount": r.MatchCount, "ignoredCount": r.IgnoredCount, "unmatchedCount": r.UnmatchedCount,
 		"severityCounts": r.SeverityCounts, "fixCounts": r.FixCounts,
 	}
-	return json.Marshal(result)
+}
+
+func reportOptions(args []string) map[string]string {
+	if len(args) != 8 {
+		return nil
+	}
+	opts := map[string]string{}
+	for i := 0; i < len(args); i += 2 {
+		key, value := args[i], args[i+1]
+		switch key {
+		case "--sbom", "--scan":
+			if value == "" || strings.HasPrefix(value, "-") {
+				return nil
+			}
+		case "--expected-sbom", "--expected-scan":
+			if !reviewDigest.MatchString(value) {
+				return nil
+			}
+		default:
+			return nil
+		}
+		if _, duplicate := opts[key]; duplicate {
+			return nil
+		}
+		opts[key] = value
+	}
+	return opts
 }

@@ -21,11 +21,17 @@ func main() {
 	}
 }
 func run(args []string) error {
+	if len(args) >= 2 && args[0] == "app" && args[1] == "verify-pinned" {
+		return verifyPinned(args[2:], os.Stdout)
+	}
+	if len(args) >= 2 && args[0] == "app" && args[1] == "compare-supply" {
+		return compareSupply(args[2:], os.Stdout)
+	}
 	if len(args) >= 2 && args[0] == "app" && args[1] == "review-supply" {
 		return reviewSupply(args[2:], os.Stdout)
 	}
 	if len(args) < 3 || args[0] != "app" {
-		return fmt.Errorf("usage: usecloud app validate <manifest> | inspect <package> | pack <staging-directory> <output.usecloud> | build <app-directory> | keygen <private-key> | public-key <private-key> | sign <package> <private-key> <publisher-id> <publisher-name> | verify <package>\n%s", errReviewUsage)
+		return fmt.Errorf("usage: usecloud app validate <manifest> | inspect <package> | pack <staging-directory> <output.usecloud> | build <app-directory> | keygen <private-key> | public-key <private-key> | sign <package> <private-key> <publisher-id> <publisher-name> | verify <package>\n%s\n%s\n%s", errReviewUsage, errCompareUsage, errPinnedUsage)
 	}
 	switch args[1] {
 	case "keygen":

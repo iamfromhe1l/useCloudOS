@@ -26,7 +26,7 @@ export function validTarget({ app, version }: Target) {
 }
 
 // Normalize only for comparison. CAS must echo the original microsecond string.
-function instant(value: string) {
+export function instant(value: string) {
   if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?Z$/.test(value)) return
   const whole = value.slice(0, 19)
   const date = new Date(whole + 'Z')
