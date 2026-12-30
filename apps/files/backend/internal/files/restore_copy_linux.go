@@ -42,6 +42,20 @@ func (s *Service) restoreCopy(w http.ResponseWriter, r *http.Request) {
 	deadline, _ := ctx.Deadline()
 	_ = http.NewResponseController(w).SetReadDeadline(deadline)
 	if err := s.copyDestination(target, r.ContentLength); err != nil {
+		// A Unix HTTP peer can lose an early 409 to a broken pipe while
+		// forwarding the POST. Finish only this bounded, authorized transfer
+		// before reporting a collision. Never treat a read error as EEXIST.
+		if mode == "create" && err == os.ErrExist {
+			n, readErr := io.Copy(io.Discard, io.LimitReader(contextReader{ctx, r.Body}, r.ContentLength+1))
+			switch {
+			case ctx.Err() != nil:
+				err = ctx.Err()
+			case readErr != nil:
+				err = unix.EIO
+			case n != r.ContentLength:
+				err = unix.EINVAL
+			}
+		}
 		failure(w, err)
 		return
 	}
