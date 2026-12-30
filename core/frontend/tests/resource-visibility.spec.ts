@@ -1,3 +1,5 @@
+import './resource-sample'
+
 import { expect, test } from '@playwright/test'
 
 import { preparePage } from './helpers'
