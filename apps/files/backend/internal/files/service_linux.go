@@ -90,6 +90,15 @@ func (s *Service) List(name, order string, hidden bool, offset, limit int) ([]En
 	return s.list(context.Background(), name, order, "", hidden, offset, limit)
 }
 
+// ListVisible searches immediate visible names within this service's own root.
+// The same scan limit, ordering and pagination apply as for ordinary listings.
+func (s *Service) ListVisible(ctx context.Context, name, order, match string, offset, limit int) ([]Entry, int, error) {
+	if offset < 0 || offset > 1000000 || limit < 1 || limit > 500 {
+		return nil, 0, ErrPath
+	}
+	return s.list(ctx, name, order, match, false, offset, limit)
+}
+
 func (s *Service) list(ctx context.Context, name, order, match string, hidden bool, offset, limit int) ([]Entry, int, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()

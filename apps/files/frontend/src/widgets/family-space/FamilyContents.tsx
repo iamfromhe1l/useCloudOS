@@ -1,12 +1,16 @@
 import { EmptyState, ErrorState, Icon, LoadingState, PillButton } from '@usecloud/ui'
+import type { ReactNode, Ref } from 'react'
 
-import { FileIcon } from '@/entities/file-entry'
+import { FileIcon, formatBytes } from '@/entities/file-entry'
 
 import { ContentOutcome, FamilyAddControls } from './FamilyAddControls'
 import type { ContentChange, FamilyEntry, FamilyFolderView } from './types'
 
 export function FamilyContents({
   selected,
+  contentsHeading,
+  discovery,
+  filtered,
   change,
   onRetry,
   onUp,
@@ -24,17 +28,23 @@ export function FamilyContents({
   onDownload: (entry: FamilyEntry) => void
   onCreate: (name: string) => void
   onUpload: (file: File) => void
+  contentsHeading?: Ref<HTMLHeadingElement>
+  discovery?: ReactNode
+  filtered?: boolean
   onPageChange?: (offset: number) => void
 }) {
   const { path, entries, folder, page } = selected
   const pending = change.status === 'pending'
   return (
     <section aria-label="Folder contents" className="min-w-0 space-y-3">
-      <h4 className="text-title-medium">Folder contents</h4>
-      <p className="text-body-small wrap-anywhere">
-        Location: {folder.name}
-        {path ? ' / ' + path : ''}
-      </p>
+      <h4 ref={contentsHeading} tabIndex={-1} className="text-title-medium">
+        Folder contents
+      </h4>
+      {path && (
+        <p className="text-body-small wrap-anywhere">
+          Location: {folder.name} / {path}
+        </p>
+      )}
       {path && (
         <PillButton
           tone="quiet"
@@ -45,6 +55,7 @@ export function FamilyContents({
           Up one folder
         </PillButton>
       )}
+      {discovery}
       <ContentOutcome change={change} />
       {entries.status === 'loading' ? (
         <LoadingState message="Reading folder contents…" />
@@ -60,13 +71,22 @@ export function FamilyContents({
             <FamilyAddControls change={change} create={onCreate} upload={onUpload} />
           )}
           <p className="text-body-small text-on-surface-variant">
-            Downloads use an attachment. Open the downloaded file in your device’s viewer; no in-app
-            preview is provided.
+            Download files to view them on your device.
           </p>
           {entries.value.length === 0 ? (
             <EmptyState
-              title={page && page.total > 0 ? 'No entries on this page' : 'This folder is empty'}
-              message="No entries in the confirmed list."
+              title={
+                page && page.total > 0
+                  ? 'No entries on this page'
+                  : filtered
+                    ? 'No matching names'
+                    : 'This folder is empty'
+              }
+              message={
+                filtered
+                  ? 'Change your search or clear it to see all entries.'
+                  : 'No entries in the confirmed list.'
+              }
             />
           ) : (
             <ul aria-label="Entries" className="space-y-2">
@@ -76,8 +96,21 @@ export function FamilyContents({
                   className="flex min-w-0 flex-wrap items-center gap-3 rounded-shape-medium bg-surface-container p-3"
                 >
                   <FileIcon name={entry.name} directory={entry.kind === 'folder'} />
-                  <span className="min-w-0 flex-1 text-body-medium wrap-anywhere">
-                    {entry.name}
+                  <span className="min-w-0 flex-[1_1_6rem] text-body-medium wrap-anywhere">
+                    <bdi>{entry.name}</bdi>
+                    {entry.size !== undefined && (
+                      <span className="block text-body-small text-on-surface-variant">
+                        {formatBytes(entry.size)}
+                      </span>
+                    )}
+                    {entry.modifiedAt && (
+                      <time
+                        dateTime={entry.modifiedAt}
+                        className="block text-body-small text-on-surface-variant"
+                      >
+                        {new Date(entry.modifiedAt).toLocaleString()}
+                      </time>
+                    )}
                   </span>
                   {entry.kind === 'folder' ? (
                     <PillButton

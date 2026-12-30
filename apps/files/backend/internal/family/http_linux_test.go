@@ -14,7 +14,8 @@ import (
 
 type fixtureIdentityKey struct{}
 
-func TestFamilyHTTPOrdinaryJourney(t *testing.T) {
+func familyRequest(t *testing.T) (func(string, string, string, string, int) *httptest.ResponseRecorder, *fixtureMembers, string) {
+	t.Helper()
 	root := t.TempDir()
 	metadata := filepath.Join(root, "metadata")
 	documentRoot := filepath.Join(root, "documents")
@@ -27,11 +28,11 @@ func TestFamilyHTTPOrdinaryJourney(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer repository.Close()
+	t.Cleanup(func() { repository.Close() })
 	if err := repository.Initialize(); err != nil {
 		t.Fatal(err)
 	}
-	members := &fixtureMembers{eligible: map[string]bool{"alex": true, "sam": true}}
+	members := &fixtureMembers{eligible: map[string]bool{"alex": true, "sam": true, "lea": true}}
 	catalog, err := New(repository, members)
 	if err != nil {
 		t.Fatal(err)
@@ -40,7 +41,7 @@ func TestFamilyHTTPOrdinaryJourney(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer documents.Close()
+	t.Cleanup(func() { documents.Close() })
 	handler := documents.Handler(func(ctx context.Context) (string, error) {
 		actor, _ := ctx.Value(fixtureIdentityKey{}).(string)
 		return actor, nil
@@ -58,6 +59,11 @@ func TestFamilyHTTPOrdinaryJourney(t *testing.T) {
 		}
 		return rec
 	}
+	return request, members, documentRoot
+}
+
+func TestFamilyHTTPOrdinaryJourney(t *testing.T) {
+	request, members, _ := familyRequest(t)
 	created := request("alex", "POST", "/family/folders", `{"name":"Family photos"}`, 201)
 	var folder FolderView
 	if err := json.Unmarshal(created.Body.Bytes(), &folder); err != nil || !folder.Owned {

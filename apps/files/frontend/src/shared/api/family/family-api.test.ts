@@ -100,3 +100,24 @@ it('uses the returned folder view on ordinary create confirmation', async () => 
     expect.objectContaining({ method: 'POST', body: JSON.stringify({ name: 'Example folder' }) }),
   )
 })
+
+it('sends only the selected folder and confirms search, sort and page before use', async () => {
+  const signal = new AbortController().signal
+  const page = { q: 'résumé +1', sort: 'size', entries: [], limit: 100, offset: 100, total: 100 }
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(page))
+    .mockResolvedValueOnce(Response.json({ ...page, q: undefined, sort: undefined }))
+    .mockResolvedValueOnce(Response.json({ ...page, offset: 0 }))
+    .mockResolvedValueOnce(Response.json({ ...page, total: 102 }))
+    .mockResolvedValueOnce(Response.json({ ...page, sort: 'type' }))
+  vi.stubGlobal('fetch', fetch)
+  const read = () =>
+    familyApi.entries('abc', 'Albums', 100, 100, signal, { q: page.q, sort: 'size' })
+  await expect(read()).resolves.toMatchObject(page)
+  expect(fetch).toHaveBeenCalledWith(
+    '/api/apps/files/family/entries?folder=abc&path=Albums&offset=100&limit=100&q=r%C3%A9sum%C3%A9+%2B1&sort=size',
+    expect.objectContaining({ signal, cache: 'no-store' }),
+  )
+  for (let i = 0; i < 4; i++) await expect(read()).rejects.toThrow('not confirmed')
+})
