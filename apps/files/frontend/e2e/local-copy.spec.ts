@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { chromium, expect, type Page, test } from '@playwright/test'
 
 import { MARKDOWN } from './files-fixtures'
-import { accessible, capture, details } from './integrity-fixture'
+import { accessible, capture, details, refreshNotes } from './integrity-fixture'
 
 const receipt = createHash('sha256').update(MARKDOWN).digest('hex')
 const endpoint = '**/api/apps/files/integrity?*'
@@ -84,9 +84,68 @@ async function holdDigest(
     })
   })
   await select()
-  await button('Compare').press('Enter')
+  await page.keyboard.press('Tab')
+  await expect(button('Compare')).toBeFocused()
+  await page.keyboard.press('Enter')
   await expect(page.locator('body')).toHaveAttribute('data-held', 'true')
   await expect(button('Cancel')).toBeFocused()
+}
+async function checkCancel(page: Page, flow: Awaited<ReturnType<typeof setup>>, name: string) {
+  const { button, select, requests, local } = flow
+  const before = [...requests]
+  await holdDigest(page, select, button)
+  await capture(page, name + '-pending')
+  await expect(button('Cancel')).toBeInViewport({ ratio: 1 })
+  await page.keyboard.press('Enter')
+  await expect(button('Choose copy')).toBeFocused()
+  await expect(button('Choose copy')).toBeInViewport({ ratio: 1 })
+  await page.evaluate(() => window.dispatchEvent(new Event('release-hash')))
+  await expect(page.locator('body')).toHaveAttribute('data-held', 'false')
+  await expect(local.getByRole('status')).toHaveText('Comparison cancelled.')
+  await expect(button('Choose copy')).toBeFocused()
+  expect(requests).toEqual(before)
+}
+for (const width of [320, 768, 1440]) {
+  test('focused cancel stays visible at ' + width, async ({ page, colorScheme }) => {
+    await page.setViewportSize({ width, height: 844 })
+    const flow = await setup(page, colorScheme ?? undefined)
+    await checkCancel(page, flow, String(width))
+  })
+}
+test('completion respects focus moved to manual comparison', async ({ page, colorScheme }) => {
+  const { section, select, button, local, requests } = await setup(page, colorScheme ?? undefined)
+  await holdDigest(page, select, button)
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Shift+Tab')
+  await expect(section.getByRole('textbox')).toBeFocused()
+  await page.evaluate(() => window.dispatchEvent(new Event('release-hash')))
+  await expect(local.getByRole('status')).toContainText('Copy matches')
+  await expect(section.getByRole('textbox')).toBeFocused()
+  expect(requests).toEqual(['GET /api/apps/files/integrity'])
+})
+for (const change of ['size', 'modifiedAt']) {
+  test(
+    'late digest discarded after same-path ' + change + ' update',
+    async ({ page, colorScheme }) => {
+      await page.clock.install()
+      const { section, local, button, requests, select } = await setup(
+        page,
+        colorScheme ?? undefined,
+      )
+      await holdDigest(page, select, button)
+      if (change === 'size') await refreshNotes(page, 4097, '2023-12-01T00:00:00Z')
+      else await refreshNotes(page)
+      await expect(section.getByRole('button')).toHaveText('Check file')
+      await expect(local).toHaveCount(0)
+      await page.evaluate(() => window.dispatchEvent(new Event('release-hash')))
+      await expect(page.locator('body')).toHaveAttribute('data-held', 'false')
+      await expect(local).toHaveCount(0)
+      await expect(section.locator('code')).toHaveCount(0)
+      expect(requests.filter((r) => r.includes('/integrity'))).toEqual([
+        'GET /api/apps/files/integrity',
+      ])
+    },
+  )
 }
 test('late digest cannot cross a close or file switch', async ({ page, colorScheme }) => {
   const { local, button, requests, select } = await setup(page, colorScheme ?? undefined)
@@ -153,7 +212,8 @@ for (const mode of ['root', 'zoom']) {
           .first()
           .selectOption({ label: '200%' })
       }
-      const { local, button, requests, select } = await setup(page, colorScheme ?? undefined)
+      const flow = await setup(page, colorScheme ?? undefined)
+      const { local, button, requests, select } = flow
       if (mode === 'root')
         await page.evaluate(() => {
           document.documentElement.style.fontSize = '200%'
@@ -172,6 +232,7 @@ for (const mode of ['root', 'zoom']) {
       await accessible(page)
       await page.emulateMedia({ forcedColors: 'active' })
       await capture(page, mode + '-forced')
+      await checkCancel(page, flow, mode)
     } finally {
       await ctx.close()
     }

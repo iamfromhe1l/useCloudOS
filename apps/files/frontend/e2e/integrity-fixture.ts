@@ -29,3 +29,28 @@ export async function accessible(page: Page) {
     .analyze()
   expect(scan.violations).toEqual([])
 }
+
+export async function refreshNotes(page: Page, size = 4096, modifiedAt = '2026-01-01T00:00:00Z') {
+  await page.route('**/api/apps/files/entries?*', (route) =>
+    route.fulfill({
+      json: {
+        entries: [
+          {
+            path: 'Notes.md',
+            name: 'Notes.md',
+            kind: 'file',
+            size,
+            modifiedAt,
+          },
+        ],
+        total: 1,
+        offset: 0,
+        limit: 100,
+      },
+    }),
+  )
+  await page.clock.fastForward(6000)
+  const refresh = page.waitForResponse('**/api/apps/files/entries?*')
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
+  await refresh
+}

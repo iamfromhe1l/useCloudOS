@@ -34,6 +34,9 @@ export function LocalCopy({ digest, size }: { digest: string; size: number }) {
   )
 
   useLayoutEffect(() => {
+    if (state === 'pending' && compare.current?.matches(':focus')) {
+      compare.current.scrollIntoView({ block: 'center' })
+    }
     if (restore.current) {
       restore.current = false
       choose.current?.focus()

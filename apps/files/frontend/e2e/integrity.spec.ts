@@ -1,6 +1,6 @@
 import { chromium, expect, test } from '@playwright/test'
 
-import { accessible, capture, details } from './integrity-fixture'
+import { accessible, capture, details, refreshNotes } from './integrity-fixture'
 
 const endpoint = '**/api/apps/files/integrity?*'
 const digest = '0123456789abcdef'.repeat(4)
@@ -192,28 +192,7 @@ test('a fresh listing with a new revision clears both hashes without another che
   await section.getByRole('button').press('Enter')
   await section.getByRole('textbox').fill(digest)
   await expect(section.getByText('Hashes match')).toBeVisible()
-  await page.route('**/api/apps/files/entries?*', (route) =>
-    route.fulfill({
-      json: {
-        entries: [
-          {
-            path: 'Notes.md',
-            name: 'Notes.md',
-            kind: 'file',
-            size: 4096,
-            modifiedAt: '2026-01-01T00:00:00Z',
-          },
-        ],
-        total: 1,
-        offset: 0,
-        limit: 100,
-      },
-    }),
-  )
-  await page.clock.fastForward(6000)
-  const refresh = page.waitForResponse('**/api/apps/files/entries?*')
-  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
-  await refresh
+  await refreshNotes(page)
   await expect(section.getByRole('button')).toHaveText('Check file')
   await expect(section.locator('code')).toHaveCount(0)
   await expect(section.getByRole('textbox')).toHaveCount(0)
