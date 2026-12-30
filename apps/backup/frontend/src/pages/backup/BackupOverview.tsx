@@ -10,7 +10,7 @@ import {
 import { type BackupState, type Job } from '@/shared/api'
 
 import { BackupRecentActivity } from './BackupRecentActivity'
-import { repositoryCheckOutcome } from './BackupRepositorySettings'
+import { repositoryCheckOutcome, subsetLabel } from './BackupRepositorySettings'
 import { parseBackupTime } from './backupTime'
 import { confirmedTrialResult, trialDate } from './BackupTrialRestore'
 import { PlanFact } from './PlanFact'
@@ -59,6 +59,7 @@ export function BackupOverview({
     !stateUnavailable &&
     state.latestOperation?.kind === 'check' &&
     state.latestOperation?.status === 'running'
+  const partial = subsetLabel(state, stateUnavailable)
   const integrityValue = integrityOutcome(check, stateUnavailable, checkRunningConfirmed)
 
   // A confirmed copy is not a tested restore. Only a trial restore that passed
@@ -246,6 +247,7 @@ export function BackupOverview({
           }
         />
         <PlanFact icon="info" label="Repository integrity" value={integrityValue} />
+        {partial && <PlanFact icon="storage" label="Partial check" value={partial} />}
       </dl>
 
       <SourceReview state={state} stale={stateUnavailable} />

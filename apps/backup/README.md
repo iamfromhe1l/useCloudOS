@@ -46,6 +46,21 @@ it using a trusted publisher key for production.
    and its start time come from the plan's Activity history and survive
    service restarts. Keep each password export with the matching repository.
 
+For a smaller manual read, select **Pack group** and **Check selected group**.
+Restic checks repository structure and reads group 1–8 of eight using
+`check --read-data-subset=n/8`. Pack groups can differ in size and change
+between checks. The repository is locked and the operation can cause
+heavy I/O. Cancel from the activity banner or wait up to 30 minutes.
+A successful group check never replaces the full check or a trial restore.
+There is no automatic rotation or cumulative coverage claim.
+
+The separate admin request `POST /check-subset?plan=default&part=1` takes
+no body and uses the existing `background.run` grant. Use the selected plan ID
+instead of `default` for named plans. HTTP 204 acknowledges the start only.
+Read the `check-subset` job in that plan's state for its group, start time
+and outcome. Older versions may reject the request. Never retry against
+`/check`, which starts a full read.
+
 Backup 0.3.0 lists the existing 0.1/0.2 plan automatically. It leaves that
 plan's state, history, recovery password and repository at their original
 paths. Previously saved points retain their original file or TAR format.

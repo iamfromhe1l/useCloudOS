@@ -1,13 +1,13 @@
 import { AppLayout, Button } from '@usecloud/ui'
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 
-import { type BackupState, planRoute, request } from '@/shared/api'
+import { type BackupState, checkSubset, planRoute, request } from '@/shared/api'
 
 import { BackupActivity } from './BackupActivity'
 import { BackupCopyStatus } from './BackupCopyStatus'
 import { BackupPlanFeedback } from './BackupPlanFeedback'
 import { BackupPlanOverview } from './BackupPlanOverview'
-import { BackupRepositorySettings } from './BackupRepositorySettings'
+import { BackupRepositorySettings, subsetLabel } from './BackupRepositorySettings'
 import { BackupRestore } from './BackupRestore'
 import { BackupRetentionSettings } from './BackupRetentionSettings'
 import { BackupScheduleSettings } from './BackupScheduleSettings'
@@ -74,14 +74,15 @@ export function BackupPlan({ planId, reloadPlans, header, pageError }: BackupPla
   async function act(
     route: string,
     body: Record<string, string | number | boolean> = {},
-    parameters = {},
+    parameters: Record<string, string> = {},
   ) {
     const signal = scope.current?.signal
     if (!signal || signal.aborted) return false
     setPending(route)
     setError('')
     try {
-      await request(planRoute(route, planId, parameters), body)
+      if (route === 'check-subset') await checkSubset(planId, Number(parameters.part), signal)
+      else await request(planRoute(route, planId, parameters), body)
       if (signal.aborted) return false
       const refreshed = await readPlan(signal)
       if (signal.aborted) return false
@@ -162,7 +163,7 @@ export function BackupPlan({ planId, reloadPlans, header, pageError }: BackupPla
             <div className={styles.panel + ' flex flex-wrap items-center gap-3'}>
               <BackupCopyStatus
                 progress={state.copyProgress}
-                checking={jobs[0]?.kind === 'check'}
+                checking={jobs[0]?.kind === 'check' || jobs[0]?.kind === 'check-subset'}
               />
               <Button
                 className="rounded-shape-control"
@@ -245,6 +246,8 @@ export function BackupPlan({ planId, reloadPlans, header, pageError }: BackupPla
                 check={check}
                 disabled={!last || Boolean(repositoryBlockedReason)}
                 runCheck={() => void act('check')}
+                runSubset={(part) => void act('check-subset', {}, { part: String(part) })}
+                subset={subsetLabel(state, !!loadError)}
               />
             </div>
           )}

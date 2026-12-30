@@ -1,6 +1,7 @@
-import { Button, Icon, InfoRow } from '@usecloud/ui'
+import { Button, Icon, InfoRow, SelectField } from '@usecloud/ui'
+import { useState } from 'react'
 
-import { type Job, planRoute } from '@/shared/api'
+import { type BackupState, type Job, planRoute } from '@/shared/api'
 
 const checkLabels: Record<Job['status'], string> = {
   running: 'In progress',
@@ -15,6 +16,32 @@ export function repositoryCheckOutcome(check?: Job) {
   return check ? checkLabels[check.status] : 'Never checked'
 }
 
+export function subsetLabel(state: BackupState, stale: boolean) {
+  const job = state.jobs?.find((j) => j.kind === 'check-subset')
+  if (!job) return
+  const { part, time, status } = job
+  if (!part || !Number.isInteger(part) || part < 1 || part > 8) return 'Group unknown'
+  const op = state.latestOperation
+  const confirmed =
+    !stale &&
+    op?.kind === 'check-subset' &&
+    op.part === part &&
+    op.status === 'running' &&
+    op.startedAt === time
+  const outcome =
+    status === 'running' && !confirmed
+      ? 'Last reported: running'
+      : Object.hasOwn(checkLabels, status)
+        ? checkLabels[status]
+        : 'Unknown'
+  const when = new Date(time)
+  const date =
+    Number.isFinite(when.getTime()) && when.getUTCFullYear() > 1
+      ? when.toLocaleString()
+      : 'Time unknown'
+  return `Group ${part} of 8 · ${outcome}${stale ? ' (last known)' : ''} · ${date}`
+}
+
 export function BackupRepositorySettings({
   planId,
   external,
@@ -22,6 +49,8 @@ export function BackupRepositorySettings({
   check,
   disabled,
   runCheck,
+  runSubset,
+  subset,
   className,
 }: {
   planId: string
@@ -30,8 +59,11 @@ export function BackupRepositorySettings({
   check?: Job
   disabled: boolean
   runCheck: () => void
+  runSubset: (part: number) => void
+  subset?: string
   className: string
 }) {
+  const [part, setPart] = useState('')
   const started = check && new Date(check.time)
   return (
     <section className={className + ' @container'} aria-label="Backup repository">
@@ -75,6 +107,44 @@ export function BackupRepositorySettings({
           </p>
           <Button className="w-fit" tone="outlined" disabled={disabled} onClick={runCheck}>
             Check repository integrity
+          </Button>
+        </div>
+      </div>
+      <div className="mt-4 grid min-w-0 gap-3 rounded-shape-large bg-surface-container p-4 @min-[38rem]:grid-cols-2">
+        <div className="grid content-start gap-2">
+          <h3 className="text-title-medium font-semibold">Partial repository check</h3>
+          <p className="text-body-small">
+            Restic checks structure and reads one group of data packs. This locks the repository and
+            can cause heavy I/O. Group sizes vary. Even eight runs don’t prove a full check or
+            restore.
+          </p>
+          <p role="status" className="text-body-medium">
+            {subset ? 'Last partial check · ' + subset : 'No partial check recorded'}
+          </p>
+        </div>
+        <div className="grid min-w-0 content-start gap-3">
+          <SelectField
+            label="Pack group"
+            value={part}
+            onChange={(event) => setPart(event.target.value)}
+            disabled={disabled}
+          >
+            <option value="">Choose a group</option>
+            {Array.from({ length: 8 }, (_, i) => (
+              <option key={i} value={i + 1}>
+                Group {i + 1} of 8
+              </option>
+            ))}
+          </SelectField>
+          <Button
+            tone="tonal"
+            disabled={!part}
+            aria-disabled={disabled || !part}
+            onClick={() => {
+              if (!disabled && part) runSubset(Number(part))
+            }}
+          >
+            Check selected group
           </Button>
         </div>
       </div>
