@@ -1,14 +1,12 @@
 import { Button, SelectField } from '@usecloud/ui'
 import { type RefObject, useLayoutEffect, useRef, useState } from 'react'
 
-import { validCopyPath } from '@/features/restore-copy'
 import type { BackupState, Job } from '@/shared/api'
 
-import { parseBackupTime } from './backupTime'
+import { confirmedPoints, type Point } from './confirmedPoints'
 import { compareSnapshots, diffError, type Pair, type Report } from './diffReport'
 import { DiffResults } from './DiffResults'
 
-type Point = { id: string; revision: string; date: string; iso: string }
 const action = 'w-fit max-w-full whitespace-normal @max-[12rem]:px-1'
 function PointLabel({ label, point }: { label: string; point: Point }) {
   return (
@@ -172,34 +170,8 @@ export function SnapshotDiff({
   snapshots: Job[]
   selected: string
 }) {
-  const entries = state.entryCopyPoints
-  if (
-    !plan ||
-    typeof state.source !== 'string' ||
-    !validCopyPath(state.source) ||
-    !Array.isArray(entries)
-  )
-    return null
-  const revisions = new Map<string, string | undefined>()
-  for (const e of entries)
-    if (e?.snapshot) revisions.set(e.snapshot, revisions.has(e.snapshot) ? undefined : e.revision)
-  const ids = snapshots.map((j) => j.snapshot)
-  const points: Point[] = []
-  for (const job of snapshots) {
-    const id = job.snapshot
-    if (
-      typeof id !== 'string' ||
-      !id ||
-      job.kind !== 'backup' ||
-      job.status !== 'succeeded' ||
-      ids.indexOf(id) !== ids.lastIndexOf(id)
-    )
-      continue
-    const revision = revisions.get(id)
-    const date = parseBackupTime(job.time)
-    if (typeof revision === 'string' && /^[0-9a-f]{64}$/.test(revision) && date)
-      points.push({ id, revision, date: date.toLocaleString(), iso: job.time })
-  }
+  const points = confirmedPoints(plan, state, snapshots)
+  if (!state.source) return null
   const to = points.find((p) => p.id === selected)
   const others = points.filter((p) => p.id !== selected)
   return to && others.length ? (
