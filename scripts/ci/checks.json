@@ -50,9 +50,11 @@
   },
   "core-containers-frontend.yml": {
     "job": "browser",
-    "sha256": "85e1433d304dcea2d182c45e16a1305088db0cf7a3955702500efa68b7ab0523",
+    "sha256": "cc5c615aab9e2ab3a5ae514b2712faccb80da8dd3927c0b3731f6ea95e05ea0b",
     "paths": [
       ".github/workflows/core-containers-frontend.yml",
+      ".github/workflows/oci-frontend.yml",
+      ".npmrc",
       "core/frontend/**",
       "apps/containers/**",
       "packages/**",
@@ -112,7 +114,7 @@
   },
   "oci-frontend.yml": {
     "job": "frontend",
-    "sha256": "4f2c390970c332257f308fcfbd65e04b78b7c216a93c98121ff8486e3598dfb1",
+    "sha256": "f06d46a044157ebc8e54ea9fa4bd210642cb7d1e1ecddf176edffe8443d51434",
     "paths": [
       ".github/workflows/oci-frontend.yml",
       "core/frontend/**",

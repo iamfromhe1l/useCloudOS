@@ -7,6 +7,8 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/core-containers-frontend.yml'
+      - '.github/workflows/oci-frontend.yml'
+      - '.npmrc'
       - 'core/frontend/**'
       - 'apps/containers/**'
       - 'packages/**'
@@ -63,7 +65,47 @@ jobs:
             done
             echo '```'
           } | tee core/frontend/visual-reference-environment.txt | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Route OCI browser checks by the original PR paths
+        id: route
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # Same public merge ancestry as pr-plan, without historical blobs.
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          timeout -k 5s 120s git fetch --no-tags --no-recurse-submodules --refmap= --filter=blob:none --unshallow origin "$GITHUB_SHA"
+          GIT_ALLOW_PROTOCOL="" python3 -IB - <<'PYTHON' >> "$GITHUB_OUTPUT"
+          import os, sys
+          sys.path.insert(0, "scripts/ci")
+          import plan
+          paths = plan.changes(os.environ["BASE_SHA"], os.environ["HEAD_SHA"])
+          patterns = plan.load_checks()["oci-frontend.yml"]["paths"]
+          store = any(plan.matches(pattern, path) for path in paths for pattern in patterns)
+          print("store=" + str(store).lower())
+          PYTHON
+      - name: OCI and Store browser regression (synthetic HTTP fixtures)
+        id: store
+        if: github.event_name == 'pull_request' && steps.route.outputs.store == 'true'
+        run: >-
+          npm run visual:test -w @usecloud/core-frontend --
+          tests/store-oci-install.spec.ts tests/store-oci-management.spec.ts
+          tests/store-oci-registry-error.spec.ts
+          tests/store-discovery.spec.ts tests/store-updates.spec.ts tests/store-update-reconcile.spec.ts
+          --project=compact --project=desktop --workers=2
+      - name: Preserve Store failure before Containers resets Playwright output
+        if: failure() && steps.store.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: core-store-browser-reports
+          path: |
+            core/frontend/playwright-report
+            core/frontend/test-results
+          retention-days: 7
+          if-no-files-found: error
       - name: Run Containers browser regression
+        id: containers
+        if: success() || (!cancelled() && (steps.store.outcome == 'failure' || steps.route.outcome == 'failure'))
         env:
           PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ github.workspace }}/core/frontend/test-results/containers-visual-results.json
           PLAYWRIGHT_HTML_OPEN: never
@@ -73,6 +115,7 @@ jobs:
           --grep 'containers discovery|containers navigation|containers visual shell|containers light theme|very long container strings'
           --reporter=list,html,json
       - name: Check Containers logs and Compose dependencies (synthetic HTTP)
+        if: "!cancelled() && steps.containers.outcome == 'success'"
         run: >-
           ./node_modules/.bin/playwright test
           --config=apps/containers/frontend/acceptance/playwright.config.ts
