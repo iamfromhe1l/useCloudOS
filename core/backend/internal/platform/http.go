@@ -404,6 +404,10 @@ func (h HTTP) notifications(w http.ResponseWriter, r *http.Request) {
 		}
 		result = append(result, map[string]any{"id": id, "appId": appID, "message": message, "createdAt": created})
 	}
+	if rows.Err() != nil {
+		gateway.Error(w, 503, "NOTIFICATIONS_UNAVAILABLE", "Notifications unavailable")
+		return
+	}
 	JSON(w, 200, map[string]any{"notifications": result})
 }
 func (h HTTP) notify(w http.ResponseWriter, r *http.Request) {
