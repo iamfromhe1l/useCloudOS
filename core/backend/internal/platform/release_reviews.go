@@ -22,6 +22,8 @@ const (
 	pinPath    = releases + "/{app}/{version}"
 	getPin     = "GET " + pinPath
 	reviewPin  = getPin + "/review/{revision}"
+	historyPin = getPin + "/history/{revision}"
+	olderPin   = historyPin + "/before/{before}"
 	approvePin = "POST " + pinPath + "/approve"
 	renewPin   = "POST " + pinPath + "/renew"
 	revokePin  = "POST " + pinPath + "/revoke"
@@ -39,7 +41,7 @@ type releaseView struct {
 
 func (h HTTP) bindReleaseReviews(m *http.ServeMux) {
 	slots := make(chan struct{}, 2)
-	for _, route := range []string{listPins, getPin, reviewPin, approvePin, renewPin, revokePin} {
+	for _, route := range []string{listPins, getPin, reviewPin, historyPin, olderPin, approvePin, renewPin, revokePin} {
 		m.HandleFunc(route, func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Cache-Control", "no-store")
 			fail := func(code int) { JSON(w, code, map[string]string{"status": "unconfirmed"}) }
@@ -80,6 +82,13 @@ func (h HTTP) bindReleaseReviews(m *http.ServeMux) {
 					return
 				}
 				result = map[string]any{"items": rows, "partial": partial}
+			case historyPin, olderPin:
+				page, code := h.releaseHistory(ctx, app, version, r.PathValue("revision"), r.PathValue("before"))
+				if code != 200 {
+					fail(code)
+					return
+				}
+				result = page
 			case reviewPin:
 				select {
 				case slots <- struct{}{}:
