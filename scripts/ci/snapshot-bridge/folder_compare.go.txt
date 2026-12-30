@@ -28,6 +28,11 @@ const compareRoute = "/api/apps/files/folder-compare"
 const compareQuery = "?left=Photos&right=Photos-copy&hidden=0&mode=content"
 
 func TestFolderCompareBridge(t *testing.T) {
+	runFilesBridge(t, nil)
+}
+
+// Each exercise gets a fresh schema, synthetic account, Files process and private socket.
+func runFilesBridge(t *testing.T, exercise func(Gateway, auth.Auth, *http.Cookie, string, *compareWitness, func(string, ...any))) {
 	legacy := os.Getenv("COMPARE_CORE") == "legacy"
 	dsn := os.Getenv("USECLOUD_TEST_DATABASE_URL")
 	if dsn == "" {
@@ -116,6 +121,12 @@ func TestFolderCompareBridge(t *testing.T) {
 	// Count actual socket requests independently of browser events and Core authorization calls.
 	witness := observeCompare(t, root, socket)
 	g := Gateway{Repository: db, FilesDB: db, SocketRoot: root, KeyAllowed: db.KeyAllowed}
+	if exercise != nil {
+		cookie := login("reader")
+		witness.actor.Store(actor)
+		exercise(g, a, cookie, storage, witness, exec)
+		return
+	}
 	const target = compareRoute + compareQuery
 	const private = "/api/apps/files/_internal/folder-compare"
 	cookie := login("reader")
@@ -260,9 +271,10 @@ func observeCompare(t *testing.T, root, socket string) *compareWitness {
 		t.Fatal(err)
 	}
 	srv := &http.Server{Handler: http.HandlerFunc(func(out http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/_internal/folder-compare" || r.URL.Path == "/folder-compare" {
+		private := r.URL.Path == "/_internal/folder-compare" || r.URL.Path == "/_internal/integrity"
+		if private || r.URL.Path == "/folder-compare" || r.URL.Path == "/integrity" {
 			w.calls.Add(1)
-			if r.URL.Path == "/_internal/folder-compare" {
+			if private {
 				user := r.Header.Values("X-Usecloud-User")
 				if r.Method != "GET" || len(user) != 1 || user[0] != w.actor.Load() || r.URL.RawQuery != w.query.Load() || !slices.Equal(r.Header.Values("X-Usecloud-Permissions"), []string{"storage.shared.read"}) || r.Header.Get("Cookie") != "" || r.Header.Get("Authorization") != "" {
 					t.Error("invalid private identity or grant")

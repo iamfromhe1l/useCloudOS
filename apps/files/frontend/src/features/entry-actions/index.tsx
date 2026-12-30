@@ -222,6 +222,7 @@ export function EntryActions({
 
 export { FileDetailsDialog } from './FileDetailsDialog'
 export { FileDetailsMetadata } from './FileDetailsMetadata'
+export { FileIntegrity } from './FileIntegrity'
 export { FolderCompare } from './FolderCompare'
 export { useFolderMatches } from './FolderMatches'
 export { useFolderUsage } from './FolderUsage'

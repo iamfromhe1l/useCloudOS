@@ -20,6 +20,17 @@ synthetic publisher, CurrentAdminSessionDeadline and BackupComparisonSnapshot.
 AllowUntrusted is limited to the ordinary Files fixture. This does not verify
 real publisher identity or TLS delivery.
 
+The three gateway journeys each run under the race detector with a separate
+90-second deadline. Each uses its own database, login, working directory, sockets,
+service processes and browser. The runner requires each named PASS and its markers,
+rejects skips and removes the disposable cluster on exit.
+
+| Required test | Protected checks |
+| --- | --- |
+| TestSnapshotGateway | Historical file and TAR selection, entry and single-file transfer, checksum, collision, late denials, lost reply, stale revision, corrupt archive and reopening Files. Four previews, four reads, two creates and no download. |
+| TestSnapshotReviewGateway | Five subtree requests with exactly two downloads, six metadata comparisons and four content checks. Includes late replies, revoked access and unchanged source fingerprints. |
+| TestFilesFoldersGateway | Six usage reads, seven duplicate scans, six folder comparisons and thirteen ZIP requests. Exactly three downloads and four rejected ZIP mutations. |
+
 The runner requires TestBackupComparisonBoundary/protected-entry and its negative
 controls. The compiled Backup fixture exercises 0, 6 and 8,388,608 bytes and counts
 entry requests at the Unix socket. A separate fault probe corrupts only the transfer
@@ -186,3 +197,30 @@ revision and read revocation. Only delivery of the cancelled reply is held.
 The server checks the browser's eight query fields, projection, checksum,
 transferred bytes and final temporary Shared files. No real Restic repository
 or network listener is used.
+
+### Explicit Files integrity
+
+The snapshot runner also calls `integrity.sh`. It uses the existing folder comparison
+fixture with a separate PostgreSQL schema and temporary Shared directory per case.
+A reader signs in through Auth.Login and reads the selection from Files entries.
+A Unix proxy counts requests and checks the private grant and actor. The success
+oracles are the literal SHA-256 values for abc and the empty byte string.
+Only the malformed-query control supplies a forbidden extra expected field.
+Cancellation is observed at the private hop before forwarding. For mutation and
+read-grant revocation, Linux inotify watches the selected synthetic 128 MiB file
+for actual access and descriptor closure. A missed intervention fails the test.
+No production data, browser credentials or external service is required.
+
+Mixed-version controls use the current manifest and pin pre-integrity Core and
+Files at `288647bfa3723121d95eae21eefb54de79c4c6f8` in local Git or
+`.legacy-integrity`. The old Core must receive 404 from the public service path.
+The current Core must return 503 with the old service. Neither can release a digest.
+
+The production Files bundle runs in a read-only synthetic host. Both the Go
+gateway and Chromium require exactly six explicit integrity GETs. The browser
+checks the exact selection, locally compares invalid, unequal and uppercase
+expected values without network traffic, and rejects delayed replies after
+cancellation and switching files. Only the malformed-reply negative control
+changes a response, adding an extra field after validating the genuine digest.
+The final denial comes from revoking the database grant after staging. File
+identities and bytes must be unchanged at the end of the scenario.

@@ -46,7 +46,8 @@ require_pass() {
     grep -q "^--- PASS: $name (" "$log" || { echo "Missing PASS: $name" >&2; return 1; }
   done
 }
-go test -race -overlay "$work/overlay.json" -count=1 -v -run '^Test(FolderUsage.*|BridgeUsageBusy|Duplicate.*|Compare.*)$' "./$fs" | tee "$work/usage"
+go test -race -overlay "$work/overlay.json" -count=1 -v -run '^Test(FolderUsage.*|BridgeUsageBusy|Duplicate.*|Compare.*|Integrity.*)$' "./$fs" | tee "$work/usage"
+require_pass "$work/usage" TestIntegrityHandler TestIntegrityChangedDuringRead TestIntegrityCancellationHoldsSlot TestIntegrityReadBudget
 require_pass "$work/usage" TestCompareTreesWire TestCompareBoundary TestCompareIncomplete TestCompareReplacedAndCancelled TestCompareEncodedLimitAndDeadline TestCompareNoOverBudgetRead
 require_pass "$work/usage" TestDuplicateInsightsBoundary TestDuplicateInsightsLimitsAndUnsafe TestDuplicateInsightsChange TestDuplicateInsightsCancel TestDuplicateResponseBoundAndDeadline
 require_pass "$work/usage" TestFolderUsage TestFolderUsageIncomplete TestFolderUsageCancelReleasesSlot \
@@ -60,7 +61,9 @@ for app in files backup; do git show "HEAD:apps/$app/manifest/manifest.yaml" > "
 "$bin/pg_ctl" -D "$work/data" -l "$work/postgres.log" -o "-c listen_addresses='' -k $work" -w -t 30 start
 export BRIDGE_BIN=$work
 bash "$src/folder-compare.sh"
-USECLOUD_TEST_DATABASE_URL="postgres:///postgres?host=$work&sslmode=disable" go test -race -count=1 -v -run '^Test(EntryEnvelope|BackupEntryReadRevocation|ProtectedDuplicateInsights|DuplicateWire|BackupComparisonBoundary|Subtree.*|DiffQuery|DiffProjection|SearchRequest|SearchProjection)$' "./$gw" | tee "$work/gate"
+bash "$src/integrity.sh"
+USECLOUD_TEST_DATABASE_URL="postgres:///postgres?host=$work&sslmode=disable" go test -race -count=1 -v -run '^Test(EntryEnvelope|BackupEntryReadRevocation|ProtectedDuplicateInsights|ProtectedFilesIntegrity|IntegrityContract|DuplicateWire|BackupComparisonBoundary|Subtree.*|DiffQuery|DiffProjection|SearchRequest|SearchProjection)$' "./$gw" | tee "$work/gate"
+require_pass "$work/gate" TestProtectedFilesIntegrity TestIntegrityContract
 require_pass "$work/gate" TestProtectedDuplicateInsights TestDuplicateWire TestSubtreeSeparators TestSubtreeRequest TestSubtreeArchive TestSubtreeHiddenPAXPadding TestBackupComparisonBoundary TestDiffQuery TestDiffProjection
 require_pass "$work/gate" TestEntryEnvelope TestBackupEntryReadRevocation
 grep -Eq '^[[:space:]]+--- PASS: TestBackupComparisonBoundary/protected-entry [(]' "$work/gate"
@@ -87,29 +90,47 @@ grep -Eq '^[[:space:]]+--- PASS: TestBackupComparisonBoundary/protected-subtree 
 for fault in outside truncated pax-padding trailing reinstall publisher read run logout; do
   grep -Eq "^[[:space:]]+--- PASS: TestBackupComparisonBoundary/protected-subtree/$fault [(]" "$work/gate"
 done
-python3 -IB "$src/compare_fixture.py" seed
-python3 -IB "$src/subtree_fixture.py" seed "$work/shared/Album"
-python3 -IB "$src/subtree_fixture.py" fingerprint "$work/shared/Album" > "$work/before"
-go test -race -overlay "$work/overlay.json" -count=1 -timeout 90s -v -run '^TestSnapshotGateway$' "./$gw" | tee "$work/gateway"
-require_pass "$work/gateway" TestSnapshotGateway
-grep -Fq 'Protected entry: 0, 6, 8388608 bytes, stale revision, checksum and five late denials verified' "$work/gateway"
-python3 -IB "$src/subtree_fixture.py" fingerprint "$work/shared/Album" > "$work/after"
-cmp "$work/before" "$work/after"
-grep -Fxq "Protected subtree: 5 explicit requests, 2 verified downloads, cancelled, denied, stale" "$work/gateway"
-grep -Fq "Protected subtree: grants, publisher, reinstall and session denied before release" "$work/gateway"
-grep -Fxq 'Protected folder comparison UI: 6 explicit reads, both modes, reversed, cancelled, incomplete, late denial' "$work/gateway"
-grep -Fxq 'Protected duplicates UI: 7 explicit requests, hidden, partial, cancelled, denied' "$work/gateway"
-grep -Fq 'Protected duplicates: reader, grant, publisher, reinstall, session, private and legacy routes verified' "$work/gateway"
-grep -Fxq 'Protected comparison: 6 explicit requests, 2 late replies, 2 pages' "$work/gateway"
-grep -Fxq "Protected content UI: 4 explicit requests, late cancellation, different, match, unknown" "$work/gateway"
-grep -Fq 'Protected snapshot comparison verified' "$work/gateway"
-grep -Fq "Protected content: selection, limits, legacy, grants and session verified" "$work/gateway"
-grep -Fq "Protected content: revision during dump and corrupt archive rejected" "$work/gateway"
-grep -Fq 'Protected folder exports: 13 requests, 3 verified downloads' "$work/gateway"
+# Each scenario owns a database, sockets, child services, browser and data tree.
+# The outer trap removes all of them, including on failure.
+gateway_case() (
+  local scenario=$1 test_name=$2
+  export BRIDGE_PG_SOCKET=$work BRIDGE_BIN=$work/$scenario
+  mkdir "$BRIDGE_BIN"
+  ln -s "$work/files" "$work/backup" "$work/files.yaml" "$work/backup.yaml" "$BRIDGE_BIN/"
+  "$bin/createdb" -h "$work" "snapshot_$scenario"
+  if [[ $scenario != folders ]]; then
+    python3 -IB "$src/compare_fixture.py" seed
+    python3 -IB "$src/subtree_fixture.py" seed "$BRIDGE_BIN/shared/Album"
+    python3 -IB "$src/subtree_fixture.py" fingerprint "$BRIDGE_BIN/shared/Album" > "$BRIDGE_BIN/before"
+  fi
+  go test -race -overlay "$work/overlay.json" -count=1 -timeout 90s -v -run "^${test_name}$" "./$gw" | tee "$work/$scenario.log"
+  require_pass "$work/$scenario.log" "$test_name"
+  if [[ $scenario != folders ]]; then
+    python3 -IB "$src/subtree_fixture.py" fingerprint "$BRIDGE_BIN/shared/Album" > "$BRIDGE_BIN/after"
+    cmp "$BRIDGE_BIN/before" "$BRIDGE_BIN/after"
+  fi
+)
+gateway_case copy TestSnapshotGateway
+grep -Fq 'Protected browser contract' "$work/copy.log"
+grep -Fq 'Protected entry: 0, 6, 8388608 bytes, stale revision, checksum and five late denials verified' "$work/copy.log"
+grep -Fq "Protected content: revision during dump and corrupt archive rejected" "$work/copy.log"
+gateway_case review TestSnapshotReviewGateway
+grep -Fxq "Protected subtree: 5 explicit requests, 2 verified downloads, cancelled, denied, stale" "$work/review.log"
+grep -Fq "Protected subtree: grants, publisher, reinstall and session denied before release" "$work/review.log"
+grep -Fxq 'Protected comparison: 6 explicit requests, 2 late replies, 2 pages' "$work/review.log"
+grep -Fxq "Protected content UI: 4 explicit requests, late cancellation, different, match, unknown" "$work/review.log"
+grep -Fq 'Protected snapshot comparison verified' "$work/review.log"
+grep -Fq "Protected content: selection, limits, legacy, grants and session verified" "$work/review.log"
+gateway_case folders TestFilesFoldersGateway
+grep -Fq 'Protected folder usage: 6 explicit reads and legacy denial verified' "$work/folders.log"
+grep -Fxq 'Protected folder comparison UI: 6 explicit reads, both modes, reversed, cancelled, incomplete, late denial' "$work/folders.log"
+grep -Fxq 'Protected duplicates UI: 7 explicit requests, hidden, partial, cancelled, denied' "$work/folders.log"
+grep -Fq 'Protected duplicates: reader, grant, publisher, reinstall, session, private and legacy routes verified' "$work/folders.log"
+grep -Fq 'Protected folder exports: 13 requests, 3 verified downloads' "$work/folders.log"
 for fault in symlink fifo reserved collision; do
-  grep -Fxq "Rejected ZIP metadata: $fault" "$work/gateway"
+  grep -Fxq "Rejected ZIP metadata: $fault" "$work/folders.log"
 done
-grep -Fq 'Protected folder export verified' "$work/gateway"
+grep -Fq 'Protected folder export verified' "$work/folders.log"
 # The old handler ignores subtree alone. Both sentinels must prevent a whole-plan download.
 legacy=27ff3bc2ba6a86cfbafeea343a821e9c7107238e
 repo=.

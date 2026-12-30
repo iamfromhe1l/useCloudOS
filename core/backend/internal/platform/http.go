@@ -92,7 +92,7 @@ func (h HTTP) bind(system http.Handler, github http.RoundTripper) http.Handler {
 	public.HandleFunc("GET /api/v1/version", func(w http.ResponseWriter, r *http.Request) { system.ServeHTTP(w, r) })
 	authorized := h.Auth.Protect(protected)
 	public.Handle("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == gateway.FilesDuplicatePath || r.URL.Path == gateway.FilesFolderComparePath {
+		if r.URL.Path == gateway.FilesDuplicatePath || r.URL.Path == gateway.FilesFolderComparePath || r.URL.Path == gateway.FilesIntegrityPath {
 			w.Header().Set("Cache-Control", "no-store")
 		}
 		if strings.HasPrefix(r.URL.Path, releases+"/") && strings.Contains(r.URL.Path, "/history/") {

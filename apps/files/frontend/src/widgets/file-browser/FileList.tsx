@@ -5,6 +5,7 @@ import type { FileEntry } from '@/entities/file-entry'
 import { folderArchive, useFolderDownload } from '@/features/download-selection'
 import {
   FileDetailsDialog,
+  FileIntegrity,
   FolderCompare,
   useFolderMatches,
   useFolderUsage,
@@ -138,8 +139,14 @@ export function FileList({
       : undefined
   const folderSelection = JSON.stringify([context, currentEntry?.modifiedAt, details?.focusRequest])
   const duplicates = useFolderMatches(folderPath, hidden, folderSelection)
-  const matches =
-    duplicates && currentEntry ? (
+  const insights =
+    usageAvailable && !invalid && !stale && currentEntry?.kind === 'file' ? (
+      <FileIntegrity
+        key={JSON.stringify([folderSelection, currentEntry.path, currentEntry.size, hidden])}
+        entry={currentEntry}
+        hidden={hidden}
+      />
+    ) : duplicates && currentEntry ? (
       <>
         {duplicates}
         <FolderCompare
@@ -206,7 +213,7 @@ export function FileList({
           wide && details && detailEntry ? (
             <FileDetailsPanel
               portal={portal}
-              matches={matches}
+              matches={insights}
               usage={usage}
               entry={detailEntry}
               stale={stale}
@@ -236,7 +243,7 @@ export function FileList({
       {download.dialog}
       {!download.dialog && details && detailEntry && !wide && (
         <FileDetailsDialog
-          matches={matches}
+          matches={insights}
           usage={usage}
           entry={detailEntry}
           stale={stale}

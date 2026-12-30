@@ -16,9 +16,9 @@ const (
 	FilesFolderComparePath = "/api/apps/files" + folderComparePublic
 )
 
-func validFolderCompareRequest(r *http.Request) bool {
+func validFilesCheckEnvelope(r *http.Request, route string, maxBytes int) bool {
 	raw := r.URL.RawQuery
-	if r.Method != "GET" || r.URL.EscapedPath() != FilesFolderComparePath || len(raw) > 6*4096+128 || strings.Count(raw, "&") != 3 ||
+	if r.Method != "GET" || r.URL.EscapedPath() != route || len(raw) > maxBytes || strings.Count(raw, "&") != 3 ||
 		r.ContentLength != 0 || len(r.TransferEncoding) != 0 || len(r.Trailer) != 0 {
 		return false
 	}
@@ -38,7 +38,14 @@ func validFolderCompareRequest(r *http.Request) bool {
 			return false
 		}
 	}
-	q, err := url.ParseQuery(raw)
+	return true
+}
+
+func validFolderCompareRequest(r *http.Request) bool {
+	if !validFilesCheckEnvelope(r, FilesFolderComparePath, 6*4096+128) {
+		return false
+	}
+	q, err := url.ParseQuery(r.URL.RawQuery)
 	if err != nil || len(q) != 4 || len(q["left"]) != 1 || len(q["right"]) != 1 || len(q["hidden"]) != 1 || len(q["mode"]) != 1 {
 		return false
 	}

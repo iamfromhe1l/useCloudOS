@@ -50,23 +50,30 @@ type comparison struct {
 	Reason      string              `json:"reason,omitempty"`
 }
 
-func parseComparison(r *http.Request) (compareQuery, bool) {
+func validCheckEnvelope(r *http.Request, route string, maxBytes int) bool {
 	raw := r.URL.RawQuery
-	if r.Method != "GET" || r.URL.EscapedPath() != compareInternal || len(raw) > 6*4096+128 || strings.Count(raw, "&") != 3 || r.ContentLength != 0 || len(r.TransferEncoding) != 0 || len(r.Trailer) != 0 {
-		return compareQuery{}, false
+	if r.Method != "GET" || r.URL.EscapedPath() != route || len(raw) > maxBytes || strings.Count(raw, "&") != 3 || r.ContentLength != 0 || len(r.TransferEncoding) != 0 || len(r.Trailer) != 0 {
+		return false
 	}
 	for k := range r.Header {
 		k = strings.ToLower(k)
 		if strings.HasPrefix(k, "if-") || k == "range" || k == "upgrade" || k == "trailer" || k == "transfer-encoding" {
-			return compareQuery{}, false
+			return false
 		}
 	}
 	for _, pair := range strings.Split(raw, "&") {
 		key, _, ok := strings.Cut(pair, "=")
 		if !ok || strings.Contains(key, "%") {
-			return compareQuery{}, false
+			return false
 		}
 	}
+	return true
+}
+func parseComparison(r *http.Request) (compareQuery, bool) {
+	if !validCheckEnvelope(r, compareInternal, 6*4096+128) {
+		return compareQuery{}, false
+	}
+	raw := r.URL.RawQuery
 	q, err := url.ParseQuery(raw)
 	in := compareQuery{q.Get("left"), q.Get("right"), q.Get("hidden") == "1", q.Get("mode")}
 	if err != nil || len(q) != 4 || (!in.Hidden && q.Get("hidden") != "0") || (in.Mode != "metadata" && in.Mode != "content") {
@@ -82,9 +89,7 @@ func parseComparison(r *http.Request) (compareQuery, bool) {
 
 // Only the dedicated Core gateway rewrites to this private socket path.
 func (s *Service) folderCompare(w http.ResponseWriter, r *http.Request) {
-	user := r.Header.Values("X-Usecloud-User")
-	grants := r.Header.Values("X-Usecloud-Permissions")
-	if len(user) != 1 || strings.TrimSpace(user[0]) == "" || strings.ContainsAny(user[0], ",\r\n") || len(grants) != 1 || grants[0] != "storage.shared.read" || len(r.Header.Values("X-Usecloud-Family-Identity")) != 0 {
+	if !sharedCheckAllowed(r) {
 		failure(w, os.ErrPermission)
 		return
 	}
@@ -298,4 +303,11 @@ func (s *Service) comparePair(ctx context.Context, p comparePair, mode string, r
 		}
 	}
 	return row, ""
+}
+
+func sharedCheckAllowed(r *http.Request) bool {
+	user := r.Header.Values("X-Usecloud-User")
+	grants := r.Header.Values("X-Usecloud-Permissions")
+	return len(user) == 1 && strings.TrimSpace(user[0]) != "" && !strings.ContainsAny(user[0], ",\r\n") &&
+		len(grants) == 1 && grants[0] == "storage.shared.read" && len(r.Header.Values("X-Usecloud-Family-Identity")) == 0
 }

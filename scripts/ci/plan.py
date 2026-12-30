@@ -187,7 +187,9 @@ def main():
     require(args.pr > 0, "invalid PR")
     paths = changes(args.base, args.head)
     merge = git("rev-parse", "HEAD").decode().strip()
-    parents = git("show", "-s", "--format=%P", merge).decode().split()
+    # git show -s can still fetch missing blobs for merge rename detection.
+    # Expand only the commit's direct parents, in their recorded order.
+    parents = git("rev-parse", merge + "^@").decode().splitlines()
     require(parents == [args.base, args.head], "checkout does not match PR merge parents")
     plan = dict(repository="iamfromhe1l/useCloudOS", pr=args.pr, base=args.base,
                 head=args.head, merge=merge, **classify(paths, load_checks()))
