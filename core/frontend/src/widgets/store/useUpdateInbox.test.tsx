@@ -154,3 +154,47 @@ it('does not join a previous stalled catalog read on retry', async () => {
   expect(result.current.rows).toBeUndefined()
   unmount()
 })
+
+it('bounds Back during a shared session refresh without reviving expired rows', async () => {
+  const { result, client, fetch, unmount } = setup()
+  await act(async () => {
+    await result.current.check()
+    await vi.advanceTimersByTimeAsync(1)
+  })
+  expect(result.current.rows).toEqual([])
+  let release!: () => void
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await act(async () => {
+    void client.fetchQuery({
+      queryKey: ['session'],
+      staleTime: 0,
+      queryFn: async () => {
+        await held
+        return { id: 'one', role: 'admin' }
+      },
+    })
+    await vi.advanceTimersByTimeAsync(2)
+  })
+  expect(result.current.active).toBe(true)
+  expect(result.current.rows).toBeUndefined()
+  const back = vi.fn()
+  await act(async () => {
+    void result.current.check({ back })
+    await vi.advanceTimersByTimeAsync(14999)
+  })
+  expect(back).not.toHaveBeenCalled()
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(1)
+  })
+  expect(back).toHaveBeenCalledTimes(1)
+  expect(result.current.busy).toBe(false)
+  await act(async () => {
+    release()
+    await vi.advanceTimersByTimeAsync(5)
+  })
+  expect(result.current.rows).toBeUndefined()
+  expect(fetch).toHaveBeenCalledTimes(4)
+  unmount()
+})

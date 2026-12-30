@@ -25,7 +25,7 @@ export function useUpdateInbox(catalog: Catalog, registry: Registry) {
   })
   const owner =
     session.isSuccess &&
-    session.fetchStatus === 'idle' &&
+    !session.failureCount &&
     session.data?.role === 'admin' &&
     typeof session.data.id === 'string' &&
     session.data.id.trim()
@@ -65,7 +65,12 @@ export function useUpdateInbox(catalog: Catalog, registry: Registry) {
     )
     return () => clearTimeout(timeout)
   }, [reading])
-  const refreshing = catalog.fetchStatus !== 'idle' || registry.fetchStatus !== 'idle'
+  // A history mount may revalidate the same subject. Suspend the rows, not
+  // the return route, until the shared session has settled.
+  const refreshing =
+    session.fetchStatus !== 'idle' ||
+    catalog.fetchStatus !== 'idle' ||
+    registry.fetchStatus !== 'idle'
   const invalid =
     blocked ||
     !catalog.isSuccess ||
@@ -109,6 +114,13 @@ export function useUpdateInbox(catalog: Catalog, registry: Registry) {
       )
     }
     async function run() {
+      if (navigation?.back) {
+        const shared = client.getQueryCache().find<Session>({ queryKey: ['session'] })
+        if (shared?.state.fetchStatus === 'fetching') {
+          const confirmed = await shared.promise
+          if (signal.aborted || confirmed?.role !== 'admin' || confirmed.id !== owner) return
+        }
+      }
       if (!(await authorized())) return
       // Never join or cancel a pending read owned by another consumer or a prior attempt.
       const offersState = client.getQueryState(['platform', 'catalog'])
