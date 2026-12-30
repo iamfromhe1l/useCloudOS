@@ -93,7 +93,7 @@ export function Destination({
   return (
     <section
       aria-label="Choose destination"
-      className="grid min-w-0 gap-2 rounded-shape-large bg-surface-container-high p-3 [overflow-wrap:anywhere] text-on-surface @max-[12rem]:px-1"
+      className="grid min-w-0 gap-2 rounded-shape-large bg-surface-container-high p-3 [overflow-wrap:anywhere] text-on-surface @max-[12rem]:px-1 @max-[12rem]:[&_button]:px-1"
       onKeyDownCapture={(e) => {
         if (e.key === 'Escape') {
           e.stopPropagation()
@@ -131,15 +131,15 @@ export function Destination({
               <strong aria-current="location">Shared /</strong>
             )}
             {parts.map((part, i) => (
-              <span key={i} className="flex min-w-0 items-center gap-1">
+              <span key={i} className="flex max-w-full min-w-0 items-center gap-1">
                 <span>/</span>
                 {i === parts.length - 1 ? (
-                  <strong aria-current="location" className="whitespace-pre-wrap">
+                  <strong aria-current="location" className="min-w-0 whitespace-pre-wrap">
                     <bdi>{part}</bdi>
                   </strong>
                 ) : (
                   <Button tone="quiet" onClick={() => void load(parts.slice(0, i + 1).join('/'))}>
-                    <bdi className="whitespace-pre-wrap">{part}</bdi>
+                    <bdi className="min-w-0 whitespace-pre-wrap">{part}</bdi>
                   </Button>
                 )}
               </span>
@@ -197,7 +197,7 @@ export function Destination({
                 </div>
               )}
               {!!page.folders.length && (
-                <ul className="grid max-h-64 min-w-0 gap-1 overflow-y-auto p-1">
+                <ul className="grid min-w-0 gap-1 p-1 @min-[12rem]:max-h-64 @min-[12rem]:overflow-y-auto">
                   {page.folders.map((name) => (
                     <li key={name} className="min-w-0">
                       <Button
@@ -205,7 +205,9 @@ export function Destination({
                         className="w-full justify-start px-2 text-left"
                         onClick={() => void load(path ? path + '/' + name : name)}
                       >
-                        <Icon className="size-5 shrink-0 @max-[12rem]:hidden" name="folder" />
+                        <span aria-hidden="true" className="shrink-0 @max-[12rem]:hidden">
+                          <Icon className="size-5" name="folder" />
+                        </span>
                         <bdi className="min-w-0 whitespace-pre-wrap">{name}</bdi>
                       </Button>
                     </li>

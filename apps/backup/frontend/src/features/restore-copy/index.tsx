@@ -45,8 +45,9 @@ export function RestoreCopy({
       return
     }
     opened.current = true
-    if (step === 'edit' && !error) input.current?.focus()
-    else section.current?.focus()
+    if (step === 'edit' && !error) {
+      if (!section.current?.matches(':focus-within')) input.current?.focus()
+    } else section.current?.focus()
   }, [step, error])
   useEffect(() => {
     if (blocked && (step === 'checking' || step === 'reading')) active.current?.abort()
