@@ -620,6 +620,7 @@ func TestSnapshotGateway(t *testing.T) {
 	}()
 	scan := bufio.NewScanner(reader)
 	writes, reads := 0, 0
+	denialArmed, denialVerified := false, false
 	usageReads, exports := 0, 0
 	for scan.Scan() {
 		var msg struct {
@@ -737,13 +738,25 @@ func TestSnapshotGateway(t *testing.T) {
 			if w.Code == 200 && w.Header().Get("Cache-Control") != "no-store" {
 				t.Fatal("cacheable usage response")
 			}
+		} else if denialArmed && r.URL.Query().Get("copy") == "entry" {
+			// Revoke at the confirmed read. A background status poll after preview
+			// must not invalidate the confirmation before the user submits it.
+			must(db.Save(ctx, noRead))
+			h.ServeHTTP(w, r)
+			if w.Code != http.StatusForbidden || writes != 2 || reads != 3 {
+				t.Fatal("expected denied third read without a write", w.Code, writes, reads)
+			}
+			denialArmed, denialVerified = false, true
 		} else {
 			h.ServeHTTP(w, r)
 		}
 		if r.URL.Query().Get("mode") == "preview" && w.Code == 200 {
 			switch r.URL.Query().Get("target") {
 			case "Recovered/denied.bin":
-				must(db.Save(ctx, noRead))
+				if denialArmed || denialVerified || writes != 2 || reads != 2 {
+					t.Fatal("unexpected denial preview")
+				}
+				denialArmed = true
 			case "Recovered/stale.bin":
 				_, err = fmt.Fprintln(in, "rotate")
 				must(err)
@@ -881,6 +894,9 @@ func TestSnapshotGateway(t *testing.T) {
 	must(repo.Save(ctx, legacy))
 	request("GET", usage, nil, "", 403)
 	must(repo.Save(ctx, files))
+	if !denialVerified || denialArmed {
+		t.Fatal("missing confirmed denial")
+	}
 	if writes != 2 || reads != 4 {
 		t.Fatalf("browser writes=%d reads=%d", writes, reads)
 	}
