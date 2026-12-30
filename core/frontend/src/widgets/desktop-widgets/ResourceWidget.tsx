@@ -1,13 +1,18 @@
 import { useSystemResources } from '@/entities/system'
-import { formatBytes, formatPercentage } from '@/shared/lib'
+import { formatBytes, formatPercentage, useCompactShell } from '@/shared/lib'
 import { ErrorState, LoadingState, MetricWidget, RetryAction } from '@/shared/ui'
 
 import { DesktopWidget, WidgetContent, WidgetHeader } from './DesktopWidget'
 import styles from './DesktopWidget.module.css'
 export function ResourceWidget() {
+  const compact = useCompactShell()
   const query = useSystemResources()
   return (
-    <DesktopWidget>
+    <DesktopWidget
+      className={
+        compact ? '@container !h-auto [overflow-wrap:anywhere] max-[359px]:!p-2' : undefined
+      }
+    >
       <WidgetHeader icon="memory" title="Resources" />
       <WidgetContent>
         {query.isPending && <LoadingState />}
@@ -17,8 +22,8 @@ export function ResourceWidget() {
             action={<RetryAction onRetry={() => void query.refetch()} />}
           />
         )}
-        {query.data && (
-          <div className={styles.metrics}>
+        {query.isSuccess && (
+          <div className={compact ? 'grid gap-2 @min-[18rem]:grid-cols-2' : styles.metrics}>
             <MetricWidget
               label="CPU"
               value={formatPercentage(query.data.cpu.usage_percent)}

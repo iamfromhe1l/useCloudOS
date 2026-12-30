@@ -1,7 +1,7 @@
 import { Popover, PopoverContent } from '@usecloud/ui/overlays'
 import { type ReactNode, useEffect, useState } from 'react'
 
-import { useSystemResources } from '@/entities/system'
+import { ResourceSample, useSystemResources } from '@/entities/system'
 import { formatBytes, formatPercentage } from '@/shared/lib'
 import { MetricWidget } from '@/shared/ui'
 
@@ -16,9 +16,20 @@ export function ResourcePopover({ children }: { children: ReactNode }) {
           {children}
         </button>
       </Popover.Trigger>
-      <PopoverContent aria-label="System resources" align="end" className="w-80">
+      <PopoverContent
+        aria-label="System resources"
+        align="end"
+        className="@container max-h-[var(--radix-popover-content-available-height)] w-96 min-w-0 overflow-y-auto overscroll-contain"
+      >
         <h2 className="mb-3 text-title-medium font-semibold">System resources</h2>
-        {open && <ResourceReadings />}
+        {open && (
+          <>
+            <ResourceReadings />
+            <div className="mt-3">
+              <ResourceSample />
+            </div>
+          </>
+        )}
       </PopoverContent>
     </Popover.Root>
   )
@@ -26,8 +37,8 @@ export function ResourcePopover({ children }: { children: ReactNode }) {
 
 function ResourceReadings() {
   const query = useSystemResources()
-  return query.data ? (
-    <div className="grid grid-cols-2 gap-2">
+  return query.isSuccess ? (
+    <div className="grid gap-2 @min-[17rem]:grid-cols-2">
       <MetricWidget
         label="CPU"
         value={formatPercentage(query.data.cpu.usage_percent)}
@@ -41,6 +52,6 @@ function ResourceReadings() {
       />
     </div>
   ) : (
-    <p>Resources unavailable</p>
+    <p>{query.isPending ? 'Reading resources…' : 'Resources unavailable'}</p>
   )
 }
