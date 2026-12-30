@@ -3,7 +3,7 @@ import { act, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { jsonResponse, renderPage } from '@/shared/test/render'
+import { jsonResponse } from '@/shared/test/render'
 
 import { ControlCenterContent } from './ControlCenterContent'
 
@@ -11,6 +11,19 @@ vi.mock('@/shared/config/theme', () => ({
   useTheme: () => ({ resolvedMode: 'light', setMode: vi.fn() }),
 }))
 afterEach(() => vi.unstubAllGlobals())
+
+function renderCenter(
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } }),
+) {
+  client.setQueryData(['session'], { id: 'alpha', role: 'user' })
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <ControlCenterContent />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
 
 const disk = {
   mount_point: '/',
@@ -42,7 +55,7 @@ describe('Control Center query truthfulness', () => {
       'fetch',
       vi.fn(() => new Promise<Response>(() => {})),
     )
-    renderPage(<ControlCenterContent />)
+    renderCenter()
     expect(screen.getByText('Checking')).toBeVisible()
     expect(screen.getByText('Checking applications…')).toBeVisible()
     expect(screen.getByText('Checking system storage…')).toBeVisible()
@@ -57,7 +70,7 @@ describe('Control Center query truthfulness', () => {
         String(input).endsWith('/apps') ? unavailable() : jsonResponse(fixture(String(input))),
       ),
     )
-    renderPage(<ControlCenterContent />)
+    renderCenter()
     expect(await screen.findByText('Application registry unavailable')).toBeVisible()
     expect(await screen.findByText('Responding')).toBeVisible()
     expect(await screen.findByText('No recent system events')).toBeVisible()
@@ -78,7 +91,7 @@ describe('Control Center query truthfulness', () => {
       'fetch',
       vi.fn((input: RequestInfo | URL) => jsonResponse(fixture(String(input), filesystems))),
     )
-    renderPage(<ControlCenterContent />)
+    renderCenter()
     expect(await screen.findByText('System storage not reported')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Retry system storage' })).toBeVisible()
   })
@@ -94,13 +107,7 @@ describe('Control Center query truthfulness', () => {
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false, gcTime: Infinity } },
     })
-    render(
-      <QueryClientProvider client={client}>
-        <MemoryRouter>
-          <ControlCenterContent />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    )
+    renderCenter(client)
     expect(await screen.findByText('0 installed')).toBeVisible()
     expect(await screen.findByText('50 B free · 50.0% used')).toBeVisible()
     expect(await screen.findByText('No recent system events')).toBeVisible()
@@ -128,5 +135,89 @@ describe('Control Center query truthfulness', () => {
     expect(await screen.findByText('0 installed')).toBeVisible()
     expect(theme).toHaveFocus()
     client.clear()
+  })
+})
+
+describe('Notifications belong to this open session', () => {
+  const event = {
+    id: 1,
+    appId: 'home',
+    message: 'First account',
+    createdAt: '2026-10-14T18:04:00Z',
+  }
+  function mount(read: (signal: AbortSignal) => Promise<Response>) {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const fetch = vi.fn((path: string, options: RequestInit) =>
+      path.endsWith('/notifications') ? read(options.signal!) : jsonResponse(fixture(path)),
+    )
+    vi.stubGlobal('fetch', fetch)
+    const ui = renderCenter(client)
+    return { client, ui, fetch }
+  }
+  it.each([
+    { id: 'bravo', role: 'user' },
+    { id: 'alpha', role: 'admin' },
+  ])('drops the list and pending refresh on %o', async (actor) => {
+    let release!: (response: Response) => void
+    let pending!: AbortSignal
+    const read = vi
+      .fn()
+      .mockImplementationOnce(() => jsonResponse({ notifications: [event] }))
+      .mockImplementationOnce((signal: AbortSignal) => {
+        pending = signal
+        return new Promise<Response>((done) => {
+          release = done
+        })
+      })
+      .mockImplementationOnce(() =>
+        jsonResponse({ notifications: [{ ...event, message: 'Second account' }] }),
+      )
+    const { client, fetch } = mount(read)
+    expect(await screen.findByText(event.message)).toBeVisible()
+    await act(async () => {
+      screen.getByRole('button', { name: 'Refresh notifications' }).click()
+    })
+    await screen.findByText('Loading notifications…')
+    expect(screen.queryByText(event.message)).toBeNull()
+    await act(async () => {
+      client.setQueryData(['session'], actor)
+    })
+    await screen.findByText('Session unconfirmed.')
+    expect(pending.aborted).toBe(true)
+    await act(async () => release(await jsonResponse({ notifications: [event] })))
+    expect(screen.queryByText(event.message)).toBeNull()
+    expect(screen.queryByText('Second account')).toBeNull()
+    expect(read).toHaveBeenCalledTimes(2)
+    expect(
+      fetch.mock.calls
+        .filter(([url]) => url.endsWith('/notifications'))
+        .every(([, init]) => init.cache === 'no-store' && !init.body && !init.method),
+    ).toBe(true)
+  })
+  it('does not expose a list after sign-out or an invalid subject', async () => {
+    const read = vi.fn(() => jsonResponse({ notifications: [event] }))
+    const { client } = mount(read)
+    await screen.findByText(event.message)
+    await act(async () => {
+      client.setQueryData(['session'], { id: '', role: 'user' })
+    })
+    await screen.findByText('Session unconfirmed.')
+    expect(screen.queryByText(event.message)).toBeNull()
+    expect(read).toHaveBeenCalledTimes(1)
+  })
+  it.each([401, 403, 503])('removes all prior messages after %i', async (status) => {
+    const read = vi
+      .fn()
+      .mockImplementationOnce(() => jsonResponse({ notifications: [event] }))
+      .mockImplementationOnce(() => jsonResponse({ error: { message: 'private' } }, status))
+    const { client } = mount(read)
+    await screen.findByText(event.message)
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: ['platform', 'notifications'] })
+    })
+    await screen.findByText('Notifications unavailable.')
+    expect(screen.queryByText(event.message)).toBeNull()
+    expect(screen.queryByText('private')).toBeNull()
+    expect(read).toHaveBeenCalledTimes(2)
   })
 })
