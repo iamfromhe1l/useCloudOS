@@ -16,11 +16,11 @@ function permissions(values: unknown): values is Permission[] {
     (!values.includes('storage.shared.write') || values.includes('storage.shared.read'))
   )
 }
-// Updates can add write while preserving a prior read denial. Keep write revocable.
+// Installation or update can leave write without read. Keep known grants revocable.
 export function validGrants(app: InstalledApplication) {
   const requested = app?.manifest?.permissions
   return (
-    permissions(requested) &&
+    knownPermissions(requested) &&
     knownPermissions(app.grants) &&
     app.grants.every((p) => requested.includes(p))
   )
@@ -48,6 +48,7 @@ export function accessGroups(apps: InstalledApplication[]) {
       !['verified', 'signed', 'unsigned'].includes(app.trust) ||
       (app.publisherRevoked !== undefined && typeof app.publisherRevoked !== 'boolean') ||
       !validGrants(app) ||
+      !permissions(app.manifest.permissions) ||
       !permissions(effective) ||
       effective.length !== app.grants.length ||
       effective.some((p) => !app.grants.includes(p))

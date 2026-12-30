@@ -182,3 +182,13 @@ it.each([
   expect(screen.getByText('Permission data unavailable.')).toBeVisible()
   expect(screen.queryByRole('switch')).toBeNull()
 })
+
+it('allows revocation when the manifest itself only requests write', () => {
+  const installed = {
+    ...writeOnly,
+    manifest: { ...writeOnly.manifest, permissions: [write] },
+  } as InstalledApplication
+  expect(accessGroups([installed])).toBeUndefined()
+  renderPage(<ApplicationPermissions app={installed} />)
+  expect(screen.getByRole('switch')).toBeChecked()
+})

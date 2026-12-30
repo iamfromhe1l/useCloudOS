@@ -1,7 +1,12 @@
 import { expect, type Page } from '@playwright/test'
 
 import { preparePage } from './helpers'
-export async function fixture(page: Page, theme: string, role = 'admin', writeOnly = false) {
+export async function fixture(
+  page: Page,
+  theme: string,
+  role = 'admin',
+  writeOnly?: 'install' | 'update',
+) {
   await preparePage(page, theme)
   const state = {
     count: 0,
@@ -26,7 +31,8 @@ export async function fixture(page: Page, theme: string, role = 'admin', writeOn
   }))
   if (writeOnly) {
     const file = apps[0]!
-    file.manifest.permissions = [read, 'storage.shared.write']
+    file.manifest.permissions =
+      writeOnly === 'install' ? ['storage.shared.write'] : [read, 'storage.shared.write']
     file.grants = ['storage.shared.write']
     file.effectivePermissions = [...file.grants]
     await page.route('**/api/v1/apps/**', async (route) => {

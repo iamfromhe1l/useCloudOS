@@ -154,32 +154,38 @@ test('close while shared refresh is pending leaves the review closed', async ({ 
   await expect(panel.getByLabel('Resource')).toHaveCount(0)
 })
 
-test('revoke write after update without granting read', async ({ page }, info) => {
-  const mutations: unknown[] = []
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' && request.url().includes('/api/v1/apps/'))
-      mutations.push([request.method(), new URL(request.url()).pathname, request.postData()])
+for (const source of ['install', 'update'] as const)
+  test('revoke write after ' + source + ' without granting read', async ({ page }, info) => {
+    const mutations: unknown[] = []
+    page.on('request', (request) => {
+      if (request.method() !== 'GET' && request.url().includes('/api/v1/apps/'))
+        mutations.push([request.method(), new URL(request.url()).pathname, request.postData()])
+    })
+    await fixture(page, 'light', 'admin', source)
+    await page.getByRole('button', { name: 'Review access' }).click()
+    await expect(page.getByText(/Access unconfirmed/)).toBeVisible()
+    await page.getByText('Application details and permissions', { exact: true }).first().click()
+    const controls = page.locator('details[open]').getByRole('switch')
+    await expect(controls).toHaveCount(source === 'install' ? 1 : 2)
+    const read = controls.first()
+    const write = controls.last()
+    if (source === 'update') await expect(read).not.toBeChecked()
+    await expect(write).toBeChecked()
+    await write.focus()
+    await page.screenshot({
+      path: info.outputPath(
+        info.project.name + (source === 'install' ? '-write-manifest.png' : '-write-only.png'),
+      ),
+      animations: 'disabled',
+    })
+    expect(mutations).toEqual([])
+    await write.press('Space')
+    await expect(write).not.toBeChecked()
+    if (source === 'update') await expect(read).not.toBeChecked()
+    expect(mutations).toEqual([
+      ['PUT', '/api/v1/apps/files/permissions/storage.shared.write', '{"granted":false}'],
+    ])
   })
-  await fixture(page, 'light', 'admin', true)
-  await page.getByRole('button', { name: 'Review access' }).click()
-  await expect(page.getByText(/Access unconfirmed/)).toBeVisible()
-  await page.getByText('Application details and permissions', { exact: true }).first().click()
-  const [read, write] = [page.getByRole('switch').nth(0), page.getByRole('switch').nth(1)]
-  await expect(read).not.toBeChecked()
-  await expect(write).toBeChecked()
-  await write.focus()
-  await page.screenshot({
-    path: info.outputPath(info.project.name + '-write-only.png'),
-    animations: 'disabled',
-  })
-  expect(mutations).toEqual([])
-  await write.press('Space')
-  await expect(write).not.toBeChecked()
-  await expect(read).not.toBeChecked()
-  expect(mutations).toEqual([
-    ['PUT', '/api/v1/apps/files/permissions/storage.shared.write', '{"granted":false}'],
-  ])
-})
 
 for (const change of ['user', 'different admin', '401', '403', '503', 'late user']) {
   test('access confirmation rejects ' + change, async ({ page }) => {
