@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"usecloudos/backend/internal/appmanager"
 	"usecloudos/backend/internal/apppackage"
@@ -55,6 +56,11 @@ func (f *impactRepo) Get(ctx context.Context, id string) (registry.Application, 
 }
 
 func TestPublisherImpact(t *testing.T) {
+	for _, scenario := range []string{"normal", "logout", "role", "expired", "busy"} {
+		t.Run(scenario, func(t *testing.T) { testPublisherImpact(t, scenario) })
+	}
+}
+func testPublisherImpact(t *testing.T, scenario string) {
 	withCandidateHTTP(t, func(h HTTP, exec func(string)) {
 		ctx := t.Context()
 		fake := &impactRuntime{}
@@ -128,6 +134,69 @@ func TestPublisherImpact(t *testing.T) {
 		preview := call("GET", path, "", 200)
 		if preview.Saved || preview.Key != key || len(preview.Apps) != 5 || len(preview.Revision) != 64 || len(fake.stopped) != 0 {
 			t.Fatal("preview")
+		}
+		if scenario != "normal" {
+			lock, err := h.Database.Pool.Begin(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer lock.Rollback(ctx)
+			if _, err = lock.Exec(ctx, "SELECT key_id FROM publisher_keys WHERE key_id=$1 FOR UPDATE", key); err != nil {
+				t.Fatal(err)
+			}
+			req := httptest.NewRequest("DELETE", origin+path, nil)
+			req.Header.Set("Origin", origin)
+			req.Header.Set("If-Match", `"`+preview.Revision+`"`)
+			req.AddCookie(cookie)
+			done := make(chan *httptest.ResponseRecorder, 1)
+			go func() { rec := httptest.NewRecorder(); handler.ServeHTTP(rec, req); done <- rec }()
+			wait, cancel := context.WithTimeout(ctx, 5*time.Second)
+			defer cancel()
+			for {
+				var blocked bool
+				if err := lock.QueryRow(wait, "SELECT EXISTS(SELECT FROM pg_locks WHERE NOT granted AND pg_backend_pid()=ANY(pg_blocking_pids(pid)))").Scan(&blocked); err != nil {
+					t.Fatal(err)
+				}
+				if blocked {
+					break
+				}
+				time.Sleep(5 * time.Millisecond)
+			}
+			want := 403
+			switch scenario {
+			case "logout":
+				exec("UPDATE sessions SET revoked_at=now()")
+			case "role":
+				exec("UPDATE users SET role='user' WHERE id='owner'")
+			case "expired":
+				exec("UPDATE sessions SET expires_at=clock_timestamp()")
+			case "busy":
+				want = 503
+				account, err := h.Database.Pool.Begin(wait)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer account.Rollback(ctx)
+				if _, err = account.Exec(wait, "SELECT id FROM users WHERE id='owner' FOR UPDATE"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := lock.Rollback(ctx); err != nil {
+				t.Fatal(err)
+			}
+			select {
+			case rec := <-done:
+				var count int
+				if err := h.Database.Pool.QueryRow(ctx, "SELECT count(*) FROM audit_events WHERE action='publisher.revoked' AND result='success'").Scan(&count); err != nil {
+					t.Fatal(err)
+				}
+				if rec.Code != want || !h.Database.KeyAllowed(ctx, key) || count != 0 || len(fake.stopped) != 0 {
+					t.Fatalf("status=%d audits=%d stops=%v", rec.Code, count, fake.stopped)
+				}
+			case <-wait.Done():
+				t.Fatal("blocked DELETE")
+			}
+			return
 		}
 		call("DELETE", path, "", 400)
 		call("GET", path+"?unexpected=1", "", 400)

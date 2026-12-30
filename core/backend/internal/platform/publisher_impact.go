@@ -10,7 +10,9 @@ import (
 	"sort"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"usecloudos/backend/internal/apppackage"
+	"usecloudos/backend/internal/auth"
 	"usecloudos/backend/internal/database"
 	"usecloudos/backend/internal/gateway"
 	"usecloudos/backend/internal/registry"
@@ -94,16 +96,49 @@ func (h HTTP) publisherImpact(w http.ResponseWriter, r *http.Request) {
 		if tags[0] != "\""+result.Revision+"\"" {
 			return changed
 		}
-		if !live() {
+		if h.Auth.Pool != h.Database.Pool {
 			return denied
 		}
-		tag, err := h.Database.Pool.Exec(ctx, `UPDATE publisher_keys SET trusted=false,revoked_at=now()
- WHERE key_id=$1 AND revoked_at IS NULL AND public_key=$2 AND trusted=$3 AND publisher_id=$4 AND publisher_name=$5`, key, p.PublicKey, p.Trusted, p.PublisherID, p.Name)
+		tx, err := h.Database.Pool.Begin(ctx)
+		if err != nil {
+			return err
+		}
+		defer tx.Rollback(ctx)
+		// Wait for the publisher first. Never wait for an account lock while
+		// holding it. Lock the original session and subject through commit.
+		var locked string
+		if err = tx.QueryRow(ctx, "SELECT key_id FROM publisher_keys WHERE key_id=$1 FOR UPDATE", key).Scan(&locked); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return changed
+			}
+			return err
+		}
+		actor := auth.User(ctx)
+		var end time.Time
+		err = tx.QueryRow(ctx, `SELECT least(s.expires_at,s.last_seen_at+interval '12 hours')
+ FROM sessions s JOIN users u ON u.id=s.user_id
+ WHERE s.generation=$1 AND s.revoked_at IS NULL AND u.id=$2 AND u.role='admin'
+ AND u.family_subject::text=$3 AND u.disabled_at IS NULL
+ FOR SHARE OF s,u NOWAIT`, generation.Bytes(), actor.ID, actor.FamilySubject).Scan(&end)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return denied
+		}
+		if err != nil {
+			return err
+		}
+		if !time.Now().Before(deadline) || !time.Now().Before(end) {
+			return denied
+		}
+		tag, err := tx.Exec(ctx, `UPDATE publisher_keys SET trusted=false,revoked_at=clock_timestamp()
+ WHERE key_id=$1 AND revoked_at IS NULL AND public_key=$2 AND trusted=$3 AND publisher_id=$4 AND publisher_name=$5 AND clock_timestamp()<$6`, key, p.PublicKey, p.Trusted, p.PublisherID, p.Name, end)
 		if err != nil {
 			return err
 		}
 		if tag.RowsAffected() != 1 {
 			return changed
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return err
 		}
 		result.Saved = true
 		targets = apps

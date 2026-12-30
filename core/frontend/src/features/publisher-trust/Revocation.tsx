@@ -16,7 +16,17 @@ const messages = {
   changed: 'The review changed or expired. Close and review again.',
   unavailable: 'Could not confirm the current publisher and apps. No request to revoke was sent.',
 }
-export function Revocation({ publisher, disabled }: { publisher: Publisher; disabled: boolean }) {
+export function Revocation({
+  publisher,
+  disabled,
+  stale = false,
+  onDenied,
+}: {
+  publisher: Publisher
+  disabled: boolean
+  stale?: boolean
+  onDenied?: () => void
+}) {
   const client = useQueryClient()
   const [state, setState] = useState<State>()
   const pending = useRef<AbortController | null>(null)
@@ -38,6 +48,12 @@ export function Revocation({ publisher, disabled }: { publisher: Publisher; disa
       const result = await readImpact(publisher, controller.signal, prior)
       if (pending.current === controller) setState(result)
     } catch (error) {
+      if (
+        pending.current === controller &&
+        error instanceof ApiError &&
+        [401, 403].includes(error.status)
+      )
+        onDenied?.()
       if (pending.current === controller)
         setState(
           error instanceof ApiError && error.status === 409
@@ -57,7 +73,13 @@ export function Revocation({ publisher, disabled }: { publisher: Publisher; disa
     <>
       <p ref={label} tabIndex={-1}>
         {publisher.name} ·{' '}
-        {publisher.revoked ? 'Revoked' : publisher.trusted ? 'Trusted' : 'Untrusted'}
+        {stale
+          ? 'Status unavailable'
+          : publisher.revoked
+            ? 'Revoked'
+            : publisher.trusted
+              ? 'Trusted'
+              : 'Untrusted'}
       </p>
       <p className="text-mono-small break-all">{publisher.keyId}</p>
       <Dialog.Root
@@ -83,32 +105,37 @@ export function Revocation({ publisher, disabled }: { publisher: Publisher; disa
         )}
         <DialogFrame
           title={impact?.saved ? 'Key revocation saved' : 'Review revocation'}
-          className="max-h-[90dvh] overflow-auto text-body-medium"
+          className="max-h-[calc(100dvh-2rem)] overflow-auto text-body-medium max-sm:!gap-2 max-sm:[--dialog-inset:0.5rem] max-[20rem]:-mx-3"
           onCloseAutoFocus={(event) => {
-            if (publisher.revoked) {
+            if (publisher.revoked || disabled) {
               event.preventDefault()
               label.current?.focus()
             }
           }}
           actions={
             <>
-              <Dialog.Close asChild>
-                <PillButton ref={close} tone="quiet" aria-disabled={state === 'saving'}>
-                  {impact && !impact.saved ? 'Cancel' : 'Close'}
-                </PillButton>
-              </Dialog.Close>
               {impact && !impact.saved && !publisher.revoked && (
-                <PillButton tone="danger" disabled={disabled} onClick={() => void run(impact)}>
+                <PillButton
+                  className="max-sm:max-w-full max-sm:min-w-0 max-sm:!px-1 max-sm:whitespace-normal"
+                  tone="danger"
+                  disabled={disabled}
+                  onClick={() => void run(impact)}
+                >
                   Revoke key
                 </PillButton>
               )}
             </>
           }
         >
+          <Dialog.Close asChild>
+            <PillButton ref={close} tone="quiet" aria-disabled={state === 'saving'}>
+              {impact && !impact.saved ? 'Cancel' : 'Close'}
+            </PillButton>
+          </Dialog.Close>
           {typeof state === 'string' && <p role="status">{messages[state]}</p>}
           {impact && (
             <>
-              <TonalSurface className="space-y-1">
+              <TonalSurface className="space-y-1 max-sm:!p-1">
                 <p className="text-title-medium">{impact.name}</p>
                 <p>{impact.publisherId}</p>
                 <p className="text-body-small">SHA-256 fingerprint</p>
@@ -119,26 +146,32 @@ export function Revocation({ publisher, disabled }: { publisher: Publisher; disa
                   ? 'Revocation saved. Check current app status separately. Reload open apps to clear running code.'
                   : 'Revocation is permanent. New starts are blocked and each listed app receives a stop request. A stop may fail.'}
               </p>
-              <h3 className="text-title-medium">Affected apps ({impact.apps.length})</h3>
-              {impact.apps.length > 0 && (
-                <ul className="space-y-2">
-                  {impact.apps.map((app) => (
-                    <li key={app.id} className="rounded-shape-panel bg-surface p-3">
-                      <p className="font-semibold">
-                        {app.id} · {app.version}
-                      </p>
-                      <p className="text-body-small">
-                        Recorded at review · {app.status || 'unknown'}
-                      </p>
-                      {app.stop && (
-                        <p className={app.stop === 'succeeded' ? 'text-on-surface' : 'text-error'}>
-                          {outcomes[app.stop]}
+              <details open>
+                <summary className="cursor-pointer py-2 text-title-medium">
+                  Affected apps ({impact.apps.length})
+                </summary>
+                {impact.apps.length > 0 && (
+                  <ul aria-label="Affected apps" className="space-y-2">
+                    {impact.apps.map((app) => (
+                      <li key={app.id} className="rounded-shape-panel bg-surface p-1 sm:p-3">
+                        <p className="font-semibold">
+                          {app.id} · {app.version}
                         </p>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
+                        <p className="text-body-small">
+                          Recorded at review · {app.status || 'unknown'}
+                        </p>
+                        {app.stop && (
+                          <p
+                            className={app.stop === 'succeeded' ? 'text-on-surface' : 'text-error'}
+                          >
+                            {outcomes[app.stop]}
+                          </p>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </details>
             </>
           )}
         </DialogFrame>

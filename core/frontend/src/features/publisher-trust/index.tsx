@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 
-import { request } from '@/shared/api'
+import { ApiError, request } from '@/shared/api'
 import { ErrorState, PillButton, TonalSurface } from '@/shared/ui'
 
 import { type Publisher } from './impact'
@@ -22,8 +22,12 @@ function TrustPanel({ id }: { id: string }) {
     retry: false,
     gcTime: 0,
     queryFn: ({ signal }) =>
-      request<{ publishers: Publisher[] }>('/api/v1/publishers', { signal, cache: 'no-store' }),
+      request<{ publishers: Publisher[] }>('/api/v1/publishers', {
+        signal,
+        cache: 'no-store',
+      }),
   })
+  const [denied, setDenied] = useState(false)
   const [input, setInput] = useState('')
   const [confirmed, setConfirmed] = useState(false)
   const client = useQueryClient()
@@ -41,6 +45,8 @@ function TrustPanel({ id }: { id: string }) {
       await client.invalidateQueries({ queryKey: ['platform'] })
     },
   })
+  if (denied || (query.error instanceof ApiError && [401, 403].includes(query.error.status)))
+    return <p>Publisher management requires administrator access.</p>
   return (
     <section className="space-y-3">
       <h3 className="text-title-medium">Publisher trust</h3>
@@ -48,14 +54,20 @@ function TrustPanel({ id }: { id: string }) {
         Trusting a key allows its native and embedded code to run. Verify its full fingerprint
         through an independent trusted channel. A valid signature alone is not verification.
       </p>
-      {query.isError ? (
-        <p className="text-body-small">Publisher management requires administrator access.</p>
-      ) : (
+      {query.isError && (
+        <p role="status">Publisher list unavailable. Refresh before making further changes.</p>
+      )}
+      {query.data && (
         <TonalSurface className="py-0">
           <ul className="divide-y divide-outline-variant">
             {query.data?.publishers.map((p) => (
               <li key={p.keyId} className="min-w-0 space-y-2 py-3 wrap-anywhere">
-                <Revocation publisher={p} disabled={mutation.isPending} />
+                <Revocation
+                  publisher={p}
+                  stale={query.isError}
+                  onDenied={() => setDenied(true)}
+                  disabled={mutation.isPending || query.isError}
+                />
               </li>
             ))}
           </ul>
@@ -80,7 +92,7 @@ function TrustPanel({ id }: { id: string }) {
           I verified this fingerprint and trust this publisher's code
         </label>
         <PillButton
-          disabled={!confirmed || !input || mutation.isPending}
+          disabled={query.isError || !confirmed || !input || mutation.isPending}
           onClick={() => mutation.mutate(input)}
         >
           Trust publisher key
