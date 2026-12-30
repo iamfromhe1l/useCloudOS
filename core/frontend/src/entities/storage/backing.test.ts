@@ -178,3 +178,29 @@ it('chooses a shortest route and never treats a model match as shared hardware',
   expect(read({ backing: { ...backing, md0: ['sda', 'sda'] } })).toBeUndefined()
   expect(read({ root_mount_relation: 'unknown' })).toBeUndefined()
 })
+
+it('offers a single choice per observed disk with a path to that disk, not the default example', () => {
+  expect(read()?.locations).toEqual([
+    { name: 'sda', system: ['sda1', 'sda'], data: ['dm-0', 'md0', 'sda2', 'sda'] },
+    { name: 'sdb', data: ['dm-0', 'md0', 'sdb'] },
+  ])
+  const both = read({
+    devices: devices.filter((d) => d !== data),
+    backing: { sda: [], sdb: [], md0: [] },
+    root_mount_relation: 'same',
+  })
+  expect(both?.locations).toEqual([{ name: 'sda', system: ['sda1', 'sda'], data: ['sda1', 'sda'] }])
+  expect(read({ backing: { ...backing, md0: ['sda2', 'sda'] } })?.locations).toEqual([
+    { name: 'sda', system: ['sda1', 'sda'], data: ['dm-0', 'md0', 'sda'] },
+  ])
+})
+
+it('does not offer unresolved virtual leaves or disks outside the observed paths', () => {
+  const mixed = read({ backing: { ...backing, md0: [] } })
+  expect(mixed?.complete).toBe(false)
+  expect(mixed?.locations).toEqual([{ name: 'sda', system: ['sda1', 'sda'] }])
+  expect(read({ backing: { ...backing, md0: ['sdb'] } })?.locations).toEqual([
+    { name: 'sda', system: ['sda1', 'sda'] },
+    { name: 'sdb', data: ['dm-0', 'md0', 'sdb'] },
+  ])
+})

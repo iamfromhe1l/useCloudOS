@@ -12,7 +12,15 @@ const labels = {
   unknown: 'Placement unknown',
 }
 
-export function StoragePlacement({ reading, stale }: { reading: Inventory; stale: boolean }) {
+export function StoragePlacement({
+  reading,
+  stale,
+  choose,
+}: {
+  reading: Inventory
+  stale: boolean
+  choose: (name: string) => void
+}) {
   const { relation, system, data } = placement(reading, stale)
   return (
     <section
@@ -54,7 +62,7 @@ export function StoragePlacement({ reading, stale }: { reading: Inventory; stale
           </div>
         ))}
       </dl>
-      <StoragePaths reading={reading} stale={stale} />
+      <StoragePaths reading={reading} stale={stale} choose={choose} />
       <p className="text-body-small text-on-surface-variant">
         {!stale &&
           !reading.partial &&

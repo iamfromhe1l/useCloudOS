@@ -4,8 +4,8 @@ import { preparePage } from './helpers'
 import { zoom } from './storage-health'
 import { serveStorageBuild } from './storage-production'
 
-const device = (name: string, kind = 'disk') => ({ name, kind, mount: 'not-observed' })
-const reading = {
+export const device = (name: string, kind = 'disk') => ({ name, kind, mount: 'not-observed' })
+export const reading = {
   partial: false,
   truncated: false,
   root_mount_relation: 'different',
@@ -19,7 +19,7 @@ const reading = {
   ],
   backing: { sda: [], sdb: [], md0: ['sdb', 'sda2'], 'dm-0': ['md0'] },
 }
-async function open(page: Page, theme: 'light' | 'dark', initial: object = reading) {
+export async function open(page: Page, theme: 'light' | 'dark', initial: object = reading) {
   await preparePage(page, theme)
   await serveStorageBuild(page)
   const calls: string[] = []
@@ -189,7 +189,7 @@ export function registerBackingTest(
       await control.evaluate((e) => e.scrollIntoView({ block: 'start' }))
       expect(await panel.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1)
       await capture(page, 'paths-' + mode, info.project.name, theme)
-      await wholeWords(panel)
+      await unbroken(panel.locator('details'))
       expect(calls).toHaveLength(1)
     })
 
@@ -227,15 +227,15 @@ export function registerBackingTest(
         if (forcedColors === 'none') await accessible(page)
         await capture(page, 'paths-' + mode + '-' + forcedColors, info.project.name, theme)
         expect(await panel.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1)
-        await wholeWords(panel)
+        await unbroken(panel.locator('details'))
       }
       expect(calls).toHaveLength(1)
     })
   }
 }
-async function wholeWords(panel: Locator) {
+export async function unbroken(target: Locator) {
   expect(
-    await panel.locator('details').evaluate((node) => {
+    await target.evaluate((node) => {
       const text = document.createTreeWalker(node, NodeFilter.SHOW_TEXT)
       const broken: string[] = []
       while (text.nextNode()) {

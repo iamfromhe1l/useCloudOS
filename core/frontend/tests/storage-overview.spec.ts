@@ -11,6 +11,7 @@ import { registerComparison } from './storage-comparison'
 import { registerHealthTest } from './storage-health'
 import { registerProtectedHealth } from './storage-health-contract'
 import { registerInventoryTest } from './storage-inventory'
+import { registerLocationTest } from './storage-location'
 import { registerMountTest } from './storage-mounts'
 import { registerPausedStorageTest } from './storage-paused'
 
@@ -186,6 +187,7 @@ for (const theme of ['light', 'dark'] as const) {
   })
 
   registerBackingTest(theme, accessible, capture)
+  registerLocationTest(theme, accessible, capture)
   registerInventoryTest(theme, accessible, capture)
   registerActivityTest(theme, accessible, capture)
   registerHealthTest(theme, accessible, capture)

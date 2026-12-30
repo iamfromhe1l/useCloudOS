@@ -66,6 +66,7 @@ function DeviceRow({ device: d }: { device: StorageDevice }) {
 
 function Reading({ adminId }: { adminId: string }) {
   const query = useStorageDevices(adminId)
+  const choose = useRef<((name: string) => void) | null>(null)
   const refresh = useRef<HTMLButtonElement>(null)
   const denied = query.data?.denied
   const data = query.data?.inventory
@@ -129,7 +130,9 @@ function Reading({ adminId }: { adminId: string }) {
             : 'Some devices or mount details could not be confirmed.'}
         </p>
       )}
-      {data && <StoragePlacement reading={data} stale={stale} />}
+      {data && (
+        <StoragePlacement reading={data} stale={stale} choose={(name) => choose.current?.(name)} />
+      )}
       {data && !devices.length && !data.partial && !stale && <p>No block devices reported.</p>}
       {!!primaryRows.length && (
         <ul className="grid gap-1" aria-label="Disks and partitions">
@@ -151,7 +154,8 @@ function Reading({ adminId }: { adminId: string }) {
           <DeviceHealth
             key={query.data?.generation}
             replaceInventory={query.replaceInventory}
-            devices={devices}
+            ref={choose}
+            inventory={data}
             onDenied={deny}
           />
         </>

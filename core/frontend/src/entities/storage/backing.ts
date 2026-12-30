@@ -53,6 +53,11 @@ export function backingPaths(reading: Inventory, stale: boolean) {
     system: summarize(left, common[0]),
     data: summarize(right, common[0]),
     common,
+    locations: Array.from(new Set([...left.disks, ...right.disks]), (name) => ({
+      name,
+      system: left.previous.has(name) ? summarize(left, name).chain : undefined,
+      data: right.previous.has(name) ? summarize(right, name).chain : undefined,
+    })),
     complete: !left.unresolved.length && !right.unresolved.length,
   }
 }
