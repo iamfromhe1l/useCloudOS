@@ -57,7 +57,7 @@ func (h HTTP) revokePublisher(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, app := range apps {
 		if app.PublisherKey == r.PathValue("id") {
-			_ = h.Manager.Action(r.Context(), app.Manifest.Metadata.ID, "stop")
+			h.Manager.StopReviewed(r.Context(), app)
 		}
 	}
 	h.Auth.Audit(r, "publisher.revoked", r.PathValue("id"), "success")

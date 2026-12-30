@@ -3,25 +3,30 @@ import { useState } from 'react'
 
 import { request } from '@/shared/api'
 import { ErrorState, PillButton, TonalSurface } from '@/shared/ui'
-interface Publisher {
-  keyId: string
-  publisherId: string
-  name: string
-  trusted: boolean
-  revoked: boolean
-}
+
+import { type Publisher } from './impact'
+import { Revocation } from './Revocation'
+
 export function PublisherTrust() {
+  const session = useQuery<{ id: string; role: string }>({ queryKey: ['session'], enabled: false })
+  if (!session.isSuccess || session.data.role !== 'admin' || !session.data.id) return null
+  return <TrustPanel key={session.data.id} id={session.data.id} />
+}
+function TrustPanel({ id }: { id: string }) {
   const query = useQuery({
-    queryKey: ['publishers'],
-    queryFn: () => request<{ publishers: Publisher[] }>('/api/v1/publishers'),
+    queryKey: ['publishers', id],
+    retry: false,
+    gcTime: 0,
+    queryFn: ({ signal }) =>
+      request<{ publishers: Publisher[] }>('/api/v1/publishers', { signal, cache: 'no-store' }),
   })
   const [input, setInput] = useState('')
   const [confirmed, setConfirmed] = useState(false)
   const client = useQueryClient()
   const mutation = useMutation({
-    mutationFn: ({ path, body }: { path: string; body?: string }) =>
-      request<void>(path, {
-        method: body ? 'POST' : 'DELETE',
+    mutationFn: (body: string) =>
+      request<void>('/api/v1/publishers', {
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body,
       }),
@@ -46,19 +51,7 @@ export function PublisherTrust() {
           <ul className="divide-y divide-outline-variant">
             {query.data?.publishers.map((p) => (
               <li key={p.keyId} className="min-w-0 space-y-2 py-3 wrap-anywhere">
-                <p>
-                  {p.name} · {p.revoked ? 'Revoked' : p.trusted ? 'Trusted' : 'Untrusted'}
-                </p>
-                <p className="text-mono-small break-all">{p.keyId}</p>
-                {!p.revoked && (
-                  <PillButton
-                    tone="danger"
-                    disabled={mutation.isPending}
-                    onClick={() => mutation.mutate({ path: '/api/v1/publishers/' + p.keyId })}
-                  >
-                    Revoke key and stop its apps
-                  </PillButton>
-                )}
+                <Revocation publisher={p} disabled={mutation.isPending} />
               </li>
             ))}
           </ul>
@@ -84,7 +77,7 @@ export function PublisherTrust() {
         </label>
         <PillButton
           disabled={!confirmed || !input || mutation.isPending}
-          onClick={() => mutation.mutate({ path: '/api/v1/publishers', body: input })}
+          onClick={() => mutation.mutate(input)}
         >
           Trust publisher key
         </PillButton>

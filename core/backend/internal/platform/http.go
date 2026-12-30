@@ -51,6 +51,8 @@ func (h HTTP) bind(system http.Handler, github http.RoundTripper) http.Handler {
 	protected.HandleFunc("GET /api/v1/publishers", h.publishers)
 	protected.HandleFunc("POST /api/v1/publishers", h.trustPublisher)
 	protected.HandleFunc("DELETE /api/v1/publishers/{id}", h.revokePublisher)
+	protected.HandleFunc("GET /api/v1/publishers/{id}/impact", h.publisherImpact)
+	protected.HandleFunc("DELETE /api/v1/publishers/{id}/impact", h.publisherImpact)
 	protected.HandleFunc("PUT /api/v1/apps/{id}/permissions/{permission}", h.permission)
 	protected.HandleFunc("POST /api/v1/logout", h.Auth.Logout)
 	protected.HandleFunc("GET /api/v1/apps", h.list)
@@ -96,6 +98,9 @@ func (h HTTP) bind(system http.Handler, github http.RoundTripper) http.Handler {
 			w.Header().Set("Cache-Control", "no-store")
 		}
 		if strings.HasPrefix(r.URL.Path, releases+"/") && strings.Contains(r.URL.Path, "/history/") {
+			w.Header().Set("Cache-Control", "no-store")
+		}
+		if strings.HasPrefix(r.URL.Path, "/api/v1/publishers/") {
 			w.Header().Set("Cache-Control", "no-store")
 		}
 		if gateway.SensitiveRestoreRequest(r) {
