@@ -1,5 +1,5 @@
 import { Dialog } from '@usecloud/ui/overlays'
-import { useRef, useState } from 'react'
+import { type RefObject, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import {
@@ -9,6 +9,7 @@ import {
   TrustBadge,
   useApplicationRegistry,
   useAppMutation,
+  useRegistryBlock,
 } from '@/entities/application'
 import { formatBytes } from '@/shared/lib'
 import {
@@ -20,15 +21,22 @@ import {
   TonalSurface,
 } from '@/shared/ui'
 
+import { AccessReview } from './AccessReview'
 import { ApplicationPermissions } from './ApplicationPermissions'
-export function InstalledApplications() {
+export function InstalledApplications({
+  adminId,
+  fallback,
+}: { adminId?: string; fallback?: RefObject<HTMLElement | null> } = {}) {
+  const panels = useRef(new Map<string, HTMLDetailsElement>())
   const query = useApplicationRegistry()
+  const block = useRegistryBlock()
+  if (block === 'denied') return <ErrorState message="Registry access denied." />
   if (query.isPending) return <LoadingState />
-  if (query.isError)
+  if (query.isError || block || !Array.isArray(query.data?.applications))
     return (
       <ErrorState message="Application registry unavailable. Current application status could not be confirmed." />
     )
-  const apps = query.data?.applications ?? []
+  const apps = query.data.applications
   if (!apps.length)
     return (
       <EmptyState
@@ -37,14 +45,57 @@ export function InstalledApplications() {
       />
     )
   return (
-    <TonalSurface className="divide-y divide-outline-variant py-0">
-      {apps.map((app) => (
-        <ApplicationManagement key={app.manifest.metadata.id} app={app} />
-      ))}
-    </TonalSurface>
+    <>
+      {adminId?.trim() && (
+        <AccessReview
+          key={adminId}
+          adminId={adminId}
+          fallback={fallback}
+          apps={apps}
+          received={
+            Array.isArray(query.data.systemApplications) && Object.keys(query.data).length === 2
+              ? query.dataUpdatedAt
+              : 0
+          }
+          busy={query.fetchStatus !== 'idle'}
+          read={async () => {
+            const result = await query.refetch({ cancelRefetch: false })
+            if (result.isSuccess)
+              return { apps: result.data.applications, received: result.dataUpdatedAt }
+          }}
+          manage={(id) => {
+            const details = panels.current.get(id)
+            if (details) {
+              details.open = true
+              details.querySelector('summary')?.focus()
+              details.scrollIntoView({ block: 'start' })
+            }
+          }}
+        />
+      )}
+      <TonalSurface className="divide-y divide-outline-variant py-0">
+        {apps.map((app) => (
+          <ApplicationManagement
+            key={app.manifest.metadata.id}
+            app={app}
+            panel={(node) => {
+              const id = app.manifest.metadata.id
+              if (node) panels.current.set(id, node)
+              else panels.current.delete(id)
+            }}
+          />
+        ))}
+      </TonalSurface>
+    </>
   )
 }
-function ApplicationManagement({ app }: { app: InstalledApplication }) {
+function ApplicationManagement({
+  app,
+  panel,
+}: {
+  app: InstalledApplication
+  panel: (node: HTMLDetailsElement | null) => void
+}) {
   const m = app.manifest
   const mutation = useAppMutation({ refreshOnError: true })
   const [remove, setRemove] = useState(false)
@@ -78,7 +129,7 @@ function ApplicationManagement({ app }: { app: InstalledApplication }) {
         By {m.metadata.author}. Application data is retained separately from the package.
       </p>
       <TrustBadge trust={app.trust} publisher={app.publisherName} revoked={app.publisherRevoked} />
-      <details className="space-y-3">
+      <details ref={panel} className="space-y-3">
         <summary className="cursor-pointer text-label-large">
           Application details and permissions
         </summary>

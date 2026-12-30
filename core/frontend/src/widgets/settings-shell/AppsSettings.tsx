@@ -53,7 +53,9 @@ export function AppsSettings({ adminId }: { adminId?: string }) {
   return (
     <div className="min-w-0 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className={styles.heading}>Apps</h2>
+        <h2 ref={heading} tabIndex={-1} className={styles.heading}>
+          Apps
+        </h2>
         {adminId && (
           <Link
             ref={runtimeEntry}
@@ -84,7 +86,7 @@ export function AppsSettings({ adminId }: { adminId?: string }) {
           Prepare migration checklist
         </Link>
       </ExpressiveSurface>
-      <InstalledApplications />
+      <InstalledApplications adminId={adminId} fallback={heading} />
     </div>
   )
 }
