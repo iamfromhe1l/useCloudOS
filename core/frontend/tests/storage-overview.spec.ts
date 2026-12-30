@@ -7,6 +7,7 @@ import { assertShellGeometry, preparePage } from './helpers'
 import { registerActivityTest } from './storage-activity'
 import { registerBackingTest } from './storage-backing'
 import { registerCapacityTest } from './storage-capacity'
+import { registerComparison } from './storage-comparison'
 import { registerHealthTest } from './storage-health'
 import { registerProtectedHealth } from './storage-health-contract'
 import { registerInventoryTest } from './storage-inventory'
@@ -190,6 +191,7 @@ for (const theme of ['light', 'dark'] as const) {
   registerHealthTest(theme, accessible, capture)
   registerProtectedHealth(theme, capture)
   registerPausedStorageTest(theme, root, data, accessible, capture)
+  registerComparison(theme, accessible, capture)
   registerCapacityTest(theme, root, data, accessible, capture)
   registerMountTest(theme, root, data, accessible, capture)
 
