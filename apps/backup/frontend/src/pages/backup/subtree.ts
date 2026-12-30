@@ -5,14 +5,18 @@ import type { PageIdentity } from './comparePage'
 export const archiveName = 'snapshot-folder.tar'
 const max = 9 * 1024 * 1024
 const invalid = 'Folder archive could not be verified.'
-export class FolderError extends Error {}
+export class FolderError extends Error {
+  constructor(
+    message: string,
+    readonly status?: number,
+  ) {
+    super(message)
+  }
+}
 
-export async function readFolder(
-  { plan, snapshot, source, revision, folder }: PageIdentity,
-  signal: AbortSignal,
-) {
-  // Both sentinels are required. Older services must reject this instead of exporting the whole snapshot.
-  const route = planRoute('restore', plan, {
+function folderRoute({ plan, snapshot, source, revision, folder }: PageIdentity) {
+  // Both sentinels keep legacy services from exporting the whole snapshot.
+  return planRoute('restore', plan, {
     snapshot,
     file: '.',
     pick: '.',
@@ -20,6 +24,21 @@ export async function readFolder(
     source,
     revision,
   })
+}
+
+export function canExportFolder(identity: PageIdentity) {
+  // Search accepts decomposed names. The subtree gateway only accepts NFC.
+  // Never rewrite a path to another name, even if it looks identical.
+  return (
+    identity.folder !== '' &&
+    identity.folder.normalize() === identity.folder &&
+    identity.source.normalize() === identity.source &&
+    folderRoute(identity).split('?')[1]!.length <= 8192
+  )
+}
+
+export async function readFolder(identity: PageIdentity, signal: AbortSignal) {
+  const route = folderRoute(identity)
   const response = await fetch('/api/apps/backup/' + route, {
     cache: 'no-store',
     credentials: 'same-origin',
@@ -55,6 +74,7 @@ export async function readFolder(
               : status === 200
                 ? invalid
                 : 'Folder download unavailable.',
+      status,
     )
   }
   // The service validates the subtree members. Only hand off a complete, bounded TAR.
