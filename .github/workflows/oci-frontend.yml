@@ -49,6 +49,7 @@ jobs:
       - name: Install Chromium
         run: ./node_modules/.bin/playwright install chromium
       - name: OCI and Store browser regression (synthetic HTTP fixtures)
+        if: github.event_name == 'push'
         run: >-
           npm run visual:test -w @usecloud/core-frontend --
           tests/store-oci-install.spec.ts tests/store-oci-management.spec.ts

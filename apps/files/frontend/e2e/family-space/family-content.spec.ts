@@ -113,3 +113,92 @@ test('synthetic personal folder, nested entry, and recipient content journey', a
   await expect(region.getByRole('button', { name: 'Open folder Example recipes' })).toBeVisible()
   expect(unexpected).toEqual([])
 })
+
+test('folder search restores lost keyboard focus without overriding a later choice', async ({
+  page,
+  colorScheme,
+}) => {
+  const folder = {
+    id: 'trips',
+    name: 'Trips',
+    owned: false,
+    capabilities: { view: true, edit: false, share: false, delete: false },
+  }
+  await page.route('**/api/apps/files/root', (r) =>
+    r.fulfill({ json: { name: 'Shared', writable: false } }),
+  )
+  await page.route('**/api/apps/files/entries**', (r) =>
+    r.fulfill({ json: { entries: [], total: 0, offset: 0, limit: 100 } }),
+  )
+  await page.route('**/family/folders', (r) =>
+    r.fulfill({ json: { myFolders: [], sharedWithMe: [folder] } }),
+  )
+  let delayPage = false
+  let startOld!: () => void, releaseOld!: () => void, finishOld!: () => void
+  const oldStarted = new Promise<void>((r) => {
+      startOld = r
+    }),
+    oldWait = new Promise<void>((r) => {
+      releaseOld = r
+    }),
+    oldFinished = new Promise<void>((r) => {
+      finishOld = r
+    })
+  let release!: () => void
+  const delayed = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/family/entries?**', async (r) => {
+    const params = new URL(r.request().url()).searchParams
+    const q = params.get('q'),
+      offset = Number(params.get('offset'))
+    if (q === 'deny') return r.fulfill({ status: 403, json: {} })
+    if (q === 'old') {
+      startOld()
+      await oldWait
+      await r.fulfill({ status: 403, json: {} })
+      finishOld()
+      return
+    }
+    if (delayPage && offset === 0) await delayed
+    const entries = Array.from({ length: offset ? 3 : 100 }, (_, i) => {
+      const name = 'Фото ' + (i + 1 + offset) + '.jpg'
+      return { name, path: name, kind: 'file', size: 10 }
+    })
+    return r.fulfill({
+      json: { entries, total: 103, offset, limit: 100, q, sort: params.get('sort') },
+    })
+  })
+  await page.goto('/e2e/fixture.html?family=1&theme=' + colorScheme)
+  const app = page.locator('usecloud-files-v0-7-0')
+  const button = (name: string) => app.getByRole('button', { name, exact: true })
+  await button('Shared with me').click()
+  await button('Trips').press('Enter')
+  const input = app.getByLabel('Search this folder')
+  const search = async (q: string) => {
+    await input.fill(q)
+    await input.press('Enter')
+  }
+  await search('Фото')
+  await expect(app.getByText(/103 items for/)).toBeVisible()
+  await button('Next page').press('Enter')
+  await expect(app.getByText('Showing 101–103 of 103')).toBeVisible()
+  await expect.soft(app.getByRole('heading', { name: 'Folder contents' })).toBeFocused()
+  delayPage = true
+  await button('Previous page').press('Enter')
+  await expect(button('Previous page')).toHaveCount(0)
+  await input.press('Tab')
+  release()
+  await expect(button('Next page')).toBeVisible()
+  await expect(app.getByLabel('Sort by')).toBeFocused()
+  await search('old')
+  await oldStarted
+  await search('Фото')
+  await expect(button('Next page')).toBeVisible()
+  releaseOld()
+  await oldFinished
+  await expect(input).toBeFocused()
+  await search('deny')
+  await expect(button('Refresh folders')).toBeFocused()
+  await expect(app.getByText('Фото 1.jpg')).toHaveCount(0)
+})
