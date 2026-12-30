@@ -18,10 +18,15 @@ export const useSystemInfo = () =>
 export const useSystemResources = () =>
   useQuery({
     queryKey: systemKeys.resources,
-    queryFn: ({ signal }) =>
-      request<SystemResources>('/api/v1/system/resources', { signal, cache: 'no-store' }).then(
-        validateResources,
-      ),
+    queryFn: async ({ signal }) => {
+      // Let a discarded mount (including StrictMode replay) abort before dispatch.
+      await Promise.resolve()
+      signal.throwIfAborted()
+      return request<SystemResources>('/api/v1/system/resources', {
+        signal,
+        cache: 'no-store',
+      }).then(validateResources)
+    },
     refetchInterval: interval,
   })
 export const useCoreBuildVersion = () =>
