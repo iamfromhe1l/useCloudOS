@@ -35,7 +35,10 @@ class Matrix(unittest.TestCase):
     def test_all_known_workflows_select_themselves(self):
         self.assertEqual(len(CHECKS), 13)
         for name, rule in CHECKS.items():
-            self.assertEqual(required(classify(".github/workflows/" + name)), [name + "/" + rule["job"]])
+            expected = [name + "/" + rule["job"]]
+            if name == "oci-frontend.yml":
+                expected.append("core-containers-frontend.yml/browser")
+            self.assertEqual(required(classify(".github/workflows/" + name)), sorted(expected))
 
     def test_jellyfin_build_contract(self):
         job = "jellyfin-build-contract.yml/evidence"
@@ -390,6 +393,46 @@ class Matrix(unittest.TestCase):
         self.assertEqual(result, classify(*reversed(paths)))
         self.assertEqual(required(result), ["backup-smoke.yml/runner-tests", "core-backend.yml/native",
                                             "files-frontend.yml/files", "snapshot-bridge.yml/snapshot", "storage-frontend.yml/frontend"])
+
+    def test_store_browser_route(self):
+        workflows = plan.ROOT / ".github/workflows"
+        oci = (workflows / "oci-frontend.yml").read_text()
+        core = (workflows / "core-containers-frontend.yml").read_text()
+        marker = "      - name: OCI and Store browser regression"
+        command = ("npm run visual:test -w @usecloud/core-frontend -- "
+                   "tests/store-oci-install.spec.ts tests/store-oci-management.spec.ts "
+                   "tests/store-oci-registry-error.spec.ts tests/store-discovery.spec.ts "
+                   "tests/store-updates.spec.ts tests/store-update-reconcile.spec.ts "
+                   "--project=compact --project=desktop --workers=2")
+        self.assertIn("branches: [feat/oci-installation]", oci)
+        self.assertIn("branches: [main]", core.split("  pull_request:")[0])
+        for workflow, guard in [
+            (oci, "github.event_name == 'push'"),
+            (core, "github.event_name == 'pull_request' && steps.route.outputs.store == 'true'"),
+        ]:
+            self.assertEqual(workflow.count("tests/store-oci-install.spec.ts"), 1)
+            step = workflow.split(marker)[1].split("\n      - name:")[0]
+            self.assertIn("        if: " + guard + "\n", step)
+            self.assertEqual(" ".join(step.split("run: >-")[1].split()), command)
+        self.assertIn('patterns = plan.load_checks()["oci-frontend.yml"]["paths"]', core)
+        self.assertIn("any(plan.matches(pattern, path) for path in paths for pattern in patterns)", core)
+        self.assertLess(core.index(marker), core.index("name: Preserve Store failure"))
+        self.assertLess(core.index("name: Preserve Store failure"), core.index("name: Run Containers"))
+        self.assertIn("!cancelled() && (steps.store.outcome == 'failure'", core)
+        self.assertNotIn("continue-on-error", core)
+        for path, expected in [
+            ("core/frontend/tests/settings-friendly-ux.spec.ts", True),
+            ("core/frontend/tests/control-center-honest-status.spec.ts", True),
+            ("core/frontend/tests/store-updates.spec.ts", True),
+            (".npmrc", True), (".github/workflows/oci-frontend.yml", True),
+            ("package.json", True), ("package-lock.json", True), ("packages/ui/button.ts", True),
+            ("apps/containers/frontend/src/main.tsx", False),
+            (".github/workflows/core-containers-frontend.yml", False),
+        ]:
+            with self.subTest(path=path):
+                jobs = required(classify(path))
+                self.assertIn("core-containers-frontend.yml/browser", jobs)
+                self.assertEqual("oci-frontend.yml/frontend" in jobs, expected)
 
     def test_store_inbox(self):
         path = "tests/store-inbox.spec.ts"

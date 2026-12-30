@@ -1,3 +1,5 @@
+import './resource-sample'
+
 import { expect, test } from '@playwright/test'
 
 import { preparePage } from './helpers'
@@ -20,7 +22,19 @@ test('resource requests follow visible consumers across Home and Store', async (
   expect(requests).toBe(0)
   const disclosure = page.getByText('Technical details', { exact: true })
   await disclosure.click()
-  await expect.poll(() => requests).toBeGreaterThan(0)
+  await expect.poll(() => requests).toBe(1)
+  const timeline = page.getByRole('region', { name: 'Resource timeline' })
+  if ((page.viewportSize()?.width ?? 0) < 600) {
+    const storage = page.getByRole('heading', { name: 'Storage', exact: true })
+    await expect(timeline).toBeVisible()
+    expect((await timeline.boundingBox())!.y).toBeGreaterThan((await storage.boundingBox())!.y)
+  } else {
+    await expect(timeline).toHaveCount(0)
+    await expect(
+      page.getByText('For a CPU & RAM timeline, open System resources in the top bar.'),
+    ).toBeVisible()
+  }
+  expect(requests).toBe(1)
   await disclosure.click()
   await idle()
   await page
