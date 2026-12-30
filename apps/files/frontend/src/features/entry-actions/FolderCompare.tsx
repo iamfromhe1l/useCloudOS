@@ -111,6 +111,7 @@ function Selection({ entry, hidden }: { entry: FileEntry; hidden: boolean }) {
 }
 
 function Check({ scope }: { scope: Scope }) {
+  const button = useRef<HTMLButtonElement>(null)
   const [result, set] = useState<Outcome | 'loading'>()
   const active = useRef<AbortController | null>(null)
   function stop() {
@@ -149,6 +150,7 @@ function Check({ scope }: { scope: Scope }) {
   return (
     <>
       <PillButton
+        ref={button}
         tone="primary"
         className="justify-self-start max-[360px]:px-1"
         onClick={() => void run()}
@@ -168,7 +170,14 @@ function Check({ scope }: { scope: Scope }) {
               : result.differences.length + ' differences')}
       </div>
       {result && typeof result === 'object' && (
-        <ComparisonResults report={result} mode={scope.mode} />
+        <ComparisonResults
+          report={result}
+          scope={scope}
+          denied={() => {
+            set('denied')
+            button.current?.focus()
+          }}
+        />
       )}
     </>
   )
