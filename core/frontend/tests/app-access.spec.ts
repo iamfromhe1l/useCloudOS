@@ -1,67 +1,9 @@
 import AxeBuilder from '@axe-core/playwright'
-import { chromium, expect, type Page, test } from '@playwright/test'
+import { chromium, expect, test } from '@playwright/test'
 
-import { preparePage } from './helpers'
+import { fixture } from './app-access-fixture'
 test.use({ launchOptions: { executablePath: process.env.USECLOUD_CHROMIUM } })
 
-async function fixture(page: Page, theme: string, role = 'admin') {
-  await preparePage(page, theme)
-  const state = {
-    count: 0,
-    status: 200,
-    hold: undefined as Promise<void> | undefined,
-    malformed: false,
-  }
-  const read = 'storage.shared.read'
-  const apps = ['files', 'backup', 'legacy'].map((id, i) => ({
-    manifest: {
-      metadata: { id, name: i === 0 ? 'Files' : 'Archive', version: '1.0.0', author: 'Example' },
-      permissions: i ? [read] : [read, 'network.lan'],
-      runtime: { type: 'native' },
-      navigation: { icon: 'apps', colorRole: 'primary' },
-    },
-    grants: i === 1 ? [] : [read],
-    effectivePermissions: i === 1 ? [] : [read],
-    trust: i === 2 ? 'signed' : 'unsigned',
-    status: i === 2 ? 'failed' : 'running',
-    publisherRevoked: i === 2 || undefined,
-    updateSnapshot: String(i).repeat(64),
-  }))
-  await page.route('**/api/v1/session', (r) =>
-    r.fulfill({ json: { id: 'fixture', username: 'Test', role } }),
-  )
-  await page.route('**/api/v1/apps', async (r) => {
-    expect(r.request().method()).toBe('GET')
-    state.count++
-    await state.hold
-    await r.fulfill({
-      status: state.status,
-      json:
-        state.status === 200
-          ? {
-              systemApplications: [
-                {
-                  id: 'settings',
-                  name: 'Settings',
-                  route: '/settings',
-                  icon: 'settings',
-                  colorRole: 'primary',
-                },
-              ],
-              applications: state.malformed
-                ? [...apps.slice(0, 2), { ...apps[2], effectivePermissions: undefined }]
-                : apps,
-            }
-          : { error: { message: 'unavailable' } },
-    })
-  })
-  await page.goto('/settings?section=apps')
-  await expect(
-    page.getByRole('tabpanel').getByRole('heading', { name: 'Files', exact: true }),
-  ).toBeVisible()
-  await page.evaluate(() => document.fonts.ready)
-  return state
-}
 for (const theme of ['light', 'dark'])
   test('app access ' + theme, async ({ baseURL }, info) => {
     const project = info.project.name
@@ -117,10 +59,22 @@ for (const theme of ['light', 'dark'])
               .analyze()
           ).violations.map((v) => v.id),
         ).toEqual([])
+        const requested = panel.getByText('Requested only')
+        await requested.evaluate((e) => e.scrollIntoView({ block: 'center' }))
+        await shot('requested')
+        expect(
+          await requested.evaluate((e) => {
+            const text = e.lastChild!
+            const word = document.createRange()
+            word.setStart(text, 0)
+            word.setEnd(text, 'Requested'.length)
+            return word.getClientRects().length
+          }),
+        ).toBe(1)
         const target = panel.getByRole('button', { name: 'Manage Archive · legacy' })
         await target.focus()
         await shot('blocked')
-        expect(state.count).toBe(reads)
+        expect(state.count).toBe(reads + 1)
         await target.press('Enter')
         const summary = page
           .locator('details[open] > summary')
@@ -139,44 +93,57 @@ test('ordinary role has no app access report', async ({ page }) => {
   await fixture(page, 'light', 'user')
   await expect(page.getByRole('region', { name: 'App access' })).toHaveCount(0)
 })
-for (const status of [401, 403, 503, 200])
-  test('registry failure clears access ' + status, async ({ page }) => {
-    const state = await fixture(page, 'dark')
-    const panel = page.getByRole('region', { name: 'App access' })
-    await panel.getByRole('button', { name: 'Review access' }).click()
-    await expect(panel.getByText('Admin role · Included')).toBeVisible()
-    let release!: () => void
-    state.hold = new Promise<void>((resolve) => {
-      release = resolve
+for (const theme of ['dark', 'light'])
+  for (const status of theme === 'dark' ? [401, 403, 503, 200] : [403, 503])
+    test('registry failure clears access ' + status + ' ' + theme, async ({ page }, info) => {
+      const state = await fixture(page, theme)
+      const panel = page.getByRole('region', { name: 'App access' })
+      await panel.getByRole('button', { name: 'Review access' }).click()
+      await expect(panel.getByText('Admin role · Included')).toBeVisible()
+      let release!: () => void
+      state.hold = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      state.status = status
+      state.malformed = status === 200
+      await panel.getByRole('button', { name: 'Refresh' }).click()
+      await expect(panel.getByText('Checking registry…')).toBeVisible()
+      await expect(panel.getByText('Admin role · Included')).toHaveCount(0)
+      release()
+      await expect(
+        page.getByText(
+          status === 200
+            ? /Access unconfirmed/
+            : status === 503
+              ? /Current application status could not be confirmed/
+              : /Registry access denied/,
+        ),
+      ).toBeVisible()
+      await expect(panel.getByText(/requested ·/)).toHaveCount(0)
+      if (status === 403 || status === 503) {
+        await expect(page.getByRole('heading', { name: 'Apps', exact: true })).toBeFocused()
+        await page.screenshot({
+          path: info.outputPath(info.project.name + '-' + theme + '-' + status + '.png'),
+          animations: 'disabled',
+        })
+        await page.keyboard.press('Tab')
+        await expect(page.getByRole('link', { name: 'App status' })).toBeFocused()
+      }
     })
-    state.status = status
-    state.malformed = status === 200
-    await panel.getByRole('button', { name: 'Refresh' }).click()
-    await expect(panel.getByText('Checking registry…')).toBeVisible()
-    await expect(panel.getByText('Admin role · Included')).toHaveCount(0)
-    release()
-    await expect(
-      page.getByText(
-        status === 200
-          ? /Access unconfirmed/
-          : status === 503
-            ? /Current application status could not be confirmed/
-            : /Registry access denied/,
-      ),
-    ).toBeVisible()
-    await expect(panel.getByText(/requested ·/)).toHaveCount(0)
-  })
 test('close while shared refresh is pending leaves the review closed', async ({ page }) => {
   const state = await fixture(page, 'light')
   const panel = page.getByRole('region', { name: 'App access' })
   await panel.getByRole('button', { name: 'Review access' }).press('Enter')
+  await expect(panel.getByLabel('Resource')).toBeVisible()
   let release!: () => void
   state.hold = new Promise<void>((resolve) => {
     release = resolve
   })
+  const started = page.waitForRequest('**/api/v1/apps')
   const response = page.waitForResponse('**/api/v1/apps')
   await panel.getByRole('button', { name: 'Refresh' }).press('Enter')
   await expect(panel.getByText('Checking registry…')).toBeVisible()
+  await started
   await panel.getByRole('button', { name: 'Close review' }).press('Enter')
   release()
   await response
@@ -186,3 +153,54 @@ test('close while shared refresh is pending leaves the review closed', async ({ 
   )
   await expect(panel.getByLabel('Resource')).toHaveCount(0)
 })
+
+test('revoke write after update without granting read', async ({ page }, info) => {
+  const mutations: unknown[] = []
+  page.on('request', (request) => {
+    if (request.method() !== 'GET' && request.url().includes('/api/v1/apps/'))
+      mutations.push([request.method(), new URL(request.url()).pathname, request.postData()])
+  })
+  await fixture(page, 'light', 'admin', true)
+  await page.getByRole('button', { name: 'Review access' }).click()
+  await expect(page.getByText(/Access unconfirmed/)).toBeVisible()
+  await page.getByText('Application details and permissions', { exact: true }).first().click()
+  const [read, write] = [page.getByRole('switch').nth(0), page.getByRole('switch').nth(1)]
+  await expect(read).not.toBeChecked()
+  await expect(write).toBeChecked()
+  await write.focus()
+  await page.screenshot({
+    path: info.outputPath(info.project.name + '-write-only.png'),
+    animations: 'disabled',
+  })
+  expect(mutations).toEqual([])
+  await write.press('Space')
+  await expect(write).not.toBeChecked()
+  await expect(read).not.toBeChecked()
+  expect(mutations).toEqual([
+    ['PUT', '/api/v1/apps/files/permissions/storage.shared.write', '{"granted":false}'],
+  ])
+})
+
+for (const change of ['user', 'different admin', '401', '403', '503', 'late user']) {
+  test('access confirmation rejects ' + change, async ({ page }) => {
+    const state = await fixture(page, 'light')
+    const panel = page.getByRole('region', { name: 'App access' })
+    await panel.getByRole('button', { name: 'Review access' }).click()
+    await expect(panel.getByText('Admin role · Included')).toBeVisible()
+    const before = state.count
+    let checks = 0
+    await page.route('**/api/v1/session', (route) => {
+      checks++
+      const role = change === 'user' || (change === 'late user' && checks === 2) ? 'user' : 'admin'
+      return route.fulfill({
+        status: Number(change) || 200,
+        json: { id: change === 'different admin' ? 'other' : 'fixture', role },
+      })
+    })
+    await panel.getByRole('button', { name: 'Refresh' }).click()
+    await expect(panel.getByText(/Access unconfirmed/)).toBeVisible()
+    await expect(panel.getByText(/Administrator role|Admin role|requested ·/)).toHaveCount(0)
+    expect(checks).toBe(change === 'late user' ? 2 : 1)
+    expect(state.count).toBe(before + (change === 'late user' ? 1 : 0))
+  })
+}

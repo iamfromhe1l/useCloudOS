@@ -2,20 +2,26 @@ import { type Permission, permissionMetadata } from '@usecloud/manifest'
 
 import type { InstalledApplication } from '@/entities/application'
 
-function permissions(values: unknown): values is Permission[] {
+function knownPermissions(values: unknown): values is Permission[] {
   return (
     Array.isArray(values) &&
     values.length <= Object.keys(permissionMetadata).length &&
     new Set(values).size === values.length &&
-    values.every((v) => typeof v === 'string' && Object.hasOwn(permissionMetadata, v)) &&
+    values.every((v) => typeof v === 'string' && Object.hasOwn(permissionMetadata, v))
+  )
+}
+function permissions(values: unknown): values is Permission[] {
+  return (
+    knownPermissions(values) &&
     (!values.includes('storage.shared.write') || values.includes('storage.shared.read'))
   )
 }
+// Updates can add write while preserving a prior read denial. Keep write revocable.
 export function validGrants(app: InstalledApplication) {
   const requested = app?.manifest?.permissions
   return (
     permissions(requested) &&
-    permissions(app.grants) &&
+    knownPermissions(app.grants) &&
     app.grants.every((p) => requested.includes(p))
   )
 }

@@ -1,5 +1,5 @@
 import { Dialog } from '@usecloud/ui/overlays'
-import { useRef, useState } from 'react'
+import { type RefObject, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import {
@@ -23,7 +23,10 @@ import {
 
 import { AccessReview } from './AccessReview'
 import { ApplicationPermissions } from './ApplicationPermissions'
-export function InstalledApplications({ adminId }: { adminId?: string } = {}) {
+export function InstalledApplications({
+  adminId,
+  fallback,
+}: { adminId?: string; fallback?: RefObject<HTMLElement | null> } = {}) {
   const panels = useRef(new Map<string, HTMLDetailsElement>())
   const query = useApplicationRegistry()
   const block = useRegistryBlock()
@@ -46,6 +49,8 @@ export function InstalledApplications({ adminId }: { adminId?: string } = {}) {
       {adminId?.trim() && (
         <AccessReview
           key={adminId}
+          adminId={adminId}
+          fallback={fallback}
           apps={apps}
           received={
             Array.isArray(query.data.systemApplications) && Object.keys(query.data).length === 2
@@ -53,7 +58,11 @@ export function InstalledApplications({ adminId }: { adminId?: string } = {}) {
               : 0
           }
           busy={query.fetchStatus !== 'idle'}
-          refresh={() => void query.refetch({ cancelRefetch: false })}
+          read={async () => {
+            const result = await query.refetch({ cancelRefetch: false })
+            if (result.isSuccess)
+              return { apps: result.data.applications, received: result.dataUpdatedAt }
+          }}
           manage={(id) => {
             const details = panels.current.get(id)
             if (details) {
