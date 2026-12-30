@@ -34,11 +34,12 @@ async function boundedJSON(body: ReadableStream<Uint8Array>, canonical: boolean)
   }
 }
 
-export async function readFolderReport<T>(
-  route: 'duplicate-insights' | 'folder-compare',
+export async function readEntryReport<T>(
+  route: 'duplicate-insights' | 'folder-compare' | 'integrity',
   query: URLSearchParams,
   cancel: AbortSignal,
   decode: (data: unknown) => T,
+  failure?: (status: number) => T,
 ) {
   const signal = AbortSignal.any([
     cancel,
@@ -57,13 +58,14 @@ export async function readFolderReport<T>(
     if (response.status === 429) return 'busy'
     if (response.status === 408) return 'cancelled'
     if (response.status === 504) return 'timeout'
+    if (response.status !== 200 && failure) return failure(response.status)
     if (
       response.status !== 200 ||
       !response.body ||
       response.headers.get('content-type')?.split(';')[0] !== 'application/json'
     )
       return 'unavailable'
-    const data = await boundedJSON(response.body, route === 'folder-compare')
+    const data = await boundedJSON(response.body, route !== 'duplicate-insights')
     signal.throwIfAborted()
     return decode(data)
   } catch {

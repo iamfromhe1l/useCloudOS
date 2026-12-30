@@ -1,4 +1,4 @@
-import { readFolderReport } from './folder-report'
+import { readEntryReport } from './entry-report'
 import { safeFolder } from './folder-usage'
 
 export type Scope = { left: string; right: string; hidden: boolean; mode: 'metadata' | 'content' }
@@ -187,5 +187,5 @@ export async function compareFolders(scope: Scope, signal: AbortSignal): Promise
   if (!separate(scope)) return 'unavailable'
   const { left, right, hidden, mode } = scope
   const query = new URLSearchParams({ left, right, hidden: hidden ? '1' : '0', mode })
-  return readFolderReport('folder-compare', query, signal, (data) => decodeComparison(data, scope))
+  return readEntryReport('folder-compare', query, signal, (data) => decodeComparison(data, scope))
 }

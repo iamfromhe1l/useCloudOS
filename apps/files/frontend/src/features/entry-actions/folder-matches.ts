@@ -1,4 +1,4 @@
-import { readFolderReport } from './folder-report'
+import { readEntryReport } from './entry-report'
 import { safeFolder } from './folder-usage'
 
 const reasons = ['limit', 'changed', 'unsupported', 'unavailable'] as const
@@ -99,7 +99,7 @@ export async function findMatches(
 ): Promise<MatchResult> {
   if (!safeFolder(path, hidden)) return 'unavailable'
   const query = new URLSearchParams({ path, hidden: hidden ? '1' : '0' })
-  return readFolderReport('duplicate-insights', query, cancel, (data) =>
+  return readEntryReport('duplicate-insights', query, cancel, (data) =>
     decodeMatches(data, path, hidden),
   )
 }
