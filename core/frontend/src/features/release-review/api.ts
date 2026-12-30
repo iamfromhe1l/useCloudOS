@@ -59,3 +59,7 @@ export async function record(target: Target, action: Action, body: object, signa
   }
   return { pin: await lookup(target, signal), note }
 }
+
+export function historyPage(pin: Entry, signal: AbortSignal, before?: string) {
+  return read(path(pin) + '/history/' + pin.revision + (before ? '/before/' + before : ''), signal)
+}
