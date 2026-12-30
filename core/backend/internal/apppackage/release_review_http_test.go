@@ -3,6 +3,7 @@
 package apppackage_test
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -100,7 +101,7 @@ func TestArchiveReviewHTTP(t *testing.T) {
 		if w.Code != want {
 			t.Fatalf("%s got %d want %d", path, w.Code, want)
 		}
-		if want == 200 && w.Header().Get("Cache-Control") != "no-store" {
+		if (want == 200 || strings.Contains(path, "/history/")) && w.Header().Get("Cache-Control") != "no-store" {
 			t.Fatal("cacheable")
 		}
 		out := w.Body.String()
@@ -129,6 +130,8 @@ func TestArchiveReviewHTTP(t *testing.T) {
 			}
 		}
 	}
+	const history = app + "/history/"
+	request(history+"0", "", "", 401)
 	request("", "", origin, 401)
 	login()
 	request(app+"/approve", approve, "", 403)
@@ -139,11 +142,21 @@ func TestArchiveReviewHTTP(t *testing.T) {
 	request(app+"/review/0?path=x", "", origin, 400)
 	request("/bad%2Fid/3.4.2/review/0", "", origin, 400)
 	exec("UPDATE users SET role='user'")
+	request(history+"0", "", origin, 403)
 	request("", "", origin, 403)
 	request(app+"/approve", approve, origin, 403)
 	request(app+"/review/0", "", origin, 403)
 	exec("UPDATE users SET role='admin'")
+	request(history+"0", "", origin, 404)
 	request(app+"/approve", approve, origin, 204)
+	for _, suffix := range []string{"00", "-1", "0?x=1", "0/before/0", "0/before/1", "0/before/01"} {
+		request(history+suffix, "", origin, 400)
+	}
+	request(history+"1", "", origin, 409)
+	if !strings.Contains(request(history+"0", "", origin, 200), `"action":"approved"`) {
+		t.Fatal("approval")
+	}
+
 	request(app+"/approve", approve, origin, 409)
 	if !strings.Contains(request("", "", origin, 200), `"status":"recorded"`) {
 		t.Fatal("record missing")
@@ -180,6 +193,7 @@ func TestArchiveReviewHTTP(t *testing.T) {
 		t.Fatal("expired approval")
 	}
 	read("/expired/3.4.2/review/0", "unknown")
+	request("/expired/3.4.2/history/0", "", origin, 200)
 	request(app+"/revoke", strings.Replace(revoke, until, expiry, 1), origin, 409)
 	if err := os.Rename(file, file+".saved"); err != nil {
 		t.Fatal(err)
@@ -207,10 +221,13 @@ func TestArchiveReviewHTTP(t *testing.T) {
 	}
 	request(app+"/renew", renew, origin, 204)
 	request(app+"/renew", renew, origin, 409)
+	request(history+"0", "", origin, 409)
+	request(history+"1", "", origin, 200)
 	read(first, "unknown")
 	read(app+"/review/1", "signature-matched-offline")
 	exec("UPDATE sessions SET revoked_at=now()")
 	request(app+"/review/1", "", origin, 401)
+	request(history+"1", "", origin, 401)
 	login()
 	exec("UPDATE publisher_keys SET revoked_at=now()")
 	read(app+"/review/1", "unknown")
@@ -220,4 +237,104 @@ func TestArchiveReviewHTTP(t *testing.T) {
 	if !strings.Contains(request(app, "", origin, 200), `"status":"revoked"`) {
 		t.Fatal("revocation missing")
 	}
+
+	request(history+"1", "", origin, 409)
+	chain := request(history+"2", "", origin, 200)
+	var page struct {
+		Events []map[string]string `json:"events"`
+	}
+	if json.Unmarshal([]byte(chain), &page) != nil || len(page.Events) != 3 {
+		t.Fatal("history")
+	}
+	for i, action := range []string{"revoked", "renewed", "approved"} {
+		event := page.Events[i]
+		if event["action"] != action || event["revision"] != fmt.Sprint(2-i) || event["at"] == "" || event["expires"] != []string{"", until, expiry}[i] || len(event) != []int{3, 4, 4}[i] {
+			t.Fatal("unexpected decision fields")
+		}
+	}
+	checkReleaseHistory(t, handler, cookie, db, exec, request)
+}
+
+// Exercise the same bound HTTP and authenticated owner as the archive workflow.
+func checkReleaseHistory(t *testing.T, handler http.Handler, cookie *http.Cookie, db *database.Database, exec func(string), request func(string, string, string, int) string) {
+	t.Helper()
+	const path = "/other/3.4.2/history/"
+	const add = `INSERT INTO release_pin_decisions(app_id,version,revision,decided_by,expires_at)
+ SELECT app_id,version,i,approved_by,expires_at+i*interval '1 day'
+ FROM trusted_release_pins CROSS JOIN generate_series(%d,%d) i WHERE app_id='%s'`
+	exec(fmt.Sprintf(add, 1, 21, "other"))
+	verify := func(suffix string, start, n int, next string) {
+		t.Helper()
+		var p struct {
+			App, Version, Revision, NextBefore string
+			Events                             []map[string]string
+		}
+		raw := request(path+suffix, "", "", 200)
+		if json.Unmarshal([]byte(raw), &p) != nil || p.App != "other" || p.Version != "3.4.2" || p.Revision != "21" || p.NextBefore != next || len(p.Events) != n {
+			t.Fatal("page")
+		}
+		for i, event := range p.Events {
+			if event["revision"] != fmt.Sprint(start-i) {
+				t.Fatal("order")
+			}
+		}
+	}
+	verify("21", 21, 20, "2")
+	verify("21/before/2", 1, 2, "")
+	request(path+"21/before/3", "", "", 400)
+	request(path+"20/before/1", "", "", 409)
+	// Terminal revoke followed by a fabricated renewal, a gap and an overlong chain.
+	exec(fmt.Sprintf(add, 3, 3, "immich"))
+	exec(fmt.Sprintf(add, 2, 2, "expired"))
+	for _, bad := range []string{"/immich/3.4.2/history/3", "/expired/3.4.2/history/2"} {
+		if strings.Contains(request(bad, "", "", 503), "events") {
+			t.Fatal("partial chain")
+		}
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 4*time.Second)
+	defer cancel()
+	tx, err := db.Pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(t.Context())
+	if _, err := tx.Exec(ctx, "LOCK TABLE release_pin_decisions IN ACCESS EXCLUSIVE MODE"); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan *httptest.ResponseRecorder, 1)
+	go func() {
+		req := httptest.NewRequestWithContext(ctx, "GET", "https://localhost/api/v1/store/releases"+path+"21", nil)
+		req.AddCookie(cookie)
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, req)
+		done <- w
+	}()
+	// Observe the blocked history SELECT after initial authorization, then demote.
+	for {
+		var waiting bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_locks WHERE relation='release_pin_decisions'::regclass AND NOT granted)`).Scan(&waiting); err != nil {
+			t.Fatal(err)
+		}
+		if waiting {
+			break
+		}
+	}
+	if _, err := tx.Exec(ctx, "UPDATE users SET role='user'"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	w := <-done
+	if w.Code != 403 || w.Header().Get("Cache-Control") != "no-store" || strings.Contains(w.Body.String(), "events") {
+		t.Fatal("late role change", w.Code)
+	}
+	exec("UPDATE users SET role='admin'")
+	verify("21", 21, 20, "2")
+	exec(fmt.Sprintf(add, 22, 4095, "other"))
+	request(path+"4095", "", "", 200)
+	exec(fmt.Sprintf(add, 4096, 4096, "other"))
+	request(path+"4096", "", "", 503)
+	exec("ALTER TABLE release_pin_decisions RENAME TO unavailable_decisions")
+	request(path+"4096", "", "", 503)
 }
