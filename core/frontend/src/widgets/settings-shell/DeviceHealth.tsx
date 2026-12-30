@@ -1,8 +1,10 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { type Ref, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
 
-import { type Inventory, readDiskHealth, type StorageDevice } from '@/entities/storage'
+import { backingPaths, type Inventory, readDiskHealth } from '@/entities/storage'
 import { ApiError } from '@/shared/api'
 import { Icon, PillButton, SelectField, StatusChip, TonalSurface } from '@/shared/ui'
+
+import { locationTitle } from './StoragePaths'
 
 type Reading = Awaited<ReturnType<typeof readDiskHealth>>
 const messages = {
@@ -19,6 +21,46 @@ const messages = {
   cancelled: 'Check cancelled.',
   idle: 'Check one disk at a time.',
 }
+
+function DiskLocation({
+  inventory,
+  name,
+  selected = false,
+}: {
+  inventory: Inventory
+  name: string
+  selected?: boolean
+}) {
+  const paths = backingPaths(inventory, false)
+  const match = paths?.locations.find((d) => d.name === name)
+  if (!paths || !match)
+    return <p>{paths?.complete ? 'Not on observed System or Data paths' : 'Location unknown'}</p>
+  return (
+    <>
+      <p>
+        {selected ? 'Selected' : 'In this reading'} · {locationTitle(match)}
+        {!paths.complete && ' · Incomplete paths'}
+      </p>
+      {!selected && (
+        <details>
+          <summary className="cursor-pointer py-2 text-label-large">Example paths</summary>
+          {match.system && (
+            <p>
+              {paths.system.root === paths.data.root ? 'System and Data' : 'System'} ·{' '}
+              <code>{match.system.join(' → ')}</code>
+            </p>
+          )}
+          {match.data && paths.system.root !== paths.data.root && (
+            <p>
+              Data · <code>{match.data.join(' → ')}</code>
+            </p>
+          )}
+        </details>
+      )}
+    </>
+  )
+}
+
 function Observation({ reading }: { reading: Reading }) {
   const { health: h, model, name } = reading
   return (
@@ -67,24 +109,28 @@ function Observation({ reading }: { reading: Reading }) {
       ) : (
         <span>{messages[h.status]}</span>
       )}
+      <DiskLocation inventory={reading.inventory} name={name} />
     </div>
   )
 }
 
 export function DeviceHealth({
-  devices,
+  inventory,
+  ref,
   replaceInventory,
   onDenied,
 }: {
-  devices: StorageDevice[]
+  inventory: Inventory
+  ref: Ref<(disk: string) => void>
   replaceInventory: (inventory: Inventory) => boolean
   onDenied: (focused: boolean) => void
 }) {
-  const disks = devices.filter((d) => d.kind === 'disk')
+  const disks = inventory.devices.filter((d) => d.kind === 'disk')
   const [name, select] = useState('')
   const [state, set] = useState<Reading | keyof typeof messages>('idle')
   const active = useRef<AbortController | null>(null)
   const panel = useRef<HTMLElement>(null)
+  const picker = useRef<HTMLSelectElement>(null)
   function stop() {
     const controller = active.current
     active.current = null
@@ -93,6 +139,7 @@ export function DeviceHealth({
   useLayoutEffect(() => {
     function offline() {
       stop()
+      if (panel.current?.querySelector('details:focus-within')) picker.current?.focus()
       set('unavailable')
     }
     window.addEventListener('offline', offline)
@@ -101,6 +148,17 @@ export function DeviceHealth({
       stop()
     }
   }, [])
+  function choose(disk: string) {
+    stop()
+    select(disk)
+    set('idle')
+  }
+  useImperativeHandle(ref, () => (disk) => {
+    if (!disks.some((d) => d.name === disk)) return
+    if (disk !== name) choose(disk)
+    picker.current?.focus()
+    picker.current?.scrollIntoView({ block: 'center' })
+  })
   if (!disks.length) return null
   async function run() {
     if (active.current || !disks.some((d) => d.name === name)) return
@@ -138,14 +196,11 @@ export function DeviceHealth({
         <div className="flex min-w-0 flex-wrap items-end gap-2">
           <div className="max-w-sm min-w-0 flex-1 basis-48">
             <SelectField
+              ref={picker}
               label="Disk"
               className="@max-[8rem]:px-1!"
               value={name}
-              onChange={(e) => {
-                stop()
-                select(e.currentTarget.value)
-                set('idle')
-              }}
+              onChange={(e) => choose(e.currentTarget.value)}
             >
               <option value="">Select disk</option>
               {disks.map((d) => (
@@ -178,7 +233,13 @@ export function DeviceHealth({
           </PillButton>
         </div>
         <div role="status" aria-atomic="true" className="min-w-0 text-body-small">
-          {typeof state === 'string' ? messages[state] : <Observation reading={state} />}
+          {state === 'idle' && name ? (
+            <DiskLocation inventory={inventory} name={name} selected />
+          ) : typeof state === 'string' ? (
+            messages[state]
+          ) : (
+            <Observation reading={state} />
+          )}
         </div>
       </TonalSurface>
     </section>
