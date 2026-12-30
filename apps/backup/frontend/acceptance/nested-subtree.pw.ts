@@ -1,42 +1,12 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
+import { emptyTar } from './empty-tar'
 import { openSnapshot } from './nested-fixture'
 
 const endpoint = '**/api/apps/backup/restore?*subtree=*'
 const name = 'Download this folder'
-function emptyFolder() {
-  const tar = Buffer.alloc(1536)
-  tar.write('Scans/')
-  for (const [offset, size] of [
-    [100, 8],
-    [108, 8],
-    [116, 8],
-    [124, 12],
-    [136, 12],
-  ] as const)
-    tar.write('0'.repeat(size - 1), offset)
-  tar.fill(32, 148, 156)
-  tar.write('5', 156)
-  tar.write('ustar', 257)
-  tar.write('00', 263)
-  tar.write(
-    tar
-      .reduce((a, b) => a + b, 0)
-      .toString(8)
-      .padStart(6, '0') + '\0 ',
-    148,
-  )
-  return tar
-}
-const archive = {
-  body: emptyFolder(),
-  headers: {
-    'Content-Type': 'application/x-tar',
-    'Content-Disposition': 'attachment; filename=snapshot-folder.tar',
-    'Content-Length': '1536',
-  },
-}
+const archive = emptyTar('Scans')
 for (const theme of ['dark', 'light'] as const)
   test('subtree keyboard and empty folder ' + theme, async ({ page }, info) => {
     const { point, calls } = await openSnapshot(page, theme)
