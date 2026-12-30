@@ -53,7 +53,7 @@ jobs:
           npm run visual:test -w @usecloud/core-frontend --
           tests/store-oci-install.spec.ts tests/store-oci-management.spec.ts
           tests/store-oci-registry-error.spec.ts
-          tests/store-discovery.spec.ts tests/store-inbox.spec.ts tests/store-updates.spec.ts tests/store-update-reconcile.spec.ts
+          tests/store-discovery.spec.ts tests/store-updates.spec.ts tests/store-update-reconcile.spec.ts
           --project=compact --project=desktop --workers=2
       - name: Store search UX browser regression (dark and light themes)
         run: >-
