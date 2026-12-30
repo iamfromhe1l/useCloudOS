@@ -2,9 +2,11 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
 import { assertShellGeometry } from './helpers'
+import { registerHistoryTests } from './store-history.cases'
 import { exact, expires, pin, result, revision, setup } from './store-release-fixture'
 
 export function registerReleaseTests() {
+  registerHistoryTests()
   for (const theme of ['dark', 'light']) {
     test('Local release check ' + theme, async ({ page }, info) => {
       const { button, select, requests } = await setup(page, theme)
