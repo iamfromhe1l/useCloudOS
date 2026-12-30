@@ -8,7 +8,11 @@ import { type Publisher } from './impact'
 import { Revocation } from './Revocation'
 
 export function PublisherTrust() {
-  const session = useQuery<{ id: string; role: string }>({ queryKey: ['session'], enabled: false })
+  const session = useQuery({
+    queryKey: ['session'],
+    queryFn: () => request<{ id: string; role: string }>('/api/v1/session'),
+    enabled: false,
+  })
   if (!session.isSuccess || session.data.role !== 'admin' || !session.data.id) return null
   return <TrustPanel key={session.data.id} id={session.data.id} />
 }
