@@ -94,3 +94,61 @@ it('cancels the opt-in sample on close and ignores a late result after reopening
   expect(screen.queryByText('old')).toBeNull()
   expect(get).toHaveBeenCalledTimes(3)
 })
+
+it('filters one sample locally, focuses diagnostics and drops it on inventory refresh', async () => {
+  const inventory = {
+    devices: [{ ...disk, mount: 'read-write', system_mount: true }],
+    partial: false,
+    truncated: false,
+    backing: { sda: [] },
+    root_mount_relation: 'same',
+  }
+  const get = vi.fn(async (path: string) =>
+    jsonResponse(
+      path.endsWith('/activity')
+        ? { devices: [{ name: 'sda', rate: null }], inventory }
+        : inventory,
+    ),
+  )
+  vi.stubGlobal('fetch', get)
+  renderPage(<StorageInventory adminId="owner" />)
+  await userEvent.click(screen.getByText('View devices'))
+  await userEvent.click(await screen.findByText('Measure activity'))
+  await userEvent.click(await screen.findByRole('button', { name: 'Data' }))
+  expect(screen.getByText('Mount · disk · System + Data')).toBeVisible()
+  const scroll = vi.fn()
+  screen.getByRole('combobox', { name: 'Disk' }).scrollIntoView = scroll
+  await userEvent.click(screen.getByRole('button', { name: 'Go to drive health' }))
+  expect(scroll).toHaveBeenCalledWith({ block: 'center' })
+  expect(screen.getByRole('combobox', { name: 'Disk' })).toHaveFocus()
+  expect(get).toHaveBeenCalledTimes(2)
+  await userEvent.click(screen.getByText('Refresh devices'))
+  await waitFor(() => expect(screen.queryByText(/Last sample/)).toBeNull())
+  expect(get).toHaveBeenCalledTimes(3)
+})
+it('aborts explicitly and ignores late counters', async () => {
+  let release!: () => void
+  const pending = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  let signal: AbortSignal | undefined
+  vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+    if (path.endsWith('/activity')) {
+      signal = init.signal ?? undefined
+      await pending
+      return jsonResponse({ devices: [{ name: 'late', rate: null }] })
+    }
+    return jsonResponse({ devices: [disk], partial: false, truncated: false })
+  })
+  renderPage(<StorageInventory adminId="owner" />)
+  await userEvent.click(screen.getByText('View devices'))
+  const run = await screen.findByText('Measure activity')
+  await userEvent.click(run)
+  await userEvent.click(await screen.findByText('Cancel measurement'))
+  expect(signal?.aborted).toBe(true)
+  release()
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Measure activity' })).toHaveFocus(),
+  )
+  expect(screen.queryByText('late')).toBeNull()
+})

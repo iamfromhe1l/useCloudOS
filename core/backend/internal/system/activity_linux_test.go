@@ -119,3 +119,54 @@ func TestActivityInterval(t *testing.T) {
 		t.Fatal("non-positive time")
 	}
 }
+
+func measure(ctx context.Context, root sysfsReader, now func() time.Time, pause func(context.Context, time.Duration) error) (Activity, error) {
+	return measureLocated(ctx, root, now, pause, func() (Inventory, error) { return Inventory{}, errUnavailable })
+}
+
+func TestActivityLocation(t *testing.T) {
+	for _, mode := range []string{"stable", "remount", "replace", "partial", "missing", "backing", "after"} {
+		t.Run(mode, func(t *testing.T) {
+			root := fixtureSys(t)
+			const disk = "devices/block/sda"
+			fixtureDisk(t, root, disk, "8:0", "20", false)
+			put := func(file, value string) {
+				if err := root.WriteFile(disk+"/"+file, []byte(value+"\n"), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if mode != "missing" {
+				put("diskseq", "5")
+			}
+			put("stat", "1 0 10 0 1 0 12 0 0 0 0")
+			clock := time.Now()
+			calls := 0
+			result, err := measureLocated(t.Context(), root, func() time.Time { return clock }, func(_ context.Context, d time.Duration) error {
+				clock = clock.Add(d)
+				if mode == "replace" {
+					put("diskseq", "6")
+				}
+				return nil
+			}, func() (Inventory, error) {
+				calls++
+				i := Inventory{Devices: []BlockDevice{{Name: "sda", Kind: "disk", SystemMount: true, Mount: "read-only"}}, Backing: map[string][]string{"sda": {}}}
+				if calls == 2 {
+					switch mode {
+					case "remount":
+						i.Devices[0].SystemMount = false
+					case "partial":
+						i.Partial = true
+					case "backing":
+						i.Backing = nil
+					case "after":
+						put("diskseq", "7")
+					}
+				}
+				return i, nil
+			})
+			if err != nil || len(result.Devices) != 1 || (result.Inventory != nil) != (mode == "stable") || (result.Devices[0].Rate == nil) != (mode == "missing" || mode == "replace") {
+				t.Fatal(result, err)
+			}
+		})
+	}
+}
