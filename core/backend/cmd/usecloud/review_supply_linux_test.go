@@ -69,6 +69,28 @@ func TestReviewSupplyCLI(t *testing.T) {
 	if err == nil || !bytes.Contains(help, []byte("validate <manifest>")) || !bytes.Contains(help, []byte("verify <package>")) || !bytes.Contains(help, []byte("usecloud app review-supply <app> <service> --sbom PATH --scan PATH --expected-sbom sha256:HEX --expected-scan sha256:HEX")) {
 		t.Fatal("general usage must list review-supply and legacy commands")
 	}
+	helpCmd := exec.Command(bin, "app", "compare-supply", "--help")
+	var stdout, stderr bytes.Buffer
+	helpCmd.Stdout, helpCmd.Stderr = &stdout, &stderr
+	if err := helpCmd.Run(); err != nil || stderr.Len() != 0 || !strings.Contains(stdout.String(), "linux/amd64") || !strings.Contains(stdout.String(), "sha256:") {
+		t.Fatal("standalone comparison help")
+	}
+	_, example, ok := strings.Cut(stdout.String(), "Example with independently obtained hashes:")
+	if !ok {
+		t.Fatal("missing example")
+	}
+	for _, flag := range []string{"--sbom ", "--scan ", "--expected-sbom ", "--expected-scan "} {
+		if strings.Count(example, flag) != 2 {
+			t.Fatal("missing pair option", flag)
+		}
+	}
+	invalid := exec.Command(bin, "app", "compare-supply", "--help", "unexpected")
+	stdout.Reset()
+	stderr.Reset()
+	invalid.Stdout, invalid.Stderr = &stdout, &stderr
+	if err := invalid.Run(); err == nil || invalid.ProcessState.ExitCode() != 1 || stdout.Len() != 0 || stderr.String() != errCompareUsage.Error()+"\n" {
+		t.Fatal("invalid invocation")
+	}
 	id, s, g := reports(t)
 	write := func(name string, b []byte) string {
 		p := filepath.Join(dir, "private-marker-"+name)
@@ -107,6 +129,35 @@ func TestReviewSupplyCLI(t *testing.T) {
 		}
 		return result
 	}
+	compare := append([]string{"app", "compare-supply", "syncthing", "main", "--before"}, args[4:]...)
+	compare = append(compare, "--after")
+	compare = append(compare, args[4:]...)
+	same := invoke(true, compare...)
+	if same["changes"].(map[string]any)["unchanged"] != 5.0 || same["databaseBuildOrder"] != "equal" {
+		t.Fatal("comparison")
+	}
+	for _, i := range []int{10, 12, 19, 21} {
+		bad := append([]string(nil), compare...)
+		bad[i] = "sha256:" + strings.Repeat("0", 64)
+		invoke(false, bad...)
+	}
+	invoke(false, compare[:21]...)
+	changed := append([]string(nil), compare...)
+	update := func(pathIndex, pinIndex int, name string, data []byte) {
+		changed[pathIndex] = write(name, data)
+		changed[pinIndex] = fmt.Sprintf("sha256:%x", sha256.Sum256(data))
+	}
+	update(15, 19, "after-sbom", bytes.ReplaceAll(s, []byte("4444444444444444"), []byte("5555555555555555")))
+	update(17, 21, "after-scan", bytes.ReplaceAll(g, []byte("High"), []byte("Medium")))
+	delta := invoke(true, changed...)["changes"].(map[string]any)
+	if delta["packagesAdded"] != 1.0 || delta["packagesMissing"] != 1.0 || delta["changed"] != 1.0 {
+		t.Fatal("four independent commitments")
+	}
+	changed[16] = "--sbom"
+	invoke(false, changed...)
+	changed[16] = "--scan"
+	update(17, 21, "malformed", []byte("{"))
+	invoke(false, changed...)
 	got := invoke(true, args...)
 	if len(got) != 21 {
 		t.Fatal("unexpected output fields", len(got))
