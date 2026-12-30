@@ -1,7 +1,11 @@
 import { backingPaths, type Inventory } from '@/entities/storage'
-import { Icon } from '@/shared/ui'
+import { Icon, PillButton } from '@/shared/ui'
 
 type Paths = NonNullable<ReturnType<typeof backingPaths>>
+
+export function locationTitle({ system, data }: Paths['locations'][number]) {
+  return system ? (data ? 'System and Data' : 'System') : 'Data'
+}
 
 function Route({ title, path }: { title: string; path: Paths['system'] }) {
   return (
@@ -37,7 +41,15 @@ function Route({ title, path }: { title: string; path: Paths['system'] }) {
   )
 }
 
-export function StoragePaths({ reading, stale }: { reading: Inventory; stale: boolean }) {
+export function StoragePaths({
+  reading,
+  stale,
+  choose,
+}: {
+  reading: Inventory
+  stale: boolean
+  choose: (name: string) => void
+}) {
   const paths = backingPaths(reading, stale)
   if (!paths)
     return <p className="text-body-small text-on-surface-variant">Backing disks unknown</p>
@@ -77,6 +89,23 @@ export function StoragePaths({ reading, stale }: { reading: Inventory; stale: bo
         <p className="mt-1 text-body-small">
           Shared disks · <code>{common.join(', ')}</code>
         </p>
+      )}
+      {paths.locations.length > 0 && (
+        <fieldset className="mt-2 flex min-w-0 flex-wrap gap-2">
+          <legend className="mb-1 text-label-large">Select for drive health</legend>
+          {paths.locations.map((disk) => (
+            <PillButton
+              key={disk.name}
+              tone="tonal"
+              className="@max-[10rem]:px-1"
+              onClick={() => choose(disk.name)}
+            >
+              <span>
+                {locationTitle(disk)} · <bdi>{disk.name}</bdi>
+              </span>
+            </PillButton>
+          ))}
+        </fieldset>
       )}
     </details>
   )
