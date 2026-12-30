@@ -33,13 +33,21 @@ export function SnapshotFolder({
         </span>
       </nav>
       {identity && read && run ? (
-        <Download key={JSON.stringify(identity)} identity={identity} />
+        <FolderDownload key={JSON.stringify(identity)} identity={identity} />
       ) : null}
     </>
   )
 }
 
-function Download({ identity }: { identity: PageIdentity }) {
+export function FolderDownload({
+  identity,
+  onInvalid,
+  label = 'Download this folder',
+}: {
+  identity: PageIdentity
+  onInvalid?: (reason: string) => void
+  label?: string
+}) {
   const description = useId()
   const active = useRef<AbortController | null>(null)
   const [message, setMessage] = useState<string | null>('')
@@ -76,8 +84,16 @@ function Download({ identity }: { identity: PageIdentity }) {
       link.click()
       setMessage('Sent to browser.')
     } catch (error) {
-      if (active.current === controller)
-        setMessage(error instanceof FolderError ? error.message : 'Folder download interrupted.')
+      if (active.current !== controller) return
+      if (
+        onInvalid &&
+        error instanceof FolderError &&
+        [401, 403, 404, 409].includes(error.status ?? 0)
+      ) {
+        onInvalid(error.message)
+        return
+      }
+      setMessage(error instanceof FolderError ? error.message : 'Folder download interrupted.')
     } finally {
       window.clearTimeout(timer)
       if (active.current === controller) active.current = null
@@ -90,7 +106,7 @@ function Download({ identity }: { identity: PageIdentity }) {
         aria-describedby={description}
         onClick={toggle}
       >
-        {message === null ? 'Cancel' : 'Download this folder'}
+        {message === null ? 'Cancel' : label}
       </Button>
       <p id={description} className="text-on-surface-variant">
         TAR includes empty folders and parent paths. Up to 256 entries, 8 MiB of files and 64 KiB of

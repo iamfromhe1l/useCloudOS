@@ -33,9 +33,9 @@ export const report = {
     { path: 'Old.pdf', status: 'removed', fromKind: 'file', fromSize: 300 },
   ],
 }
-export async function setup(page: Page, theme: 'dark' | 'light') {
+export async function setup(page: Page, theme: 'dark' | 'light', planId = pair.plan) {
   await prepareBackup(page, theme)
-  const plan = { id: pair.plan, source: pair.source, name: 'Family documents' }
+  const plan = { id: planId, source: pair.source, name: 'Family documents' }
   const points = [
     { snapshot: pair.to, revision: pair.toRevision },
     { snapshot: pair.from, revision: pair.fromRevision },
