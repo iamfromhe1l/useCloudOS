@@ -1,27 +1,40 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 
-import { request } from '@/shared/api'
+import { ApiError, request } from '@/shared/api'
 import { ErrorState, PillButton, TonalSurface } from '@/shared/ui'
-interface Publisher {
-  keyId: string
-  publisherId: string
-  name: string
-  trusted: boolean
-  revoked: boolean
-}
+
+import { type Publisher } from './impact'
+import { Revocation } from './Revocation'
+
 export function PublisherTrust() {
-  const query = useQuery({
-    queryKey: ['publishers'],
-    queryFn: () => request<{ publishers: Publisher[] }>('/api/v1/publishers'),
+  const session = useQuery({
+    queryKey: ['session'],
+    queryFn: () => request<{ id: string; role: string }>('/api/v1/session'),
+    enabled: false,
   })
+  if (!session.isSuccess || session.data.role !== 'admin' || !session.data.id) return null
+  return <TrustPanel key={session.data.id} id={session.data.id} />
+}
+function TrustPanel({ id }: { id: string }) {
+  const query = useQuery({
+    queryKey: ['publishers', id],
+    retry: false,
+    gcTime: 0,
+    queryFn: ({ signal }) =>
+      request<{ publishers: Publisher[] }>('/api/v1/publishers', {
+        signal,
+        cache: 'no-store',
+      }),
+  })
+  const [denied, setDenied] = useState(false)
   const [input, setInput] = useState('')
   const [confirmed, setConfirmed] = useState(false)
   const client = useQueryClient()
   const mutation = useMutation({
-    mutationFn: ({ path, body }: { path: string; body?: string }) =>
-      request<void>(path, {
-        method: body ? 'POST' : 'DELETE',
+    mutationFn: (body: string) =>
+      request<void>('/api/v1/publishers', {
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body,
       }),
@@ -32,6 +45,8 @@ export function PublisherTrust() {
       await client.invalidateQueries({ queryKey: ['platform'] })
     },
   })
+  if (denied || (query.error instanceof ApiError && [401, 403].includes(query.error.status)))
+    return <p>Publisher management requires administrator access.</p>
   return (
     <section className="space-y-3">
       <h3 className="text-title-medium">Publisher trust</h3>
@@ -39,26 +54,20 @@ export function PublisherTrust() {
         Trusting a key allows its native and embedded code to run. Verify its full fingerprint
         through an independent trusted channel. A valid signature alone is not verification.
       </p>
-      {query.isError ? (
-        <p className="text-body-small">Publisher management requires administrator access.</p>
-      ) : (
+      {query.isError && (
+        <p role="status">Publisher list unavailable. Refresh before making further changes.</p>
+      )}
+      {query.data && (
         <TonalSurface className="py-0">
           <ul className="divide-y divide-outline-variant">
             {query.data?.publishers.map((p) => (
               <li key={p.keyId} className="min-w-0 space-y-2 py-3 wrap-anywhere">
-                <p>
-                  {p.name} · {p.revoked ? 'Revoked' : p.trusted ? 'Trusted' : 'Untrusted'}
-                </p>
-                <p className="text-mono-small break-all">{p.keyId}</p>
-                {!p.revoked && (
-                  <PillButton
-                    tone="danger"
-                    disabled={mutation.isPending}
-                    onClick={() => mutation.mutate({ path: '/api/v1/publishers/' + p.keyId })}
-                  >
-                    Revoke key and stop its apps
-                  </PillButton>
-                )}
+                <Revocation
+                  publisher={p}
+                  stale={query.isError}
+                  onDenied={() => setDenied(true)}
+                  disabled={mutation.isPending || query.isError}
+                />
               </li>
             ))}
           </ul>
@@ -83,8 +92,8 @@ export function PublisherTrust() {
           I verified this fingerprint and trust this publisher's code
         </label>
         <PillButton
-          disabled={!confirmed || !input || mutation.isPending}
-          onClick={() => mutation.mutate({ path: '/api/v1/publishers', body: input })}
+          disabled={query.isError || !confirmed || !input || mutation.isPending}
+          onClick={() => mutation.mutate(input)}
         >
           Trust publisher key
         </PillButton>
