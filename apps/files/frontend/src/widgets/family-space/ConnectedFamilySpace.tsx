@@ -14,6 +14,7 @@ import { SharedByMe } from './SharedByMe'
 import type { FamilyEntry, FamilyFolderView, FamilySection } from './types'
 import { useFamilyOperations } from './use-family-operations'
 import { useFolderEntries } from './use-folder-entries'
+import { useFolderFocus } from './use-folder-focus'
 import { useFolderSharing } from './use-folder-sharing'
 
 const unavailable = 'Current family folder information is unavailable. Try again.'
@@ -61,6 +62,7 @@ export function ConnectedFamilySpace({
     path,
     !overview,
   )
+  const focus = useFolderFocus(results.status === 'loading', page?.offset)
   const { sharing, sharingConfirmation, updateShare, retrySharing } = useFolderSharing(
     selected,
     operations,
@@ -75,6 +77,7 @@ export function ConnectedFamilySpace({
       }
     : undefined
   const move = (id: string | undefined, nextPath = '') => {
+    focus.cancel()
     navigate()
     setFolderId(id)
     setPath(nextPath)
@@ -124,6 +127,7 @@ export function ConnectedFamilySpace({
         message="Check which folders you can access now."
         action={
           <PillButton
+            ref={focus.refresh}
             disabled={busy}
             onClick={() => {
               void folders.refetch()
@@ -189,6 +193,7 @@ export function ConnectedFamilySpace({
       hideSectionSelector
       folders={list}
       selected={folderView}
+      contentsHeading={focus.heading}
       discovery={
         selected && (
           <FolderDiscovery
@@ -199,6 +204,7 @@ export function ConnectedFamilySpace({
             onApply={(next) => {
               if (busy) return
               reset()
+              focus.begin()
               apply(next)
             }}
           />
@@ -227,6 +233,7 @@ export function ConnectedFamilySpace({
       }}
       onPageChange={(next) => {
         if (!busy && selected) {
+          focus.begin(next)
           navigate(next)
           reset()
         }
@@ -242,19 +249,11 @@ export function ConnectedFamilySpace({
       onCreateDirectory={add}
       onUpload={(file) => add(file.name, file)}
       onDownload={attachment}
-      onRetryFolders={() => {
-        void folders.refetch()
-      }}
-      onRetryEntries={() => {
-        void entries.refetch()
-      }}
+      onRetryFolders={() => void folders.refetch()}
+      onRetryEntries={() => void entries.refetch()}
       onRetrySharing={retrySharing}
-      onSaveSharing={(member, access) => {
-        void updateShare(member, access)
-      }}
-      onRemoveSharing={(member) => {
-        void updateShare(member)
-      }}
+      onSaveSharing={(member, access) => void updateShare(member, access)}
+      onRemoveSharing={(member) => void updateShare(member)}
     />
   )
 }

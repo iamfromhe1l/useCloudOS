@@ -1,5 +1,5 @@
 import { EmptyState, ErrorState, Icon, LoadingState, PillButton } from '@usecloud/ui'
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 
 import { FileIcon, formatBytes } from '@/entities/file-entry'
 
@@ -8,6 +8,7 @@ import type { ContentChange, FamilyEntry, FamilyFolderView } from './types'
 
 export function FamilyContents({
   selected,
+  contentsHeading,
   discovery,
   filtered,
   change,
@@ -27,6 +28,7 @@ export function FamilyContents({
   onDownload: (entry: FamilyEntry) => void
   onCreate: (name: string) => void
   onUpload: (file: File) => void
+  contentsHeading?: Ref<HTMLHeadingElement>
   discovery?: ReactNode
   filtered?: boolean
   onPageChange?: (offset: number) => void
@@ -35,7 +37,9 @@ export function FamilyContents({
   const pending = change.status === 'pending'
   return (
     <section aria-label="Folder contents" className="min-w-0 space-y-3">
-      <h4 className="text-title-medium">Folder contents</h4>
+      <h4 ref={contentsHeading} tabIndex={-1} className="text-title-medium">
+        Folder contents
+      </h4>
       {path && (
         <p className="text-body-small wrap-anywhere">
           Location: {folder.name} / {path}

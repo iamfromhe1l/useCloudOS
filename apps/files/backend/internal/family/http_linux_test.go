@@ -14,7 +14,7 @@ import (
 
 type fixtureIdentityKey struct{}
 
-func familyRequest(t *testing.T) (func(string, string, string, string, int) *httptest.ResponseRecorder, *fixtureMembers) {
+func familyRequest(t *testing.T) (func(string, string, string, string, int) *httptest.ResponseRecorder, *fixtureMembers, string) {
 	t.Helper()
 	root := t.TempDir()
 	metadata := filepath.Join(root, "metadata")
@@ -59,11 +59,11 @@ func familyRequest(t *testing.T) (func(string, string, string, string, int) *htt
 		}
 		return rec
 	}
-	return request, members
+	return request, members, documentRoot
 }
 
 func TestFamilyHTTPOrdinaryJourney(t *testing.T) {
-	request, members := familyRequest(t)
+	request, members, _ := familyRequest(t)
 	created := request("alex", "POST", "/family/folders", `{"name":"Family photos"}`, 201)
 	var folder FolderView
 	if err := json.Unmarshal(created.Body.Bytes(), &folder); err != nil || !folder.Owned {

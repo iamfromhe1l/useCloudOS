@@ -1,6 +1,6 @@
 import { EmptyState, ErrorState, Icon, LoadingState, PillButton, TonalSurface } from '@usecloud/ui'
 import { SegmentedControl } from '@usecloud/ui/selection'
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type ReactNode, type Ref, useEffect, useRef, useState } from 'react'
 
 import { ContentOutcome, FamilyAddControls } from './FamilyAddControls'
 import { FamilyContents } from './FamilyContents'
@@ -26,6 +26,7 @@ export interface FamilySpaceProps {
   section: FamilySection
   ownerOverview?: ReactNode
   hideSectionSelector?: boolean
+  contentsHeading?: Ref<HTMLHeadingElement>
   discovery?: ReactNode
   filtered?: boolean
   onPageChange?: (offset: number) => void
@@ -231,6 +232,7 @@ export function FamilySpace(props: FamilySpaceProps) {
             <FamilyContents
               key={selected.folder.id + '|' + selected.path}
               selected={selected}
+              contentsHeading={props.contentsHeading}
               discovery={props.discovery}
               filtered={props.filtered}
               change={props.contentChange}

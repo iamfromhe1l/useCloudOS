@@ -6,14 +6,17 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"usecloudos/apps/files/internal/files"
 )
 
 func TestFolderDiscovery(t *testing.T) {
-	request, _ := familyRequest(t)
+	request, _, root := familyRequest(t)
 	create := func(name string) string {
 		var f FolderView
 		if err := json.Unmarshal(request("alex", "POST", "/family/folders", `{"name":"`+name+`"}`, 201).Body.Bytes(), &f); err != nil || f.ID == "" {
@@ -63,6 +66,20 @@ func TestFolderDiscovery(t *testing.T) {
 	list(q+"&sort=name&offset=100", 103, "Отчёт 100.txt", "Отчёт 101.txt", "отчёт.ZIP")
 	list(q+"&sort=type&limit=1", 103, "Отчёт 000.txt")
 	list(q+"&sort=modified&path=Notes", 1, "Notes/Отчёт.txt")
+	// Newest first, with the equal-time pair split across pages.
+	for name, stamp := range map[string]int64{"Отчёт.txt": 1, "a.txt": 1, "b.txt": 2, "c.txt": 2, "z.txt": 3} {
+		if name != "Отчёт.txt" {
+			put(folder, "Notes/"+name, "x")
+		}
+		instant := time.Unix(stamp, 0)
+		if err := os.Chtimes(filepath.Join(root, strings.TrimPrefix(folder, "?folder="), "Notes", name), instant, instant); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const modified = "&sort=modified&path=Notes&limit=2"
+	list(modified, 5, "Notes/z.txt", "Notes/b.txt")
+	list(modified+"&offset=2", 5, "Notes/c.txt", "Notes/a.txt")
+	list(modified+"&offset=4", 5, "Notes/Отчёт.txt")
 	list("&q=%5B.*%5D&sort=name", 1, "[.*].txt")
 	list("&q=absent&sort=name", 0)
 	list("&sort=size&limit=1", 106, "Notes")
