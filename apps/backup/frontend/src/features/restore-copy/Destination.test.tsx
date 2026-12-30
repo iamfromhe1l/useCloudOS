@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { HostContext } from '@usecloud/app-sdk'
 import { AppContextProvider } from '@usecloud/app-sdk/react'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -28,11 +28,15 @@ it.each(['cancel', 'unmount', 'access', 'block'])('discards a late reply on %s',
         finish = done
       }),
   )
-  vi.stubGlobal('fetch', fetch)
+  vi.stubGlobal('fetch', (url: string, init: RequestInit) =>
+    url === '/api/v1/session'
+      ? Promise.resolve(Response.json({ id: 'fixture', role: 'admin' }))
+      : fetch(url, init),
+  )
   const { rerender, unmount } = render(panel())
   expect(fetch).not.toHaveBeenCalled()
   fireEvent.click(screen.getByText('Browse Shared'))
-  expect(fetch).toHaveBeenCalledTimes(1)
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1))
   if (reason === 'cancel') fireEvent.click(screen.getByText('Cancel browsing'))
   else if (reason === 'unmount') unmount()
   else rerender(panel(reason === 'access' ? [] : grants, reason === 'block'))

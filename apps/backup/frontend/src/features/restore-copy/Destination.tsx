@@ -2,9 +2,9 @@ import { usePermission } from '@usecloud/app-sdk/react'
 import { Button, Icon, TextField } from '@usecloud/ui'
 import { useLayoutEffect, useRef, useState } from 'react'
 
-import { type Location, type Page, pageSize, readFolders } from './folders'
+import { confirmBrowser, type Location, type Page, pageSize, readFolders } from './folders'
 
-type View = Location & { page?: Page; failed?: boolean }
+type View = Location & { owner?: string; page?: Page; failed?: boolean }
 
 export function Destination({
   locked,
@@ -39,7 +39,7 @@ export function Destination({
     }
   }, [view, enabled, browsing])
   useLayoutEffect(() => {
-    if (view && !view.page && !view.failed) heading.current?.focus()
+    if (view && !view.page) heading.current?.focus()
     if (!view && returning.current) {
       returning.current = false
       trigger.current?.focus()
@@ -54,7 +54,7 @@ export function Destination({
     returning.current = true
     if (folder !== undefined) choose(folder || '/')
   }
-  async function load(path: string, query = '', offset = 0) {
+  async function load(path: string, query = '', offset = 0, select = false) {
     if (!enabled || active.current) return
     const task = new AbortController()
     active.current = task
@@ -64,9 +64,15 @@ export function Destination({
     search(query)
     show(next)
     try {
+      const owner = await confirmBrowser(signal, view?.owner)
+      if (select) {
+        if (active.current === task && view?.page && view.path === path) close(path)
+        return
+      }
       const page = await readFolders(next, signal)
+      await confirmBrowser(signal, owner)
       signal.throwIfAborted()
-      if (active.current === task) show({ ...next, page })
+      if (active.current === task) show({ ...next, page, owner })
     } catch {
       if (active.current === task) show({ ...next, failed: true })
     } finally {
@@ -104,7 +110,7 @@ export function Destination({
           {busy ? 'Cancel browsing' : 'Back to typing'}
         </Button>
         {page && (
-          <Button tone="primary" onClick={() => close(path)}>
+          <Button tone="primary" onClick={() => void load(path, '', 0, true)}>
             {path ? 'Use this folder' : 'Use Shared root'}
           </Button>
         )}

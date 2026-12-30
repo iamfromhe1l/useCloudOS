@@ -83,3 +83,26 @@ export async function readFolders(location: Location, signal: AbortSignal) {
   if (reply.status !== 200) throw new Error()
   return decodePage(await reply.json(), location)
 }
+
+// HostContext exposes grants, not the signed-in subject. Only an administrator
+// can run the existing Backup restore. Never retain the session response.
+export async function confirmBrowser(signal: AbortSignal, owner?: string) {
+  signal.throwIfAborted()
+  const response = await fetch('/api/v1/session', {
+    credentials: 'same-origin',
+    cache: 'no-store',
+    redirect: 'error',
+    signal,
+  })
+  if (response.status !== 200) throw new Error()
+  const actor = await response.json()
+  signal.throwIfAborted()
+  if (
+    actor?.role !== 'admin' ||
+    typeof actor.id !== 'string' ||
+    !actor.id.trim() ||
+    (owner !== undefined && actor.id !== owner)
+  )
+    throw new Error()
+  return actor.id as string
+}
