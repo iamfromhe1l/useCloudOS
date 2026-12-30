@@ -2,8 +2,10 @@ import { Button, Icon, StatusChip, TextField } from '@usecloud/ui'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { useCopySession } from './CopySession'
+import { Destination } from './Destination'
 import { valid } from './paths'
 import { type CopyPoint, CopyRefused, createCopy, reviewCopy } from './transfer'
+import { TransferDetails } from './TransferDetails'
 
 export { CopySession, useCopyEditor } from './CopySession'
 export { valid as validCopyPath } from './paths'
@@ -27,6 +29,7 @@ export function RestoreCopy({
   const session = useCopySession()
   const locked = blocked || !session || session.blocked
   const [step, setStep] = useState<Step>(onClose ? 'edit' : 'closed')
+  const [browsing, setBrowsing] = useState(false)
   const [folder, setFolder] = useState('')
   const [filename, setFilename] = useState('Restored-' + point.source.split('/').at(-1))
   const [error, setError] = useState('')
@@ -42,8 +45,9 @@ export function RestoreCopy({
       return
     }
     opened.current = true
-    if (step === 'edit' && !error) input.current?.focus()
-    else section.current?.focus()
+    if (step === 'edit' && !error) {
+      if (!section.current?.matches(':focus-within')) input.current?.focus()
+    } else section.current?.focus()
   }, [step, error])
   useEffect(() => {
     if (blocked && (step === 'checking' || step === 'reading')) active.current?.abort()
@@ -52,7 +56,7 @@ export function RestoreCopy({
   const selection = { ...point, target }
   const pending = step === 'checking' || step === 'reading' || step === 'writing'
   async function run(write: boolean) {
-    if (active.current || locked) return
+    if (active.current || locked || browsing) return
     if (!valid(target) || filename.includes('/') || point.source === target) {
       setError(
         'Use an existing Shared folder and a different file path. Enter / for the Shared root.',
@@ -100,7 +104,7 @@ export function RestoreCopy({
     return (
       <div className="flex flex-wrap items-center gap-3">
         <strong className="min-w-0 [overflow-wrap:anywhere]">
-          Shared / <bdi>{point.source}</bdi>
+          Shared / <bdi className="whitespace-pre-wrap">{point.source}</bdi>
         </strong>
         <Button ref={trigger} tone="primary" disabled={blocked} onClick={() => setStep('edit')}>
           Restore as a copy
@@ -126,7 +130,7 @@ export function RestoreCopy({
             {point.file ? 'Saved file' : 'Historical file'}
           </span>
           <strong>
-            Shared / <bdi>{point.source}</bdi>
+            Shared / <bdi className="whitespace-pre-wrap">{point.source}</bdi>
           </strong>
           <span className="text-body-small text-on-surface-variant">
             {name} · {new Date(time).toLocaleString()}
@@ -146,21 +150,30 @@ export function RestoreCopy({
                 variant="filled"
                 label="Existing Shared folder"
                 ref={input}
+                disabled={browsing}
                 value={folder}
                 onChange={(e) => setFolder(e.target.value)}
                 placeholder="Recovered or / for Shared root"
               />
-
+              <Destination
+                locked={locked}
+                browsing={setBrowsing}
+                choose={(path) => {
+                  setFolder(path)
+                  setError('')
+                }}
+              />
               <TextField
                 variant="filled"
                 label="New file name"
+                disabled={browsing}
                 value={filename}
                 onChange={(e) => setFilename(e.target.value)}
               />
             </>
           ) : (
             <strong>
-              Shared / <bdi>{target}</bdi>
+              Shared / <bdi className="whitespace-pre-wrap">{target}</bdi>
             </strong>
           )}
         </div>
@@ -198,7 +211,10 @@ export function RestoreCopy({
       )}
       <div className="flex flex-wrap gap-2 @max-[12rem]:[&>button]:px-1">
         {step === 'edit' && (
-          <Button disabled={locked || !folder || !filename} onClick={() => void run(false)}>
+          <Button
+            disabled={locked || browsing || !folder || !filename}
+            onClick={() => void run(false)}
+          >
             Review copy
           </Button>
         )}
@@ -223,6 +239,7 @@ export function RestoreCopy({
             tone="quiet"
             onClick={() => {
               setError('')
+              setBrowsing(false)
               if (onClose) onClose()
               else setStep('closed')
             }}
@@ -231,16 +248,7 @@ export function RestoreCopy({
           </Button>
         )}
       </div>
-      <details className="text-body-small text-on-surface-variant">
-        <summary className="cursor-pointer py-3 font-medium">Snapshot and transfer details</summary>
-        <p>Plan: {point.plan}</p>
-        <p>Snapshot: {point.snapshot}</p>
-        <p>
-          {point.file
-            ? 'Backup must verify the snapshot before sending this file through your browser to Files.'
-            : 'Backup checks the saved SHA-256 before sending the file through this browser to Files.'}
-        </p>
-      </details>
+      <TransferDetails point={point} />
     </section>
   )
 }

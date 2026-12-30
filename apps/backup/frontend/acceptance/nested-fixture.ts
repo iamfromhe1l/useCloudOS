@@ -99,3 +99,23 @@ export async function openSnapshot(
   await page.evaluate(() => document.fonts.ready)
   return { calls, check, point }
 }
+
+export async function editDestination(
+  page: import('@playwright/test').Page,
+  theme: 'light' | 'dark',
+) {
+  const { calls } = await openSnapshot(page, theme)
+  await page.getByRole('button', { name: 'Restore as a copy: Receipt.pdf' }).press('Enter')
+  const editor = page.getByRole('region', { name: 'Restore as a copy' })
+  const button = (name: string) => editor.getByRole('button', { name, exact: true })
+  const folder = editor.getByLabel('Existing Shared folder')
+  await expect(folder).toBeFocused()
+  return {
+    calls,
+    editor,
+    button,
+    folder,
+    browse: button('Browse Shared'),
+    picker: editor.getByRole('region', { name: 'Choose destination' }),
+  }
+}

@@ -53,3 +53,7 @@ jobs:
         run: node apps/backup/frontend/tests/restore-friendly.mjs
       - name: Backup zoom-friendly browser regression (synthetic GET fixtures)
         run: node apps/backup/frontend/tests/zoom-friendly.mjs
+      - name: Backup restore destination browser regression (synthetic fixtures)
+        run: >-
+          ./node_modules/.bin/playwright test --config apps/backup/frontend/acceptance/playwright.config.ts
+          nested-destination.pw.ts --project=compact --project=desktop --workers=2
