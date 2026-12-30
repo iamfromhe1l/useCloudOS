@@ -20,6 +20,17 @@ synthetic publisher, CurrentAdminSessionDeadline and BackupComparisonSnapshot.
 AllowUntrusted is limited to the ordinary Files fixture. This does not verify
 real publisher identity or TLS delivery.
 
+The three gateway journeys each run under the race detector with a separate
+90-second deadline. Each uses its own database, login, working directory, sockets,
+service processes and browser. The runner requires each named PASS and its markers,
+rejects skips and removes the disposable cluster on exit.
+
+| Required test | Protected checks |
+| --- | --- |
+| TestSnapshotGateway | Historical file and TAR selection, entry and single-file transfer, checksum, collision, late denials, lost reply, stale revision, corrupt archive and reopening Files. Four previews, four reads, two creates and no download. |
+| TestSnapshotReviewGateway | Five subtree requests with exactly two downloads, six metadata comparisons and four content checks. Includes late replies, revoked access and unchanged source fingerprints. |
+| TestFilesFoldersGateway | Six usage reads, seven duplicate scans, six folder comparisons and thirteen ZIP requests. Exactly three downloads and four rejected ZIP mutations. |
+
 The runner requires TestBackupComparisonBoundary/protected-entry and its negative
 controls. The compiled Backup fixture exercises 0, 6 and 8,388,608 bytes and counts
 entry requests at the Unix socket. A separate fault probe corrupts only the transfer

@@ -63,6 +63,7 @@ class Matrix(unittest.TestCase):
     def test_snapshot_bridge(self):
         job = "snapshot-bridge.yml/snapshot"
         for path in ["scripts/ci/snapshot-bridge/run.sh", "scripts/ci/snapshot-bridge/gateway.go.txt",
+                     "scripts/ci/snapshot-bridge/backup.go.txt",
                      "apps/backup/backend/cmd/backup-service/restore_entry_copy.go",
                      "scripts/ci/snapshot-bridge/folder-export.mjs",
                      "scripts/ci/snapshot-bridge/folder_export.py",

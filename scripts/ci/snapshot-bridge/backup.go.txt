@@ -73,18 +73,29 @@ func TestSnapshotServer(t *testing.T) {
 	fmt.Println(dir, a, single, b)
 	var command string
 	current := plans.plans[dir]
-	original := current.retentionEpoch
-	for _, action := range []string{"invalidate", "reset"} {
-		if _, err := fmt.Scanln(&command); err != nil || command != action {
-			t.Fatal("missing subtree rotation")
+	switch os.Getenv("BRIDGE_SCENARIO") {
+	case "review":
+		original := current.retentionEpoch
+		for _, action := range []string{"invalidate", "reset"} {
+			if _, err := fmt.Scanln(&command); err != nil || command != action {
+				t.Fatal("missing subtree rotation")
+			}
+			current.mu.Lock()
+			current.retentionEpoch = original
+			if action == "invalidate" {
+				current.retentionEpoch += "subtree"
+			}
+			current.mu.Unlock()
+			fmt.Println("ready")
 		}
-		current.mu.Lock()
-		current.retentionEpoch = original
-		if action == "invalidate" {
-			current.retentionEpoch += "subtree"
+
+		if _, err := fmt.Scanln(&command); err == nil || entries.Load() != 0 {
+			t.Fatal("unexpected review command or entry")
 		}
-		current.mu.Unlock()
-		fmt.Println("ready")
+		return
+	case "copy":
+	default:
+		t.Fatal("missing scenario")
 	}
 	if _, err := fmt.Scanln(&command); err != nil || command != "rotate" {
 		t.Fatal("missing stale probe")
