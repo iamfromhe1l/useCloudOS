@@ -7,8 +7,10 @@ import { type BackupState, type Job, planRoute } from '@/shared/api'
 import { BackupRecoveryKit } from './BackupRecoveryKit'
 import { parseBackupTime } from './backupTime'
 import { BackupTrialRestore, type TrialReadOrder } from './BackupTrialRestore'
+import { confirmedPoints } from './confirmedPoints'
 import { SnapshotBrowser } from './SnapshotBrowser'
 import { SnapshotDiff } from './SnapshotDiff'
+import { VersionFinder } from './VersionFinder'
 import styles from './Workspace.module.css'
 export function BackupRestore({
   planId,
@@ -33,6 +35,7 @@ export function BackupRestore({
   setSelected: (value: string) => void
   surface: string
 }) {
+  const dates = confirmedPoints(planId, state, snapshots)
   const point = snapshots.find((job) => job.snapshot === selected)
   const reportDate =
     !inventoryBlocked &&
@@ -124,6 +127,19 @@ export function BackupRestore({
           selected={selected}
         />
       )}
+      {!inventoryBlocked &&
+        !stateUnconfirmed &&
+        !repositoryBlockedReason &&
+        state.sourceKind === 'directory' &&
+        state.source &&
+        dates.length > 0 && (
+          <VersionFinder
+            key={JSON.stringify([planId, state.source, selected, dates])}
+            plan={planId}
+            source={state.source}
+            dates={dates}
+          />
+        )}
       {selected && (
         <div className={styles.restoreGrid}>
           {repositoryBlockedReason ? (
