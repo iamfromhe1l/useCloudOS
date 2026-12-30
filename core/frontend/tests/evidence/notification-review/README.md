@@ -8,3 +8,7 @@ Production builds in Chromium against synthetic HTTP fixtures only. The server r
 - The account change test uses the existing session refresh and shell reload. The client observes the confirmed user ID and role, not an independent server session generation. No external accounts or notification delivery services participate.
 
 Run `sha256sum -c SHA256SUMS` from this directory to verify the images.
+
+The two supplementary `after/mixed-light-*.png` captures use the production build after the session checks were added. Run the mixed-text case in `tests/notification-session.ts` through the same Control Center spec. The second row contains only whitespace. “No message text” marks that absence while keeping its source, timestamp and position. The other 48 images are historical captures.
+
+Each list read checks the session before and after receiving data. The separate scheduled shell check hides the controls temporarily and restores filters, expansion and keyboard focus for the same confirmed identity unless the user moved focus. These transitions are tested with held responses. Static images alone do not establish isolation.

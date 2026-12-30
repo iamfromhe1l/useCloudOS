@@ -25,3 +25,8 @@ it.each([
 ])('rejects an invalid list %#', (value) => {
   expect(() => decodeNotifications(value)).toThrow()
 })
+it('keeps whitespace-only text in a mixed list but rejects empty strings', () => {
+  const mixed = [rows[0], { ...rows[1], message: ' \n\t ' }, rows[2]]
+  expect(decodeNotifications({ notifications: mixed })).toEqual(mixed)
+  expect(() => decodeNotifications({ notifications: [{ ...rows[0], message: '' }] })).toThrow()
+})

@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { chromium, expect, type Page, test } from '@playwright/test'
 
-import { preparePage } from './helpers'
+import { archive, get, long, rows, setup } from './notification-session'
 
 // Full Chromium settings exercise layout zoom rather than a CSS transform.
 const zoom = test.extend({
@@ -29,40 +29,6 @@ const zoom = test.extend({
   },
 })
 
-const archive = 'Weekly archive complete'
-const long = 'Folder shared with your household. '.repeat(7) + '[a.*] https://example.invalid/file'
-const rows = ['containers', 'backup', 'other'].map((appId, i) => ({
-  id: 3 - i,
-  appId,
-  createdAt: '2026-10-14T18:0' + (4 - i) + ':00Z',
-  message: i < 2 ? archive : long,
-}))
-async function setup(page: Page, theme: string) {
-  await preparePage(page, theme)
-  const calls: string[] = []
-  const writes: string[] = []
-  page.on('request', (r) => {
-    if (r.method() !== 'GET' && r.url().includes('/api/')) writes.push(r.method())
-  })
-  const state = { status: 200, rows, gate: undefined as Promise<void> | undefined }
-  await page.route('**/api/v1/notifications', async (route) => {
-    const req = route.request()
-    calls.push(req.method() + ' ' + new URL(req.url()).pathname + new URL(req.url()).search)
-    const { status, rows, gate } = state
-    await gate
-    await route.fulfill({
-      status,
-      json: status === 200 ? { notifications: rows } : { error: { message: 'private diagnostic' } },
-    })
-  })
-  await page.goto('/')
-  const open = page.getByRole('button', { name: 'Open control center' })
-  await open.press('Enter')
-  const panel = page.getByRole('region', { name: 'Notifications' })
-  await expect(panel.getByText(archive)).toHaveCount(2)
-  return { panel, state, calls, open, writes }
-}
-const get = 'GET /api/v1/notifications'
 async function check(page: Page) {
   const dialog = page.getByRole('dialog')
   expect(await dialog.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(

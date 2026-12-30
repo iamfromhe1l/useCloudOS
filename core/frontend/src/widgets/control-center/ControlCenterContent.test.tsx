@@ -35,6 +35,7 @@ const disk = {
 }
 
 function fixture(path: string, filesystems = [disk]) {
+  if (path.endsWith('/session')) return { id: 'alpha', role: 'user' }
   if (path.endsWith('/system/info'))
     return {
       hostname: 'fixture-host',
@@ -101,7 +102,9 @@ describe('Control Center query truthfulness', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL) =>
-        fail ? unavailable() : jsonResponse(fixture(String(input))),
+        fail && !String(input).endsWith('/session')
+          ? unavailable()
+          : jsonResponse(fixture(String(input))),
       ),
     )
     const client = new QueryClient({
