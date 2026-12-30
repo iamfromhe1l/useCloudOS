@@ -14,6 +14,8 @@ func TestNotificationsReadFailure(t *testing.T) {
 		handler := h.Bind(http.NotFoundHandler())
 		origin := h.Auth.Origin
 		login := httptest.NewRequest("POST", origin+"/api/v1/login", strings.NewReader(`{"username":"owner","password":"synthetic-test-only"}`))
+		// Use a distinct synthetic peer: the login limiter is shared across fixtures.
+		login.RemoteAddr = "192.0.2.184:1234"
 		login.Header.Set("Origin", origin)
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, login)
@@ -24,6 +26,7 @@ func TestNotificationsReadFailure(t *testing.T) {
 		check := func(want int, body string) {
 			t.Helper()
 			req := httptest.NewRequest("GET", origin+"/api/v1/notifications", nil)
+			req.RemoteAddr = login.RemoteAddr
 			req.AddCookie(cookies[0])
 			w := httptest.NewRecorder()
 			handler.ServeHTTP(w, req)
