@@ -4,6 +4,7 @@ import { type ReactNode, type RefObject, useLayoutEffect, useState } from 'react
 import type { FileEntry } from '@/entities/file-entry'
 import { folderArchive, useFolderDownload } from '@/features/download-selection'
 import {
+  BrowseFolder,
   FileDetailsDialog,
   FileIntegrity,
   FolderCompare,
@@ -110,10 +111,8 @@ export function FileList({
       return
     }
     setSelected({ path: entry.path, context })
-    if (entry.kind === 'directory') {
-      setDetails(null)
-      navigate(entry.path)
-    } else if (wide && details) {
+    if (entry.kind === 'directory') browseFolder(entry.path)
+    else if (wide && details) {
       setDetails({
         ...details,
         path: entry.path,
@@ -138,6 +137,10 @@ export function FileList({
       ? currentEntry.path
       : undefined
   const folderSelection = JSON.stringify([context, currentEntry?.modifiedAt, details?.focusRequest])
+  function browseFolder(path: string) {
+    setDetails(null)
+    navigate(path)
+  }
   const duplicates = useFolderMatches(folderPath, hidden, folderSelection)
   const insights =
     usageAvailable && !invalid && !stale && currentEntry?.kind === 'file' ? (
@@ -147,23 +150,20 @@ export function FileList({
         hidden={hidden}
       />
     ) : duplicates && currentEntry ? (
-      <>
+      <BrowseFolder.Provider value={browseFolder}>
         {duplicates}
         <FolderCompare
           key={JSON.stringify([folderSelection, currentEntry.path, hidden])}
           entry={currentEntry}
           hidden={hidden}
         />
-      </>
+      </BrowseFolder.Provider>
     ) : null
   const usageControl = useFolderUsage({
     path: folderPath,
     selection: folderSelection,
     hidden,
-    navigate: (path) => {
-      setDetails(null)
-      navigate(path)
-    },
+    navigate: browseFolder,
   })
   const download = useFolderDownload(
     portal,
