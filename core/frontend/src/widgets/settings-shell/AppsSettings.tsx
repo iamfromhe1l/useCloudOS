@@ -84,7 +84,7 @@ export function AppsSettings({ adminId }: { adminId?: string }) {
           Prepare migration checklist
         </Link>
       </ExpressiveSurface>
-      <InstalledApplications />
+      <InstalledApplications adminId={adminId} />
     </div>
   )
 }

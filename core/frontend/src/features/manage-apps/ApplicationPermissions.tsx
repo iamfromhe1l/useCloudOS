@@ -3,8 +3,11 @@ import { type Permission, permissionMetadata } from '@usecloud/manifest'
 import { type InstalledApplication, useAppMutation } from '@/entities/application'
 import { ErrorState } from '@/shared/ui'
 import { Switch } from '@/shared/ui/selection'
+
+import { validGrants } from './access'
 export function ApplicationPermissions({ app }: { app: InstalledApplication }) {
   const mutation = useAppMutation()
+  if (!validGrants(app)) return <ErrorState message="Permission data unavailable." />
   return (
     <section className="space-y-2">
       <h4 className="text-title-small">Permissions</h4>
