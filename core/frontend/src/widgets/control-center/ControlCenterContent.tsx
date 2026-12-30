@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { useApplicationRegistry } from '@/entities/application'
-import { useNotifications } from '@/entities/notification'
 import { useFilesystems } from '@/entities/storage'
 import { useSystemInfo } from '@/entities/system'
 import { HouseholdCommandSearch } from '@/features/household-helper'
@@ -12,13 +11,13 @@ import { formatBytes, formatPercentage } from '@/shared/lib'
 import { Icon, InfoRow, QuickSettingTile, StatusChip } from '@/shared/ui'
 
 import styles from './ControlCenter.module.css'
+import { NotificationReview } from './NotificationReview'
 import { activeRead } from './read-status'
 import { StatusRetry } from './StatusRetry'
 export function ControlCenterContent({ close = () => {} }: { close?: () => void }) {
   const navigate = useNavigate()
   const [helperOpen, setHelperOpen] = useState(false)
   const system = useSystemInfo()
-  const notifications = useNotifications()
   const registry = useApplicationRegistry()
   const storage = useFilesystems()
   const { resolvedMode, setMode } = useTheme()
@@ -74,16 +73,6 @@ export function ControlCenterContent({ close = () => {} }: { close?: () => void 
     system.fetchStatus === 'paused'
       ? 'Waiting'
       : (systemReading ?? (system.isError ? 'Unknown' : 'Responding'))
-  const previousEvents = notifications.data?.notifications.length
-  const notificationReading = activeRead(
-    notifications,
-    'Loading notifications…',
-    previousEvents === undefined
-      ? undefined
-      : previousEvents > 0
-        ? 'events below.'
-        : 'no recent system events.',
-  )
   return (
     <>
       <div className={styles.identity}>
@@ -197,37 +186,7 @@ export function ControlCenterContent({ close = () => {} }: { close?: () => void 
           />
         )}
       </details>
-      <section className={styles.notifications}>
-        <div>
-          <h2>Notifications</h2>
-          {notificationReading && <p role="status">{notificationReading}</p>}
-          {!notificationReading && notifications.isError && (
-            <p role="status">
-              {notifications.data && notifications.data.notifications.length > 0
-                ? 'Notifications unavailable. Last known events below.'
-                : notifications.data
-                  ? 'Notifications unavailable. Last known: no recent system events.'
-                  : 'Notifications unavailable.'}
-            </p>
-          )}
-          {!notificationReading &&
-            notifications.isSuccess &&
-            notifications.data.notifications.length === 0 && <p>No recent system events</p>}
-          <ul className="space-y-2 [overflow-wrap:anywhere]">
-            {notifications.data?.notifications.map((notification) => (
-              <li key={notification.id}>{notification.message}</li>
-            ))}
-          </ul>
-          <StatusRetry
-            label="Retry notifications"
-            failed={notifications.isError}
-            fetching={notifications.isFetching}
-            paused={notifications.fetchStatus === 'paused'}
-            retry={() => void notifications.refetch()}
-          />
-        </div>
-        <Icon name="notifications" className="size-5" />
-      </section>
+      <NotificationReview registry={registry} />
     </>
   )
 }
