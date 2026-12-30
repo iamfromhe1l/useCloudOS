@@ -17,6 +17,13 @@ export function SettingsApp() {
     queryFn: () => request<{ id: string; role: string }>('/api/v1/session'),
     enabled: false,
   })
+  const subject =
+    session.isSuccess &&
+    typeof session.data?.id === 'string' &&
+    session.data.id.trim() &&
+    (session.data.role === 'admin' || session.data.role === 'user')
+      ? JSON.stringify([session.data.id, session.data.role])
+      : undefined
   const adminId =
     session.isSuccess &&
     session.data?.role === 'admin' &&
@@ -37,7 +44,13 @@ export function SettingsApp() {
             }
           />
         ),
-        storage: <StorageSettings adminId={session.fetchStatus === 'idle' ? adminId : undefined} />,
+        storage: (
+          <StorageSettings
+            subject={subject}
+            checking={session.fetchStatus !== 'idle'}
+            adminId={session.fetchStatus === 'idle' ? adminId : undefined}
+          />
+        ),
         apps: <AppsSettings adminId={session.fetchStatus === 'idle' ? adminId : undefined} />,
         users: <AccountSettings />,
         accessibility: <AccessibilitySettings />,
