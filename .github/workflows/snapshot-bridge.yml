@@ -87,6 +87,7 @@ on:
       - 'apps/files/frontend/src/entities/file-entry/**'
       - 'apps/files/frontend/e2e/compare-fixture.ts'
       - 'apps/files/frontend/e2e/folder-compare.spec.ts'
+      - 'apps/files/frontend/e2e/integrity.spec.ts'
       - 'apps/files/frontend/e2e/duplicate-insights.spec.ts'
       - 'apps/files/frontend/src/style.css'
       - 'core/backend/internal/platform/files_duplicate_test.go'
@@ -164,6 +165,15 @@ jobs:
           ref: d0155db8419465b17b18efdf7dfd94387dea6039
           path: .legacy-folder-compare
           sparse-checkout: core/backend
+          persist-credentials: false
+      - name: Pin pre-integrity Core and Files for both mixed-version controls
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: 288647bfa3723121d95eae21eefb54de79c4c6f8
+          path: .legacy-integrity
+          sparse-checkout: |
+            core/backend
+            apps/files/backend
           persist-credentials: false
       - name: Verify protected snapshot copies with private PostgreSQL and Unix sockets
         run: bash scripts/ci/snapshot-bridge/run.sh

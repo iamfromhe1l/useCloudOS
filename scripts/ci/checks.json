@@ -124,7 +124,7 @@
   },
   "snapshot-bridge.yml": {
     "job": "snapshot",
-    "sha256": "2b791aea89829208b47ec8b16f2eef4b05beca6579dbf3abca50ea3c18d9cdf8",
+    "sha256": "30af64cdb8f663d953285a78c56e76925f7f4b215c19b05fc8f720259eb1dee1",
     "paths": [
       ".github/workflows/snapshot-bridge.yml",
       "scripts/ci/snapshot-bridge/**",
@@ -210,6 +210,7 @@
       "apps/files/frontend/src/entities/file-entry/**",
       "apps/files/frontend/e2e/compare-fixture.ts",
       "apps/files/frontend/e2e/folder-compare.spec.ts",
+      "apps/files/frontend/e2e/integrity.spec.ts",
       "apps/files/frontend/e2e/duplicate-insights.spec.ts",
       "apps/files/frontend/src/style.css",
       "core/backend/internal/platform/files_duplicate_test.go",

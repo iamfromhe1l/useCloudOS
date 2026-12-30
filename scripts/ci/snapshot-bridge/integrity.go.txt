@@ -1,0 +1,286 @@
+package gateway
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"os/exec"
+	"regexp"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+	"usecloudos/backend/internal/auth"
+
+	"golang.org/x/sys/unix"
+)
+
+func TestIntegrityBridge(t *testing.T) {
+	runFilesBridge(t, func(g Gateway, a auth.Auth, cookie *http.Cookie, storage string, w *compareWitness, exec func(string, ...any)) {
+		h := a.Protect(g)
+		must := func(err error) {
+			t.Helper()
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		const endpoint = "/api/apps/files/integrity?"
+		const name = "Photos/Фото + 1.txt"
+		const digest = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+		const empty = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+		file := storage + "/" + name
+		must(os.WriteFile(file, []byte("abc"), 0600))
+		// Obtain the exact size and timestamp visible through the public directory listing.
+		get := func(ctx context.Context, path string, authenticated bool) *httptest.ResponseRecorder {
+			r := httptest.NewRequestWithContext(ctx, "GET", "http://localhost"+path, nil)
+			if authenticated {
+				r.AddCookie(cookie)
+			}
+			r.Header.Set("X-Usecloud-User", "owner")
+			r.Header.Set("X-Usecloud-Permissions", "storage.shared.write")
+			out := httptest.NewRecorder()
+			h.ServeHTTP(out, r)
+			return out
+		}
+		selectFile := func(path string, size int64) string {
+			t.Helper()
+			out := get(t.Context(), "/api/apps/files/entries?path=Photos&hidden=0", true)
+			var list struct {
+				Entries []struct {
+					Path, ModifiedAt string
+					Size             int64
+				}
+			}
+			if out.Code != 200 || json.Unmarshal(out.Body.Bytes(), &list) != nil {
+				t.Fatal("entries", out.Code)
+			}
+			for _, e := range list.Entries {
+				if e.Path == path && e.Size == size && e.ModifiedAt != "" {
+					return url.Values{"path": {path}, "hidden": {"0"}, "modifiedAt": {e.ModifiedAt}, "size": {strconv.FormatInt(size, 10)}}.Encode()
+				}
+			}
+			t.Fatal("missing selection")
+			return ""
+		}
+		mode := os.Getenv("INTEGRITY_CASE")
+		deny := regexp.MustCompile("(?i)sha256|[a-f0-9]{64}|Photos|selection")
+		check := func(path string, status int, calls int32, want string) {
+			t.Helper()
+			before := w.calls.Load()
+			w.query.Store(strings.SplitN(path, "?", 2)[1])
+			out := get(t.Context(), path, status != 401)
+			if out.Code != status || w.calls.Load() != before+calls {
+				t.Fatalf("%s status %d want %d, socket calls %d want %d", mode, out.Code, status, w.calls.Load()-before, calls)
+			}
+			if mode != "old_core" && status != 401 && out.Header().Get("Cache-Control") != "no-store" {
+				t.Fatal("cache policy")
+			}
+			if want != "" {
+				if out.Body.String() != `{"sha256":"`+want+`"}` || out.Header().Get("Content-Type") != "application/json" {
+					t.Fatal("digest projection")
+				}
+			} else if deny.Match(out.Body.Bytes()) || deny.MatchString(out.Header().Get("Digest")) {
+				t.Fatal("denial leaked selection or digest")
+			}
+		}
+		q := selectFile(name, 3)
+		if w.calls.Load() != 0 {
+			t.Fatal("implicit check")
+		}
+		check("/api/apps/files/_internal/integrity?"+q, 403, 0, "")
+		check("/api/apps/files/_internal%2Fintegrity?"+q, 403, 0, "")
+		switch mode {
+		case "old_core":
+			check(endpoint+q, 404, 1, "")
+			t.Log("Legacy integrity: old Core 404, private denied")
+			return
+		case "old_files":
+			check(endpoint+q, 503, 1, "")
+			t.Log("Legacy integrity: old Files 503, private denied")
+			return
+		case "current":
+		default:
+			t.Fatal("missing integrity profile")
+		}
+		check(endpoint+q, 401, 0, "")
+		for _, bad := range []string{q + "&expected=" + digest, q + "&hidden=1", strings.Replace(q, "Photos", "Photos%25", 1), strings.Replace(q, "size=3", "size=03", 1), strings.Replace(q, "Photos", "..", 1)} {
+			check(endpoint+bad, 400, 0, "")
+		}
+		check(endpoint+q, 200, 1, digest)
+		check(endpoint+selectFile("Photos/zero", 0), 200, 1, empty)
+		got, err := os.ReadFile(file)
+		must(err)
+		if string(got) != "abc" || selectFile(name, 3) != q {
+			t.Fatal("source changed")
+		}
+		// The witness waits on the private request's context. An abandoned client
+		// must not trigger a second socket call or receive a digest.
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		before := w.calls.Load()
+		w.hold.Store(true)
+		w.query.Store(q)
+		cancelled := make(chan *httptest.ResponseRecorder, 1)
+		go func() { cancelled <- get(ctx, endpoint+q, true) }()
+		select {
+		case <-w.started:
+		case <-time.After(5 * time.Second):
+			t.Fatal("missing private request")
+		}
+		cancel()
+		select {
+		case <-w.cancelled:
+		case <-time.After(5 * time.Second):
+			t.Fatal("private request still active")
+		}
+		out := <-cancelled
+		if out.Code == 200 || deny.Match(out.Body.Bytes()) || w.calls.Load() != before+1 {
+			t.Fatal("cancelled request replayed or released")
+		}
+		w.hold.Store(false)
+		must(os.WriteFile(file, []byte("changed"), 0600))
+		check(endpoint+q, 409, 1, "")
+		const limit = 128 << 20
+		must(os.Truncate(file, limit+1))
+		check(endpoint+selectFile(name, limit+1), 413, 1, "")
+		must(os.Truncate(file, limit))
+		// A real read of the selected inode must precede each intervention. A separate
+		// close watch rejects runs where the intervention missed the open descriptor.
+		for _, fault := range []string{"changed", "revoked"} {
+			q = selectFile(name, limit)
+			w.query.Store(q)
+			before := w.calls.Load()
+			access := watchIntegrity(t, file, unix.IN_ACCESS)
+			closed := watchIntegrity(t, file, unix.IN_CLOSE_NOWRITE)
+			done := make(chan *httptest.ResponseRecorder, 1)
+			go func() { done <- get(t.Context(), endpoint+q, true) }()
+			if !access(5000) {
+				t.Fatal("no file read")
+			}
+			want := 409
+			if fault == "changed" {
+				must(os.Truncate(file, limit-1))
+			} else {
+				exec("UPDATE app_permissions SET granted=false WHERE permission='storage.shared.read'")
+				want = 403
+			}
+			if closed(0) {
+				t.Fatal("intervention missed active read")
+			}
+			out := <-done
+			if out.Code != want || deny.Match(out.Body.Bytes()) || out.Header().Get("Cache-Control") != "no-store" || w.calls.Load() != before+1 {
+				t.Fatal("interrupted read", fault, out.Code)
+			}
+			if fault == "changed" {
+				must(os.Truncate(file, limit))
+			} else {
+				check(endpoint+q, 403, 0, "")
+			}
+		}
+		t.Log("Protected integrity: entries, exact abc and empty digests, malformed, cancelled, stale, oversize, active mutation and read revocation")
+	})
+}
+
+func watchIntegrity(t *testing.T, file string, mask uint32) func(int) bool {
+	fd, err := unix.InotifyInit1(unix.IN_CLOEXEC | unix.IN_NONBLOCK)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { unix.Close(fd) })
+	if _, err = unix.InotifyAddWatch(fd, file, mask); err != nil {
+		t.Fatal(err)
+	}
+	return func(ms int) bool {
+		until := time.Now().Add(time.Duration(ms) * time.Millisecond)
+		for {
+			n, err := unix.Poll([]unix.PollFd{{Fd: int32(fd), Events: unix.POLLIN}}, max(0, int(time.Until(until).Milliseconds())))
+			if err == unix.EINTR {
+				continue
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			return n > 0
+		}
+	}
+}
+
+func TestIntegrityUI(t *testing.T) {
+	runFilesBridge(t, func(g Gateway, a auth.Auth, cookie *http.Cookie, storage string, w *compareWitness, change func(string, ...any)) {
+		must := func(err error) {
+			t.Helper()
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, "node", "scripts/ci/snapshot-bridge/integrity-browser.mjs")
+		cmd.Dir = "../../../.."
+		cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + os.Getenv("HOME"), "TMPDIR=" + os.Getenv("TMPDIR"), "CHROMIUM_EXECUTABLE_PATH=" + os.Getenv("CHROMIUM_EXECUTABLE_PATH"), "INTEGRITY_ROOT=" + storage}
+		cmd.Stderr = os.Stderr
+		in, err := cmd.StdinPipe()
+		must(err)
+		out, err := cmd.StdoutPipe()
+		must(err)
+		must(cmd.Start())
+		defer func() {
+			if cmd.ProcessState == nil {
+				cancel()
+				cmd.Wait()
+			}
+		}()
+		scan := bufio.NewScanner(out)
+		checks := 0
+		verified := false
+		for scan.Scan() {
+			if verified {
+				t.Fatal("traffic after completion")
+			}
+			if scan.Text() == "INTEGRITY_UI_VERIFIED" {
+				verified = true
+				continue
+			}
+			var path string
+			must(json.Unmarshal(scan.Bytes(), &path))
+			r := httptest.NewRequestWithContext(ctx, "GET", a.Origin+path, nil)
+			r.AddCookie(cookie)
+			r.Header.Set("Origin", a.Origin)
+			gate := g
+			keys := 0
+			check := r.URL.Path == "/api/apps/files/integrity"
+			if check {
+				checks++
+				w.query.Store(r.URL.Query().Encode())
+				if checks == 6 {
+					gate.KeyAllowed = func(c context.Context, key string) bool {
+						keys++
+						if keys == 3 {
+							change("UPDATE app_permissions SET granted=false WHERE permission='storage.shared.read'")
+						}
+						return g.KeyAllowed(c, key)
+					}
+				}
+			} else if r.URL.Path != "/api/apps/files/entries" && r.URL.Path != "/api/apps/files/root" {
+				t.Fatal("unexpected route")
+			}
+			result := httptest.NewRecorder()
+			a.Protect(gate).ServeHTTP(result, r)
+			if check && checks == 6 && (keys != 3 || result.Code != 403) {
+				t.Fatal("missing post-read denial")
+			}
+			must(json.NewEncoder(in).Encode(map[string]any{"status": result.Code, "headers": result.Header(), "body": result.Body.Bytes()}))
+		}
+		must(scan.Err())
+		must(in.Close())
+		must(cmd.Wait())
+		if !verified || checks != 6 || w.calls.Load() != 6 {
+			t.Fatal("integrity request count", checks, w.calls.Load())
+		}
+		t.Log("Protected integrity UI: 6 explicit reads, local comparison, cancel, switch, malformed, late denial, unchanged files")
+	})
+}

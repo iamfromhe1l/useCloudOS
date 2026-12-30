@@ -46,7 +46,8 @@ require_pass() {
     grep -q "^--- PASS: $name (" "$log" || { echo "Missing PASS: $name" >&2; return 1; }
   done
 }
-go test -race -overlay "$work/overlay.json" -count=1 -v -run '^Test(FolderUsage.*|BridgeUsageBusy|Duplicate.*|Compare.*)$' "./$fs" | tee "$work/usage"
+go test -race -overlay "$work/overlay.json" -count=1 -v -run '^Test(FolderUsage.*|BridgeUsageBusy|Duplicate.*|Compare.*|Integrity.*)$' "./$fs" | tee "$work/usage"
+require_pass "$work/usage" TestIntegrityHandler TestIntegrityChangedDuringRead TestIntegrityCancellationHoldsSlot TestIntegrityReadBudget
 require_pass "$work/usage" TestCompareTreesWire TestCompareBoundary TestCompareIncomplete TestCompareReplacedAndCancelled TestCompareEncodedLimitAndDeadline TestCompareNoOverBudgetRead
 require_pass "$work/usage" TestDuplicateInsightsBoundary TestDuplicateInsightsLimitsAndUnsafe TestDuplicateInsightsChange TestDuplicateInsightsCancel TestDuplicateResponseBoundAndDeadline
 require_pass "$work/usage" TestFolderUsage TestFolderUsageIncomplete TestFolderUsageCancelReleasesSlot \
@@ -60,7 +61,9 @@ for app in files backup; do git show "HEAD:apps/$app/manifest/manifest.yaml" > "
 "$bin/pg_ctl" -D "$work/data" -l "$work/postgres.log" -o "-c listen_addresses='' -k $work" -w -t 30 start
 export BRIDGE_BIN=$work
 bash "$src/folder-compare.sh"
-USECLOUD_TEST_DATABASE_URL="postgres:///postgres?host=$work&sslmode=disable" go test -race -count=1 -v -run '^Test(EntryEnvelope|BackupEntryReadRevocation|ProtectedDuplicateInsights|DuplicateWire|BackupComparisonBoundary|Subtree.*|DiffQuery|DiffProjection|SearchRequest|SearchProjection)$' "./$gw" | tee "$work/gate"
+bash "$src/integrity.sh"
+USECLOUD_TEST_DATABASE_URL="postgres:///postgres?host=$work&sslmode=disable" go test -race -count=1 -v -run '^Test(EntryEnvelope|BackupEntryReadRevocation|ProtectedDuplicateInsights|ProtectedFilesIntegrity|IntegrityContract|DuplicateWire|BackupComparisonBoundary|Subtree.*|DiffQuery|DiffProjection|SearchRequest|SearchProjection)$' "./$gw" | tee "$work/gate"
+require_pass "$work/gate" TestProtectedFilesIntegrity TestIntegrityContract
 require_pass "$work/gate" TestProtectedDuplicateInsights TestDuplicateWire TestSubtreeSeparators TestSubtreeRequest TestSubtreeArchive TestSubtreeHiddenPAXPadding TestBackupComparisonBoundary TestDiffQuery TestDiffProjection
 require_pass "$work/gate" TestEntryEnvelope TestBackupEntryReadRevocation
 grep -Eq '^[[:space:]]+--- PASS: TestBackupComparisonBoundary/protected-entry [(]' "$work/gate"
