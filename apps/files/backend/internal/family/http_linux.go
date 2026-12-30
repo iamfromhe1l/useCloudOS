@@ -9,8 +9,12 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
+	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // IdentityResolver is supplied by a trusted integration; no default reads
@@ -157,26 +161,64 @@ func (d *Documents) Handler(identity IdentityResolver, picker MemberPicker) http
 		return nil
 	})
 	handle("GET /family/entries", func(w http.ResponseWriter, r *http.Request, actor string) error {
-		q := r.URL.Query()
+		// Room for a fully escaped 4096-byte path and 400-byte query.
+		if len(r.URL.RawQuery) > 14*1024 {
+			return ErrInvalid
+		}
+		q, err := url.ParseQuery(r.URL.RawQuery)
+		if err != nil {
+			return ErrInvalid
+		}
+		for key, values := range q {
+			if len(values) != 1 {
+				return ErrInvalid
+			}
+			switch key {
+			case "folder", "path", "offset", "limit", "sort", "q":
+			default:
+				return ErrInvalid
+			}
+		}
+		match := q.Get("q")
+		if len(match) > 400 || !utf8.ValidString(match) || strings.ContainsFunc(match, unicode.IsControl) || strings.ContainsAny(match, "/\\") {
+			return ErrInvalid
+		}
+		match = strings.TrimSpace(match)
+		if q.Has("q") && match == "" {
+			return ErrInvalid
+		}
+		order := "name"
+		if q.Has("sort") {
+			order = q.Get("sort")
+		}
+		switch order {
+		case "name", "size", "type", "modified":
+		default:
+			return ErrInvalid
+		}
 		offset, limit := 0, 100
-		var err error
-		if q.Get("offset") != "" {
+		if q.Has("offset") {
 			offset, err = strconv.Atoi(q.Get("offset"))
 			if err != nil {
 				return ErrInvalid
 			}
 		}
-		if q.Get("limit") != "" {
+		if q.Has("limit") {
 			limit, err = strconv.Atoi(q.Get("limit"))
 			if err != nil {
 				return ErrInvalid
 			}
 		}
-		entries, total, err := d.List(actor, q.Get("folder"), q.Get("path"), offset, limit)
+		entries, total, err := d.list(r.Context(), actor, q.Get("folder"), q.Get("path"), order, match, offset, limit)
 		if err != nil {
 			return err
 		}
-		respond(w, 200, map[string]any{"entries": entries, "total": total, "offset": offset, "limit": limit})
+		result := map[string]any{"entries": entries, "total": total, "offset": offset, "limit": limit}
+		if q.Has("q") || q.Has("sort") {
+			// Older services silently ignored these options. Confirm both for new clients.
+			result["q"], result["sort"] = match, order
+		}
+		respond(w, 200, result)
 		return nil
 	})
 	handle("POST /family/directories", func(w http.ResponseWriter, r *http.Request, actor string) error {
