@@ -1,3 +1,5 @@
+import { useLayoutEffect, useRef } from 'react'
+
 import { ActionGroup, PillButton, StatusChip, TonalSurface } from '@/shared/ui'
 
 import type { useUpdateInbox } from './useUpdateInbox'
@@ -12,6 +14,28 @@ export function UpdateInbox({
   open: (id: string) => void
 }) {
   const { rows, all, setAll, busy, active } = inbox
+  const retry = useRef<HTMLButtonElement>(null)
+  const focused = useRef<HTMLButtonElement | null>(null)
+  const restore = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    const button = retry.current
+    const prior = focused.current
+    if (button && prior && !prior.isConnected && document.activeElement === document.body) {
+      focused.current = null
+      restore.current = prior.getAttribute('aria-label')
+      button.focus()
+    }
+    if (!busy && restore.current) {
+      const label = restore.current
+      restore.current = null
+      if (button && document.activeElement === button)
+        Array.from(
+          button.closest('section')!.querySelectorAll<HTMLButtonElement>('[data-catalog-details]'),
+        )
+          .find((el) => el.getAttribute('aria-label') === label)
+          ?.focus()
+    }
+  }, [busy, rows])
   if (!inbox.owner) return null
   const newer = rows?.filter((r) => r.status === 'Newer')
   const unknown = rows?.filter((r) => !['Newer', 'Older', 'Same precedence'].includes(r.status))
@@ -32,6 +56,10 @@ export function UpdateInbox({
           </PillButton>
           {active && (
             <PillButton
+              ref={retry}
+              onBlur={() => {
+                restore.current = null
+              }}
               aria-disabled={busy}
               onClick={() => {
                 if (!busy) void inbox.check()
@@ -114,9 +142,15 @@ export function UpdateInbox({
                 </span>
                 <PillButton
                   data-catalog-details=""
+                  onFocus={(e) => {
+                    focused.current = e.currentTarget
+                  }}
+                  onBlur={(e) => {
+                    if (e.relatedTarget) focused.current = null
+                  }}
                   aria-label={'Review ' + row.name + ' · ' + row.id}
                   tone="tonal"
-                  onClick={() => open(row.id)}
+                  onClick={() => void inbox.check({ open: () => open(row.id) })}
                 >
                   Review
                 </PillButton>

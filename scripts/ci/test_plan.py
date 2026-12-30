@@ -391,6 +391,11 @@ class Matrix(unittest.TestCase):
         self.assertEqual(required(result), ["backup-smoke.yml/runner-tests", "core-backend.yml/native",
                                             "files-frontend.yml/files", "snapshot-bridge.yml/snapshot", "storage-frontend.yml/frontend"])
 
+    def test_store_inbox(self):
+        path = "tests/store-inbox.spec.ts"
+        self.assertIn("oci-frontend.yml/frontend", required(classify("core/frontend/" + path)))
+        self.assertIn(path, (plan.ROOT / ".github/workflows/oci-frontend.yml").read_text())
+
     def test_shared(self):
         result = classify("packages/manifest/testdata/oci-config.json")
         self.assertEqual(required(result), [

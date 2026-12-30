@@ -1,3 +1,5 @@
+import './store-inbox-session'
+
 import AxeBuilder from '@axe-core/playwright'
 import { chromium, expect, test } from '@playwright/test'
 
@@ -133,3 +135,54 @@ test('rejects a replacement administrator after both reads', async ({ page }) =>
   expect(confirmations).toBe(2)
   await expect(panel.getByRole('button', { name: /Review/ })).toHaveCount(0)
 })
+for (const theme of ['dark', 'light'])
+  for (const outcome of ['same', 'move', 'deny', 'timeout']) {
+    test('poll focus ' + theme + ' ' + outcome, async ({ page }) => {
+      await page.clock.install()
+      const state = await setupInbox(page, theme)
+      const panel = page.getByRole('region', { name: 'Catalog versions' })
+      const again = panel.getByRole('button', { name: 'Check again' })
+      const review = panel.getByRole('button', { name: 'Review Photos · photos' })
+      await panel.getByRole('button', { name: 'Check versions' }).press('Enter')
+      await review.focus()
+      let release!: () => void
+      const held = new Promise<void>((r) => {
+        release = r
+      })
+      await page.route(
+        '**/api/v1/apps',
+        async (route) => {
+          await held
+          await route.fallback()
+        },
+        { times: 1 },
+      )
+      const started = page.waitForRequest('**/api/v1/apps')
+      await page.clock.fastForward(30001)
+      await started
+      try {
+        await expect(review).toHaveCount(0)
+        await expect(again).toBeFocused()
+        const field = page.getByLabel('Search applications', { exact: true })
+        if (outcome === 'move') await field.focus()
+        if (outcome === 'deny') state.status = 403
+        if (outcome === 'timeout') {
+          await page.clock.fastForward(15001)
+          await expect(again).toBeEnabled()
+        }
+        const done = page.waitForResponse('**/api/v1/apps')
+        release()
+        await done
+        if (outcome === 'same' || outcome === 'move') {
+          await expect(review).toBeVisible()
+          await expect(outcome === 'move' ? field : review).toBeFocused()
+        } else {
+          await expect(panel.getByText(/Versions unconfirmed/)).toBeVisible()
+          await expect(again).toBeFocused()
+          await expect(review).toHaveCount(0)
+        }
+      } finally {
+        release()
+      }
+    })
+  }

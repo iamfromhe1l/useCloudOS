@@ -6,6 +6,7 @@ export async function setupInbox(page: Page, theme: string, role = 'admin') {
   await preparePage(page, theme)
   const state = {
     role,
+    revision: 'b'.repeat(64),
     status: 200,
     catalog: 200,
     requests: [] as string[],
@@ -91,7 +92,7 @@ export async function setupInbox(page: Page, theme: string, role = 'admin') {
                     dock: true,
                   },
                 ],
-                applications: apps,
+                applications: apps.map((app) => ({ ...app, updateSnapshot: state.revision })),
               },
     })
   })

@@ -136,7 +136,7 @@ export function StoreApp() {
         ) : detail ? (
           <CatalogDetail
             candidate={detail}
-            back={backToCatalog}
+            back={inbox.active ? () => void inbox.check({ back: backToCatalog }) : backToCatalog}
             backLabel={inbox.active ? 'Back to versions' : undefined}
           />
         ) : (
