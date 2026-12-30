@@ -66,7 +66,7 @@ export function FileIntegrity({ entry, hidden }: { entry: FileEntry; hidden: boo
         <p>{entry.size > maximum ? messages.large : messages.unavailable}</p>
       ) : (
         <>
-          <p className="text-on-surface-variant">Reads this file version · Up to 128 MiB</p>
+          <p className="text-on-surface-variant">Reads the current file · Up to 128 MiB</p>
           <PillButton tone={result === 'pending' ? 'outlined' : 'tonal'} onClick={toggle}>
             {result === 'pending' ? 'Cancel' : digest ? 'Recheck' : 'Check file'}
           </PillButton>

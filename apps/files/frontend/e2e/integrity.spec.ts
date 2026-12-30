@@ -14,7 +14,11 @@ async function details(page: Page, theme?: string) {
   const panel = page.locator('[data-entry-details]')
   await expect(panel.getByRole('button', { name: 'Close', exact: true })).toBeFocused()
   await page.evaluate(() => document.fonts.ready)
-  return panel.getByRole('region', { name: 'File integrity' })
+  const section = panel.getByRole('region', { name: 'File integrity' })
+  await expect(
+    section.getByText('Reads the current file · Up to 128 MiB', { exact: true }),
+  ).toBeVisible()
+  return section
 }
 async function capture(page: Page, name: string) {
   const panel = page.locator('[data-entry-details]')
@@ -153,6 +157,8 @@ for (const mode of ['root', 'zoom']) {
         })
       expect(await page.evaluate(() => innerWidth)).toBe(mode === 'zoom' ? 160 : 320)
       await page.route(endpoint, (r) => r.fulfill({ json }))
+      await section.getByRole('button').scrollIntoViewIfNeeded()
+      await capture(page, mode + '-details')
       await section.getByRole('button').press('Enter')
       await expect(section.getByText(digest)).toBeVisible()
       await page.keyboard.press('Tab')
