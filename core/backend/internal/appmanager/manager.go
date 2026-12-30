@@ -149,17 +149,29 @@ func (m *Manager) Action(ctx context.Context, id, action string) error {
 	if err != nil {
 		return err
 	}
+	return m.actionLocked(ctx, id, action, app, nil)
+}
+
+func (m *Manager) actionLocked(ctx context.Context, id, action string, app registry.Application, stopResult *string) error {
 	if action != "stop" && m.KeyAllowed != nil && !m.KeyAllowed(ctx, app.PublisherKey) {
 		return errors.New("publisher key revoked")
 	}
 	if action != "stop" && !m.AllowUnsignedEmbedded && (app.Manifest.Runtime.Type == "native" || app.Manifest.Frontend != nil && app.Manifest.Frontend.Type == "web-component") && (app.Trust != "verified" || app.PublisherKey == "") {
 		return errors.New("untrusted executable application cannot start under current trust policy")
 	}
+	var err error
 	switch action {
 	case "start":
 		err = m.Runtime.Start(ctx, app)
 	case "stop":
 		err = m.Runtime.Stop(ctx, app)
+		if stopResult != nil {
+			if err != nil {
+				*stopResult = "failed"
+			} else {
+				*stopResult = "succeeded"
+			}
+		}
 	case "restart":
 		if err = m.Runtime.Stop(ctx, app); err == nil {
 			err = m.Runtime.Start(ctx, app)
