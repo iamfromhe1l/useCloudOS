@@ -94,6 +94,8 @@
   background: var(--uc-surface-container-high);
 }
 .notifications {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
   display: flex;
   align-items: center;
   justify-content: space-between;
