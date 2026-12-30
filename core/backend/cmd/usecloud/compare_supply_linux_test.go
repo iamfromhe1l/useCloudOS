@@ -136,3 +136,18 @@ func TestObservationTransitions(t *testing.T) {
 		t.Fatal(d)
 	}
 }
+
+func TestCompareExpiredDeadline(t *testing.T) {
+	ctx, cancel := context.WithDeadline(t.Context(), time.Unix(1, 0))
+	defer cancel()
+	done := make(chan []byte, 1)
+	var out bytes.Buffer
+	for _, ready := range []bool{false, true} {
+		if ready {
+			done <- []byte("late comparison")
+		}
+		if err := writeComparison(ctx, done, &out); err != errCompareTimeout || out.Len() != 0 {
+			t.Fatal("expired result disclosed")
+		}
+	}
+}

@@ -69,6 +69,28 @@ func TestReviewSupplyCLI(t *testing.T) {
 	if err == nil || !bytes.Contains(help, []byte("validate <manifest>")) || !bytes.Contains(help, []byte("verify <package>")) || !bytes.Contains(help, []byte("usecloud app review-supply <app> <service> --sbom PATH --scan PATH --expected-sbom sha256:HEX --expected-scan sha256:HEX")) {
 		t.Fatal("general usage must list review-supply and legacy commands")
 	}
+	helpCmd := exec.Command(bin, "app", "compare-supply", "--help")
+	var stdout, stderr bytes.Buffer
+	helpCmd.Stdout, helpCmd.Stderr = &stdout, &stderr
+	if err := helpCmd.Run(); err != nil || stderr.Len() != 0 || !strings.Contains(stdout.String(), "linux/amd64") || !strings.Contains(stdout.String(), "sha256:") {
+		t.Fatal("standalone comparison help")
+	}
+	_, example, ok := strings.Cut(stdout.String(), "Example with independently obtained hashes:")
+	if !ok {
+		t.Fatal("missing example")
+	}
+	for _, flag := range []string{"--sbom ", "--scan ", "--expected-sbom ", "--expected-scan "} {
+		if strings.Count(example, flag) != 2 {
+			t.Fatal("missing pair option", flag)
+		}
+	}
+	invalid := exec.Command(bin, "app", "compare-supply", "--help", "unexpected")
+	stdout.Reset()
+	stderr.Reset()
+	invalid.Stdout, invalid.Stderr = &stdout, &stderr
+	if err := invalid.Run(); err == nil || invalid.ProcessState.ExitCode() != 1 || stdout.Len() != 0 || stderr.String() != errCompareUsage.Error()+"\n" {
+		t.Fatal("invalid invocation")
+	}
 	id, s, g := reports(t)
 	write := func(name string, b []byte) string {
 		p := filepath.Join(dir, "private-marker-"+name)

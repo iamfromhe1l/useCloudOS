@@ -12,8 +12,26 @@ import (
 	"usecloudos/backend/internal/supplychain"
 )
 
+const compareHelp = `Compare two local Syft/Grype pairs for one pinned image (Linux).
+Usage: usecloud app compare-supply <app> <service> --before <pair> --after <pair>
+Each pair requires --sbom PATH --scan PATH --expected-sbom HASH --expected-scan HASH.
+Supply four independent hashes of the exact files (sha256: plus 64 lowercase hex digits).
+The selector pins the linux/amd64 manifest and platform for both pairs:
+  jellyfin main | syncthing main | paperless webserver | paperless db | paperless broker
+
+Example with independently obtained hashes:
+  usecloud app compare-supply syncthing main \
+    --before --sbom ./a.syft.json --scan ./a.grype.json \
+      --expected-sbom "$SBOM_A" --expected-scan "$SCAN_A" \
+    --after --sbom ./b.syft.json --scan ./b.grype.json \
+      --expected-sbom "$SBOM_B" --expected-scan "$SCAN_B"
+
+Use local regular files up to 8 MiB each. Both scans require database build times.
+Output is an incomplete observation. Missing findings do not establish remediation.
+`
+
 var (
-	errCompareUsage   = errors.New("usage: usecloud app compare-supply <app> <service> --before <review options> --after <review options>")
+	errCompareUsage   = errors.New("usage: usecloud app compare-supply <app> <service> --before <pair> --after <pair> (see compare-supply --help)")
 	errCompareInput   = errors.New("compare-supply: missing, invalid or incompatible evidence")
 	errCompareTimeout = errors.New("compare-supply: time limit exceeded")
 )
@@ -21,6 +39,10 @@ var (
 // Bound the single CLI invocation even if a filesystem stalls. Only this
 // goroutine can write stdout. A timed-out worker exits with the command.
 func compareSupply(args []string, out io.Writer) error {
+	if len(args) == 1 && args[0] == "--help" {
+		_, err := io.WriteString(out, compareHelp)
+		return err
+	}
 	if len(args) != 20 || args[2] != "--before" || args[11] != "--after" {
 		return errCompareUsage
 	}
@@ -36,6 +58,10 @@ func compareSupply(args []string, out io.Writer) error {
 	defer cancel()
 	done := make(chan []byte, 1)
 	go func() { done <- compareReports(ctx, id, before, after, time.Now().UTC()) }()
+	return writeComparison(ctx, done, out)
+}
+
+func writeComparison(ctx context.Context, done <-chan []byte, out io.Writer) error {
 	select {
 	case <-ctx.Done():
 		return errCompareTimeout
