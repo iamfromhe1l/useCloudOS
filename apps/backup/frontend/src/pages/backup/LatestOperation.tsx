@@ -47,11 +47,13 @@ export function LatestOperation({
 }) {
   if (!operation) return null
   const kind =
-    operation.kind === 'backup'
-      ? 'Backup'
-      : operation.kind === 'check'
-        ? 'Integrity check'
-        : 'Operation'
+    operation.kind === 'check-subset' && operation.part
+      ? `Partial check · Group ${operation.part} of 8`
+      : operation.kind === 'backup'
+        ? 'Backup'
+        : operation.kind === 'check'
+          ? 'Integrity check'
+          : 'Operation'
   const startedAt = parseStartedAt(operation.startedAt)
   const status = stale || kind === 'Operation' ? 'Status unknown' : statusLabel(operation.status)
 

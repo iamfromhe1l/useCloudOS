@@ -10,6 +10,7 @@ The repository currently documents a source-based development installation on
 a **Debian 13 guest in Lima on macOS**, not a finished end-user Debian installer.
 Use this path for a private evaluation. Do not use the development stack as an
 internet-facing server.
+For offline packaging checks only, see [Core Debian bundle rehearsal](core-beta-rehearsal.md).
 
 | Requirement  | Current documented path                                                                                                                                            |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

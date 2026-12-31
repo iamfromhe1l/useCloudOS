@@ -7,7 +7,8 @@ import (
 )
 
 type Activity struct {
-	Devices []ActivityRow `json:"devices"`
+	Devices   []ActivityRow `json:"devices"`
+	Inventory *Inventory    `json:"inventory,omitempty"`
 }
 type ActivityRow struct {
 	Name string `json:"name"`
