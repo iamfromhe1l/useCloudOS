@@ -83,3 +83,24 @@ it('keeps the keyboard toggle before the package list across expansion and colla
   expect(screen.getAllByRole('listitem')).toHaveLength(5)
   expect(get).toHaveBeenCalledTimes(1)
 })
+
+it('keeps the full component version and marks unrepresentable rows without a total', async () => {
+  const version = '1.2.3+' + 'a'.repeat(249)
+  const get = vi.fn().mockResolvedValueOnce(
+    jsonResponse({
+      owner: 'owner',
+      packages: [
+        { id: 'extra', version: null, expandedBytes: null },
+        { id: 'example', version, expandedBytes: 1024 },
+      ],
+    }),
+  )
+  vi.stubGlobal('fetch', get)
+  renderPage(<PackageSpace owner="owner" />)
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Measure sizes' }))
+  expect(await screen.findByText('v' + version)).toBeVisible()
+  expect(screen.getByText('Version too long to display')).toBeVisible()
+  expect(screen.getByText('Unpacked · Unknown')).toBeVisible()
+  expect(screen.getByText('Partial · no total')).toBeVisible()
+  expect(get).toHaveBeenCalledOnce()
+})

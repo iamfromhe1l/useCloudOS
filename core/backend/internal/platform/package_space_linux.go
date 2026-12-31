@@ -77,6 +77,9 @@ func (w *packageTree) walk(ctx context.Context, base int, name, prefix string, d
 }
 
 func currentPackage(ctx context.Context, root string, item packageRow, budget *walkBudget) *packageTree {
+	if len(item.Version) > packageVersionBytes {
+		return nil
+	}
 	fd, e := unix.Openat2(unix.AT_FDCWD, root, &unix.OpenHow{Flags: unix.O_PATH | unix.O_DIRECTORY | unix.O_CLOEXEC, Resolve: unix.RESOLVE_NO_SYMLINKS})
 	if e != nil {
 		return nil
@@ -87,7 +90,8 @@ func currentPackage(ctx context.Context, root string, item packageRow, budget *w
 		return nil
 	}
 	defer unix.Close(app)
-	target := make([]byte, 129)
+	// Read one extra byte to distinguish a longer target with the same prefix.
+	target := make([]byte, packageVersionBytes+1)
 	n, e := unix.Readlinkat(app, "current", target)
 	if e != nil || string(target[:n]) != item.Version {
 		return nil

@@ -17,11 +17,15 @@ import (
 
 const packageSpacePath = "/api/v1/storage/app-packages"
 
+// Versions are single directory components. Limit reporting and traversal,
+// not manifest admission. Keep the complete version for both registry reads.
+const packageVersionBytes = 255
+
 type packageRow struct {
-	ID       string `json:"id"`
-	Version  string `json:"version"`
-	Archive  int64  `json:"archiveBytes,omitempty"`
-	Expanded *int64 `json:"expandedBytes"`
+	ID       string
+	Version  string
+	Archive  int64
+	Expanded *int64
 	revision string
 }
 
@@ -52,7 +56,8 @@ func (h HTTP) packageRows(ctx context.Context) ([]packageRow, error) {
 		if len(items) >= 128 || rows.Scan(&r.ID, &id, &r.Version, &path, &storedData, &r.Archive, &r.revision) != nil {
 			return nil, errPackageSpace
 		}
-		if len(r.Version) > 128 || storedData != filepath.Join(data, id) {
+		// Even a whole manifest cannot exceed 64 KiB (manifest.Parse).
+		if len(r.Version) > 64<<10 || storedData != filepath.Join(data, id) {
 			return nil, errPackageSpace
 		}
 		if _, e := semver.StrictNewVersion(r.Version); e != nil || !manifest.ValidID(id) || id != r.ID || path != filepath.Join(root, id, r.Version) {
@@ -64,6 +69,27 @@ func (h HTTP) packageRows(ctx context.Context) ([]packageRow, error) {
 		items = append(items, r)
 	}
 	return items, rows.Err()
+}
+
+// A valid SemVer beyond the component budget must neither truncate a name
+// nor invalidate other packages. A null version always has an unknown size.
+type packageReading struct {
+	ID       string  `json:"id"`
+	Version  *string `json:"version"`
+	Archive  int64   `json:"archiveBytes,omitempty"`
+	Expanded *int64  `json:"expandedBytes"`
+}
+
+func packageReadings(items []packageRow) []packageReading {
+	readings := make([]packageReading, len(items))
+	for i, item := range items {
+		readings[i] = packageReading{ID: item.ID, Archive: item.Archive}
+		if len(item.Version) <= packageVersionBytes {
+			readings[i].Version = &item.Version
+			readings[i].Expanded = item.Expanded
+		}
+	}
+	return readings
 }
 
 type packageMeasure func(context.Context, string, []packageRow)
@@ -128,7 +154,7 @@ func (h HTTP) packageSpaceHandler(measure packageMeasure) http.HandlerFunc {
 				fail(403)
 				return
 			}
-			JSON(w, 200, map[string]any{"owner": auth.User(ctx).ID, "packages": out.items})
+			JSON(w, 200, map[string]any{"owner": auth.User(ctx).ID, "packages": packageReadings(out.items)})
 		}
 	}
 }

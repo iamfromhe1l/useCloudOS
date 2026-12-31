@@ -39,14 +39,29 @@ it.each([
   '1.2.3+',
   '1.2.3\n',
   '1.2.18446744073709551616',
-  '1.2.3+' + 'a'.repeat(123),
+  '1.2.3+' + 'a'.repeat(250),
 ])('rejects malformed or oversized package version %s', (version) => {
   expect(() => reportVersion(version)).toThrow('Invalid package')
 })
 
-it.each(['0.0.0', '18446744073709551615.0.1-0.01a+build.001', '1.2.3+' + 'a'.repeat(122)])(
-  'preserves valid package version %s',
-  (version) => {
-    expect(reportVersion(version).rows[0]?.version).toBe(version)
-  },
-)
+it.each([
+  '0.0.0',
+  '18446744073709551615.0.1-0.01a+build.001',
+  '1.2.3+' + 'a'.repeat(122),
+  '1.2.3+' + 'a'.repeat(123),
+  '1.2.3+' + 'a'.repeat(249),
+])('preserves valid package version %s', (version) => {
+  expect(reportVersion(version).rows[0]?.version).toBe(version)
+})
+
+it('only accepts an unavailable version with an unknown measurement', () => {
+  const unknown = { ...second, version: null, expandedBytes: null }
+  expect(packageReport({ owner: 'owner', packages: [unknown, first] }, 'owner')).toEqual({
+    rows: [first, unknown],
+    known: 1,
+    total: null,
+  })
+  expect(() =>
+    packageReport({ owner: 'owner', packages: [{ ...second, version: null }] }, 'owner'),
+  ).toThrow()
+})

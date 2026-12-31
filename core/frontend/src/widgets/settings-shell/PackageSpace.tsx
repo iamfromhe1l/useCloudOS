@@ -135,7 +135,9 @@ export function PackageSpace({ owner }: { owner: string }) {
               >
                 <div className="min-w-0">
                   <bdi className="text-title-medium font-semibold">{row.id}</bdi>
-                  <p className="text-body-small text-on-surface-variant">v{row.version}</p>
+                  <p className="text-body-small text-on-surface-variant">
+                    {row.version === null ? 'Version too long to display' : 'v' + row.version}
+                  </p>
                 </div>
                 <div className="min-w-0 text-body-small tabular-nums">
                   <p className="font-semibold">

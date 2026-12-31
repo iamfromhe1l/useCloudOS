@@ -92,7 +92,7 @@ func TestPackageSpaceProtected(t *testing.T) {
 		if len(cookies) != 1 {
 			t.Fatal("login")
 		}
-		request := func(path string, session bool, want int) {
+		request := func(path string, session bool, want int) string {
 			t.Helper()
 			req := httptest.NewRequest("GET", h.Auth.Origin+path, nil)
 			if session {
@@ -104,10 +104,62 @@ func TestPackageSpaceProtected(t *testing.T) {
 			if w.Code != want || w.Header().Get("Cache-Control") != "no-store" || strings.Contains(body, "private") || strings.Contains(body, root) || strings.Contains(body, "example") != (want == 200) || want == 200 && !strings.Contains(body, `"archiveBytes":11,"expandedBytes":19`) {
 				t.Fatalf("status %d, body %s", w.Code, body)
 			}
+			return body
 		}
 		request(packageSpacePath, false, 401)
 		request(packageSpacePath+"?path=other", true, 400)
 		request(packageSpacePath, true, 200)
+		// A SemVer is also the literal directory component of an installed release.
+		other := row
+		other.Manifest = registrytest.Manifest()
+		other.Manifest.Backend.Socket = "extra.sock"
+		other.Manifest.Metadata.ID = "extra"
+		other.DataPath = filepath.Join(h.Manager.DataRoot, "extra")
+		app := filepath.Join(root, "extra")
+		saveVersion := func(v string) {
+			t.Helper()
+			other.Manifest.Metadata.Version = v
+			other.InstallPath = filepath.Join(app, v)
+			if err := h.Database.Save(t.Context(), other); err != nil {
+				t.Fatal(err)
+			}
+		}
+		long := "1.2.3+" + strings.Repeat("a", 249)
+		saveVersion(long)
+		if err := other.Manifest.Validate(); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(other.InstallPath, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(other.InstallPath, "manifest.yaml"), []byte("test"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		link := filepath.Join(app, "current")
+		if err := os.Symlink(long, link); err != nil {
+			t.Fatal(err)
+		}
+		if body := request(packageSpacePath, true, 200); !strings.Contains(body, long) || !strings.Contains(body, `"expandedBytes":4`) {
+			t.Fatal(body)
+		}
+		if err := os.Remove(link); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(long+"b", link); err != nil {
+			t.Fatal(err)
+		}
+		if body := request(packageSpacePath, true, 200); !strings.Contains(body, `"expandedBytes":null`) {
+			t.Fatal("accepted truncated current target")
+		}
+		saveVersion(long + "b")
+		if body := request(packageSpacePath, true, 200); strings.Contains(body, long) || !strings.Contains(body, `"version":null`) || !strings.Contains(body, `"expandedBytes":null`) {
+			t.Fatal(body)
+		}
+		for _, v := range []string{"1.2.3+bad..meta", "1.2.18446744073709551616", long + "..invalid", "1.2.3+" + strings.Repeat("a", 65536)} {
+			saveVersion(v)
+			request(packageSpacePath, true, 503)
+		}
+		exec("DELETE FROM installed_apps WHERE id='extra'")
 		saved := row.DataPath
 		row.DataPath = dir
 		if err := h.Database.Save(t.Context(), row); err != nil {

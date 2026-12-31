@@ -2,14 +2,14 @@ import { request } from '@/shared/api'
 
 type PackageRow = {
   id: string
-  version: string
+  version: string | null
   archiveBytes?: number
   expandedBytes: number | null
 }
 
 // StrictNewVersion parses the three core numbers as unsigned 64-bit integers.
 function validVersion(value: unknown) {
-  if (typeof value !== 'string' || value.length > 128) return false
+  if (typeof value !== 'string' || value.length > 255) return false
   const match =
     /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/.exec(
       value,
@@ -40,7 +40,7 @@ export function packageReport(data: { owner: string; packages: PackageRow[] }, o
       row.id.length > 63 ||
       !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(row.id) ||
       ids.has(row.id) ||
-      !validVersion(row.version)
+      (row.version === null ? row.expandedBytes !== null : !validVersion(row.version))
     )
       throw new Error('Invalid package')
     ids.add(row.id)
