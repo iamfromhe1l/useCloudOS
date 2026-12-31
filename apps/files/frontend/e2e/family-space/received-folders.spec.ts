@@ -19,7 +19,7 @@ test('finds an incoming folder by permission and name without probing other fold
   await page.route('**/api/apps/files/entries**', (route) =>
     route.fulfill({ json: { entries: [], offset: 0, limit: 100, total: 0 } }),
   )
-  await page.route('**/family/**', (route) => {
+  await page.route('**/api/apps/files/family/**', (route) => {
     const req = route.request(),
       url = new URL(req.url())
     calls.push(
@@ -55,7 +55,10 @@ test('finds an incoming folder by permission and name without probing other fold
   await edit.press('Enter')
   await expect(app.getByText('This folder is empty')).toBeVisible()
   await expect(button('Manage sharing')).toHaveCount(0)
-  await button('Shared with me').press('Enter')
+  await app
+    .getByRole('region', { name: 'Family files' })
+    .getByRole('button', { name: 'Shared with me', exact: true })
+    .press('Enter')
   await expect(edit).toBeFocused()
   await page.screenshot({ path: info.outputPath('incoming.png') })
   await field.fill('no match')
@@ -69,5 +72,6 @@ test('finds an incoming folder by permission and name without probing other fold
   await expect(app.getByText(/Фото/)).toHaveCount(0)
   await button('Refresh folders').press('Enter')
   await expect(app.getByText('No folders shared with you')).toBeVisible()
+  await expect(app.getByRole('heading', { name: 'Shared with me' })).toBeFocused()
   expect(calls).toEqual(['GET folders', 'GET entriesb', 'GET entriesa', 'GET folders'])
 })

@@ -185,6 +185,7 @@ export function ConnectedFamilySpace({
       hideSectionSelector
       folders={refreshing ? { status: 'loading' } : list}
       selected={folderView}
+      focusListOnMount={section === 'shared' && refreshing}
       onFolderFocus={section === 'shared' ? focus.fromFolder : undefined}
       contentsHeading={focus.heading}
       discovery={

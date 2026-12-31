@@ -101,7 +101,7 @@ export function ReceivedFolders({
                 onClick={() => open(folder.id)}
                 className="flex h-full w-full items-center gap-3 rounded-shape-panel-inner bg-surface-container-high p-3 text-start hover:bg-secondary-container focus-visible:outline-offset-[-3px] max-[360px]:gap-1 max-[360px]:p-2"
               >
-                <Icon name="folder" className="size-6 shrink-0 text-primary max-[360px]:hidden" />
+                <Icon name="folder" className="size-6 shrink-0 text-primary max-[360px]:hidden!" />
                 <span className="min-w-0 flex-1 wrap-anywhere">
                   <bdi
                     id={prefix + 'name' + index}
@@ -116,7 +116,7 @@ export function ReceivedFolders({
                     {folder.access === 'edit' ? 'Can edit' : 'View only'}
                   </span>
                 </span>
-                <Icon name="chevronRight" className="size-5 shrink-0 max-[360px]:hidden" />
+                <Icon name="chevronRight" className="size-5 shrink-0 max-[360px]:hidden!" />
               </button>
             </li>
           ))}

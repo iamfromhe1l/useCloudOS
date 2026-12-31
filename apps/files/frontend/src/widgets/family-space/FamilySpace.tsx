@@ -28,6 +28,7 @@ export interface FamilySpaceProps {
   section: FamilySection
   ownerOverview?: ReactNode
   hideSectionSelector?: boolean
+  focusListOnMount?: boolean
   onFolderFocus?: (heading: HTMLHeadingElement) => void
   contentsHeading?: Ref<HTMLHeadingElement>
   discovery?: ReactNode
@@ -70,6 +71,11 @@ export function FamilySpace(props: FamilySpaceProps) {
   useEffect(() => {
     if (section !== 'shared' || folders.status !== 'ready') changeFilter(allReceived)
   }, [section, folders.status])
+  const restoreList = useRef(props.focusListOnMount)
+  useEffect(() => {
+    if (restoreList.current && document.activeElement === document.body) title.current?.focus()
+    restoreList.current = false
+  }, [])
   const selectedId = selected?.folder.id
   const showSharing = !!selectedId && selectedId === sharingFolderId
   useEffect(() => {
