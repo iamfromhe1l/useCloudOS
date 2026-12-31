@@ -7,6 +7,28 @@ import { PillButton, StatusChip, TonalSurface } from '@/shared/ui'
 
 type Report = Awaited<ReturnType<typeof measurePackages>>
 
+function PackageVersion({ id, version }: { id: string; version: string | null }) {
+  if (version === null || version.length <= 32) {
+    return (
+      <p className="text-body-small text-on-surface-variant">
+        {version === null ? 'Version too long to display' : 'v' + version}
+      </p>
+    )
+  }
+  const preview = 'v' + version.slice(0, 6) + '…'
+  return (
+    <details className="text-body-small text-on-surface-variant">
+      <summary
+        aria-label={preview + ' · Full version for ' + id}
+        className="min-h-11 cursor-pointer rounded-shape-control py-3 font-semibold text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+      >
+        {preview}
+      </summary>
+      <p>v{version}</p>
+    </details>
+  )
+}
+
 export function PackageSpace({ owner }: { owner: string }) {
   const task = useRef<AbortController | null>(null)
   const [report, setReport] = useState<Report>()
@@ -135,9 +157,7 @@ export function PackageSpace({ owner }: { owner: string }) {
               >
                 <div className="min-w-0">
                   <bdi className="text-title-medium font-semibold">{row.id}</bdi>
-                  <p className="text-body-small text-on-surface-variant">
-                    {row.version === null ? 'Version too long to display' : 'v' + row.version}
-                  </p>
+                  <PackageVersion id={row.id} version={row.version} />
                 </div>
                 <div className="min-w-0 text-body-small tabular-nums">
                   <p className="font-semibold">
