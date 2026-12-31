@@ -221,6 +221,17 @@ class Matrix(unittest.TestCase):
         with self.assertRaises(ValueError):
             plan.verify(classify("scripts/ci/snapshot-bridge/run.sh"), [])
 
+    def test_backup_folder_preview(self):
+        bridge = "snapshot-bridge.yml/snapshot"
+        self.assertEqual(required(classify("apps/backup/frontend/acceptance/nested-folder-plan.pw.ts")),
+                         ["backup-frontend.yml/frontend", bridge, "storage-frontend.yml/frontend"])
+        self.assertEqual(required(classify("scripts/ci/snapshot-bridge/run.sh")), [bridge])
+        for suffix in (".go", "_test.go"):
+            self.assertEqual(required(classify("apps/backup/backend/cmd/backup-service/restore_folder_plan" + suffix)),
+                             ["backup-smoke.yml/runner-tests", bridge])
+            self.assertEqual(required(classify("core/backend/internal/gateway/backup_folder_plan" + suffix)),
+                             ["core-backend.yml/native", "files-backend.yml/native", bridge])
+
     def test_store_archive_contract(self):
         job = "store-archive-contract.yml/archive"
         for path in ["core/frontend/src/features/release-review/Review.tsx",

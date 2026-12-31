@@ -18,7 +18,7 @@ const maxEntryBytes = 8 << 20
 
 // SensitiveRestoreRequest also marks refusals before Auth.Protect as non-cacheable.
 func SensitiveRestoreRequest(r *http.Request) bool {
-	if r.URL.Path == "/api/apps/backup"+searchInternal {
+	if r.URL.Path == "/api/apps/backup"+searchInternal || r.URL.Path == "/api/apps/backup"+folderPlanInternal {
 		return true
 	}
 	if r.URL.Path != "/api/apps/backup/restore" {
@@ -29,7 +29,7 @@ func SensitiveRestoreRequest(r *http.Request) bool {
 		return true
 	}
 	q, err := url.ParseQuery(r.URL.RawQuery)
-	return err != nil || entryRequested(q) || searchRequested(q)
+	return err != nil || entryRequested(q) || searchRequested(q) || folderPlanRequested(q)
 }
 
 // Only the original single-file copy=1 is eligible for the generic proxy.

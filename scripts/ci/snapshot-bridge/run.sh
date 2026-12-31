@@ -52,10 +52,14 @@ require_pass "$work/usage" TestCompareTreesWire TestCompareBoundary TestCompareI
 require_pass "$work/usage" TestDuplicateInsightsBoundary TestDuplicateInsightsLimitsAndUnsafe TestDuplicateInsightsChange TestDuplicateInsightsCancel TestDuplicateResponseBoundAndDeadline
 require_pass "$work/usage" TestFolderUsage TestFolderUsageIncomplete TestFolderUsageCancelReleasesSlot \
   TestFolderUsageRankingAndGrants TestFolderUsageDirectoryReplacement TestFolderUsagePathBudget TestBridgeUsageBusy
-go test -race -overlay "$work/overlay.json" -count=1 -v -run '^Test(Selection.*|VerifiedCopySource|EntryCopy|SubtreeDownload|SnapshotDiff.*|SnapshotSearch.*)$' "./$bk" | tee "$work/controls"
+go test -race -overlay "$work/overlay.json" -count=1 -v -run '^Test(Selection.*|VerifiedCopySource|EntryCopy|SubtreeDownload|SnapshotDiff.*|SnapshotSearch.*|FolderPlan.*)$' "./$bk" | tee "$work/controls"
 require_pass "$work/controls" TestSelectionDownload TestSelectionValidation TestSelectionSimpleFold TestVerifiedCopySource TestEntryCopy TestSubtreeDownload
 require_pass "$work/controls" TestSnapshotDiff TestSnapshotDiffDenied TestSnapshotDiffIntegrity TestSnapshotDiffLimits TestSnapshotDiffDuringRead TestSnapshotDiffIndexBudget TestSnapshotDiffBudgetAndDeadline TestSnapshotDiffCanonicalRow
 require_pass "$work/controls" TestSnapshotSearch TestSnapshotSearchBoundary TestSnapshotSearchArchive TestSnapshotSearchLimits TestSnapshotSearchDuringRead TestSnapshotSearchSelectedPlan TestSnapshotSearchLateAliasAfterResultLimit
+require_pass "$work/controls" TestFolderPlanSummary TestFolderPlanDenied TestFolderPlanBounds TestFolderPlanDuringRead TestFolderPlanSize TestFolderPlanMappedLimits
+for fault in stale collision replace cancel; do
+  grep -Eq "^[[:space:]]+--- PASS: TestFolderPlanDuringRead/$fault [(]" "$work/controls"
+done
 for app in files backup; do git show "HEAD:apps/$app/manifest/manifest.yaml" > "$work/$app.yaml"; done
 "$bin/initdb" -D "$work/data" --auth-local=peer --auth-host=reject -E UTF8 --no-locale >/dev/null
 "$bin/pg_ctl" -D "$work/data" -l "$work/postgres.log" -o "-c listen_addresses='' -k $work" -w -t 30 start
@@ -63,7 +67,7 @@ export BRIDGE_BIN=$work
 bash "$src/folder-compare.sh"
 USECLOUD_TEST_DATABASE_URL="postgres:///postgres?host=$work&sslmode=disable" bash "$src/tree-search.sh"
 bash "$src/integrity.sh"
-USECLOUD_TEST_DATABASE_URL="postgres:///postgres?host=$work&sslmode=disable" go test -race -count=1 -v -run '^Test(EntryEnvelope|BackupEntryReadRevocation|ProtectedDuplicateInsights|ProtectedFilesIntegrity|IntegrityContract|DuplicateWire|BackupComparisonBoundary|Subtree.*|DiffQuery|DiffProjection|SearchRequest|SearchProjection)$' "./$gw" | tee "$work/gate"
+USECLOUD_TEST_DATABASE_URL="postgres:///postgres?host=$work&sslmode=disable" go test -race -count=1 -v -run '^Test(EntryEnvelope|BackupEntryReadRevocation|ProtectedDuplicateInsights|ProtectedFilesIntegrity|IntegrityContract|DuplicateWire|BackupComparisonBoundary|Subtree.*|DiffQuery|DiffProjection|SearchRequest|SearchProjection|FolderPlanContract)$' "./$gw" | tee "$work/gate"
 require_pass "$work/gate" TestProtectedFilesIntegrity TestIntegrityContract
 require_pass "$work/gate" TestProtectedDuplicateInsights TestDuplicateWire TestSubtreeSeparators TestSubtreeRequest TestSubtreeArchive TestSubtreeHiddenPAXPadding TestBackupComparisonBoundary TestDiffQuery TestDiffProjection
 require_pass "$work/gate" TestEntryEnvelope TestBackupEntryReadRevocation
@@ -78,12 +82,14 @@ grep -Eq '^[[:space:]]+--- PASS: TestBackupComparisonBoundary/protected-diff [(]
 for fault in total-over empty-change; do
   grep -Eq "^[[:space:]]+--- PASS: TestBackupComparisonBoundary/protected-diff/$fault [(]" "$work/gate"
 done
-require_pass "$work/gate" TestSearchRequest TestSearchProjection
+require_pass "$work/gate" TestSearchRequest TestSearchProjection TestFolderPlanContract
 grep -Eq '^[[:space:]]+--- PASS: TestBackupComparisonBoundary/protected-search [(]' "$work/gate"
+grep -Eq '^[[:space:]]+--- PASS: TestBackupComparisonBoundary/protected-folder-plan [(]' "$work/gate"
 for fault in cancel during-session-{unchanged,read,run,revision,publisher,session,blocked-registry} \
   partial encoded wrong-type outside truncated error-{400,409,413,422,504,429} regrant retrust resave \
   ok old redirect early stream trailer oversize malformed read run reinstall publisher revision repository role expired rotate logout db; do
   grep -Eq "^[[:space:]]+--- PASS: TestBackupComparisonBoundary/protected-search/$fault [(]" "$work/gate"
+  grep -Eq "^[[:space:]]+--- PASS: TestBackupComparisonBoundary/protected-folder-plan/$fault [(]" "$work/gate"
 done
 bash "$src/diff.sh" "$bin"
 bash "$src/search.sh" "$bin"

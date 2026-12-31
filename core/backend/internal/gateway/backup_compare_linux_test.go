@@ -46,6 +46,7 @@ func TestBackupComparisonBoundary(t *testing.T) {
 	if dsn := os.Getenv("USECLOUD_TEST_DATABASE_URL"); dsn != "" {
 		t.Run("protected", func(t *testing.T) { protectedComparison(t, dsn, compareURL) })
 		t.Run("protected-verify", func(t *testing.T) { protectedComparison(t, dsn, compareURL+"&verify=private") })
+		t.Run("protected-folder-plan", func(t *testing.T) { protectedComparison(t, dsn, folderPlanURL) })
 		t.Run("protected-search", func(t *testing.T) { protectedComparison(t, dsn, searchURL) })
 		t.Run("protected-entry", func(t *testing.T) { protectedComparison(t, dsn, entryURL) })
 		t.Run("protected-diff", func(t *testing.T) { protectedComparison(t, dsn, diffURL) })
@@ -54,7 +55,12 @@ func TestBackupComparisonBoundary(t *testing.T) {
 }
 
 func protectedComparison(t *testing.T, dsn, target string) {
-	search := target == searchURL
+	preview := target == folderPlanURL
+	pinnedJSON := target == searchURL || preview
+	metadataJSON := searchJSON
+	if preview {
+		metadataJSON = folderPlanJSON
+	}
 	entry := target == entryURL
 	subtree := target == subtreeURL
 	verify := strings.Contains(target, "&verify=")
@@ -63,9 +69,12 @@ func protectedComparison(t *testing.T, dsn, target string) {
 	if entry {
 		internal = "/restore"
 	}
-	if search {
+	if pinnedJSON {
 		internal = searchInternal
-		outside = []byte(strings.Replace(searchJSON, "docs", "other", 1))
+		if preview {
+			internal = folderPlanInternal
+		}
+		outside = []byte(strings.Replace(metadataJSON, "docs", "other", 1))
 	}
 	diff := target == diffURL
 	if diff {
@@ -105,8 +114,11 @@ func protectedComparison(t *testing.T, dsn, target string) {
 	login := func(old *http.Cookie) *http.Cookie {
 		r := httptest.NewRequest("POST", "http://localhost/", strings.NewReader(`{"username":"owner","password":"synthetic-only"}`))
 		// The login limiter is process-wide, even across isolated test databases.
-		if search {
+		if pinnedJSON {
 			r.RemoteAddr = "192.0.2.63:12345"
+			if preview {
+				r.RemoteAddr = "192.0.2.64:12345"
+			}
 		}
 		if entry {
 			r.RemoteAddr = "192.0.2.62:12345"
@@ -158,7 +170,7 @@ func protectedComparison(t *testing.T, dsn, target string) {
 		if entry && (r.URL.Query().Get("size") == "0" || r.URL.Query().Get("size") == "8388608") {
 			expected.Set("size", r.URL.Query().Get("size"))
 		}
-		if (subtree || diff || entry || search) && (r.URL.RawQuery != expected.Encode() || r.Header.Get("Authorization") != "" || len(r.Header.Values("X-Usecloud-Permissions")) != 1) {
+		if (subtree || diff || entry || pinnedJSON) && (r.URL.RawQuery != expected.Encode() || r.Header.Get("Authorization") != "" || len(r.Header.Values("X-Usecloud-Permissions")) != 1) {
 			t.Error("unexpected staged request")
 		}
 		if entry && expected.Get("size") != "7" {
@@ -179,10 +191,10 @@ func protectedComparison(t *testing.T, dsn, target string) {
 			return
 		}
 		if st.mode == "cancel" {
-			if search {
+			if pinnedJSON {
 				w.Header().Set("Content-Type", "application/json")
-				w.Header().Set("Content-Length", strconv.Itoa(len(searchJSON)))
-				w.Write([]byte(searchJSON[:40]))
+				w.Header().Set("Content-Length", strconv.Itoa(len(metadataJSON)))
+				w.Write([]byte(metadataJSON[:40]))
 			} else {
 				w.Header().Set("Content-Length", "7")
 				w.Header().Set("Content-Type", "application/octet-stream")
@@ -293,8 +305,8 @@ func protectedComparison(t *testing.T, dsn, target string) {
 			_, _ = w.Write(archive)
 			return
 		}
-		if search {
-			w.Write([]byte(searchJSON))
+		if pinnedJSON {
+			w.Write([]byte(metadataJSON))
 			return
 		}
 		if diff {
@@ -339,14 +351,14 @@ func protectedComparison(t *testing.T, dsn, target string) {
 				t.Fatal("entry leaked")
 			}
 		}
-		if search && want == 200 {
-			if w.Code != 200 || w.Body.String() != searchJSON || w.Header().Get("Cache-Control") != "no-store" || w.Header().Get("Content-Type") != "application/json" || w.Header().Get("X-Leak") != "" || w.Header().Get(entryChecksum) != "" {
-				t.Fatal("invalid search", w.Code)
+		if pinnedJSON && want == 200 {
+			if w.Code != 200 || w.Body.String() != metadataJSON || w.Header().Get("Cache-Control") != "no-store" || w.Header().Get("Content-Type") != "application/json" || w.Header().Get("X-Leak") != "" || w.Header().Get(entryChecksum) != "" {
+				t.Fatal("invalid metadata response", w.Code)
 			}
 			return
 		}
-		if search && want >= 400 && (strings.Contains(w.Body.String(), "matches") || strings.Contains(w.Body.String(), "docs") || strings.Contains(w.Body.String(), "private") || w.Header().Get(entryChecksum) != "") {
-			t.Fatal("search leaked")
+		if pinnedJSON && want >= 400 && (strings.Contains(w.Body.String(), "directories") || strings.Contains(w.Body.String(), "matches") || strings.Contains(w.Body.String(), "docs") || strings.Contains(w.Body.String(), "private") || w.Header().Get(entryChecksum) != "") {
+			t.Fatal("metadata leaked")
 		}
 		if diff && want == 200 {
 			if w.Code != 200 || w.Body.String() != diffJSON || w.Header().Get("Content-Type") != "application/json" || w.Header().Get("Content-Length") != strconv.Itoa(len(diffJSON)) || w.Header().Get("X-Content-Type-Options") != "nosniff" || w.Header().Get("Cache-Control") != "no-store" || w.Header().Get("Content-Disposition") != "" || w.Header().Get("X-Leak") != "" {
@@ -375,8 +387,8 @@ func protectedComparison(t *testing.T, dsn, target string) {
 			check(t, do(a.Protect(g), target+"&"+extra, cookie), 400)
 		}
 	}
-	if search {
-		for _, route := range []string{searchInternal, "/internal%2Frestore-search-v1", "/%69nternal/restore-search-v1"} {
+	if pinnedJSON {
+		for _, route := range []string{folderPlanInternal, "/internal%2Frestore-folder-plan-v1", searchInternal, "/internal%2Frestore-search-v1", "/%69nternal/restore-search-v1"} {
 			check(t, do(a.Protect(g), "/api/apps/backup"+route, cookie), 403)
 		}
 		for _, extra := range []string{"search=1", "q=x", "diff=1", "verify=a", "copy=entry", "browse=1", "pick=x", "subtree=Photos"} {
@@ -389,7 +401,7 @@ func protectedComparison(t *testing.T, dsn, target string) {
 		missing.SearchDB = nil
 		check(t, do(a.Protect(missing), target, cookie), 403)
 	}
-	if entry || search {
+	if entry || pinnedJSON {
 		// A live ordinary user can read state but never exercise background.run.
 		_, err := db.Pool.Exec(ctx, "UPDATE users SET role='user' WHERE id='owner'")
 		must(err)
@@ -409,7 +421,7 @@ func protectedComparison(t *testing.T, dsn, target string) {
 			}
 		}
 	}
-	if entry || search {
+	if entry || pinnedJSON {
 		t.Run("cancel", func(t *testing.T) {
 			ctx, cancel := context.WithCancel(ctx)
 			defer cancel()
@@ -523,7 +535,7 @@ func protectedComparison(t *testing.T, dsn, target string) {
 				exec("UPDATE users SET role='user'")
 				defer exec("UPDATE users SET role='admin'")
 			}
-			if change != "blocked-registry" && (!search || change == "read" || change == "run" || change == "revision") {
+			if change != "blocked-registry" && (!pinnedJSON || change == "read" || change == "run" || change == "revision") {
 				must(repo.Save(ctx, changed))
 			}
 			close(resume)
@@ -540,7 +552,7 @@ func protectedComparison(t *testing.T, dsn, target string) {
 	if diff {
 		modes = append([]string{"partial", "encoded", "wrong-type", "outside", "truncated", "total-over", "empty-change", "error-400", "error-401", "error-403", "error-409", "error-413", "error-422", "error-504", "error-429"}, modes...)
 	}
-	if search {
+	if pinnedJSON {
 		modes = append([]string{"partial", "encoded", "wrong-type", "outside", "truncated", "error-400", "error-409", "error-413", "error-422", "error-504", "error-429", "regrant", "retrust", "resave"}, modes...)
 	}
 	if verify {
@@ -572,7 +584,7 @@ func protectedComparison(t *testing.T, dsn, target string) {
 				want = 200
 			case "old":
 				want = 404
-				if diff || search {
+				if diff || pinnedJSON {
 					want = 503
 				}
 			case "bad-checksum", "double-checksum", "wrong-length", "total-over", "empty-change", "partial", "encoded", "wrong-type", "outside", "truncated", "pax-padding", "trailing", "legacy-page", "redirect", "early", "stream", "trailer", "oversize", "malformed":
@@ -614,7 +626,7 @@ func protectedComparison(t *testing.T, dsn, target string) {
 			case "db":
 				db.Pool.Close()
 			}
-			if mode != "repository" && mode != "db" && (!search || mode == "read" || mode == "run" || mode == "reinstall" || mode == "publisher" || mode == "revision") {
+			if mode != "repository" && mode != "db" && (!pinnedJSON || mode == "read" || mode == "run" || mode == "reinstall" || mode == "publisher" || mode == "revision") {
 				must(repo.Save(ctx, changed))
 			}
 			close(st.release)

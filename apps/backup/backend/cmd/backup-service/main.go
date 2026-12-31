@@ -512,7 +512,7 @@ func (s *service) prepareRestoreBounded(ctx context.Context, snapshot string, ar
 		defer media.Close()
 	}
 	size, err := s.snapshotSize(ctx, media, snapshot, storedPath, trial != nil)
-	if entryQuery.Has("search") && errors.Is(err, errSnapshotTooLarge) {
+	if (entryQuery.Has("search") || entryQuery.Has("folderPlan")) && errors.Is(err, errSnapshotTooLarge) {
 		return nil, "", 413, errSnapshotTooLarge
 	}
 	if err != nil {
@@ -576,7 +576,7 @@ func (s *service) prepareRestoreBounded(ctx context.Context, snapshot string, ar
 		result, err := checkStagedBounded(ctx, f, size, folderSnapshot, trial != nil || entryQuery != nil, expected, remaining != nil)
 		if err != nil {
 			f.Close()
-			if entryQuery.Has("search") && errors.Is(err, errTreeLimit) {
+			if (entryQuery.Has("search") || entryQuery.Has("folderPlan")) && errors.Is(err, errTreeLimit) {
 				return nil, "", 413, errTreeLimit
 			}
 			if errors.Is(err, errDiffLimit) {
@@ -606,7 +606,7 @@ func (s *service) prepareRestoreBounded(ctx context.Context, snapshot string, ar
 func (s *service) restore(w http.ResponseWriter, r *http.Request) {
 	query, parseErr := url.ParseQuery(r.URL.RawQuery)
 	for key := range query {
-		if strings.EqualFold(strings.TrimSpace(key), "subtree") || strings.EqualFold(strings.TrimSpace(key), "diff") || strings.EqualFold(strings.TrimSpace(key), "search") || strings.EqualFold(strings.TrimSpace(key), "q") {
+		if folderPlanKey(key) || strings.EqualFold(strings.TrimSpace(key), "subtree") || strings.EqualFold(strings.TrimSpace(key), "diff") || strings.EqualFold(strings.TrimSpace(key), "search") || strings.EqualFold(strings.TrimSpace(key), "q") {
 			http.Error(w, "Unsupported restore mode.", 400)
 			return
 		}
@@ -781,6 +781,7 @@ func (s *service) handler() http.Handler {
 	mux.HandleFunc("GET /restore", s.restore)
 	mux.HandleFunc("GET "+compareInternal, s.restore)
 	mux.HandleFunc("GET "+subtreeInternal, s.restoreSubtree)
+	mux.HandleFunc("GET "+folderPlanInternal, s.restoreFolderPlan)
 	mux.HandleFunc("GET "+diffInternal, s.restoreDiff)
 	mux.HandleFunc("GET "+searchInternal, s.restoreSearch)
 	mux.HandleFunc("POST /restore", s.restore)

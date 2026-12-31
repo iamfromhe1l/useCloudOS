@@ -52,9 +52,21 @@ func (g Gateway) backupSearch(w http.ResponseWriter, r *http.Request, q url.Valu
 		Error(w, 400, "INVALID_QUERY", "Invalid snapshot search")
 		return
 	}
-	_, exposed := pin.Manifest.RequiredPermission("GET", searchInternal)
+	g.servePinnedRestore(w, r, q, pin, tr, stagedRestore{
+		route: searchInternal, media: "application/json", limit: maxSearchBody,
+		code: "SEARCH_UNAVAILABLE", message: "Snapshot search unavailable",
+		validate: func(ctx context.Context, b []byte) bool { return ctx.Err() == nil && validSearchResponse(b, q) },
+	})
+}
+
+func (g Gateway) servePinnedRestore(w http.ResponseWriter, r *http.Request, q url.Values, pin registry.Application, tr *http.Transport, mode stagedRestore) {
+	_, exposed := pin.Manifest.RequiredPermission("GET", mode.route)
 	if exposed || g.SearchDB == nil || g.SearchDB.Pool == nil || g.CompareSnapshot == nil {
-		Error(w, 403, "PERMISSION_DENIED", "Search unavailable")
+		msg := mode.message
+		if mode.route == searchInternal {
+			msg = "Search unavailable"
+		}
+		Error(w, 403, "PERMISSION_DENIED", msg)
 		return
 	}
 	// This Gateway is a request-local copy. Pin registry, publisher and both
@@ -93,11 +105,7 @@ func (g Gateway) backupSearch(w http.ResponseWriter, r *http.Request, q url.Valu
 		}
 		return current, deadline, nil
 	}
-	g.serveStagedRestore(w, r, q, pin, tr, stagedRestore{
-		route: searchInternal, media: "application/json", limit: maxSearchBody,
-		code: "SEARCH_UNAVAILABLE", message: "Snapshot search unavailable",
-		validate: func(ctx context.Context, b []byte) bool { return ctx.Err() == nil && validSearchResponse(b, q) },
-	})
+	g.serveStagedRestore(w, r, q, pin, tr, mode)
 }
 
 type searchMatch struct {

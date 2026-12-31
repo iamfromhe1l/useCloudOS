@@ -174,7 +174,7 @@ func (g Gateway) serveStagedRestore(w http.ResponseWriter, r *http.Request, q ur
 	w.Header().Set("Cache-Control", "no-store")
 	ctx, cancel := context.WithTimeout(r.Context(), 40*time.Second)
 	fail := func(status int) {
-		if mode.route == searchInternal && errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		if (mode.route == searchInternal || mode.route == folderPlanInternal) && errors.Is(ctx.Err(), context.DeadlineExceeded) {
 			status = 504
 		}
 		Error(w, status, mode.code, mode.message)

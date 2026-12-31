@@ -3,6 +3,8 @@ import { Button } from '@usecloud/ui'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 
 import type { PageIdentity } from './comparePage'
+import { canPlan } from './folderPlan'
+import { FolderPreview } from './FolderPreview'
 import { archiveName, FolderError, readFolder } from './subtree'
 
 export function SnapshotFolder({
@@ -34,6 +36,9 @@ export function SnapshotFolder({
       </nav>
       {identity && read && run ? (
         <FolderDownload key={JSON.stringify(identity)} identity={identity} />
+      ) : null}
+      {identity && identity.folder === folder && read && run && !busy && canPlan(identity) ? (
+        <FolderPreview key={`preview:${JSON.stringify(identity)}`} identity={identity} />
       ) : null}
     </>
   )
