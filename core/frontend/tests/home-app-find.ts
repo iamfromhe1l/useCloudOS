@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
 
 import { assertShellGeometry } from './helpers'
 
@@ -7,11 +7,11 @@ export function registerHomeAppFindTests(
   prepareLaunchers: typeof import('./home-launcher-reflow').prepareLaunchers,
 ) {
   for (const theme of ['light', 'dark']) {
-    test('Home finds a specific installed app locally in ' + theme, async ({ page }) => {
+    async function openGrid(page: Page) {
       const names = Array.from({ length: 30 }, (_, i) => 'Fixture ' + i)
-      names[0] = 'Café'
-      names[29] = 'Cafe\u0301'
-      names[1] = 'Café · fixture-29'
+      names[0] = 'Café été'
+      names[29] = 'Cafe\u0301  été'
+      names[1] = 'Café été · fixture-29'
       await prepareLaunchers(page, theme, names, 0)
       const asset = '/app-assets/fixture-0/1.0.0/assets/icon.svg'
       const icons: string[] = []
@@ -52,30 +52,53 @@ export function registerHomeAppFindTests(
       await loaded()
       expect(icons).toEqual([asset])
       const before = calls.slice()
-      await find.fill('No such name')
-      await expect(page.getByText('No matching apps')).toBeVisible()
-      expect(icons).toHaveLength(1)
-      await find.press('Escape')
-      await expect(find).toBeFocused()
-      await expect(find).toHaveValue('')
-      await loaded()
-      const restored = icons.length
-      expect(restored).toBeLessThanOrEqual(2)
-      await find.fill('CAFÉ')
-      await expect(nav.getByRole('link')).toHaveCount(3)
-      await expect(
-        nav.getByRole('link', { name: 'Café · fixture-29', exact: true }),
-      ).toHaveAttribute('href', '/apps/fixture-1')
-      await expect(nav.locator('img')).toHaveCount(0)
-      expect(icons).toHaveLength(restored)
-      await page.getByRole('button', { name: 'Clear app search' }).click()
-      await expect(find).toBeFocused()
-      await loaded()
+      return { find, nav, loaded, calls, icons, before }
+    }
+
+    test(
+      'Home finds a specific app without new data or icon requests in ' + theme,
+      async ({ page }) => {
+        const { find, nav, loaded, calls, icons, before } = await openGrid(page)
+        await find.fill('No such name')
+        await expect(page.getByText('No matching apps')).toBeVisible()
+        expect(icons).toHaveLength(1)
+        await find.press('Escape')
+        await expect(find).toBeFocused()
+        await expect(find).toHaveValue('')
+        await loaded()
+        const restored = icons.length
+        expect(restored).toBeLessThanOrEqual(2)
+        await find.fill('CAFÉ ÉTÉ')
+        await expect(nav.getByRole('link')).toHaveCount(3)
+        await expect(
+          nav.getByRole('link', { name: 'Café été · fixture-29', exact: true }),
+        ).toHaveAttribute('href', '/apps/fixture-1')
+        await expect(nav.locator('img')).toHaveCount(0)
+        expect(icons).toHaveLength(restored)
+        await page.getByRole('button', { name: 'Clear app search' }).click()
+        await expect(find).toBeFocused()
+        await loaded()
+        const cleared = icons.length
+        expect(cleared).toBeLessThanOrEqual(restored + 1)
+        await find.fill('fixture-29')
+        await expect(nav.getByRole('link')).toHaveCount(2)
+        expect(icons).toHaveLength(cleared)
+        await test.info().attach('lazy-icon-requests', {
+          body: JSON.stringify({ initial: 1, afterEscape: restored, afterClear: cleared }),
+          contentType: 'application/json',
+        })
+        expect(calls).toEqual(before)
+      },
+    )
+
+    test('Home finds a specific installed app locally in ' + theme, async ({ page }) => {
+      const { find, nav, icons, before, calls } = await openGrid(page)
       const cleared = icons.length
-      expect(cleared).toBeLessThanOrEqual(restored + 1)
+      await find.fill('Cafe\u0301   été')
+      await expect(nav.getByRole('link')).toHaveCount(3)
       await find.fill('fixture-29')
       await expect(nav.getByRole('link')).toHaveCount(2)
-      const match = nav.getByRole('link', { name: 'Cafe\u0301 · ID: fixture-29', exact: true })
+      const match = nav.getByRole('link', { name: 'Cafe\u0301 été · ID: fixture-29', exact: true })
       await expect(match).toHaveAttribute('href', '/apps/fixture-29')
       await assertShellGeometry(page)
       expect(
@@ -84,15 +107,13 @@ export function registerHomeAppFindTests(
       ).toEqual([])
       await find.press('Tab')
       await page.keyboard.press('Tab')
-      await expect(nav.getByRole('link', { name: 'Café · fixture-29', exact: true })).toBeFocused()
+      await expect(
+        nav.getByRole('link', { name: 'Café été · fixture-29', exact: true }),
+      ).toBeFocused()
       await page.keyboard.press('Tab')
       await page.keyboard.press('Tab')
       await expect(match).toBeFocused()
       expect(icons).toHaveLength(cleared)
-      await test.info().attach('lazy-icon-requests', {
-        body: JSON.stringify({ initial: 1, afterEscape: restored, afterClear: cleared }),
-        contentType: 'application/json',
-      })
       expect(calls).toEqual(before)
       await page.route('**/app-assets/**', (route) => route.abort())
       await page.keyboard.press('Enter')
@@ -121,6 +142,13 @@ export function registerHomeAppFindTests(
             const gate = new Promise<void>((resolve) => {
               release = resolve
             })
+            const denied: number[] = []
+            if (outcome === 'denied') {
+              page.on('response', (response) => {
+                if (new URL(response.url()).pathname === '/api/v1/apps')
+                  denied.push(response.status())
+              })
+            }
             await page.route(
               '**/api/v1/apps',
               async (route) => {
@@ -130,7 +158,8 @@ export function registerHomeAppFindTests(
                 names.length = outcome === 'removed' || outcome === 'moved' ? 11 : 6
                 await route.fallback()
               },
-              { times: 1 },
+              // A revoked grant stays revoked across the query client's automatic retry.
+              outcome === 'denied' ? {} : { times: 1 },
             )
             const pending = page.waitForRequest('**/api/v1/apps')
             await page.clock.fastForward(30001)
@@ -143,6 +172,11 @@ export function registerHomeAppFindTests(
               release()
             }
             if (outcome === 'denied') {
+              await expect(region.getByText('App list access denied.')).toBeVisible()
+              await expect(region.getByRole('link')).toHaveCount(0)
+              await expect(heading).toBeFocused()
+              await page.clock.fastForward(1001)
+              await expect.poll(() => denied).toEqual([403, 403])
               await expect(region.getByText('App list access denied.')).toBeVisible()
               await expect(region.getByRole('link')).toHaveCount(0)
             }

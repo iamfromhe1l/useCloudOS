@@ -126,3 +126,27 @@ it('reserves original labels before assigning IDs, even when filtering and norma
     '/apps/service-7',
   )
 })
+
+it('matches the same visible names across whitespace and Unicode without changing identity', async () => {
+  setup(9, ['Cafe\u0301  été', 'Café été', 'Café été · service-5'])
+  const field = await screen.findByRole('searchbox')
+  const nav = within(screen.getByRole('navigation'))
+  for (const value of ['Café été', '  Cafe\u0301   e\u0301te\u0301  ']) {
+    fireEvent.change(field, { target: { value } })
+    expect(nav.getAllByRole('link')).toHaveLength(3)
+    const original = nav.getByRole('link', { name: 'Cafe\u0301 été · ID: service-5' })
+    expect(original.textContent).toBe('Cafe\u0301  été · ID: service-5')
+    expect(original).toHaveAttribute('href', '/apps/service-5')
+    expect(nav.getByRole('link', { name: 'Café été · service-6' })).toHaveAttribute(
+      'href',
+      '/apps/service-6',
+    )
+    expect(nav.getByRole('link', { name: 'Café été · service-5' })).toHaveAttribute(
+      'href',
+      '/apps/service-7',
+    )
+  }
+  fireEvent.change(field, { target: { value: 'service-6' } })
+  expect(nav.getAllByRole('link')).toHaveLength(1)
+  expect(nav.getByRole('link')).toHaveAttribute('href', '/apps/service-6')
+})

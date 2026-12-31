@@ -123,7 +123,7 @@ function Launchers({ apps, searchable }: { apps: Application[]; searchable: bool
   const [query, setQuery] = useState('')
   const input = useRef<HTMLInputElement>(null)
   if (!searchable && query) setQuery('')
-  const term = searchable ? fold(query.trim()) : ''
+  const term = searchable ? labelKey(query) : ''
   const names = new Set<string>()
   const collisions = new Set<string>()
   for (const app of apps) {
@@ -141,7 +141,9 @@ function Launchers({ apps, searchable }: { apps: Application[]; searchable: bool
     }
     return label
   }
-  const matches = apps.filter((app) => fold(app.name).includes(term) || fold(app.id).includes(term))
+  const matches = apps.filter(
+    (app) => labelKey(app.name).includes(term) || fold(app.id).includes(term),
+  )
   function clear() {
     setQuery('')
     input.current?.focus()
