@@ -80,8 +80,8 @@ test('equal grants and a real spaced suffix keep exact keyboard targets across r
   page,
   colorScheme,
 }) => {
-  const rows = ['Фото', 'Фото', 'Фото  · 1'].map((name, i) => ({
-    id: ['a', 'b', 'c'][i],
+  const rows = ['Фото', 'Фото', 'Фото  · 1', 'Café été', 'Café  été'].map((name, i) => ({
+    id: ['a', 'b', 'c', 'd', 'e'][i],
     name,
     owned: false,
     capabilities: { view: true, edit: false, share: false, delete: false },
@@ -119,15 +119,28 @@ test('equal grants and a real spaced suffix keep exact keyboard targets across r
       await btn('Shared with me').press('Enter')
       await expect(target).toBeFocused()
     }
+    await region.getByLabel('Find a folder').fill(pass ? 'Cafe\u0301   été' : 'Café été')
+    await expect(region.getByRole('listitem')).toHaveCount(2)
+    for (const n of [1, 2]) {
+      const target = btn('Café été · ' + n)
+      await target.press('Enter')
+      await expect(region.getByText('This folder is empty')).toBeVisible()
+      await btn('Shared with me').press('Enter')
+      await expect(target).toBeFocused()
+    }
   }
   expect(calls).toEqual([
     'GET folders',
     'GET c',
     'GET a',
     'GET b',
+    'GET d',
+    'GET e',
     'GET folders',
     'GET c',
     'GET a',
     'GET b',
+    'GET d',
+    'GET e',
   ])
 })

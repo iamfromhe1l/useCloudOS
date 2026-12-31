@@ -136,3 +136,32 @@ it('reserves accessible names across whitespace and canonical Unicode without re
     })
   }
 })
+
+it('matches composed and spaced incoming names before filtering access, without relabelling', async () => {
+  const user = userEvent.setup()
+  const fetch = vi.fn(async () =>
+    Response.json({
+      myFolders: [],
+      sharedWithMe: [
+        folder('a', 'Café été'),
+        folder('b', 'Café  été', true),
+        folder('c', 'Café hiver'),
+      ],
+    }),
+  )
+  vi.stubGlobal('fetch', fetch)
+  mount()
+  const field = await screen.findByLabelText('Find a folder')
+  for (const query of ['Café été', '  CAFE\u0301  e\u0301te\u0301  ']) {
+    await user.clear(field)
+    await user.type(field, query)
+    expect(screen.getAllByRole('listitem')).toHaveLength(2)
+    expect(screen.getByRole('button', { name: 'Café été · 2' }).textContent).toContain(
+      'Café  été · 2',
+    )
+  }
+  await user.selectOptions(screen.getByLabelText('My access'), 'edit')
+  expect(screen.getAllByRole('listitem')).toHaveLength(1)
+  expect(screen.getByRole('button', { name: 'Café été · 2' })).toBeVisible()
+  expect(fetch).toHaveBeenCalledTimes(1)
+})

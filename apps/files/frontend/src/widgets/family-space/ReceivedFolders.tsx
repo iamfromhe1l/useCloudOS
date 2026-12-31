@@ -1,6 +1,7 @@
 import { Icon, PillButton, SelectField, TextField, TonalSurface } from '@usecloud/ui'
 import { useId, useRef } from 'react'
 
+import { folderLabelKey } from './family-view-adapter'
 import type { FamilyFolderSummary } from './types'
 
 export const allReceived = { query: '', access: 'all' }
@@ -20,10 +21,8 @@ export function ReceivedFolders({
 }) {
   const prefix = useId()
   const search = useRef<HTMLInputElement>(null)
-  const term = filter.query.trim().normalize('NFC').toUpperCase()
-  const named = folders.filter((folder) =>
-    folder.name.normalize('NFC').toUpperCase().includes(term),
-  )
+  const term = folderLabelKey(filter.query).toUpperCase()
+  const named = folders.filter((folder) => folderLabelKey(folder.name).toUpperCase().includes(term))
   const editable = named.filter((folder) => folder.access === 'edit').length
   const visible = named.filter(
     (folder) => filter.access === 'all' || folder.access === filter.access,

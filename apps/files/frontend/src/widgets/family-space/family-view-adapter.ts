@@ -56,13 +56,17 @@ export function entrySummary(entry: EntryViewData): FamilyEntry {
   }
 }
 
+export function folderLabelKey(value: string) {
+  return value.normalize('NFC').replace(/\s+/gu, ' ').trim()
+}
+
 // Reserve every real name, including folders without grants. Ordinals are
 // presentation only, stable across reordering, never mutation identifiers.
 export function distinctLabels<T extends { id: string; name: string }>(roster: readonly T[]): T[] {
   const groups = new Map<string, string[]>()
   for (const { id, name } of roster) {
     // Accessible names fold whitespace, including in a real ordinal suffix.
-    const key = name.normalize('NFC').replace(/\s+/gu, ' ').trim()
+    const key = folderLabelKey(name)
     const group = groups.get(key) ?? []
     group.push(id)
     groups.set(key, group)
