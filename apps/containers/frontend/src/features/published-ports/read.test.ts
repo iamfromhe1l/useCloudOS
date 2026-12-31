@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { readPorts } from './read'
 
@@ -86,4 +86,37 @@ it('does not accept a late response or dispatch remaining requests after cancel'
   controller.abort()
   await expect(task).rejects.toMatchObject({ name: 'AbortError' })
   expect(get).toHaveBeenCalledTimes(1)
+})
+
+describe.each([401, 403])('HTTP %i', (status) => {
+  it.each(['null', '{', '42', 'false', '"denied"', '[]'])(
+    'stops before C for error body %#',
+    async (body) => {
+      const get = vi
+        .fn()
+        .mockResolvedValueOnce(Response.json(data))
+        .mockResolvedValueOnce(new Response(body, { status }))
+        .mockResolvedValueOnce(Response.json({ ...data, id: 'c' }))
+      vi.stubGlobal('fetch', get)
+      await expect(readPorts([item, other, { ...item, id: 'c' }], signal)).rejects.toMatchObject({
+        name: 'ApiError',
+        status,
+      })
+      expect(get.mock.calls.map(([path, init]) => [path, init.method ?? 'GET'])).toEqual([
+        ['/api/apps/containers/containers/a', 'GET'],
+        ['/api/apps/containers/containers/b', 'GET'],
+      ])
+    },
+  )
+})
+it('keeps confirmed rows around a missing container', async () => {
+  const get = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(data))
+    .mockResolvedValueOnce(new Response('null', { status: 404 }))
+    .mockResolvedValueOnce(Response.json({ ...data, id: 'c' }))
+  vi.stubGlobal('fetch', get)
+  const result = await readPorts([item, other, { ...item, id: 'c' }], signal)
+  expect(result.missing).toEqual([other])
+  expect(result.rows.map((row) => row.item.id)).toEqual(['a', 'c'])
 })

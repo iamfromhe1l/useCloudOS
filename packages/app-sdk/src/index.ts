@@ -43,16 +43,16 @@ export function createUseCloudClient(applicationId: string) {
       headers: { Accept: 'application/json', ...init?.headers },
     })
     if (!response.ok) {
-      let body: { error?: { code?: string; message?: string } } = {}
+      let error: { code?: unknown; message?: unknown } | undefined
       try {
-        body = (await response.json()) as typeof body
+        error = (await response.json())?.error
       } catch {
         /* stable error */
       }
       throw new ApiError(
-        body.error?.message ?? 'Application request failed',
+        typeof error?.message === 'string' ? error.message : 'Application request failed',
         response.status,
-        body.error?.code ?? 'REQUEST_FAILED',
+        typeof error?.code === 'string' ? error.code : 'REQUEST_FAILED',
       )
     }
     if (response.status === 204) return undefined as T

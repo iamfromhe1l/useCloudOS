@@ -66,7 +66,7 @@ function Results({ report }: { report: Report }) {
     </>
   )
 }
-function Review({ items }: { items: ContainerSummary[] }) {
+function Review({ items, restore }: { items: ContainerSummary[]; restore: () => void }) {
   const [ids, setIds] = useState<string[]>([])
   const [report, setReport] = useState<Report>()
   const [message, setMessage] = useState('')
@@ -117,6 +117,11 @@ function Review({ items }: { items: ContainerSummary[] }) {
   }
   return (
     <DialogFrame
+      className="published-ports"
+      onCloseAutoFocus={(event) => {
+        event.preventDefault()
+        restore()
+      }}
       title="Published ports"
       description="Selected containers only. Addresses are unknown. Repeated ports don’t prove conflicts or reachability."
       actions={
@@ -173,7 +178,18 @@ function Review({ items }: { items: ContainerSummary[] }) {
     </DialogFrame>
   )
 }
-export function PublishedPorts({ items }: { items: ContainerSummary[] }) {
+export function PublishedPorts({
+  items,
+  fallback,
+}: {
+  items: ContainerSummary[]
+  fallback?: () => void
+}) {
+  const trigger = useRef<HTMLButtonElement>(null)
+  function restore() {
+    if (trigger.current?.isConnected) trigger.current.focus()
+    else fallback?.()
+  }
   const client = useQueryClient()
   const [open, setOpen] = useState(false)
   if (
@@ -185,9 +201,11 @@ export function PublishedPorts({ items }: { items: ContainerSummary[] }) {
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger asChild>
-        <PillButton tone="tonal">Ports</PillButton>
+        <PillButton ref={trigger} tone="tonal">
+          Ports
+        </PillButton>
       </Dialog.Trigger>
-      {open && <Review items={items} />}
+      {open && <Review items={items} restore={restore} />}
     </Dialog.Root>
   )
 }

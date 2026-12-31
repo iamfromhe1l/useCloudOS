@@ -90,10 +90,13 @@ export function ContainersApp({ canRead = false }: { canRead?: boolean } = {}) {
       ? 'Showing ' + visible.length + ' of ' + total + ' containers'
       : total + (total === 1 ? ' container' : ' containers') + ' on Docker Engine'
     : 'Docker Engine'
+  const refreshRef = useRef<HTMLButtonElement>(null)
+  const refocus = () => refreshRef.current?.focus()
   const refresh = (
     <PillButton
       iconOnly
       tone="quiet"
+      ref={refreshRef}
       aria-label="Refresh containers"
       aria-busy={query.isFetching}
       onClick={() => void query.refetch()}
@@ -107,7 +110,9 @@ export function ContainersApp({ canRead = false }: { canRead?: boolean } = {}) {
       actions={
         <>
           {refresh}
-          {canRead && !saved && <PublishedPorts key={query.dataUpdatedAt} items={containers} />}
+          {canRead && !saved && (
+            <PublishedPorts fallback={refocus} key={query.dataUpdatedAt} items={containers} />
+          )}
           <Link
             to={{ pathname: '/containers/compose-preview', search: location.search }}
             className="inline-flex min-h-11 items-center justify-center rounded-shape-control bg-secondary-container px-4 text-label-large font-semibold text-on-secondary-container focus-visible:outline-2 focus-visible:outline-primary"

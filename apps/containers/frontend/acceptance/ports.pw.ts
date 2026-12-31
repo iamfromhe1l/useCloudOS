@@ -123,3 +123,72 @@ for (const theme of ['light', 'dark'] as const) {
     },
   )
 }
+
+for (const theme of ['dark', 'light'] as const) {
+  test('published ports focus stays inside the app in ' + theme, async ({ page }, info) => {
+    const narrow = info.project.name === 'compact'
+    await page.setViewportSize(narrow ? { width: 160, height: 360 } : { width: 768, height: 560 })
+    await preparePage(page, theme)
+    let release!: () => void
+    const pending = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await page.route('**/api/apps/containers/containers/container-123', async (route) => {
+      await pending
+      await route.fallback()
+    })
+    await page.goto('/apps/containers')
+    const focusInside = async (name: string) => {
+      const button = page.getByRole('button', { name, exact: true })
+      await expect(button).toBeFocused()
+      await expect
+        .poll(() =>
+          button.evaluate((el) => {
+            const r = el.getBoundingClientRect()
+            const host = (el.getRootNode() as ShadowRoot).host.getBoundingClientRect()
+            const dock = document.querySelector('[data-dock]')?.getBoundingClientRect()
+            const bar = document.querySelector('[aria-label="System bar"]')?.getBoundingClientRect()
+            return (
+              r.top >= Math.max(host.top, bar?.bottom ?? 0) &&
+              r.bottom <= Math.min(host.bottom, dock?.height ? dock.top : innerHeight) &&
+              r.left >= host.left &&
+              r.right <= host.right
+            )
+          }),
+        )
+        .toBe(true)
+    }
+    await page.getByRole('button', { name: 'Ports', exact: true }).press('Enter')
+    const box = page.getByRole('checkbox', { name: /example-container/ })
+    await page.keyboard.press('Tab')
+    await expect(box).toBeFocused()
+    await page.keyboard.press('Space')
+    await page.keyboard.press('Shift+Tab')
+    try {
+      await focusInside('Review ports')
+      await page.keyboard.press('Enter')
+      await focusInside('Cancel review')
+    } finally {
+      release()
+    }
+    await focusInside('Change selection')
+    await page.keyboard.press('Tab')
+    await expect(page.getByRole('textbox', { name: 'Find host or internal port' })).toBeFocused()
+    await page.keyboard.press('Tab')
+    await focusInside('Close')
+    if (theme === 'light') {
+      await page.locator(manifest.frontend.element).evaluate((node) => {
+        const app = node as ApplicationElement
+        app.host = {
+          ...app.host,
+          permissions: app.host.permissions.filter((value) => value !== 'docker.read'),
+        }
+      })
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Refresh containers' })).toBeFocused()
+      return
+    }
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('button', { name: 'Ports', exact: true })).toBeFocused()
+  })
+}
