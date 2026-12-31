@@ -1,6 +1,7 @@
 """Require actual named test outcomes, in addition to the test runner's exit code."""
 import json
 from pathlib import Path
+import re
 import sys
 
 REQUIRED = {
@@ -25,7 +26,17 @@ OPT_IN = {
 }
 
 
+# Only these literals may cross from the disposable Files test into CI logs.
+FAMILY_STEPS = frozenset("""
+    fixture prepare start socket socket-too-long login owner-picker reader-picker
+    create upload overwrite private-read grant-view view-read view-upload view-mkdir
+    view-grants grant-edit edit-mkdir edit-upload edit-overwrite edit-grant edit-revoke
+    revoke revoked-read owner-read
+""".split())
+
+
 def check_go(events):
+    family_step = None
     passed, complete, errors = set(), set(), set()
     required_terminals = REQUIRED | {(package, None) for package, _ in REQUIRED}
     seen = set()
@@ -34,12 +45,22 @@ def check_go(events):
         name = event.get("Test") or None
         key = (package, name)
         action = event["Action"]
+        if action == "output" and key == ("internal/platform", "TestFamilyEffectivePermissions/folder_rights"):
+            match = re.fullmatch(
+                r"\s*family_permissions_test\.go:[0-9]+: family-step ([a-z-]+) status "
+                r"(0|200|201|204|400|401|403|404|405|409|413|422|429|500|502|503|504)\n?",
+                event.get("Output", ""),
+            )
+            if match and match[1] in FAMILY_STEPS:
+                family_step = f"Family step: {match[1]}, HTTP {match[2]}" if match[2] != "0" else f"Family step: {match[1]}"
         # Package events omit Test. Keep full subtest names and ignore nonterminal events.
         if key in required_terminals and action in ("pass", "skip", "fail"):
             if key in seen:
                 raise ValueError(f"Repeated terminal result: {package} {name or '(package)'}")
             seen.add(key)
         if action in ("fail", "build-fail"):
+            if family_step and key == ("internal/platform", "TestFamilyEffectivePermissions/folder_rights"):
+                errors.add(family_step)
             errors.add(f"Failed: {package} {name or ''}")
         elif action == "skip":
             if not name:

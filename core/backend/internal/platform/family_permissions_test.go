@@ -207,6 +207,13 @@ func TestFamilyEffectivePermissions(t *testing.T) {
 // Use a separate socket root so the blocking-probe cases retain their fixture.
 func testFamilyActions(t *testing.T, h HTTP, reader *http.Cookie) {
 	binary := os.Getenv("USECLOUD_TEST_FILES_SERVICE")
+	// Emit only a fixed step and a status code, never the request or response.
+	step, observed := "fixture", 0
+	t.Cleanup(func() {
+		if t.Failed() {
+			t.Logf("family-step %s status %d", step, observed)
+		}
+	})
 	h.SocketRoot = t.TempDir()
 	root := filepath.Join(h.SocketRoot, "family")
 	shared := filepath.Join(h.SocketRoot, "shared")
@@ -215,6 +222,7 @@ func testFamilyActions(t *testing.T, h HTTP, reader *http.Cookie) {
 			t.Fatal(err)
 		}
 	}
+	step = "prepare"
 	prepare := exec.CommandContext(t.Context(), binary, "--prepare-family")
 	prepare.Env = []string{"USECLOUD_FAMILY_ROOT=" + root}
 	if err := prepare.Run(); err != nil {
@@ -225,10 +233,15 @@ func testFamilyActions(t *testing.T, h HTTP, reader *http.Cookie) {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, binary)
 	cmd.Env = []string{"USECLOUD_FAMILY_ROOT=" + root, "USECLOUD_STORAGE_ROOT=" + shared, "USECLOUD_APP_SOCKET=" + socket}
+	step = "start"
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
 	defer func() { cancel(); cmd.Wait() }()
+	step = "socket"
+	if len(socket) >= 108 {
+		step = "socket-too-long"
+	}
 	deadline := time.Now().Add(5 * time.Second)
 	for {
 		conn, err := net.DialTimeout("unix", socket, 100*time.Millisecond)
@@ -242,8 +255,9 @@ func testFamilyActions(t *testing.T, h HTTP, reader *http.Cookie) {
 		time.Sleep(20 * time.Millisecond)
 	}
 	handler := h.Bind(http.NotFoundHandler())
-	call := func(cookie *http.Cookie, method, path, body string, status int) *httptest.ResponseRecorder {
+	call := func(label string, cookie *http.Cookie, method, path, body string, status int) *httptest.ResponseRecorder {
 		t.Helper()
+		step, observed = label, 0
 		req := httptest.NewRequest(method, h.Auth.Origin+path, strings.NewReader(body))
 		req.RemoteAddr = "192.0.2.195:1234"
 		req.Header.Set("Origin", h.Auth.Origin)
@@ -252,24 +266,25 @@ func testFamilyActions(t *testing.T, h HTTP, reader *http.Cookie) {
 		}
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, req)
+		observed = w.Code
 		if w.Code != status {
-			t.Fatalf("%s %s: got %d want %d", method, path, w.Code, status)
+			t.Fatalf("%s: got %d want %d", label, w.Code, status)
 		}
 		return w
 	}
-	owner := call(nil, "POST", "/api/v1/login", `{"username":"owner","password":"synthetic-test-only"}`, 200).Result().Cookies()[0]
+	owner := call("login", nil, "POST", "/api/v1/login", `{"username":"owner","password":"synthetic-test-only"}`, 200).Result().Cookies()[0]
 	const base = "/api/apps/files/family/"
-	recipient := func(actor *http.Cookie) string {
+	recipient := func(label string, actor *http.Cookie) string {
 		var picker struct{ Members []struct{ ID string } }
-		result := call(actor, "GET", base+"members", "", 200)
+		result := call(label, actor, "GET", base+"members", "", 200)
 		if json.Unmarshal(result.Body.Bytes(), &picker) != nil || len(picker.Members) != 1 || picker.Members[0].ID == "" {
 			t.Fatal("expected one eligible recipient")
 		}
 		return picker.Members[0].ID
 	}
-	readerID, ownerID := recipient(owner), recipient(reader)
+	readerID, ownerID := recipient("owner-picker", owner), recipient("reader-picker", reader)
 	var folder struct{ ID string }
-	w := call(owner, "POST", base+"folders", `{"name":"Notes"}`, 201)
+	w := call("create", owner, "POST", base+"folders", `{"name":"Notes"}`, 201)
 	if json.Unmarshal(w.Body.Bytes(), &folder) != nil || folder.ID == "" {
 		t.Fatal("folder")
 	}
@@ -277,25 +292,25 @@ func testFamilyActions(t *testing.T, h HTTP, reader *http.Cookie) {
 	grants := base + "grants" + q
 	note := base + "content" + q + "&path=note.txt"
 	other := base + "content" + q + "&path=new.txt"
-	call(owner, "PUT", note, "original", 204)
-	call(owner, "PUT", note, "overwrite", 409)
-	call(reader, "GET", note, "", 403)
-	call(owner, "PUT", grants, `{"member":"`+readerID+`","access":"view"}`, 204)
-	if call(reader, "GET", note, "", 200).Body.String() != "original" {
+	call("upload", owner, "PUT", note, "original", 204)
+	call("overwrite", owner, "PUT", note, "overwrite", 409)
+	call("private-read", reader, "GET", note, "", 403)
+	call("grant-view", owner, "PUT", grants, `{"member":"`+readerID+`","access":"view"}`, 204)
+	if call("view-read", reader, "GET", note, "", 200).Body.String() != "original" {
 		t.Fatal("view")
 	}
-	call(reader, "PUT", other, "new", 403)
-	call(reader, "POST", base+"directories"+q, `{"path":"draft"}`, 403)
-	call(reader, "GET", grants, "", 403)
-	call(owner, "PUT", grants, `{"member":"`+readerID+`","access":"edit"}`, 204)
-	call(reader, "POST", base+"directories"+q, `{"path":"draft"}`, 204)
-	call(reader, "PUT", other, "new", 204)
-	call(reader, "PUT", note, "overwrite", 409)
-	call(reader, "PUT", grants, `{"member":"`+ownerID+`","access":"view"}`, 403)
-	call(reader, "DELETE", grants+"&member="+ownerID, "", 403)
-	call(owner, "DELETE", grants+"&member="+readerID, "", 204)
-	call(reader, "GET", other, "", 403)
-	if call(owner, "GET", other, "", 200).Body.String() != "new" {
+	call("view-upload", reader, "PUT", other, "new", 403)
+	call("view-mkdir", reader, "POST", base+"directories"+q, `{"path":"draft"}`, 403)
+	call("view-grants", reader, "GET", grants, "", 403)
+	call("grant-edit", owner, "PUT", grants, `{"member":"`+readerID+`","access":"edit"}`, 204)
+	call("edit-mkdir", reader, "POST", base+"directories"+q, `{"path":"draft"}`, 204)
+	call("edit-upload", reader, "PUT", other, "new", 204)
+	call("edit-overwrite", reader, "PUT", note, "overwrite", 409)
+	call("edit-grant", reader, "PUT", grants, `{"member":"`+ownerID+`","access":"view"}`, 403)
+	call("edit-revoke", reader, "DELETE", grants+"&member="+ownerID, "", 403)
+	call("revoke", owner, "DELETE", grants+"&member="+readerID, "", 204)
+	call("revoked-read", reader, "GET", other, "", 403)
+	if call("owner-read", owner, "GET", other, "", 200).Body.String() != "new" {
 		t.Fatal("owner")
 	}
 }
