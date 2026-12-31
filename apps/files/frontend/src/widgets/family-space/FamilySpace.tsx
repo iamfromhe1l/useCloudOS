@@ -1,10 +1,12 @@
-import { EmptyState, ErrorState, Icon, LoadingState, PillButton, TonalSurface } from '@usecloud/ui'
+import { Icon, PillButton, TonalSurface } from '@usecloud/ui'
 import { SegmentedControl } from '@usecloud/ui/selection'
 import { type ReactNode, type Ref, useEffect, useRef, useState } from 'react'
 
 import { ContentOutcome, FamilyAddControls } from './FamilyAddControls'
 import { FamilyContents } from './FamilyContents'
 import { FamilySharingPanel } from './FamilySharingPanel'
+import { FolderRoster } from './FolderRoster'
+import { allReceived } from './ReceivedFolders'
 import type {
   ContentChange,
   FamilyEntry,
@@ -26,6 +28,7 @@ export interface FamilySpaceProps {
   section: FamilySection
   ownerOverview?: ReactNode
   hideSectionSelector?: boolean
+  onFolderFocus?: (heading: HTMLHeadingElement) => void
   contentsHeading?: Ref<HTMLHeadingElement>
   discovery?: ReactNode
   filtered?: boolean
@@ -57,12 +60,16 @@ export interface FamilySpaceProps {
  * storage, identity, or authorization, nor invoke any application operations. */
 export function FamilySpace(props: FamilySpaceProps) {
   const { section, folders, selected } = props
+  const [filter, changeFilter] = useState(allReceived)
   const [sharingFolderId, setSharingFolderId] = useState<string>()
   const title = useRef<HTMLHeadingElement>(null)
   const returnId = useRef<string | null>(null)
   const buttons = useRef(new Map<string, HTMLButtonElement>())
   const shareButton = useRef<HTMLButtonElement>(null)
   const sharingStart = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    if (section !== 'shared' || folders.status !== 'ready') changeFilter(allReceived)
+  }, [section, folders.status])
   const selectedId = selected?.folder.id
   const showSharing = !!selectedId && selectedId === sharingFolderId
   useEffect(() => {
@@ -78,6 +85,10 @@ export function FamilySpace(props: FamilySpaceProps) {
     setSharingFolderId(undefined)
     props.onOpen(id)
   }
+  const refresh = () => {
+    title.current?.focus()
+    props.onRetryFolders()
+  }
   const back = () => {
     setSharingFolderId(undefined)
     props.onBack()
@@ -87,7 +98,7 @@ export function FamilySpace(props: FamilySpaceProps) {
     <section aria-label="Family files" className="mx-auto max-w-4xl min-w-0 space-y-4">
       <header>
         <h2 className="text-title-large font-semibold">Family files</h2>
-        {!selected && (
+        {!selected && section === 'mine' && (
           <p className="mt-1 text-body-small text-on-surface-variant">
             My files are private unless you choose to share a folder. Shared with me shows folders
             explicitly shared with you. Existing Shared storage is separate and unchanged.
@@ -104,9 +115,16 @@ export function FamilySpace(props: FamilySpaceProps) {
               onChange={props.onSectionChange}
             />
           )}
-          <h3 ref={title} tabIndex={-1} className="text-title-medium font-semibold">
-            {section === 'mine' ? 'My files' : 'Shared with me'}
-          </h3>
+          <div className="flex flex-wrap items-center justify-between gap-1">
+            <h3 ref={title} tabIndex={-1} className="text-title-medium font-semibold wrap-anywhere">
+              {section === 'mine' ? 'My files' : 'Shared with me'}
+            </h3>
+            {section === 'shared' && folders.status === 'ready' && (
+              <PillButton tone="quiet" onClick={refresh}>
+                Refresh folders
+              </PillButton>
+            )}
+          </div>
           <ContentOutcome change={props.contentChange} />
           {section === 'mine' && folders.status === 'ready' && props.canCreatePersonal && (
             <>
@@ -118,54 +136,18 @@ export function FamilySpace(props: FamilySpaceProps) {
             </>
           )}
           {section === 'mine' && props.ownerOverview}
-          {folders.status === 'loading' ? (
-            <LoadingState message="Reading folders…" />
-          ) : folders.status === 'error' ? (
-            <ErrorState
-              title="Could not read folders"
-              message={folders.message}
-              action={
-                <PillButton
-                  onClick={() => {
-                    title.current?.focus()
-                    props.onRetryFolders()
-                  }}
-                >
-                  Retry
-                </PillButton>
-              }
-            />
-          ) : folders.value.length === 0 ? (
-            <EmptyState
-              title={section === 'mine' ? 'No personal folders yet' : 'No folders shared with you'}
-              message={
-                section === 'shared'
-                  ? 'A folder appears here only when its owner shares it with you.'
-                  : 'Personal folders will appear here when available.'
-              }
-            />
-          ) : (
-            <ul className="grid gap-3 sm:grid-cols-2" aria-label="Folders">
-              {folders.value.map((folder) => (
-                <li key={folder.id}>
-                  <TonalSurface className="space-y-2">
-                    <PillButton
-                      ref={(element) => {
-                        if (element) buttons.current.set(folder.id, element)
-                        else buttons.current.delete(folder.id)
-                      }}
-                      className="max-w-full justify-start text-start wrap-anywhere"
-                      icon={<Icon name="folder" className="size-5 shrink-0" />}
-                      onClick={() => open(folder.id)}
-                    >
-                      {folder.name}
-                    </PillButton>
-                    <p className="text-label-large">{accessLabels[folder.access]}</p>
-                  </TonalSurface>
-                </li>
-              ))}
-            </ul>
-          )}
+          <FolderRoster
+            folders={folders}
+            section={section}
+            filter={filter}
+            change={changeFilter}
+            open={open}
+            register={(id, element) => {
+              if (element) buttons.current.set(id, element)
+              else buttons.current.delete(id)
+            }}
+            retry={refresh}
+          />
         </>
       ) : (
         <>
@@ -177,7 +159,12 @@ export function FamilySpace(props: FamilySpaceProps) {
           >
             {section === 'mine' ? 'My files' : 'Shared with me'}
           </PillButton>
-          <h3 ref={title} tabIndex={-1} className="text-title-medium font-semibold wrap-anywhere">
+          <h3
+            ref={title}
+            onFocus={(e) => props.onFolderFocus?.(e.currentTarget)}
+            tabIndex={-1}
+            className="text-title-medium font-semibold wrap-anywhere"
+          >
             {selected.folder.name}
           </h3>
           <TonalSurface className="space-y-2">
