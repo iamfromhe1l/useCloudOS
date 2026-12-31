@@ -67,13 +67,16 @@ func (s *service) restoreSubtree(w http.ResponseWriter, r *http.Request) {
 
 // file=. rejects on legacy services and also rejects if subtree is stripped.
 func (s *service) validSubtree(r *http.Request, q url.Values) bool {
+	return s.validFolderSelection(r, q, subtreeInternal, "subtree", 7)
+}
+func (s *service) validFolderSelection(r *http.Request, q url.Values, route, field string, count int) bool {
 	id := s.id
 	if id == "" {
 		id = legacyPlanID
 	}
-	if r.Method != "GET" || r.URL.EscapedPath() != subtreeInternal || r.ContentLength != 0 ||
+	if r.Method != "GET" || r.URL.EscapedPath() != route || r.ContentLength != 0 ||
 		len(r.TransferEncoding) != 0 || len(r.Trailer) != 0 ||
-		len(q) != 7 || q.Get("pick") != "." || q.Get("file") != "." || q.Get("plan") != id {
+		len(q) != count || q.Get("pick") != "." || q.Get("file") != "." || q.Get("plan") != id {
 		return false
 	}
 	for _, h := range []string{"Range", "If-Range", "If-None-Match", "If-Match", "If-Modified-Since", "If-Unmodified-Since", "Upgrade", "Expect"} {
@@ -81,7 +84,7 @@ func (s *service) validSubtree(r *http.Request, q url.Values) bool {
 			return false
 		}
 	}
-	for _, key := range []string{"plan", "snapshot", "source", "revision", "file", "pick", "subtree"} {
+	for _, key := range []string{"plan", "snapshot", "source", "revision", "file", "pick", field} {
 		v := q.Get(key)
 		if len(q[key]) != 1 || v == "" || !utf8.ValidString(v) || strings.IndexFunc(v, unicode.IsControl) >= 0 {
 			return false
@@ -90,7 +93,7 @@ func (s *service) validSubtree(r *http.Request, q url.Values) bool {
 	rev := q.Get("revision")
 	_, err := hex.DecodeString(rev)
 	return err == nil && len(rev) == 64 && strings.ToLower(rev) == rev && comparisonPath(q.Get("source")) &&
-		safeTreePath(q.Get("subtree")) && strings.Count(q.Get("subtree"), "/") < maxArchiveDepth-1
+		safeTreePath(q.Get(field)) && strings.Count(q.Get(field), "/") < maxArchiveDepth-1
 }
 
 func safeTreePath(name string) bool {
@@ -196,14 +199,39 @@ func checkSubtreeFrames(ctx context.Context, f *os.File) error {
 // trial framing and directory index. Only re-encode safe metadata. Scan through
 // the end even after finding the last selected child to reject aliases.
 func subtreeArchive(ctx context.Context, f *os.File, folder string) ([]byte, error) {
-	if !safeTreePath(folder) {
-		return nil, errInvalidArchive
-	}
-	if err := checkSubtreeFrames(ctx, f); err != nil {
-		return nil, err
-	}
 	var out bytes.Buffer
 	tw := tar.NewWriter(&limitedStage{Writer: &out, remaining: subtreeOutput})
+	err := walkSubtree(ctx, f, folder, func(h *tar.Header, offset int64) error {
+		if err := tw.WriteHeader(h); err != nil {
+			return errInvalidArchive
+		}
+		if h.Typeflag == tar.TypeReg {
+			_, err := io.CopyN(tw, &boundedInput{ctx: ctx, reader: io.NewSectionReader(f, offset, h.Size), remaining: h.Size}, h.Size)
+			return err
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if err := tw.Close(); err != nil {
+		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return out.Bytes(), nil
+}
+
+// visit receives only validated selected headers and offsets. The planning
+// visitor never opens a payload reader or builds an output archive.
+func walkSubtree(ctx context.Context, f *os.File, folder string, visit func(*tar.Header, int64) error) error {
+	if !safeTreePath(folder) {
+		return errInvalidArchive
+	}
+	if err := checkSubtreeFrames(ctx, f); err != nil {
+		return err
+	}
 	left := int64(maxSelectionBytes)
 	entries, names, index := subtreeEntries, subtreeNames, subtreeIndex
 	found := false
@@ -246,28 +274,15 @@ func subtreeArchive(ctx context.Context, f *os.File, folder string) ([]byte, err
 		}
 		entries--
 		left -= entry.Size
-		if err := tw.WriteHeader(h); err != nil {
-			return errInvalidArchive
-		}
-		if !entry.Directory {
-			_, err := io.CopyN(tw, &boundedInput{ctx: ctx, reader: io.NewSectionReader(f, offset, entry.Size), remaining: entry.Size}, entry.Size)
-			return err
-		}
-		return nil
+		return visit(h, offset)
 	})
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if !found {
-		return nil, errArchiveMissing
+		return errArchiveMissing
 	}
-	if err := tw.Close(); err != nil {
-		return nil, err
-	}
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	return out.Bytes(), nil
+	return ctx.Err()
 }
 
 func (s *service) sendSubtree(ctx context.Context, w http.ResponseWriter, q url.Values, f *os.File) {
