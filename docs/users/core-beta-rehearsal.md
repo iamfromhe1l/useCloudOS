@@ -73,3 +73,56 @@ this result as install authorization.
 Outstanding release gates include authenticated distribution, native boot
 and upgrade tests, verified data preservation and recovery, configuration
 and migration review. See [Core release readiness](../architecture/core-release-readiness.md).
+
+## Qualify a synthetic upgrade pair offline
+
+On Linux with procfs, use out-a from the reproducibility exercise above.
+Build a **newer** candidate in a new directory. Keep each manifest pin and
+the commit of A from independent trusted build records. Supply absolute,
+link-free paths in private scratch space. Keep the inputs unchanged.
+For the simulation, extract only a trusted, verified fixture into a new
+empty directory. Never point this check at the host root or a data backup.
+
+```sh
+python3 scripts/core-beta.py build next --version '0.1.0~beta2' --architecture amd64
+python3 scripts/core-beta.py verify out-a --manifest-sha256 "$PIN_A" &&
+  mkdir package-copy && dpkg-deb -x out-a/*.deb package-copy
+```
+
+After successful extraction, supply the simulated package record and
+running version and commit. These are claims, never collected from a host.
+
+```sh
+python3 -I scripts/core-upgrade-qualification.py \
+  --installed "$PWD/out-a" --installed-sha256 "$PIN_A" \
+  --candidate "$PWD/next" --candidate-sha256 "$PIN_NEXT" \
+  --layout-root "$PWD/package-copy" --architecture amd64 \
+  --package-version '0.1.0~beta1' --package-state 'install ok installed' \
+  --running-version '0.1.0~beta1' --running-commit "$COMMIT_A"
+```
+
+Exit 0 means the supplied checks passed. Exit 2 means invalid arguments or
+blockers. Inspect the JSON for unconfirmed bundles, drift in the installed
+binary, metadata or unit, incomplete package state and mismatched claims.
+Debian version ordering must increase. Equal versions with different archive
+bytes are conflicts even if the commit is unchanged.
+
+Recovery defaults to `unknown`. Optionally append `--events /absolute/go.jsonl`
+and `--events-sha256 HEX` for an independently pinned raw Go event stream
+(up to 4 MiB) from the isolated rehearsal. To capture it, run the test stage
+of scripts/core-upgrade-rehearsal.sh in the prepared unprivileged test
+environment, writing to a new private file outside the bundles.
+
+```sh
+go test -race -count=1 -tags=upgraderehearsal -timeout=3m -json \
+  -run '^TestCoreUpgradeRecovery$' ./core/backend/internal/database > "$NEW_LOG"
+```
+
+Use only a successful run. A partial log, skipped test or wrong pin blocks
+qualification. `synthetic-rehearsal-log-pass` covers only that separate
+database exercise. The log cannot establish provenance, recovery of this
+pair or rollback of any user data. The check never runs either package,
+contacts a host or authorizes installation. Every report retains
+`install_authorized: false` and `runtime_verified: false`.
+
+Run `python3 scripts/core-upgrade-qualification-test.py` for synthetic CLI tests.
