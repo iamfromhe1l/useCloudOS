@@ -56,6 +56,7 @@ func (h HTTP) bind(system http.Handler, github http.RoundTripper) http.Handler {
 	protected.HandleFunc("PUT /api/v1/apps/{id}/permissions/{permission}", h.permission)
 	protected.HandleFunc("POST /api/v1/logout", h.Auth.Logout)
 	protected.HandleFunc("GET /api/v1/apps", h.list)
+	protected.HandleFunc("GET "+packageSpacePath, h.packageSpaceHandler(measurePackages))
 	protected.HandleFunc("GET /api/v1/apps/{id}/update-history", h.updateHistory)
 	protected.HandleFunc("GET /api/v1/apps/{id}/install-attempt/{attempt}", h.installAttempt)
 	protected.HandleFunc("GET /api/v1/apps/{id}/update-attempt/{attempt}", h.updateAttempt)
@@ -94,6 +95,9 @@ func (h HTTP) bind(system http.Handler, github http.RoundTripper) http.Handler {
 	public.HandleFunc("GET /api/v1/version", func(w http.ResponseWriter, r *http.Request) { system.ServeHTTP(w, r) })
 	authorized := h.Auth.Protect(protected)
 	public.Handle("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == packageSpacePath {
+			w.Header().Set("Cache-Control", "no-store")
+		}
 		if r.URL.Path == gateway.FilesDuplicatePath || r.URL.Path == gateway.FilesFolderComparePath || r.URL.Path == gateway.FilesIntegrityPath {
 			w.Header().Set("Cache-Control", "no-store")
 		}

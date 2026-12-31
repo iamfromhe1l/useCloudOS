@@ -11,6 +11,7 @@ import {
   TonalSurface,
 } from '@/shared/ui'
 
+import { PackageSpace } from './PackageSpace'
 import { capacityAt } from './storage-capacity'
 import { LocationAdvice, StorageEstimate } from './StorageCapacity'
 import { StorageComparison } from './StorageComparison'
@@ -149,6 +150,7 @@ export function StorageSettings({
         </PillButton>
       </header>
       {adminId && <StorageInventory key={adminId} adminId={adminId} />}
+      {adminId && !denied && <PackageSpace key={`packages:${adminId}`} owner={adminId} />}
       {paused && (
         <LoadingState
           message={
