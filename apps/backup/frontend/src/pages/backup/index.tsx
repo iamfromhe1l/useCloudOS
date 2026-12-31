@@ -20,6 +20,7 @@ export function BackupPage() {
 function Workspace() {
   const [catalog, setCatalog] = useState<PlanList>()
   const [planId, setPlanId] = useState('')
+  const [review, setReview] = useState<PlanSummary>()
   const [readiness, setReadiness] = useState(false)
   const [creating, setCreating] = useState(false)
   const [pending, setPending] = useState(false)
@@ -44,6 +45,13 @@ function Workspace() {
     if (!next.plans.length) setReadiness(false)
   }, [])
 
+  const denyCatalog = useCallback((message: string) => {
+    setReadiness(false)
+    setReview(undefined)
+    setPlanId('')
+    setCatalog(undefined)
+    setError(message)
+  }, [])
   const loadPlans = useCallback(async () => {
     setError('')
     try {
@@ -67,6 +75,7 @@ function Workspace() {
         ...catalog,
         plans: [...catalog.plans, { ...added, name: added.name || added.source }],
       })
+      setReview(undefined)
       setPlanId(added.id)
       setCreating(false)
     } catch (failure) {
@@ -102,6 +111,7 @@ function Workspace() {
                 value={planId}
                 onChange={(event) => {
                   restoreHeaderFocus.current = 'plan'
+                  setReview(undefined)
                   setPlanId(event.target.value)
                   setReadiness(false)
                   setCreating(false)
@@ -129,6 +139,7 @@ function Workspace() {
         onClick={() => {
           restoreHeaderFocus.current = 'readiness'
           setCreating(false)
+          setReview(undefined)
           setReadiness(!readiness)
         }}
       >
@@ -143,6 +154,7 @@ function Workspace() {
         disabled={pending}
         onClick={() => {
           restoreHeaderFocus.current = 'add'
+          setReview(undefined)
           setReadiness(false)
           setCreating(!creating)
           setError('')
@@ -158,6 +170,7 @@ function Workspace() {
       <BackupPlan
         key={planId}
         planId={planId}
+        review={review?.id === planId ? review : undefined}
         reloadPlans={loadPlans}
         header={header}
         pageError={error}
@@ -207,7 +220,9 @@ function Workspace() {
       {readiness && (
         <RestoreReadiness
           onCatalog={acceptCatalog}
-          openPlan={(id) => {
+          onDenied={denyCatalog}
+          openPlan={(id, version) => {
+            setReview(version)
             restoreHeaderFocus.current = 'plan'
             setError('')
             setPlanId(id)

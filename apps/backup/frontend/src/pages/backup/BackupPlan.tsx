@@ -1,7 +1,7 @@
 import { AppLayout, Button } from '@usecloud/ui'
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 
-import { type BackupState, planRoute, request } from '@/shared/api'
+import { type BackupState, planRoute, type PlanSummary, request } from '@/shared/api'
 
 import { BackupActivity } from './BackupActivity'
 import { BackupCopyStatus } from './BackupCopyStatus'
@@ -13,22 +13,23 @@ import { BackupRetentionSettings } from './BackupRetentionSettings'
 import { BackupScheduleSettings } from './BackupScheduleSettings'
 import { BackupSectionNavigation, useBackupSectionNavigation } from './BackupSectionNavigation'
 import { usePartialCheck } from './usePartialCheck'
+import { useReviewVersion } from './useReviewVersion'
 import styles from './Workspace.module.css'
 
 type BackupPlanProps = {
+  review?: PlanSummary
   planId: string
   reloadPlans: () => Promise<void>
   header?: ReactNode
   pageError?: string
 }
 
-export function BackupPlan({ planId, reloadPlans, header, pageError }: BackupPlanProps) {
+export function BackupPlan({ review, planId, reloadPlans, header, pageError }: BackupPlanProps) {
   const [plan, setPlan] = useState<{ state: BackupState; read: number }>()
   const state = plan?.state
   const [loadError, setLoadError] = useState('')
   const [error, setError] = useState('')
   const [pending, setPending] = useState('')
-  const [selected, setSelected] = useState('')
   const { tab, setTab, openSection, registerButton } = useBackupSectionNavigation()
 
   const scope = useRef<AbortController | null>(null)
@@ -112,10 +113,10 @@ export function BackupPlan({ planId, reloadPlans, header, pageError }: BackupPla
   } else if (pending) {
     repositoryBlockedReason = 'Wait for the current request to finish.'
   }
-  const snapshots = jobs.filter(
-    (job) => job.kind === 'backup' && job.snapshot && job.status === 'succeeded',
-  )
   const check = jobs.find((job) => job.kind === 'check')
+  const blocked = Boolean(repositoryBlockedReason || pageError || loadError)
+  const version = useReviewVersion(review, planId, state, blocked, openSection, setError)
+  const { selected, setSelected, reviewRestore, snapshots } = version
   const last = snapshots[0]
   const lastAttempt = jobs.find((job) => job.kind === 'backup')
 
@@ -186,10 +187,7 @@ export function BackupPlan({ planId, reloadPlans, header, pageError }: BackupPla
               blocked={Boolean(repositoryBlockedReason)}
               blockedReason={repositoryBlockedReason}
               onBackup={() => void act('backup')}
-              onReviewRestore={() => {
-                if (last?.snapshot) setSelected(last.snapshot)
-                openSection('Restore')
-              }}
+              onReviewRestore={reviewRestore}
               onActivity={() => openSection('Activity')}
               onOpenSection={openSection}
               stateUnavailable={Boolean(loadError)}
