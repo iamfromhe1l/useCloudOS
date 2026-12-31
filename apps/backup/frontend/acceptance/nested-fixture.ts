@@ -47,8 +47,10 @@ export async function openSnapshot(
   eligible = true,
   anotherPlan = false,
   filename = 'Receipt.pdf',
+  planId = plan.id,
 ) {
   await prepareBackup(page, theme)
+  const selected = { ...plan, id: planId }
   const point = { snapshot, revision: 'a'.repeat(64) }
   const other = { ...plan, id: 'other', name: 'Other documents', source: 'Other' }
   const calls: string[] = []
@@ -58,9 +60,9 @@ export async function openSnapshot(
     if (req.method() === 'GET' && url.pathname === '/api/apps/backup/state')
       return route.fulfill({
         json: url.searchParams.has('plans')
-          ? { plans: anotherPlan ? [plan, other] : [plan], mediaConfigured: true }
+          ? { plans: anotherPlan ? [selected, other] : [selected], mediaConfigured: true }
           : {
-              ...(url.searchParams.get('plan') === 'other' ? other : plan),
+              ...(url.searchParams.get('plan') === 'other' ? other : selected),
               entryCopyPoints: eligible ? [point] : undefined,
               sourceKind: 'directory',
               destination: 'media',

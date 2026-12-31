@@ -1,38 +1,41 @@
-import { Button } from '@usecloud/ui'
+import { Button, TextField } from '@usecloud/ui'
 import { useLayoutEffect, useRef, useState } from 'react'
 
 import { Destination } from '@/features/restore-copy'
 
 import type { PageIdentity } from './comparePage'
-
-// Presentation states only. No transport or write operation is attached.
-type Result = 'conflict' | 'stale' | 'unavailable' | 'checked'
-export type PreviewCheck = (
-  snapshot: PageIdentity,
-  destination: string,
-  signal: AbortSignal,
-) => Promise<Result>
+import { checkFolder, PlanError, previewRoute, type Totals } from './folderPlan'
 const feedback = {
-  conflict: 'Name conflict. Choose another folder.',
-  stale: 'Snapshot changed. Reopen the snapshot.',
-  unavailable: 'Cannot check this destination.',
-  checked: 'Check complete. Nothing was written.',
   pending: 'Checking…',
   cancelled: 'Check cancelled.',
+  unavailable: 'Check unavailable. No result.',
+  denied: 'Access denied. Choose the destination again.',
+  changed:
+    'Check blocked. Verify the snapshot, destination and name, or try again if Backup is busy.',
+  limit: 'This selection exceeds the check limits.',
+  timeout: 'Check timed out.',
+  invalid: 'Cannot verify this selection.',
 }
-
-export function FolderPreview({
-  identity,
-  check,
-}: {
-  identity: PageIdentity
-  check: PreviewCheck
-}) {
+function failure(error: unknown) {
+  const code = error instanceof PlanError ? error.status : 0
+  if (code === 401 || code === 403) return 'denied'
+  if (code === 409) return 'changed'
+  if (code === 413) return 'limit'
+  if (code === 408 || code === 504) return 'timeout'
+  if ([400, 404, 422].includes(code)) return 'invalid'
+  return 'unavailable'
+}
+export function FolderPreview({ identity }: { identity: PageIdentity }) {
+  const initial = identity.folder.split('/').at(-1)!
+  const [name, rename] = useState(initial)
   const [open, setOpen] = useState(false)
   const [folder, choose] = useState('')
+  const target = folder === '/' ? name : folder + '/' + name
+  const valid = !!folder && !name.includes('/') && !!previewRoute(identity, target)
   const [browsing, browse] = useState(false)
-  const [status, setStatus] = useState<keyof typeof feedback>()
+  const [status, setStatus] = useState<keyof typeof feedback | Totals>()
   const active = useRef<AbortController | null>(null)
+  const action = useRef<HTMLButtonElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   useLayoutEffect(
     () => () => {
@@ -50,6 +53,7 @@ export function FolderPreview({
     choose('')
     browse(false)
     setStatus(undefined)
+    rename(initial)
     setOpen(false)
     trigger.current?.focus()
   }
@@ -59,16 +63,31 @@ export function FolderPreview({
       setStatus('cancelled')
       return
     }
-    if (!folder || browsing || status === 'stale') return
+    if (!valid || browsing) return
     const task = new AbortController()
     active.current = task
     setStatus('pending')
+    const timer = window.setTimeout(() => {
+      if (active.current === task) {
+        stop()
+        setStatus('timeout')
+      }
+    }, 45000)
     try {
-      const outcome = await check(identity, folder, task.signal)
+      const outcome = await checkFolder(identity, target, task.signal)
       if (active.current === task) setStatus(outcome)
-    } catch {
-      if (active.current === task) setStatus('unavailable')
+    } catch (error) {
+      if (active.current === task) {
+        const message = failure(error)
+        if (message === 'denied') {
+          choose('')
+          rename(initial)
+          if (action.current?.matches(':focus')) trigger.current?.focus()
+        }
+        setStatus(message)
+      }
     } finally {
+      window.clearTimeout(timer)
       if (active.current === task) active.current = null
     }
   }
@@ -98,7 +117,8 @@ export function FolderPreview({
           aria-label="Folder restore preview"
           className="mt-2 grid min-w-0 gap-3 rounded-shape-large bg-surface-container p-3 text-on-surface @max-[14rem]:px-1 [&_button]:max-w-full [&_button]:whitespace-normal @max-[14rem]:[&_button]:px-1"
         >
-          <h2 className="text-title-small">Check only · No files written</h2>
+          <h2 className="text-title-small">Preview only</h2>
+          <p>Reads the full archive (up to 1 GiB). Nothing is written or reserved in Shared.</p>
           <p>
             From snapshot
             <br />
@@ -116,7 +136,7 @@ export function FolderPreview({
             </p>
           )}
           <Destination
-            locked={status === 'pending' || status === 'stale'}
+            locked={status === 'pending'}
             choose={choose}
             browsing={(value) => {
               if (value) {
@@ -127,16 +147,50 @@ export function FolderPreview({
             }}
           />
           {!browsing && folder && (
-            <Button
-              tone={status === 'pending' ? 'neutral' : 'primary'}
-              aria-disabled={status === 'stale'}
-              onClick={toggle}
-            >
-              {status === 'pending' ? 'Cancel check' : 'Check folder'}
-            </Button>
+            <>
+              <TextField
+                variant="filled"
+                label="New folder name"
+                value={name}
+                disabled={status === 'pending'}
+                onChange={(e) => {
+                  rename(e.target.value)
+                  setStatus(undefined)
+                }}
+              />
+              {valid ? (
+                <p>
+                  Proposed path
+                  <br />
+                  <bdi className="whitespace-pre-wrap">Shared/{target}</bdi>
+                </p>
+              ) : (
+                <p role="status">Choose a shorter path or a valid, visible folder name.</p>
+              )}
+              <p className="text-on-surface-variant">
+                Up to 256 entries, 8 MiB of files and 64 KiB of names.
+              </p>
+              <Button
+                ref={action}
+                tone={status === 'pending' ? 'neutral' : 'primary'}
+                disabled={!valid}
+                onClick={toggle}
+              >
+                {status === 'pending' ? 'Cancel check' : 'Check folder'}
+              </Button>
+            </>
           )}
           <p role="status" className="empty:hidden">
-            {status && feedback[status]}
+            {typeof status === 'object' ? (
+              <>
+                <strong>Name was free at check time</strong>
+                <br />
+                Files {status.files} · Folders {status.directories} (including root) · Bytes{' '}
+                {status.bytes.toLocaleString()}
+              </>
+            ) : (
+              status && feedback[status]
+            )}
           </p>
           <Button tone="quiet" onClick={close}>
             Close preview

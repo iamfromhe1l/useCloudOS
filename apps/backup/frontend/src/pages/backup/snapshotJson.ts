@@ -7,6 +7,7 @@ export async function snapshotJson(
   signal: AbortSignal,
   left: number,
   failure: (status: number) => Error,
+  accept?: (headers: Headers) => boolean,
 ) {
   const response = await fetch('/api/apps/backup/' + route, {
     signal,
@@ -15,12 +16,15 @@ export async function snapshotJson(
     cache: 'no-store',
     headers: { Accept: 'application/json' },
   })
-  if (response.status !== 200) throw failure(response.status)
   if (!(
+    response.status === 200 &&
+    (!accept || accept(response.headers)) &&
     response.headers.get('content-type')?.split(';')[0]?.trim() === 'application/json' &&
     response.body
-  ))
-    throw failure(0)
+  )) {
+    void response.body?.cancel().catch(() => undefined)
+    throw failure(response.status === 200 ? 0 : response.status)
+  }
   const reader = response.body.getReader()
   const decoder = new TextDecoder('utf-8', { fatal: true })
 
