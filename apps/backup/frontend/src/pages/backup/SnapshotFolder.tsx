@@ -1,6 +1,6 @@
 import { usePermission } from '@usecloud/app-sdk/react'
 import { Button } from '@usecloud/ui'
-import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, type ReactNode, useId, useLayoutEffect, useRef, useState } from 'react'
 
 import type { PageIdentity } from './comparePage'
 import { archiveName, FolderError, readFolder } from './subtree'
@@ -10,11 +10,13 @@ export function SnapshotFolder({
   folder,
   busy,
   up,
+  preview,
 }: {
   identity?: PageIdentity
   folder: string
   busy: boolean
   up: () => void
+  preview?: (identity: PageIdentity) => ReactNode
 }) {
   const read = usePermission('storage.shared.read')
   const run = usePermission('background.run')
@@ -32,6 +34,9 @@ export function SnapshotFolder({
           <bdi>{folder}</bdi>
         </span>
       </nav>
+      {preview && identity && identity.folder === folder && folder && read && run && !busy ? (
+        <Fragment key={`preview:${JSON.stringify(identity)}`}>{preview(identity)}</Fragment>
+      ) : null}
       {identity && read && run ? (
         <FolderDownload key={JSON.stringify(identity)} identity={identity} />
       ) : null}

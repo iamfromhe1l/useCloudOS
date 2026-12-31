@@ -8,7 +8,7 @@ import { type CopyPoint, CopyRefused, createCopy, reviewCopy } from './transfer'
 import { TransferDetails } from './TransferDetails'
 
 export { CopySession, useCopyEditor } from './CopySession'
-export { valid as validCopyPath } from './paths'
+export { Destination, valid as validCopyPath }
 export { entryCopyPoint } from './transfer'
 
 type Step = 'closed' | 'edit' | 'checking' | 'review' | 'reading' | 'writing' | 'done' | 'uncertain'
