@@ -1,5 +1,5 @@
 import { Button, TextField } from '@usecloud/ui'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 
 import { Destination } from '@/features/restore-copy'
 
@@ -26,6 +26,7 @@ function failure(error: unknown) {
   return 'unavailable'
 }
 export function FolderPreview({ identity }: { identity: PageIdentity }) {
+  const notice = useId()
   const initial = identity.folder.split('/').at(-1)!
   const [name, rename] = useState(initial)
   const [open, setOpen] = useState(false)
@@ -118,7 +119,6 @@ export function FolderPreview({ identity }: { identity: PageIdentity }) {
           className="mt-2 grid min-w-0 gap-3 rounded-shape-large bg-surface-container p-3 text-on-surface @max-[14rem]:px-1 [&_button]:max-w-full [&_button]:whitespace-normal @max-[14rem]:[&_button]:px-1"
         >
           <h2 className="text-title-small">Preview only</h2>
-          <p>Reads the full archive (up to 1 GiB). Nothing is written or reserved in Shared.</p>
           <p>
             From snapshot
             <br />
@@ -170,8 +170,10 @@ export function FolderPreview({ identity }: { identity: PageIdentity }) {
               <p className="text-on-surface-variant">
                 Up to 256 entries, 8 MiB of files and 64 KiB of names.
               </p>
+              <p id={notice}>Reads full archive (up to 1 GiB). No writes or reservations.</p>
               <Button
                 ref={action}
+                aria-describedby={notice}
                 tone={status === 'pending' ? 'neutral' : 'primary'}
                 disabled={!valid}
                 onClick={toggle}
