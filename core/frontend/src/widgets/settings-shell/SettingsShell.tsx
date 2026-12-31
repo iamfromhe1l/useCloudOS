@@ -1,22 +1,22 @@
 import * as Tabs from '@radix-ui/react-tabs'
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigationType, useSearchParams } from 'react-router-dom'
 
 import { AppWindow } from '@/entities/application'
-import { AppLayout, Icon, type IconName } from '@/shared/ui'
+import { AppLayout, Icon } from '@/shared/ui'
 
+import { destinations } from './settings-tasks'
+import { SettingsFind } from './SettingsFind'
 import styles from './SettingsShell.module.css'
-const destinations: { id: string; label: string; icon: IconName }[] = [
-  { id: 'appearance', label: 'Appearance', icon: 'palette' },
-  { id: 'apps', label: 'Apps', icon: 'apps' },
-  { id: 'storage', label: 'Storage', icon: 'hardDrive' },
-  { id: 'users', label: 'Account & trust', icon: 'checkCircle' },
-  { id: 'accessibility', label: 'Accessibility', icon: 'tune' },
-  { id: 'system', label: 'Device info', icon: 'dns' },
-  { id: 'about', label: 'About', icon: 'info' },
-  { id: 'network', label: 'Network', icon: 'networkWifi' },
-]
-export function SettingsShell({ sections }: { sections: Record<string, ReactNode> }) {
+export function SettingsShell({
+  sections,
+  subject,
+  admin = false,
+}: {
+  sections: Record<string, ReactNode>
+  subject?: string
+  admin?: boolean
+}) {
   const layout = useRef<HTMLDivElement>(null)
   const unit = useRef<HTMLSpanElement>(null)
   const [compact, setCompact] = useState(true)
@@ -41,6 +41,47 @@ export function SettingsShell({ sections }: { sections: Record<string, ReactNode
   const selected = destinations.some((item) => item.id === params.get('section'))
     ? params.get('section')!
     : 'appearance'
+  const location = useLocation()
+  const previousLocation = useRef(location)
+  const navigationType = useNavigationType()
+  const [jump, setJump] = useState(0)
+  const pending = useRef<string | null>(null)
+  function choose(section: string, view?: string) {
+    const target = new URLSearchParams(view ? { section, view } : { section })
+    pending.current = target.toString()
+    if (params.toString() !== pending.current)
+      setParams(target, { state: { settingsFrom: location.key } })
+    setJump((n) => n + 1)
+  }
+  useLayoutEffect(() => {
+    const from = previousLocation.current
+    previousLocation.current = location
+    const history = navigationType === 'POP' && from.key !== location.key
+    const returning = history && from.state?.settingsFrom === location.key
+    const forward = history && location.state?.settingsFrom === from.key
+    if (!returning && !forward && pending.current !== params.toString()) return
+    // Tabs mounts the new panel after the route commit. Respect any intervening focus move.
+    const previous = document.activeElement
+    const frame = requestAnimationFrame(() => {
+      pending.current = null
+      if (document.activeElement !== previous && document.activeElement !== document.body) return
+      if (returning) {
+        const trigger = layout.current?.querySelector<HTMLElement>('[data-settings-find]')
+        trigger?.focus({ preventScroll: true })
+        trigger?.scrollIntoView?.({ block: 'nearest' })
+        return
+      }
+      const panel = layout.current?.querySelector<HTMLElement>(
+        '[role="tabpanel"][data-state="active"]',
+      )
+      const title = panel?.querySelector<HTMLElement>('h2') ?? panel
+      if (!title) return
+      title.tabIndex = -1
+      title.focus({ preventScroll: true })
+      title.scrollIntoView?.({ block: 'start' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [jump, params, location, navigationType])
   const requestedSection = useRef(selected)
   useEffect(() => {
     requestedSection.current = selected
@@ -60,7 +101,7 @@ export function SettingsShell({ sections }: { sections: Record<string, ReactNode
       const tab = list.querySelector<HTMLElement>('[aria-selected="true"]')
       if (!tab) return
       const rect = tab.getBoundingClientRect()
-      const port = compact ? list : list.parentElement
+      const port = compact ? list : list.parentElement?.parentElement
       if (!port) return
       const bounds = port.getBoundingClientRect()
       if (compact) {
@@ -80,7 +121,7 @@ export function SettingsShell({ sections }: { sections: Record<string, ReactNode
     if (typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(reveal)
     observer.observe(list)
-    if (list.parentElement) observer.observe(list.parentElement)
+    if (list.parentElement?.parentElement) observer.observe(list.parentElement.parentElement)
     return () => observer.disconnect()
   }, [compact, selected])
   useLayoutEffect(() => {
@@ -108,23 +149,33 @@ export function SettingsShell({ sections }: { sections: Record<string, ReactNode
           bodyLabel="Settings content"
           startSidebarLabel="Settings navigation"
           startSidebar={
-            <Tabs.List
-              ref={navigation}
-              aria-label="Settings sections"
-              className={styles.navigation}
-            >
-              {destinations.map((item) => (
-                <Tabs.Trigger
-                  key={item.id}
-                  value={item.id}
-                  className={styles.navItem}
-                  data-group-start={item.id === 'users' || item.id === 'system' ? true : undefined}
-                >
-                  <Icon name={item.icon} className="size-5" />
-                  <span>{item.label}</span>
-                </Tabs.Trigger>
-              ))}
-            </Tabs.List>
+            <div className={compact ? 'flex min-w-0 items-center' : 'flex flex-col gap-1'}>
+              <SettingsFind
+                key={JSON.stringify([subject, params.toString()])}
+                admin={Boolean(subject && admin)}
+                compact={compact}
+                choose={choose}
+              />
+              <Tabs.List
+                ref={navigation}
+                aria-label="Settings sections"
+                className={styles.navigation}
+              >
+                {destinations.map((item) => (
+                  <Tabs.Trigger
+                    key={item.id}
+                    value={item.id}
+                    className={styles.navItem}
+                    data-group-start={
+                      item.id === 'users' || item.id === 'system' ? true : undefined
+                    }
+                  >
+                    <Icon name={item.icon} className="size-5" />
+                    <span>{item.label}</span>
+                  </Tabs.Trigger>
+                ))}
+              </Tabs.List>
+            </div>
           }
         >
           {destinations.map((item) => (

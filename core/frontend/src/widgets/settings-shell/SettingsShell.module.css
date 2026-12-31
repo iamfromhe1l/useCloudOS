@@ -40,7 +40,8 @@
 .layout[data-compact='true'] .navigation {
   container: sections / inline-size;
   flex-direction: row;
-  flex: none;
+  flex: 1 1 auto;
+  min-width: 0;
   overflow-x: auto;
 }
 .layout[data-compact='true'] .navItem {
