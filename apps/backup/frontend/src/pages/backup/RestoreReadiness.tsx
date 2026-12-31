@@ -7,6 +7,7 @@ import { confirmedTrialResult, trialDate, trialEvidence, trialOutcome } from './
 import { SourceComparison } from './PlanSourceReview'
 import { planLabel } from './planSources'
 import { protection, validCatalog } from './protection'
+import { useReadinessFocus } from './useBackupFocus'
 import styles from './Workspace.module.css'
 
 function LocalTime({ value }: { value: string }) {
@@ -21,11 +22,12 @@ export function RestoreReadiness({
 }: {
   openPlan: (id: string, version?: PlanSummary) => void
   onDenied: (message: string) => void
-  onCatalog: (catalog: PlanList) => void
+  onCatalog: (catalog: PlanList, hadFocus: boolean) => void
 }) {
   const [catalog, setCatalog] = useState<PlanList>()
   const [attention, setAttention] = useState(false)
   const [error, setError] = useState('')
+  const { panel, heading, capture } = useReadinessFocus(catalog, error)
   useEffect(() => {
     const controller = new AbortController()
     let timer: number
@@ -38,7 +40,7 @@ export function RestoreReadiness({
         )
         if (!validCatalog(next)) throw Error('Invalid plan list.')
         if (!controller.signal.aborted) {
-          onCatalog(next)
+          onCatalog(next, capture())
           setCatalog(next)
           setError('')
         }
@@ -46,6 +48,7 @@ export function RestoreReadiness({
         if (!controller.signal.aborted) {
           if (failure instanceof BackupResponseError && [401, 403].includes(failure.status))
             return onDenied('Access to Backup status was denied.')
+          capture()
           setError((failure as Error).message || 'Plan history unavailable.')
         }
       }
@@ -56,14 +59,14 @@ export function RestoreReadiness({
       controller.abort()
       window.clearTimeout(timer)
     }
-  }, [onCatalog, onDenied])
+  }, [capture, onCatalog, onDenied])
 
   const plans = catalog?.plans ?? []
   const rows = plans.map((plan) => ({ plan, ...protection(plan) }))
   const needs = rows.filter((row) => row.issues.length > 0)
   return (
-    <section className="grid gap-3" aria-label="Restore readiness">
-      <h2 className={styles.sectionTitle}>
+    <section ref={panel} className="grid gap-3" aria-label="Restore readiness">
+      <h2 ref={heading} tabIndex={-1} className={styles.sectionTitle}>
         <Icon name="restartAlt" className="size-7 shrink-0 text-primary" />
         Restore readiness
       </h2>

@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
 import { prepareBackup } from './nested-fixture'
+import { checkReadinessFocus } from './protection-focus'
 
 for (const theme of ['light', 'dark'] as const) {
   test('reviews exact plan history without running a backup in ' + theme, async ({ page }) => {
@@ -155,3 +156,12 @@ for (const status of [401, 403]) {
     })
   }
 }
+
+for (const theme of ['light', 'dark'] as const)
+  for (const narrow of [false, true])
+    test(
+      'readiness focus on transient errors ' + theme + ' narrow=' + narrow,
+      async ({ baseURL }, info) => {
+        await checkReadinessFocus(baseURL, info, theme, narrow)
+      },
+    )

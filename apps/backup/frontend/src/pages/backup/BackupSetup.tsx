@@ -1,15 +1,22 @@
 import { Button, Icon, SelectField, TextField } from '@usecloud/ui'
-import { type FormEvent, useState } from 'react'
+import { type FormEvent, type Ref, useState } from 'react'
 
 import styles from './Workspace.module.css'
 interface BackupSetupProps {
+  headingRef?: Ref<HTMLHeadingElement>
   className: string
   pending: boolean
   mediaConfigured: boolean
   onSave: (plan: { name: string; source: string; sourceKind: string; destination: string }) => void
 }
 
-export function BackupSetup({ className, pending, mediaConfigured, onSave }: BackupSetupProps) {
+export function BackupSetup({
+  headingRef,
+  className,
+  pending,
+  mediaConfigured,
+  onSave,
+}: BackupSetupProps) {
   const [name, setName] = useState('')
   const [source, setSource] = useState('')
   const [sourceKind, setSourceKind] = useState('file')
@@ -31,7 +38,9 @@ export function BackupSetup({ className, pending, mediaConfigured, onSave }: Bac
           <span className={styles.copyEmblem}>
             <Icon name="backup" className="size-9" />
           </span>
-          <h2 className="text-display-small font-semibold">Set up Backup</h2>
+          <h2 ref={headingRef} tabIndex={-1} className="text-display-small font-semibold">
+            Set up Backup
+          </h2>
           <p className="text-body-medium">
             Back up a Shared file or folder to encrypted local storage.
           </p>

@@ -8,6 +8,7 @@ import { BackupPlan } from './BackupPlan'
 import { BackupSetup } from './BackupSetup'
 import { planLabel } from './planSources'
 import { RestoreReadiness } from './RestoreReadiness'
+import { useBackupFocus } from './useBackupFocus'
 import styles from './Workspace.module.css'
 
 export function BackupPage() {
@@ -25,25 +26,21 @@ function Workspace() {
   const [creating, setCreating] = useState(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
-  const planControl = useRef<HTMLSelectElement>(null)
-  const readinessControl = useRef<HTMLButtonElement>(null)
-  const addControl = useRef<HTMLButtonElement>(null)
-  const restoreHeaderFocus = useRef<'plan' | 'readiness' | 'add' | null>(null)
-  useLayoutEffect(() => {
-    const target = restoreHeaderFocus.current
-    restoreHeaderFocus.current = null
-    if (target === 'plan') planControl.current?.focus()
-    if (target === 'readiness') readinessControl.current?.focus()
-    if (target === 'add') addControl.current?.focus()
-  }, [planId, readiness, creating])
-
-  const acceptCatalog = useCallback((next: PlanList) => {
-    setCatalog(next)
-    setPlanId((current) =>
-      next.plans.some((plan) => plan.id === current) ? current : (next.plans[0]?.id ?? ''),
-    )
-    if (!next.plans.length) setReadiness(false)
-  }, [])
+  const focus = useBackupFocus(planId, readiness, creating)
+  const { prepareEmpty } = focus
+  const acceptCatalog = useCallback(
+    (next: PlanList, hadFocus = false) => {
+      setCatalog(next)
+      setPlanId((current) =>
+        next.plans.some((plan) => plan.id === current) ? current : (next.plans[0]?.id ?? ''),
+      )
+      if (!next.plans.length) {
+        prepareEmpty(hadFocus)
+        setReadiness(false)
+      }
+    },
+    [prepareEmpty],
+  )
 
   const catalogRead = useRef<AbortController | null>(null)
   const retryControl = useRef<HTMLButtonElement>(null)
@@ -123,10 +120,10 @@ function Workspace() {
                 {...control}
                 data-field="filled"
                 className="uc-field col-start-1 row-start-2 m-0 h-full w-full min-w-0 cursor-pointer opacity-0 disabled:cursor-default"
-                ref={planControl}
+                ref={focus.planControl}
                 value={planId}
                 onChange={(event) => {
-                  restoreHeaderFocus.current = 'plan'
+                  focus.restoreHeaderFocus.current = 'plan'
                   setReview(undefined)
                   setPlanId(event.target.value)
                   setReadiness(false)
@@ -146,14 +143,14 @@ function Workspace() {
         </Field>
       </div>
       <Button
-        ref={readinessControl}
+        ref={focus.readinessControl}
         aria-label="Restore readiness"
         title="Restore readiness"
         tone={readiness ? 'tonal' : 'quiet'}
         disabled={pending}
         aria-pressed={readiness}
         onClick={() => {
-          restoreHeaderFocus.current = 'readiness'
+          focus.restoreHeaderFocus.current = 'readiness'
           setCreating(false)
           setReview(undefined)
           setReadiness(!readiness)
@@ -163,13 +160,13 @@ function Workspace() {
         <span className={styles.actionLabel}>Restore readiness</span>
       </Button>
       <Button
-        ref={addControl}
+        ref={focus.addControl}
         aria-label={creating ? 'Cancel new plan' : 'Add plan'}
         title={creating ? 'Cancel new plan' : 'Add plan'}
         tone="outlined"
         disabled={pending}
         onClick={() => {
-          restoreHeaderFocus.current = 'add'
+          focus.restoreHeaderFocus.current = 'add'
           setReview(undefined)
           setReadiness(false)
           setCreating(!creating)
@@ -219,7 +216,7 @@ function Workspace() {
               ref={retryControl}
               tone="primary"
               onClick={() => {
-                restoreHeaderFocus.current = 'plan'
+                focus.restoreHeaderFocus.current = 'plan'
                 void loadPlans()
               }}
             >
@@ -235,6 +232,7 @@ function Workspace() {
         ))}
       {showSetup && (
         <BackupSetup
+          headingRef={focus.setupHeading}
           className={styles.panel!}
           pending={pending}
           mediaConfigured={catalog.mediaConfigured}
@@ -247,7 +245,7 @@ function Workspace() {
           onDenied={denyCatalog}
           openPlan={(id, version) => {
             setReview(version)
-            restoreHeaderFocus.current = 'plan'
+            focus.restoreHeaderFocus.current = 'plan'
             setError('')
             setPlanId(id)
             setReadiness(false)
