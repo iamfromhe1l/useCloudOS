@@ -15,6 +15,7 @@ on:
       - 'go.work'
       - 'go.work.sum'
       - 'scripts/core-*.py'
+      - 'scripts/core-upgrade-rehearsal.sh'
 
 permissions:
   contents: read
@@ -43,6 +44,8 @@ jobs:
           cache: false
       - name: Test all Core packages with race detection and isolated PostgreSQL, then vet
         run: bash scripts/ci/core-contracts.sh
+      - name: Core upgrade and recovery rehearsal
+        run: PATH="/usr/lib/postgresql/16/bin:$PATH" bash scripts/core-upgrade-rehearsal.sh
       - name: Offline tooling fixture tests
         run: |
           python3 scripts/core-build-check-test.py
