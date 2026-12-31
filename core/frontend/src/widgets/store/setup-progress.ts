@@ -1,8 +1,7 @@
 import type { useApplicationRegistry, useCatalog } from '@/entities/application'
 import { appState } from '@/features/nas-setup'
 
-import { validList } from './permission-list'
-import { unique, versionRows } from './version-check'
+import { unique, validOffer, versionRows } from './version-check'
 
 type Catalog = ReturnType<typeof useCatalog>['data']
 type Registry = ReturnType<typeof useApplicationRegistry>['data']
@@ -38,17 +37,13 @@ export function setupProgress(catalog: Catalog, registry: Registry) {
     const comparison = versions?.find((row) => row.id === id)
     const state = app && (id === 'files' || id === 'backup') ? appState([app], id) : app?.status
     const blocked = app?.publisherRevoked === true
-    const usable =
-      offer &&
-      !('withdrawn' in offer || 'partial' in offer || 'stale' in offer) &&
-      !('publisherRevoked' in offer) &&
-      ['verified', 'signed', 'unsigned'].includes(offer.trust) &&
-      typeof offer.digest === 'string' &&
-      !!offer.digest &&
-      typeof offer.manifest.metadata.version === 'string' &&
-      !!offer.manifest.metadata.version &&
-      ['native', 'external', 'container'].includes(offer.manifest.runtime?.type) &&
-      validList(offer.manifest.permissions)
+    const usable = offer && validOffer(offer)
+    // Exact installed packages have a read-only details view. Even a build
+    // suffix change would enable the ordinary Store's different-version action.
+    const identical =
+      comparison?.status === 'Same precedence' &&
+      comparison.before === comparison.after &&
+      app?.digest === offer?.digest
     const action =
       installed && usable && !blocked
         ? !app
@@ -78,7 +73,7 @@ export function setupProgress(catalog: Catalog, registry: Registry) {
                     : 'Version comparison unavailable'
     return {
       installed: !!app,
-      offered: !!usable && !blocked,
+      offered: !!action || identical,
       action,
       note,
       warning: blocked

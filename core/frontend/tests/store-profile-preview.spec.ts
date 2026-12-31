@@ -53,7 +53,8 @@ for (const theme of ['light', 'dark'] as const) {
               'utf8',
             ),
           ),
-          digest: 'fixture-' + id,
+          digest: (id === 'containers' ? 'b' : 'a').repeat(64),
+          sizeBytes: 4096,
           trust: 'unsigned',
         })),
       )

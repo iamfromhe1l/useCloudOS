@@ -4,13 +4,26 @@ import { afterEach, expect, it, vi } from 'vitest'
 
 import { jsonResponse, renderPage } from '@/shared/test/render'
 
-import { counter, installedEntry, storeFetch } from './store.test.fixtures'
+import { counter, entry, installedEntry, storeFetch } from './store.test.fixtures'
 import { StoreApp } from './StoreApp'
 
 afterEach(() => vi.unstubAllGlobals())
 
+const catalog = [
+  { ...entry('files', 'Files'), sizeBytes: 4096, digest: 'a'.repeat(64) },
+  { ...entry('containers', 'Containers'), sizeBytes: 4096, digest: 'b'.repeat(64) },
+]
+const installed = (id: string, name: string) => ({
+  ...installedEntry(id, name),
+  digest: (id === 'files' ? 'a' : 'b').repeat(64),
+  updateSnapshot: 'd'.repeat(64),
+})
+
 it('keeps optional choices, ordinary package navigation, search, filter and focus', async () => {
-  vi.stubGlobal('fetch', storeFetch({ installed: [installedEntry('containers', 'Containers')] }))
+  vi.stubGlobal(
+    'fetch',
+    storeFetch({ catalog, installed: [installed('containers', 'Containers')] }),
+  )
   const user = userEvent.setup()
   renderPage(<StoreApp />)
   await screen.findByText('2 apps')
@@ -63,7 +76,15 @@ it('distinguishes confirmed empty catalog from unavailable registry and recovers
     if (String(input).endsWith('/api/v1/apps'))
       return registryAvailable
         ? jsonResponse({
-            applications: installed ? [installedEntry('backup', 'Backup')] : [],
+            applications: installed
+              ? [
+                  {
+                    ...installedEntry('backup', 'Backup'),
+                    digest: 'c'.repeat(64),
+                    updateSnapshot: 'b'.repeat(64),
+                  },
+                ]
+              : [],
             systemApplications: [],
           })
         : jsonResponse({ error: { message: 'unavailable' } }, 503)
@@ -116,7 +137,7 @@ it('waits for a fresh registry before resuming and never submits from the plan',
   const pending = new Promise<Response>((resolve) => {
     finish = resolve
   })
-  const initial = storeFetch()
+  const initial = storeFetch({ catalog })
   const fetch = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     expect(init?.method ?? 'GET').toBe('GET')
     return hold && String(input).endsWith('/api/v1/apps') ? pending : initial(input)
@@ -139,7 +160,7 @@ it('waits for a fresh registry before resuming and never submits from the plan',
   finish(
     await jsonResponse({
       systemApplications: [],
-      applications: [installedEntry('files', 'Files')],
+      applications: [installed('files', 'Files')],
     }),
   )
   expect(await screen.findByText('1 of 1 installed · 0 not installed')).toBeVisible()

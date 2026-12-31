@@ -229,7 +229,7 @@ function SetupPlanView({
                       step={step(app.id)}
                       next={app === next}
                       retained={
-                        !catalogConfirmed &&
+                        (!catalogConfirmed || !registryConfirmed) &&
                         !!catalog.data?.applications?.some(
                           (item) => item.manifest.metadata.id === app.id,
                         )

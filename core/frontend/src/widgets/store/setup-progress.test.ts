@@ -72,3 +72,55 @@ it.each([
   expect(result.installed).toBe(true)
   expect(result.warning).toBe(warning)
 })
+
+const empty = { ...registry, applications: [] }
+it.each([
+  { digest: 'digest-files' },
+  { digest: 'A'.repeat(64) },
+  { sizeBytes: 0 },
+  { sizeBytes: undefined },
+  { trust: 'verified' },
+  { trust: 'signed' },
+  { signature: null },
+  {
+    trust: 'verified',
+    signature: { algorithm: 'Ed25519', keyId: 'd'.repeat(64), digest: 'e'.repeat(64) },
+  },
+])('withholds malformed first offer %j', (change) => {
+  const candidate = Object.assign({ ...offer }, change)
+  expect(
+    setupProgress({ ...catalog, applications: [candidate] }, empty).step('files'),
+  ).toMatchObject({ offered: false, action: undefined })
+})
+it.each(['1.2', 'v2.0.0', '01.0.0', '2.0.0-01'])('rejects invalid first version %s', (version) => {
+  const candidate = {
+    ...offer,
+    manifest: { ...offer.manifest, metadata: { ...offer.manifest.metadata, version } },
+  }
+  expect(
+    setupProgress({ ...catalog, applications: [candidate] }, empty).step('files').offered,
+  ).toBe(false)
+})
+it.each([
+  ['0.9.0', '1.0.0', app.updateSnapshot],
+  ['1.0.0+b', '1.0.0+a', app.updateSnapshot],
+  ['2.0.0', '1.0.0', ''],
+  ['2.0.0', 'bad', app.updateSnapshot],
+  ['1.0.0', '1.0.0', app.updateSnapshot],
+])('does not expose Store update for %s after %s', (version, before, updateSnapshot) => {
+  const candidate = {
+    ...offer,
+    manifest: { ...offer.manifest, metadata: { ...offer.manifest.metadata, version } },
+  }
+  const current = {
+    ...app,
+    updateSnapshot,
+    manifest: { ...app.manifest, metadata: { ...app.manifest.metadata, version: before } },
+  }
+  expect(
+    setupProgress(
+      { ...catalog, applications: [candidate] },
+      { ...registry, applications: [current] },
+    ).step('files'),
+  ).toMatchObject({ offered: false, action: undefined })
+})

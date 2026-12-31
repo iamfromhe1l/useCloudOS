@@ -227,5 +227,24 @@ test('installed app with newer offer has a separate version review, never an aut
   await expect(page.getByRole('button', { name: 'Update', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Back to setup plan' }).press('Enter')
   await expect(page.getByText('Next · Review update')).toBeVisible()
+  const review = page.getByRole('button', { name: 'Review Files in Store' })
+  for (const [version, note] of [
+    ['0.0.1', 'Older in catalog'],
+    [manifest.metadata.version + '+other', 'No newer version listed'],
+    ['bad', 'Package unavailable'],
+  ] as const) {
+    offer.manifest.metadata.version = version
+    await page.getByRole('button', { name: 'Refresh catalog' }).press('Enter')
+    await expect(page.getByText(note, { exact: true })).toBeVisible()
+    await expect(review).toHaveCount(0)
+    await expect(page.getByText('Next · Review update')).toHaveCount(0)
+  }
+  offer.manifest.metadata.version = '9.1.0'
+  current.updateSnapshot = ''
+  await page.getByRole('button', { name: 'Refresh installed apps' }).press('Enter')
+  await page.getByRole('button', { name: 'Refresh catalog' }).press('Enter')
+  await expect(page.getByText('Version comparison unavailable')).toBeVisible()
+  await expect(review).toHaveCount(0)
+  await page.screenshot({ path: info.outputPath('unconfirmed.png'), animations: 'disabled' })
   expect(writes).toEqual([])
 })

@@ -14,3 +14,10 @@ and returned a synthetic registry entry. No live account or database was used.
 
 Run the two specs against the built frontend and verify `sha256sum -c SHA256SUMS`
 in this directory. These captures are review evidence, not visual baselines.
+
+The original 44 captures are from the first-plan checkpoint
+`50539ebf1ad48416b917edcdad79861dfa98d56e`. The two `unconfirmed` captures
+show the corrected plan after a registry refresh without an update snapshot.
+The app is still installed. The plan no longer offers a version review in this
+state. The current Family fixture supplies a matching package digest and
+revision, so it can now show the exact installed version.
