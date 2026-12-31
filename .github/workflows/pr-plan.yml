@@ -23,6 +23,7 @@ jobs:
           sparse-checkout: |
             /.github/workflows/
             /scripts/ci/
+            /scripts/core-upgrade-results.py
           persist-credentials: false
       - name: Complete only the event merge ancestry
         run: |
