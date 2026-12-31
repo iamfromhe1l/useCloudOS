@@ -1,7 +1,7 @@
 {
   "backup-frontend.yml": {
     "job": "frontend",
-    "sha256": "ba938ac0b5f538a21c79ee6de4b9edec16c32e95dbd333e946a99e0c34e34012",
+    "sha256": "2477a224b83383a125dcc8a8276c1ae6919e794d06ee3f57409162fc1a76c753",
     "paths": [
       ".github/workflows/backup-frontend.yml",
       "apps/backup/frontend/**",
@@ -35,7 +35,7 @@
   },
   "core-backend.yml": {
     "job": "native",
-    "sha256": "d04a3688d8c0caaa707af411e2f1f625eeadb6c1937f5a0f5974a27604bda515",
+    "sha256": "93abbb09710ee8b9e3a36b6fbf3195a5b01ab42d2601048cdcd8633e21189cc5",
     "paths": [
       ".github/workflows/core-backend.yml",
       "core/backend/**",
@@ -45,7 +45,8 @@
       "scripts/ci/core-contracts.sh",
       "go.work",
       "go.work.sum",
-      "scripts/core-*.py"
+      "scripts/core-*.py",
+      "scripts/core-upgrade-rehearsal.sh"
     ]
   },
   "core-containers-frontend.yml": {
@@ -126,7 +127,7 @@
   },
   "snapshot-bridge.yml": {
     "job": "snapshot",
-    "sha256": "30af64cdb8f663d953285a78c56e76925f7f4b215c19b05fc8f720259eb1dee1",
+    "sha256": "45114d067158b6002c83bfb6a70325af08d9373dadf8821b7d17dcb62f4d216a",
     "paths": [
       ".github/workflows/snapshot-bridge.yml",
       "scripts/ci/snapshot-bridge/**",
@@ -212,6 +213,7 @@
       "apps/files/frontend/src/entities/file-entry/**",
       "apps/files/frontend/e2e/compare-fixture.ts",
       "apps/files/frontend/e2e/folder-compare.spec.ts",
+      "apps/files/frontend/e2e/tree-search.spec.ts",
       "apps/files/frontend/e2e/integrity.spec.ts",
       "apps/files/frontend/e2e/duplicate-insights.spec.ts",
       "apps/files/frontend/src/style.css",

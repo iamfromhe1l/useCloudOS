@@ -43,13 +43,25 @@ func newOperationLimits() *operationLimits {
 	return &operationLimits{make(operationSlot, 1), make(operationSlot, 1)}
 }
 
+// Only saved observations, never a repository probe. A missed window can
+// survive advancing Next, while the newest trial may test an older version.
+type protectionSummary struct {
+	SnapshotTrial     *trialAttempt `json:"snapshotTrial,omitempty"`
+	SkippedAt         *time.Time    `json:"skippedAt,omitempty"`
+	DriveFailureAt    *time.Time    `json:"driveFailureAt,omitempty"`
+	DriveUnconfigured bool          `json:"driveUnconfigured,omitempty"`
+	ScheduleUnknown   bool          `json:"scheduleUnknown,omitempty"`
+	LastBackupFailed  bool          `json:"lastBackupFailed,omitempty"`
+}
+
 type planSummary struct {
-	ID           string          `json:"id"`
-	Name         string          `json:"name"`
-	Source       string          `json:"source"`
-	LatestBackup *job            `json:"latestBackup,omitempty"`
-	LatestTrial  *trialAttempt   `json:"latestTrial,omitempty"`
-	Schedule     *backupSchedule `json:"schedule,omitempty"`
+	Protection   *protectionSummary `json:"protection,omitempty"`
+	ID           string             `json:"id"`
+	Name         string             `json:"name"`
+	Source       string             `json:"source"`
+	LatestBackup *job               `json:"latestBackup,omitempty"`
+	LatestTrial  *trialAttempt      `json:"latestTrial,omitempty"`
+	Schedule     *backupSchedule    `json:"schedule,omitempty"`
 }
 
 type planRegistry struct {
@@ -114,8 +126,33 @@ func (p *planRegistry) summaries(w http.ResponseWriter) {
 			name = plan.state.Source
 		}
 		item := planSummary{ID: id, Name: name, Source: plan.state.Source, Schedule: plan.state.Schedule}
+		evidence := &protectionSummary{
+			DriveUnconfigured: plan.state.Destination == "media" && plan.mediaPath == "",
+			ScheduleUnknown:   plan.scheduleError != "",
+		}
+		item.Protection = evidence
+		active := item.Schedule != nil && !item.Schedule.Paused && cadenceDuration(item.Schedule.Cadence) > 0
+		seenAttempt := false
 		for _, candidate := range plan.state.Jobs {
-			if candidate.Kind == "backup" && candidate.Status == "succeeded" && candidate.Snapshot != "" {
+			if candidate.Status == "failed" && candidate.Error == errMediaUnavailable.Error() && evidence.DriveFailureAt == nil {
+				t := candidate.Time
+				evidence.DriveFailureAt = &t
+			}
+			if candidate.Kind != "backup" {
+				continue
+			}
+			if active && candidate.Scheduled && candidate.Status == "skipped" && evidence.SkippedAt == nil {
+				t := candidate.Time
+				evidence.SkippedAt = &t
+			}
+			if !seenAttempt && candidate.Status != "skipped" {
+				switch candidate.Status {
+				case "failed", "interrupted", "cancelled":
+					evidence.LastBackupFailed = true
+				}
+				seenAttempt = true
+			}
+			if candidate.Status == "succeeded" && candidate.Snapshot != "" {
 				candidate.ContentSHA256 = nil
 				item.LatestBackup = &candidate
 				break
@@ -125,6 +162,15 @@ func (p *planRegistry) summaries(w http.ResponseWriter) {
 			project := plan.state.trialProjection(time.Now())
 			latest := project(plan.state.Trials[0])
 			item.LatestTrial = &latest
+			if item.LatestBackup != nil {
+				for _, trial := range plan.state.Trials {
+					if trial.Snapshot == item.LatestBackup.Snapshot {
+						match := project(trial)
+						evidence.SnapshotTrial = &match
+						break
+					}
+				}
+			}
 		}
 		items = append(items, item)
 	}

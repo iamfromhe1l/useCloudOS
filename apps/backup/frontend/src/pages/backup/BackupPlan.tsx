@@ -1,7 +1,7 @@
 import { AppLayout, Button } from '@usecloud/ui'
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useState } from 'react'
 
-import { type BackupState, planRoute, request } from '@/shared/api'
+import { planRoute, type PlanSummary, request } from '@/shared/api'
 
 import { BackupActivity } from './BackupActivity'
 import { BackupCopyStatus } from './BackupCopyStatus'
@@ -13,64 +13,31 @@ import { BackupRetentionSettings } from './BackupRetentionSettings'
 import { BackupScheduleSettings } from './BackupScheduleSettings'
 import { BackupSectionNavigation, useBackupSectionNavigation } from './BackupSectionNavigation'
 import { usePartialCheck } from './usePartialCheck'
+import { usePlanState } from './usePlanState'
+import { useReviewVersion } from './useReviewVersion'
 import styles from './Workspace.module.css'
 
 type BackupPlanProps = {
+  onDenied: (message: string) => void
+  review?: PlanSummary
   planId: string
   reloadPlans: () => Promise<void>
   header?: ReactNode
   pageError?: string
 }
 
-export function BackupPlan({ planId, reloadPlans, header, pageError }: BackupPlanProps) {
-  const [plan, setPlan] = useState<{ state: BackupState; read: number }>()
-  const state = plan?.state
-  const [loadError, setLoadError] = useState('')
+export function BackupPlan({
+  onDenied,
+  review,
+  planId,
+  reloadPlans,
+  header,
+  pageError,
+}: BackupPlanProps) {
+  const { plan, state, loadError, scope, nextRead, readPlan } = usePlanState(planId, onDenied)
   const [error, setError] = useState('')
   const [pending, setPending] = useState('')
-  const [selected, setSelected] = useState('')
   const { tab, setTab, openSection, registerButton } = useBackupSectionNavigation()
-
-  const scope = useRef<AbortController | null>(null)
-  const nextRead = useRef(0)
-  const appliedRead = useRef(0)
-
-  const readPlan = useCallback(
-    async (signal: AbortSignal) => {
-      const read = ++nextRead.current
-      const canApply = () => !signal.aborted && read > appliedRead.current
-      try {
-        const next = await request<BackupState>(planRoute('state', planId), undefined, signal)
-        if (canApply()) {
-          appliedRead.current = read
-          setPlan({ state: next, read })
-          setLoadError('')
-        }
-        return true
-      } catch (failure) {
-        if (!canApply()) return false
-        appliedRead.current = read
-        setLoadError((failure as Error).message || 'Backup state is unavailable.')
-        return false
-      }
-    },
-    [planId],
-  )
-
-  useEffect(() => {
-    const controller = new AbortController()
-    scope.current = controller
-    let timer: number
-    async function poll() {
-      await readPlan(controller.signal)
-      if (!controller.signal.aborted) timer = window.setTimeout(poll, 1500)
-    }
-    void poll()
-    return () => {
-      controller.abort()
-      window.clearTimeout(timer)
-    }
-  }, [readPlan])
 
   async function act(
     route: string,
@@ -112,10 +79,10 @@ export function BackupPlan({ planId, reloadPlans, header, pageError }: BackupPla
   } else if (pending) {
     repositoryBlockedReason = 'Wait for the current request to finish.'
   }
-  const snapshots = jobs.filter(
-    (job) => job.kind === 'backup' && job.snapshot && job.status === 'succeeded',
-  )
   const check = jobs.find((job) => job.kind === 'check')
+  const blocked = Boolean(repositoryBlockedReason || pageError || loadError)
+  const version = useReviewVersion(review, planId, state, blocked, openSection, setError)
+  const { selected, setSelected, reviewRestore, snapshots } = version
   const last = snapshots[0]
   const lastAttempt = jobs.find((job) => job.kind === 'backup')
 
@@ -186,10 +153,7 @@ export function BackupPlan({ planId, reloadPlans, header, pageError }: BackupPla
               blocked={Boolean(repositoryBlockedReason)}
               blockedReason={repositoryBlockedReason}
               onBackup={() => void act('backup')}
-              onReviewRestore={() => {
-                if (last?.snapshot) setSelected(last.snapshot)
-                openSection('Restore')
-              }}
+              onReviewRestore={reviewRestore}
               onActivity={() => openSection('Activity')}
               onOpenSection={openSection}
               stateUnavailable={Boolean(loadError)}
