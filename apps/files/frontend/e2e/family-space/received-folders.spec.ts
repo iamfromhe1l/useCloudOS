@@ -75,3 +75,59 @@ test('finds an incoming folder by permission and name without probing other fold
   await expect(app.getByRole('heading', { name: 'Shared with me' })).toBeFocused()
   expect(calls).toEqual(['GET folders', 'GET entriesb', 'GET entriesa', 'GET folders'])
 })
+
+test('equal grants and a real spaced suffix keep exact keyboard targets across refresh', async ({
+  page,
+  colorScheme,
+}) => {
+  const rows = ['Фото', 'Фото', 'Фото  · 1'].map((name, i) => ({
+    id: ['a', 'b', 'c'][i],
+    name,
+    owned: false,
+    capabilities: { view: true, edit: false, share: false, delete: false },
+  }))
+  const calls: string[] = []
+  await page.route('**/api/apps/files/root', (r) =>
+    r.fulfill({ json: { name: 'Shared', writable: false } }),
+  )
+  await page.route('**/api/apps/files/entries**', (r) =>
+    r.fulfill({ json: { entries: [], offset: 0, limit: 100, total: 0 } }),
+  )
+  await page.route('**/api/apps/files/family/**', (r) => {
+    const u = new URL(r.request().url())
+    calls.push(r.request().method() + ' ' + (u.searchParams.get('folder') ?? 'folders'))
+    return r.fulfill({
+      json: u.pathname.endsWith('/folders')
+        ? { myFolders: [], sharedWithMe: rows.reverse() }
+        : { entries: [], offset: 0, limit: 100, total: 0 },
+    })
+  })
+  await page.goto('/e2e/fixture.html?family=1&theme=' + colorScheme)
+  const app = page.locator('usecloud-files-v0-7-0')
+  await app.getByRole('button', { name: 'Shared with me', exact: true }).press('Enter')
+  const region = app.getByRole('region', { name: 'Family files' })
+  const btn = (name: string) => region.getByRole('button', { name, exact: true })
+  for (const pass of [0, 1]) {
+    if (pass) await btn('Refresh folders').press('Enter')
+    await region.getByLabel('Find a folder').fill('фото')
+    await region.getByLabel('My access').selectOption('view')
+    for (const n of [1, 2, 3]) {
+      const target = btn('Фото · ' + n)
+      await expect(target).toHaveCount(1)
+      await target.press('Enter')
+      await expect(region.getByText('This folder is empty')).toBeVisible()
+      await btn('Shared with me').press('Enter')
+      await expect(target).toBeFocused()
+    }
+  }
+  expect(calls).toEqual([
+    'GET folders',
+    'GET c',
+    'GET a',
+    'GET b',
+    'GET folders',
+    'GET c',
+    'GET a',
+    'GET b',
+  ])
+})

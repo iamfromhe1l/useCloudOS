@@ -111,3 +111,28 @@ it('filters only recipient names, opens the selected id explicitly, and hides st
   expect(screen.queryByText('Can edit')).toBeNull()
   expect(urls).toHaveLength(4)
 })
+
+it('reserves accessible names across whitespace and canonical Unicode without rewriting spaces', () => {
+  const rows = [
+    folder('a', 'Фото'),
+    folder('b', 'Фото'),
+    folder('c', 'Фото  · 1'),
+    folder('d', 'Café  2026'),
+    folder('e', 'Cafe\u0301 2026'),
+    folder('f', 'Cafe\u0301 2026  · 1'),
+  ]
+  for (const roster of [rows, [...rows].reverse()]) {
+    const labels = receivedFolders(roster)!
+    expect(new Set(labels.map((x) => x.name.normalize('NFC').replace(/\s+/gu, ' '))).size).toBe(
+      rows.length,
+    )
+    expect(Object.fromEntries(labels.map((x) => [x.id, x.name]))).toEqual({
+      a: 'Фото · 2',
+      b: 'Фото · 3',
+      c: 'Фото  · 1',
+      d: 'Café  2026 · 2',
+      e: 'Café 2026 · 3',
+      f: 'Café 2026  · 1',
+    })
+  }
+})

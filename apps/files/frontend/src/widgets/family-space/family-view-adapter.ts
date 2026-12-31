@@ -61,9 +61,11 @@ export function entrySummary(entry: EntryViewData): FamilyEntry {
 export function distinctLabels<T extends { id: string; name: string }>(roster: readonly T[]): T[] {
   const groups = new Map<string, string[]>()
   for (const { id, name } of roster) {
-    const group = groups.get(name) ?? []
+    // Accessible names fold whitespace, including in a real ordinal suffix.
+    const key = name.normalize('NFC').replace(/\s+/gu, ' ').trim()
+    const group = groups.get(key) ?? []
     group.push(id)
-    groups.set(name, group)
+    groups.set(key, group)
   }
   const labels = new Map<string, string>()
   for (const [name, ids] of groups) {
@@ -74,11 +76,11 @@ export function distinctLabels<T extends { id: string; name: string }>(roster: r
       do {
         label = name + ' · ' + ++ordinal
       } while (groups.has(label))
-      labels.set(id, label)
+      labels.set(id, ' · ' + ordinal)
     }
   }
   return roster.map((item) =>
-    labels.has(item.id) ? { ...item, name: labels.get(item.id)! } : item,
+    labels.has(item.id) ? { ...item, name: item.name + labels.get(item.id)! } : item,
   )
 }
 
