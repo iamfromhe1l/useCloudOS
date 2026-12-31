@@ -2,6 +2,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { chromium, expect } from '@playwright/test'
 
+import { reviewPartial } from './partial-check.mjs'
 import { reviewSources } from './plan-sources.mjs'
 
 const app = 'apps/backup/frontend'
@@ -401,6 +402,10 @@ try {
           animations: 'disabled',
         })
 
+      jobs = [{ ...confirmed, kind: 'check-subset', part: 3 }, confirmed]
+      latestOperation = undefined
+      trials = undefined
+      await reviewPartial(page, fixture, layout === 'compact' ? 404 : 409)
       await reviewSources(page, runAxe, screenshots, layout, theme)
       console.log(layout, theme, 'PASS')
       await page.context().close()

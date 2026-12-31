@@ -41,6 +41,7 @@ type backupReceipt struct {
 }
 
 type job struct {
+	Part          int       `json:"part,omitempty"`
 	ContentSHA256 *string   `json:"contentSHA256,omitempty"`
 	Kind          string    `json:"kind"`
 	Status        string    `json:"status"`
@@ -316,6 +317,17 @@ func (s *service) start(kind string) error {
 }
 
 func (s *service) startJob(kind string, now time.Time, schedule *backupSchedule) error {
+	return s.startOperation(kind, now, schedule, 0, 0)
+}
+
+func (s *service) startOperation(kind string, now time.Time, schedule *backupSchedule, part int, timeout time.Duration) error {
+	if kind == subsetKind {
+		if part < 1 || part > 8 || schedule != nil {
+			return errors.New("invalid check group")
+		}
+	} else if part != 0 || (kind != "backup" && kind != "check") {
+		return errors.New("unknown operation")
+	}
 	if s.state.Source == "" {
 		return errors.New("save a backup plan first")
 	}
@@ -326,7 +338,7 @@ func (s *service) startJob(kind string, now time.Time, schedule *backupSchedule)
 	if schedule != nil {
 		next.Schedule = schedule
 	}
-	next.Jobs = append([]job{{Kind: kind, Status: "running", Time: now, Scheduled: schedule != nil}}, next.Jobs...)
+	next.Jobs = append([]job{{Kind: kind, Part: part, Status: "running", Time: now, Scheduled: schedule != nil}}, next.Jobs...)
 	if err := s.save(next); err != nil {
 		s.limits.repository.release()
 		if isCapacityError(err) {
@@ -342,7 +354,13 @@ func (s *service) startJob(kind string, now time.Time, schedule *backupSchedule)
 			break
 		}
 	}
-	ctx, cancel := context.WithCancel(s.lifetime)
+	var ctx context.Context
+	var cancel context.CancelFunc
+	if kind == subsetKind {
+		ctx, cancel = context.WithTimeout(s.lifetime, timeout)
+	} else {
+		ctx, cancel = context.WithCancel(s.lifetime)
+	}
 	s.cancel = cancel
 	if kind == "backup" {
 		s.copyProgress = &copyProgress{Phase: "preparing"}
@@ -355,7 +373,11 @@ func (s *service) startJob(kind string, now time.Time, schedule *backupSchedule)
 			if kind == "backup" {
 				receipt, err = s.backup(ctx, source, sourceKind, media, hasSnapshot)
 			} else {
-				cmd := s.command(ctx, media, "check", "--read-data")
+				flag := "--read-data"
+				if kind == subsetKind {
+					flag = fmt.Sprintf("--read-data-subset=%d/8", part)
+				}
+				cmd := s.command(ctx, media, "check", flag)
 				var diagnostics resticDiagnostic
 				cmd.Stderr = &diagnostics
 				err = diagnostics.classify(cmd.Run())
@@ -371,6 +393,8 @@ func (s *service) startJob(kind string, now time.Time, schedule *backupSchedule)
 		next.Jobs = append([]job(nil), next.Jobs...)
 		j := &next.Jobs[0]
 		switch {
+		case kind == subsetKind && errors.Is(ctx.Err(), context.DeadlineExceeded) && s.lifetime.Err() == nil:
+			j.Status, j.Error = "failed", "Partial check timed out."
 		case err == nil:
 			j.Status, j.Snapshot = "succeeded", receipt.ID
 			if receipt.ID != "" {
@@ -861,6 +885,7 @@ func (s *service) handler() http.Handler {
 			w.WriteHeader(204)
 		})
 	}
+	mux.HandleFunc("POST /check-subset", s.checkSubset)
 	mux.HandleFunc("POST /cancel", func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		defer s.mu.Unlock()
