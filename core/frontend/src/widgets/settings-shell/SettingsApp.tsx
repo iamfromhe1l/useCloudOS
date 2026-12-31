@@ -33,6 +33,8 @@ export function SettingsApp() {
       : undefined
   return (
     <SettingsShell
+      subject={subject}
+      admin={Boolean(adminId) && session.fetchStatus === 'idle'}
       sections={{
         appearance: <AppearanceSettings />,
         network: (
