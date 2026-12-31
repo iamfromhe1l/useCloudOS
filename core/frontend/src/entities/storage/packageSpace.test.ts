@@ -24,3 +24,29 @@ it('rejects invalid, duplicate or unbounded observations', () => {
     expect(() => packageReport({ owner: 'owner', packages }, 'owner')).toThrow()
   }
 })
+
+function reportVersion(version: string) {
+  return packageReport({ owner: 'owner', packages: [{ ...first, version }] }, 'owner')
+}
+
+it.each([
+  '1..',
+  '1.2.3+bad..meta',
+  '1.2',
+  '01.2.3',
+  '1.2.3-rc.01',
+  '1.2.3-',
+  '1.2.3+',
+  '1.2.3\n',
+  '1.2.18446744073709551616',
+  '1.2.3+' + 'a'.repeat(123),
+])('rejects malformed or oversized package version %s', (version) => {
+  expect(() => reportVersion(version)).toThrow('Invalid package')
+})
+
+it.each(['0.0.0', '18446744073709551615.0.1-0.01a+build.001', '1.2.3+' + 'a'.repeat(122)])(
+  'preserves valid package version %s',
+  (version) => {
+    expect(reportVersion(version).rows[0]?.version).toBe(version)
+  },
+)

@@ -7,6 +7,22 @@ type PackageRow = {
   expandedBytes: number | null
 }
 
+// StrictNewVersion parses the three core numbers as unsigned 64-bit integers.
+function validVersion(value: unknown) {
+  if (typeof value !== 'string' || value.length > 128) return false
+  const match =
+    /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/.exec(
+      value,
+    )
+  if (!match) return false
+  const core = match.slice(1, 4)
+  const pre = match[4]?.split('.') ?? []
+  return (
+    core.every((n) => n.length < 20 || (n.length === 20 && n <= '18446744073709551615')) &&
+    [...core, ...pre].every((n) => !/^0\d+$/.test(n))
+  )
+}
+
 export function packageReport(data: { owner: string; packages: PackageRow[] }, owner: string) {
   if (
     !owner ||
@@ -24,8 +40,7 @@ export function packageReport(data: { owner: string; packages: PackageRow[] }, o
       row.id.length > 63 ||
       !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(row.id) ||
       ids.has(row.id) ||
-      typeof row.version !== 'string' ||
-      !/^[0-9][a-zA-Z0-9.+-]{0,127}$/.test(row.version)
+      !validVersion(row.version)
     )
       throw new Error('Invalid package')
     ids.add(row.id)
