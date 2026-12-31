@@ -56,4 +56,4 @@ jobs:
       - name: Backup restore destination browser regression (synthetic fixtures)
         run: >-
           ./node_modules/.bin/playwright test --config apps/backup/frontend/acceptance/playwright.config.ts
-          nested-destination.pw.ts --project=compact --project=desktop --workers=2
+          nested-destination.pw.ts nested-protection.pw.ts --project=compact --project=desktop --workers=2

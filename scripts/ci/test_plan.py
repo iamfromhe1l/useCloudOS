@@ -24,6 +24,17 @@ def required(result):
 
 
 class Matrix(unittest.TestCase):
+    def test_upgrade_rehearsal(self):
+        runner = "scripts/core-upgrade-rehearsal.sh"
+        self.assertEqual(required(classify(runner)), ["core-backend.yml/native"])
+        self.assertEqual(required(classify("scripts/core-upgrade-results.py")), ["core-backend.yml/native"])
+        for file in ("rehearsal_checks", "rehearsal_cluster", "upgrade_rehearsal"):
+            result = classify(runner, f"core/backend/internal/database/{file}_test.go")
+            self.assertEqual(result["gaps"], [])
+            self.assertEqual(required(result), ["core-backend.yml/native", "snapshot-bridge.yml/snapshot"])
+        with self.assertRaises(ValueError):
+            classify("scripts/core-unrelated.sh")
+
     def test_docs_and_ci(self):
         result = classify("docs/users/read me.md", "scripts/ci/plan.py", ".github/workflows/pr-plan.yml")
         self.assertEqual(result, dict(areas=["ci", "documentation"], path_count=3, gaps=[],
@@ -80,6 +91,16 @@ class Matrix(unittest.TestCase):
                      "scripts/ci/snapshot-bridge/identical-files.test.mjs",
                      "apps/files/frontend/e2e/compare-fixture.ts",
                      "apps/files/frontend/e2e/folder-compare.spec.ts",
+                     "apps/files/frontend/e2e/tree-search.spec.ts",
+                     "scripts/ci/snapshot-bridge/tree-search.sh",
+                     "scripts/ci/snapshot-bridge/tree_search.go.txt",
+                     "apps/files/backend/internal/files/tree_search_linux.go",
+                     "apps/files/backend/internal/files/tree_search_linux_test.go",
+                     "core/backend/internal/gateway/tree_search.go",
+                     "core/backend/internal/gateway/tree_search_test.go",
+                     "apps/files/frontend/src/features/entry-actions/tree-search.ts",
+                     "apps/files/frontend/src/features/entry-actions/tree-search.test.ts",
+                     "apps/files/frontend/src/features/entry-actions/TreeSearch.tsx",
                      "apps/files/frontend/src/entities/file-entry/Destination.tsx",
                      "apps/files/frontend/src/features/entry-actions/FolderCompare.tsx",
                      "apps/files/backend/internal/files/folder_compare_linux.go",
@@ -443,6 +464,17 @@ class Matrix(unittest.TestCase):
         launcher = "        run: >-\n          npm run visual:test -w @usecloud/core-frontend --\n"
         selectors = [block.splitlines()[0].split() for block in workflow.split(launcher)[1:]]
         self.assertTrue(any(path in args and "tests/store-install-decision.spec.ts" in args
+                            for args in selectors))
+
+    def test_store_guided_setup(self):
+        path = "tests/store-guided-setup.spec.ts"
+        jobs = required(classify("core/frontend/" + path))
+        self.assertIn("oci-frontend.yml/frontend", jobs)
+        self.assertIn("storage-frontend.yml/frontend", jobs)
+        workflow = (plan.ROOT / ".github/workflows/storage-frontend.yml").read_text()
+        launcher = "        run: >-\n          npm run visual:test -w @usecloud/core-frontend --\n"
+        selectors = [block.splitlines()[0].split() for block in workflow.split(launcher)[1:]]
+        self.assertTrue(any(path in args and "tests/store-profile-preview.spec.ts" in args
                             for args in selectors))
 
     def test_shared(self):
