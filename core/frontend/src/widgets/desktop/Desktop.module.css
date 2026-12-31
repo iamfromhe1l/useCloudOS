@@ -129,3 +129,23 @@
   overflow-wrap: anywhere;
   text-align: center;
 }
+
+.find {
+  display: grid;
+  gap: 0.25rem;
+  max-width: 30rem;
+  margin-top: 0.75rem;
+  padding: 0.75rem 0.75rem 0.25rem;
+  border-radius: var(--shape-large);
+  background: var(--uc-surface-container);
+}
+.find > div:last-child {
+  min-height: 2.75rem;
+}
+.find + .launchers {
+  margin-top: 0.5rem;
+}
+/* Keep one labeled, keyboard-accessible clear action at narrow widths. */
+.find input::-webkit-search-cancel-button {
+  appearance: none;
+}

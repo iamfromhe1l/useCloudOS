@@ -35,7 +35,7 @@ async function boundedJSON(body: ReadableStream<Uint8Array>, canonical: boolean)
 }
 
 export async function readEntryReport<T>(
-  route: 'duplicate-insights' | 'folder-compare' | 'integrity',
+  route: 'duplicate-insights' | 'folder-compare' | 'integrity' | 'tree-search',
   query: URLSearchParams,
   cancel: AbortSignal,
   decode: (data: unknown) => T,

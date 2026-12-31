@@ -4,6 +4,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, type Locator, type Page, test } from '@playwright/test'
 
 import { assertShellGeometry, preparePage } from './helpers'
+import { registerHomeAppFindTests } from './home-app-find'
 import { assertTextFits } from './household-accessibility-geometry'
 
 const names = [
@@ -16,7 +17,7 @@ const names = [
   'Document Archive',
 ]
 
-async function prepareLaunchers(page: Page, theme: string) {
+export async function prepareLaunchers(page: Page, theme: string, labels = names, assetIndex = -1) {
   await preparePage(page, theme)
   await page.route('**/api/v1/apps', (route) =>
     route.fulfill({
@@ -50,7 +51,7 @@ async function prepareLaunchers(page: Page, theme: string) {
             dock: true,
           },
         ],
-        applications: names.map((name, index) => ({
+        applications: labels.map((name, index) => ({
           manifest: {
             apiVersion: 'usecloud.io/v1',
             kind: 'App',
@@ -68,7 +69,12 @@ async function prepareLaunchers(page: Page, theme: string) {
               entry: 'frontend/index.js',
               element: 'usecloud-fixture-' + index,
             },
-            navigation: { desktop: true, dock: false, icon: 'apps', colorRole: 'primary' },
+            navigation: {
+              desktop: true,
+              dock: false,
+              icon: index === assetIndex ? 'assets/icon.svg' : 'apps',
+              colorRole: 'primary',
+            },
             permissions: [],
           },
           status: 'running',
@@ -104,6 +110,7 @@ async function capture(page: Page, project: string, theme: string, state: string
 }
 
 export function registerHomeLauncherReflowTests() {
+  registerHomeAppFindTests(prepareLaunchers)
   for (const theme of ['light', 'dark']) {
     test('Home multiple launcher reflow at 200% text ' + theme, async ({ page }, info) => {
       test.skip(!['compact', 'medium', 'desktop'].includes(info.project.name))

@@ -48,7 +48,7 @@ export function compareVersions(installed: string, catalog: string) {
 
 type Catalog = { source: string; applications: PackageMetadata[] }
 type Registry = { applications: InstalledApplication[]; systemApplications: unknown[] }
-function unique<T extends PackageMetadata>(items: T[]) {
+export function unique<T extends PackageMetadata>(items: T[]) {
   if (!Array.isArray(items)) return
   const ids = new Map<string, T>()
   for (const item of items) {
@@ -69,42 +69,68 @@ function unique<T extends PackageMetadata>(items: T[]) {
 function digest(value: unknown) {
   return typeof value === 'string' && /^[a-f0-9]{64}$/.test(value)
 }
+// Validate the shape of Core's evidence, never infer trust from the digest.
+// The signature covers canonical contents, not the package archive digest.
+function signedOffer(next: PackageMetadata) {
+  const sig = next.signature
+  if (next.trust === 'unsigned') return !('signature' in next)
+  return (
+    (next.trust === 'verified' || next.trust === 'signed') &&
+    !!sig &&
+    typeof sig === 'object' &&
+    'formatVersion' in sig &&
+    sig.formatVersion === 1 &&
+    sig.algorithm === 'Ed25519' &&
+    digest(sig.keyId) &&
+    digest(sig.digest) &&
+    [sig.publisherId, sig.publisherName].every(
+      (v) => typeof v === 'string' && v.trim() && new TextEncoder().encode(v).length <= 100,
+    ) &&
+    'publicKey' in sig &&
+    typeof sig.publicKey === 'string' &&
+    /^[A-Za-z0-9+/]{43}=$/.test(sig.publicKey) &&
+    typeof sig.signature === 'string' &&
+    /^[A-Za-z0-9+/]{86}==$/.test(sig.signature)
+  )
+}
+
+export function validOffer(next: PackageMetadata) {
+  return (
+    digest(next.digest) &&
+    !!parse(next.manifest.metadata.version) &&
+    typeof next.sizeBytes === 'number' &&
+    Number.isInteger(next.sizeBytes) &&
+    next.sizeBytes > 0 &&
+    next.sizeBytes <= 128 * 1024 * 1024 &&
+    !('partial' in next || 'stale' in next || 'withdrawn' in next || 'publisherRevoked' in next) &&
+    ['container', 'external', 'native'].includes(next.manifest.runtime?.type) &&
+    validList(next.manifest.permissions) &&
+    signedOffer(next)
+  )
+}
+
 function comparable(old: InstalledApplication, next: PackageMetadata) {
   const key = next.signature?.keyId
   return (
     digest(old.digest) &&
     digest(old.updateSnapshot) &&
-    digest(next.digest) &&
+    validOffer(next) &&
     (old.digest !== next.digest ||
       old.manifest.metadata.version === next.manifest.metadata.version) &&
-    typeof next.sizeBytes === 'number' &&
-    Number.isInteger(next.sizeBytes) &&
-    next.sizeBytes > 0 &&
-    next.sizeBytes <= 128 * 1024 * 1024 &&
-    !('partial' in next || 'stale' in next || 'partial' in old || 'stale' in old) &&
+    !('partial' in old || 'stale' in old) &&
     validList(old.grants) &&
     validList(old.manifest.permissions) &&
     old.grants.every((p) => old.manifest.permissions.includes(p)) &&
     (old.publisherRevoked === undefined || old.publisherRevoked === false) &&
-    !('publisherRevoked' in next) &&
-    !('withdrawn' in next) &&
     ['running', 'ready', 'stopped', 'failed'].includes(old.status) &&
     (old.trust === 'unsigned'
       ? !old.publisherKey
       : ['verified', 'signed'].includes(old.trust) &&
         digest(old.publisherKey) &&
         old.publisherKey === key) &&
-    (next.trust === 'unsigned'
-      ? !next.signature
-      : ['verified', 'signed'].includes(next.trust) &&
-        digest(key) &&
-        next.signature?.algorithm === 'Ed25519' &&
-        digest(next.signature.digest)) &&
     (old.trust !== 'verified' || next.trust === 'verified') &&
-    ['container', 'external', 'native'].includes(old.manifest.runtime?.type) &&
-    old.manifest.runtime.type === next.manifest.runtime?.type &&
-    !!old.manifest.backend === !!next.manifest.backend &&
-    validList(next.manifest.permissions)
+    old.manifest.runtime?.type === next.manifest.runtime?.type &&
+    !!old.manifest.backend === !!next.manifest.backend
   )
 }
 

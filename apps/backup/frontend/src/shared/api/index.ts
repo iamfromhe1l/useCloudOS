@@ -65,6 +65,14 @@ export type PlanSummary = {
   source: string
   latestBackup?: Job
   latestTrial?: TrialAttempt
+  protection?: {
+    snapshotTrial?: TrialAttempt
+    skippedAt?: string
+    driveFailureAt?: string
+    driveUnconfigured?: boolean
+    scheduleUnknown?: boolean
+    lastBackupFailed?: boolean
+  }
   schedule?: Schedule
 }
 export type PlanList = { plans: PlanSummary[]; mediaConfigured: boolean }
@@ -97,8 +105,8 @@ export async function request<T>(
     signal,
   })
   if (!response.ok) {
-    if (response.status === 403 && !body && route.startsWith('state?')) {
-      throw new BackupResponseError(403, 'Access to Backup status was denied.')
+    if ([401, 403].includes(response.status) && !body && route.startsWith('state?')) {
+      throw new BackupResponseError(response.status, 'Access to Backup status was denied.')
     }
     if (response.headers.get('Content-Type')?.startsWith('text/plain')) {
       throw new BackupResponseError(response.status, (await response.text()).trim())
