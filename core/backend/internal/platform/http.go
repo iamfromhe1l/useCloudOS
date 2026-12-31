@@ -62,6 +62,7 @@ func (h HTTP) bind(system http.Handler, github http.RoundTripper) http.Handler {
 		CompareSnapshot: h.Database.BackupComparisonSnapshot,
 		Repository:      h.Manager.Repository, SocketRoot: h.SocketRoot, KeyAllowed: h.Database.KeyAllowed, Audit: h.Auth.Audit, AllowUntrusted: h.Manager.AllowUnsignedEmbedded, FamilyDirectory: auth.PostgresHousehold{Pool: h.Auth.Pool}, FamilyEnabled: h.FamilyEnabled}
 	protected.HandleFunc("GET /api/v1/apps", func(w http.ResponseWriter, r *http.Request) { h.list(w, r, appsGateway) })
+	protected.HandleFunc("GET "+packageSpacePath, h.packageSpaceHandler(measurePackages))
 	protected.HandleFunc("GET /api/v1/apps/{id}/update-history", h.updateHistory)
 	protected.HandleFunc("GET /api/v1/apps/{id}/install-attempt/{attempt}", h.installAttempt)
 	protected.HandleFunc("GET /api/v1/apps/{id}/update-attempt/{attempt}", h.updateAttempt)
@@ -96,6 +97,9 @@ func (h HTTP) bind(system http.Handler, github http.RoundTripper) http.Handler {
 	authorized := h.Auth.Protect(protected)
 	public.Handle("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/v1/apps" {
+			w.Header().Set("Cache-Control", "no-store")
+		}
+		if r.URL.Path == packageSpacePath {
 			w.Header().Set("Cache-Control", "no-store")
 		}
 		if r.URL.Path == gateway.FilesDuplicatePath || r.URL.Path == gateway.FilesFolderComparePath || r.URL.Path == gateway.FilesIntegrityPath || r.URL.Path == gateway.FilesTreePath {

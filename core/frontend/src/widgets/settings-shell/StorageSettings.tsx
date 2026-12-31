@@ -11,6 +11,7 @@ import {
   TonalSurface,
 } from '@/shared/ui'
 
+import { PackageSpace } from './PackageSpace'
 import { capacityAt } from './storage-capacity'
 import { LocationAdvice, StorageEstimate } from './StorageCapacity'
 import { StorageComparison } from './StorageComparison'
@@ -226,6 +227,7 @@ export function StorageSettings({
         </section>
       )}
       {subject && !denied && <StorageComparison key={subject} checking={checking} />}
+      {adminId && !denied && <PackageSpace key={`packages:${adminId}`} owner={adminId} />}
     </div>
   )
 }
