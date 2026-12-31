@@ -149,7 +149,13 @@ export function SettingsShell({
           bodyLabel="Settings content"
           startSidebarLabel="Settings navigation"
           startSidebar={
-            <div className={compact ? 'flex min-w-0 items-center' : 'flex flex-col gap-1'}>
+            <div
+              className={
+                compact
+                  ? 'flex min-w-0 flex-wrap items-center justify-center'
+                  : 'flex flex-col gap-1'
+              }
+            >
               <SettingsFind
                 key={JSON.stringify([subject, params.toString()])}
                 admin={Boolean(subject && admin)}

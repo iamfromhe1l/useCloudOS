@@ -3,6 +3,24 @@ import { expect, test } from '@playwright/test'
 import { preparePage } from './helpers'
 
 export function registerQuickFindTests() {
+  test('Find settings leaves room for the selected tab at 160 CSS pixels', async ({ page }) => {
+    await page.setViewportSize({ width: 160, height: 422 })
+    await preparePage(page, 'light')
+    await page.goto('/settings')
+    const find = page.getByRole('button', { name: 'Find settings' })
+    const tab = page.getByRole('tab', { name: 'Appearance', selected: true })
+    await expect(find).toBeInViewport({ ratio: 1 })
+    await expect(tab).toBeInViewport({ ratio: 1 })
+    await page.evaluate(() => document.fonts.ready)
+    expect(
+      await tab.getByText('Appearance').evaluate((label) => {
+        const range = document.createRange()
+        range.selectNodeContents(label)
+        return range.getClientRects().length
+      }),
+    ).toBe(1)
+  })
+
   test('Find settings searches locally and restores keyboard focus through history', async ({
     page,
   }) => {
