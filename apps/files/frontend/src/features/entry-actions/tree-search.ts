@@ -16,7 +16,7 @@ function increasing(a: Uint8Array, b: Uint8Array) {
   return a.length < b.length
 }
 
-function possibleMatch(path: string, query: string) {
+function passesAsciiCheck(path: string, query: string) {
   const name = path.slice(path.lastIndexOf('/') + 1)
   // Avoid rejecting a valid server match due to context-sensitive Unicode
   // lowercasing or different Unicode versions. Core checks every basename.
@@ -50,6 +50,8 @@ export function treeResults(
       : 'unavailable'
   const encoder = new TextEncoder()
   let previous: Uint8Array | undefined
+  const files = new Set<string>()
+  let remaining = Number.MAX_SAFE_INTEGER
   let budget = 32 * 1024
   for (const item of data.hits) {
     if (
@@ -58,12 +60,26 @@ export function treeResults(
       typeof item.path !== 'string' ||
       !item.path.startsWith(root + '/') ||
       !safeFolder(item.path, false) ||
-      !possibleMatch(item.path, query) ||
+      !passesAsciiCheck(item.path, query) ||
       !Number.isSafeInteger(item.size) ||
       item.size < 0 ||
+      item.size > remaining ||
       !(item.kind === 'file' || (item.kind === 'directory' && item.size === 0))
     )
       return 'unavailable'
+    // Only matching parents are returned. Any returned file must be a leaf.
+    let depth = 0
+    for (
+      let i = item.path.lastIndexOf('/');
+      i > root.length;
+      i = item.path.lastIndexOf('/', i - 1)
+    ) {
+      depth++
+      if (depth > 32 || files.has(item.path.slice(0, i))) return 'unavailable'
+    }
+    if (item.kind === 'directory' && depth === 32) return 'unavailable'
+    if (item.kind === 'file') files.add(item.path)
+    remaining -= item.size
     const bytes = encoder.encode(item.path)
     budget -= bytes.length
     if (budget < 0 || (previous && !increasing(previous, bytes))) return 'unavailable'

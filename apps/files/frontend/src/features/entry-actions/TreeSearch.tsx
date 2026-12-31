@@ -25,6 +25,12 @@ export function TreeSearch({ root }: { root: string }) {
   const [result, set] = useState<Target[] | keyof typeof messages>('idle')
   const active = useRef<AbortController | null>(null)
   const input = useRef<HTMLInputElement>(null)
+  const results = useRef<HTMLDivElement>(null)
+  function withdraw(reason: 'denied' | 'unavailable') {
+    // :focus-within also works inside the Files shadow root.
+    if (results.current?.matches(':focus-within')) input.current?.focus()
+    set(reason)
+  }
   useLayoutEffect(() => {
     function clear() {
       active.current?.abort()
@@ -32,7 +38,7 @@ export function TreeSearch({ root }: { root: string }) {
     }
     function reset() {
       clear()
-      set('unavailable')
+      withdraw('unavailable')
     }
     window.addEventListener('offline', reset)
     return () => {
@@ -123,30 +129,26 @@ export function TreeSearch({ root }: { root: string }) {
           : messages[result]}
       </div>
       {Array.isArray(result) && result.length > 0 && (
-        <MatchFolder
-          hidden={false}
-          denied={() => {
-            set('denied')
-            input.current?.focus()
-          }}
-        >
-          {(open) => (
-            <ul className="grid min-w-0 gap-2">
-              {result.map((hit) => (
-                <li
-                  key={hit.path}
-                  className="grid min-w-0 gap-2 rounded-shape-row bg-surface-container p-2"
-                >
-                  <bdi className="text-body-medium whitespace-pre-wrap">
-                    {hit.path.slice(root.length + 1)}
-                  </bdi>
-                  <span>{hit.kind === 'directory' ? 'Folder' : formatBytes(hit.size)}</span>
-                  {open(hit)}
-                </li>
-              ))}
-            </ul>
-          )}
-        </MatchFolder>
+        <div ref={results}>
+          <MatchFolder hidden={false} denied={() => withdraw('denied')}>
+            {(open) => (
+              <ul className="grid min-w-0 gap-2">
+                {result.map((hit) => (
+                  <li
+                    key={hit.path}
+                    className="grid min-w-0 gap-2 rounded-shape-row bg-surface-container p-2"
+                  >
+                    <bdi className="text-body-medium whitespace-pre-wrap">
+                      {hit.path.slice(root.length + 1)}
+                    </bdi>
+                    <span>{hit.kind === 'directory' ? 'Folder' : formatBytes(hit.size)}</span>
+                    {open(hit)}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </MatchFolder>
+        </div>
       )}
     </details>
   )

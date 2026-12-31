@@ -67,3 +67,25 @@ it('requires increasing UTF-8 byte order and a combined 32 KiB path budget', () 
   names[63] += 'x'
   expect(read(names)).toBe('unavailable')
 })
+
+it('enforces tree depth relative to the selection, file ancestry and exact total bytes', () => {
+  const root = 'A/B'
+  const read = (...hits: (typeof file)[]) =>
+    treeResults({ ...report, root, hits }, root, report.query)
+  const deep = 'a/'.repeat(32)
+  const entry = (prefix: string, kind = 'file', size = 0) => ({
+    path: root + '/' + prefix + 'Отчёт',
+    kind,
+    size,
+  })
+  expect(read(entry(deep))).toHaveLength(1)
+  expect(read(entry(deep.slice(2), 'directory'))).toHaveLength(1)
+  expect(read(entry(deep, 'directory'))).toBe('unavailable')
+  expect(read(entry(deep + 'a/'))).toBe('unavailable')
+  const child = entry('Отчёт/x/')
+  expect(read(entry('', 'directory'), child)).toHaveLength(2)
+  expect(read(entry(''), entry('Отчёт-'), child)).toBe('unavailable')
+  const one = entry('b/', 'file', 1)
+  expect(read(entry('a/', 'file', Number.MAX_SAFE_INTEGER - 1), one)).toHaveLength(2)
+  expect(read(entry('a/', 'file', Number.MAX_SAFE_INTEGER), one)).toBe('unavailable')
+})

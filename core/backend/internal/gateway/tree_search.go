@@ -55,15 +55,33 @@ func treeBody(body []byte, q url.Values) []byte {
 	}
 	last := ""
 	budget := 32 << 10
+	remaining := int64(1<<53 - 1)
+	files := make(map[string]bool)
 	for _, h := range v.Hits {
 		budget -= len(h.Path)
 		if budget < 0 || h.Path <= last || !strings.HasPrefix(h.Path, v.Root+"/") ||
 			!duplicatePath(h.Path, false) ||
 			strings.ContainsFunc(h.Path, func(r rune) bool { return unicode.Is(unicode.Cf, r) }) ||
 			!strings.Contains(strings.ToLower(path.Base(h.Path)), strings.ToLower(v.Query)) || h.Size < 0 ||
-			h.Size > 1<<53-1 || !(h.Kind == "file" || h.Kind == "directory" && h.Size == 0) {
+			h.Size > remaining || !(h.Kind == "file" || h.Kind == "directory" && h.Size == 0) {
 			return nil
 		}
+		// The walker can enter 32 directories, then visit regular files.
+		// UTF-8 ordering puts every returned ancestor before its descendants.
+		depth := 0
+		for parent := path.Dir(h.Path); parent != v.Root; parent = path.Dir(parent) {
+			depth++
+			if depth > 32 || files[parent] {
+				return nil
+			}
+		}
+		if h.Kind == "directory" && depth == 32 {
+			return nil
+		}
+		if h.Kind == "file" {
+			files[h.Path] = true
+		}
+		remaining -= h.Size
 		last = h.Path
 	}
 	out, _ := json.Marshal(v)

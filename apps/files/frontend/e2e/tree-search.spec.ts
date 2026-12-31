@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { chromium, expect, type Page, test } from '@playwright/test'
+import { chromium, expect, type Locator, type Page, test } from '@playwright/test'
 
 import { details } from './compare-fixture'
 import { MODIFIED } from './files-fixtures'
@@ -35,6 +35,46 @@ async function review(page: Page, theme: string, stage: string) {
   ])
   return { panel, target, calls }
 }
+async function focusAfterRemoval(page: Page, panel: Locator, target: Locator) {
+  const input = panel.getByLabel('File or folder name')
+  const search = panel.getByRole('button', { name: 'Search tree' })
+  await target.focus()
+  await expect(target).toBeFocused()
+  await page.evaluate(() => window.dispatchEvent(new Event('offline')))
+  await expect(target).toHaveCount(0)
+  await expect(input).toBeFocused()
+  await expect(input).toBeInViewport()
+  for (const moved of [true, false]) {
+    await input.press('Enter')
+    const held = Promise.withResolvers<void>()
+    await page.route(
+      '**/api/apps/files/entries?*',
+      async (r) => {
+        await held.promise
+        await r.fulfill({ status: 403, json: {} })
+      },
+      { times: 1 },
+    )
+    try {
+      await target.press('Enter')
+      await expect(
+        panel
+          .getByRole('region', { name: 'Containing folder' })
+          .getByRole('button', { name: 'Cancel' }),
+      ).toBeFocused()
+      if (moved) {
+        await page.keyboard.press('Shift+Tab')
+        await expect(search).toBeFocused()
+      }
+    } finally {
+      held.resolve()
+    }
+    await expect(panel.getByText('Access denied.', { exact: true })).toBeVisible()
+    await expect(moved ? search : input).toBeFocused()
+    await expect(moved ? search : input).toBeInViewport()
+  }
+}
+
 for (const width of [320, 768, 1440]) {
   test('nested names and exact return ' + width, async ({ page, colorScheme }) => {
     await page.setViewportSize({ width, height: 844 })
@@ -61,6 +101,7 @@ for (const width of [320, 768, 1440]) {
     await panel.getByRole('button', { name: 'Back to results' }).press('Enter')
     await expect(target).toBeFocused()
     expect(calls).toHaveLength(1)
+    await focusAfterRemoval(page, panel, target)
   })
 }
 test('cancel and discard late search before denial', async ({ page, colorScheme }) => {
@@ -104,7 +145,8 @@ test('real 200 percent zoom', async ({ baseURL, colorScheme }) => {
       .filter({ has: page.locator('option', { hasText: '200%' }) })
       .first()
       .selectOption({ label: '200%' })
-    await review(page, colorScheme!, 'zoom')
+    const { panel, target } = await review(page, colorScheme!, 'zoom')
+    await focusAfterRemoval(page, panel, target)
     expect(await page.evaluate(() => innerWidth)).toBe(160)
   } finally {
     await ctx.close()

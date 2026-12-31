@@ -13,6 +13,13 @@ Use matching Core, Files manifest and Files service. The public route uses
 storage.shared.read and the protected Files gateway’s pre/post authorization.
 The internal service route is private. No index, file content reads or writes.
 
+Core validates every basename against the query. The browser repeats this
+check only for ASCII names and terms because JavaScript lowercase rules can
+differ (for example Greek final sigma). Both decoders allow 32 directories
+below the selected root and a regular file inside the last directory.
+Nonmatching parents need not appear. A returned file cannot have descendants,
+and combined file sizes must not exceed 2^53 - 1 bytes.
+
 Names use Go Unicode lowercase substring matching on each basename without
 normalization, wildcards or regex. Terms must be nonblank, at most 100 UTF-8
 bytes, without slashes, control or format characters. Hidden paths, including
