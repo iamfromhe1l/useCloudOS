@@ -5,6 +5,7 @@ package family
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -14,7 +15,7 @@ import (
 
 type fixtureIdentityKey struct{}
 
-func familyRequest(t *testing.T) (func(string, string, string, string, int) *httptest.ResponseRecorder, *fixtureMembers, string) {
+func familyHandlerFixture(t *testing.T) (http.Handler, *fixtureMembers, string) {
 	t.Helper()
 	root := t.TempDir()
 	metadata := filepath.Join(root, "metadata")
@@ -48,6 +49,12 @@ func familyRequest(t *testing.T) (func(string, string, string, string, int) *htt
 	}, func(context.Context) ([]MemberView, error) {
 		return []MemberView{{ID: "alex", Name: "Alex"}, {ID: "sam", Name: "Sam"}}, nil
 	})
+	return handler, members, documentRoot
+}
+
+func familyRequest(t *testing.T) (func(string, string, string, string, int) *httptest.ResponseRecorder, *fixtureMembers, string) {
+	t.Helper()
+	handler, members, documentRoot := familyHandlerFixture(t)
 	request := func(actor, method, path, body string, status int) *httptest.ResponseRecorder {
 		t.Helper()
 		req := httptest.NewRequest(method, path, strings.NewReader(body))
