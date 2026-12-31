@@ -55,12 +55,14 @@ func (g Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var check filesCheck
 	if parts[0] == "files" {
 		switch requestPath {
-		case duplicatePrivate, folderComparePrivate, integrityPrivate:
+		case duplicatePrivate, folderComparePrivate, integrityPrivate, treePrivate:
 			w.Header().Set("Cache-Control", "no-store")
 			Error(w, 403, "PERMISSION_DENIED", "Private route")
 			return
 		case duplicatePublic:
 			check = filesCheck{duplicatePublic, duplicatePrivate, 10 * time.Second, validDuplicateRequest, duplicateBody}
+		case treePublic:
+			check = filesCheck{treePublic, treePrivate, 8 * time.Second, validTreeRequest, treeBody}
 		case integrityPublic:
 			check = filesCheck{integrityPublic, integrityPrivate, 14 * time.Second, validIntegrityRequest, integrityBody}
 		case folderComparePublic:

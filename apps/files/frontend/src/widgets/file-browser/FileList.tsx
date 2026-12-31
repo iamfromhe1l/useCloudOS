@@ -8,6 +8,7 @@ import {
   FileDetailsDialog,
   FileIntegrity,
   FolderCompare,
+  TreeSearch,
   useFolderMatches,
   useFolderUsage,
 } from '@/features/entry-actions'
@@ -142,6 +143,7 @@ export function FileList({
     navigate(path)
   }
   const duplicates = useFolderMatches(folderPath, hidden, folderSelection)
+  const toolsKey = JSON.stringify([folderSelection, folderPath, hidden])
   const insights =
     usageAvailable && !invalid && !stale && currentEntry?.kind === 'file' ? (
       <FileIntegrity
@@ -150,13 +152,10 @@ export function FileList({
         hidden={hidden}
       />
     ) : duplicates && currentEntry ? (
-      <BrowseFolder.Provider value={browseFolder}>
+      <BrowseFolder.Provider key={toolsKey} value={browseFolder}>
+        <TreeSearch root={currentEntry.path} />
         {duplicates}
-        <FolderCompare
-          key={JSON.stringify([folderSelection, currentEntry.path, hidden])}
-          entry={currentEntry}
-          hidden={hidden}
-        />
+        <FolderCompare entry={currentEntry} hidden={hidden} />
       </BrowseFolder.Provider>
     ) : null
   const usageControl = useFolderUsage({

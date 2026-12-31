@@ -89,7 +89,7 @@ func (g Gateway) filesAuthority(ctx context.Context, app registry.Application, c
 // redirects, cookies, hints or response metadata cross this boundary.
 func (g Gateway) filesCheck(w http.ResponseWriter, r *http.Request, app registry.Application, tr *http.Transport, check filesCheck) {
 	fail := func(status int, code, message string) {
-		if (check.public == folderComparePublic || check.public == integrityPublic) && errors.Is(r.Context().Err(), context.DeadlineExceeded) {
+		if (check.public == folderComparePublic || check.public == treePublic || check.public == integrityPublic) && errors.Is(r.Context().Err(), context.DeadlineExceeded) {
 			Error(w, 504, "INSIGHTS_TIMEOUT", "Folder check timed out")
 			return
 		}
@@ -132,7 +132,7 @@ func (g Gateway) filesCheck(w http.ResponseWriter, r *http.Request, app registry
 		return
 	}
 	defer res.Body.Close()
-	if check.public == folderComparePublic || check.public == integrityPublic {
+	if check.public == folderComparePublic || check.public == treePublic || check.public == integrityPublic {
 		for _, key := range []string{"Content-Range", "Location", "Upgrade"} {
 			if len(res.Header.Values(key)) != 0 {
 				unavailable()
