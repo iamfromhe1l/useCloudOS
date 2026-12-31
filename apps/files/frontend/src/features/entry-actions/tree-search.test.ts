@@ -31,3 +31,39 @@ it('rejects stale, ambiguous or out-of-scope hits', () => {
   for (const path of ['DocsOther/Отчёт', 'Docs/../Отчёт', 'Docs/.private/Отчёт'])
     expect(decode({ ...report, hits: [{ ...file, path }] })).toBe('unavailable')
 })
+
+it('compares the basename only when the browser can reproduce Go casing', () => {
+  const read = (query: string, name: string) =>
+    treeResults(
+      { ...report, query, hits: [{ ...file, path: 'Docs/report/' + name }] },
+      report.root,
+      query,
+    )
+  expect(read('report', 'other.txt')).toBe('unavailable')
+  expect(read('report', 'REPORT.txt')).toHaveLength(1)
+  expect(read('οσ', 'ΟΣ')).toHaveLength(1)
+  expect(read('iz', 'İZ')).toHaveLength(1)
+  expect(read('e\u0301', 'E\u0301')).toHaveLength(1)
+})
+it('requires increasing UTF-8 byte order and a combined 32 KiB path budget', () => {
+  const read = (names: string[]) =>
+    decode({ ...report, hits: names.map((name) => ({ ...file, path: 'Docs/' + name + '/Отчёт' })) })
+  const sorted = ['\ue000', '𐀀']
+  expect(read(sorted)).toHaveLength(2)
+  expect(read(sorted.reverse())).toBe('unavailable')
+  const names = Array.from(
+    { length: 64 },
+    (_, i) =>
+      String(i).padStart(2, '0') +
+      '/' +
+      'a'.repeat(240) +
+      '/' +
+      'б'.repeat(120) +
+      '/' +
+      'x'.repeat(11),
+  )
+  expect(new TextEncoder().encode('Docs/' + names[0] + '/Отчёт')).toHaveLength(512)
+  expect(read(names)).toHaveLength(64)
+  names[63] += 'x'
+  expect(read(names)).toBe('unavailable')
+})

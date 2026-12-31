@@ -29,8 +29,8 @@ scan discards all hits. A complete empty list alone means no matches.
 - From the repository root run
   `go test -race -run '^TestTree' ./apps/files/backend/internal/files ./core/backend/internal/gateway`.
 - With USECLOUD_TEST_DATABASE_URL pointing only to an isolated disposable
-  PostgreSQL database, run `bash apps/files/review/tree-search/protected.sh`.
-  This manual check reuses the folder-compare bridge and starts a compiled
+  PostgreSQL database, run `bash scripts/ci/snapshot-bridge/tree-search.sh`.
+  This snapshot bridge check reuses the folder-compare bridge and starts a compiled
   Files process on a Unix socket. The database fixture changes test grants.
 - In apps/files/frontend run `npm test` and
   `npm run test:e2e -- tree-search.spec.ts match-reveal.spec.ts`.

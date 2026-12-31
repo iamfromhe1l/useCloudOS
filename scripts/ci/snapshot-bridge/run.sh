@@ -61,6 +61,7 @@ for app in files backup; do git show "HEAD:apps/$app/manifest/manifest.yaml" > "
 "$bin/pg_ctl" -D "$work/data" -l "$work/postgres.log" -o "-c listen_addresses='' -k $work" -w -t 30 start
 export BRIDGE_BIN=$work
 bash "$src/folder-compare.sh"
+USECLOUD_TEST_DATABASE_URL="postgres:///postgres?host=$work&sslmode=disable" bash "$src/tree-search.sh"
 bash "$src/integrity.sh"
 USECLOUD_TEST_DATABASE_URL="postgres:///postgres?host=$work&sslmode=disable" go test -race -count=1 -v -run '^Test(EntryEnvelope|BackupEntryReadRevocation|ProtectedDuplicateInsights|ProtectedFilesIntegrity|IntegrityContract|DuplicateWire|BackupComparisonBoundary|Subtree.*|DiffQuery|DiffProjection|SearchRequest|SearchProjection)$' "./$gw" | tee "$work/gate"
 require_pass "$work/gate" TestProtectedFilesIntegrity TestIntegrityContract

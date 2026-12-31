@@ -55,5 +55,6 @@ func TestProtectedTreeSearch(t *testing.T) {
 		if calls != 3 {
 			t.Fatal("no recheck")
 		}
+		t.Log("Protected tree search: anonymous 401, private 403, nested name 200, late revoke 403")
 	})
 }
