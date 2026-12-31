@@ -114,12 +114,12 @@ jobs:
           containers-discovery.spec.ts containers-navigation.spec.ts visual.spec.ts overflow.spec.ts
           --grep 'containers discovery|containers navigation|containers visual shell|containers light theme|very long container strings'
           --reporter=list,html,json
-      - name: Check Containers logs and Compose dependencies (synthetic HTTP)
+      - name: Check Containers logs, Compose dependencies and ports (synthetic HTTP)
         if: "!cancelled() && steps.containers.outcome == 'success'"
         run: >-
           ./node_modules/.bin/playwright test
           --config=apps/containers/frontend/acceptance/playwright.config.ts
-          logs.pw.ts dependencies.pw.ts --workers=2 --reporter=list
+          logs.pw.ts dependencies.pw.ts ports.pw.ts --workers=2 --reporter=list
       - name: Upload browser reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
