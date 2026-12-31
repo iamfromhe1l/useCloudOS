@@ -104,6 +104,38 @@ export function registerQuickFindTests() {
   }
 
   for (const theme of ['light', 'dark']) {
+    test(
+      'Find settings follows the window across the shell breakpoint ' + theme,
+      async ({ page }) => {
+        await preparePage(page, theme)
+        await page.setViewportSize({ width: 599, height: 844 })
+        await page.goto('/settings')
+        const find = page.getByRole('button', { name: 'Find settings' })
+        const field = page.getByRole('textbox', { name: 'Find settings' })
+        for (const width of [600, 320, 1440, 599]) {
+          await find.press('Enter')
+          await expect(field).toHaveValue('')
+          await field.fill('wallpaper')
+          await page.setViewportSize({ width, height: 844 })
+          await expect(field).toBeFocused()
+          await expect(field).toHaveValue('wallpaper')
+          await page.keyboard.press('Escape')
+          await expect(find).toBeFocused()
+          await expect(find).toBeInViewport({ ratio: 1 })
+          await expect(page.getByRole('group', { name: 'Application controls' })).toHaveCount(0)
+          await expect(
+            page.locator('[data-window-titlebar]').getByRole('button', { name: 'Find settings' }),
+          ).toHaveCount(width >= 600 ? 1 : 0)
+          if (width >= 600) {
+            await page.keyboard.press('Tab')
+            await expect(page.getByRole('button', { name: 'Maximize window' })).toBeFocused()
+            await page.keyboard.press('Tab')
+            await expect(page.getByRole('button', { name: 'Close Settings' })).toBeFocused()
+          }
+        }
+      },
+    )
+
     test('Find settings keeps focus during confirmed refresh ' + theme, async ({ page }) => {
       await page.clock.install()
       await preparePage(page, theme)

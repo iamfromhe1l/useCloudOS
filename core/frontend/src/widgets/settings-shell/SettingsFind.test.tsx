@@ -1,5 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useRef } from 'react'
 import { MemoryRouter, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
@@ -9,11 +10,25 @@ import { SettingsFind } from './SettingsFind'
 import { SettingsShell } from './SettingsShell'
 
 vi.mock('@/entities/application', () => ({
-  AppWindow: ({ children }: { children: React.ReactNode }) => children,
+  AppWindow: ({ children, actions }: { children: React.ReactNode; actions?: React.ReactNode }) => (
+    <>
+      {actions}
+      {children}
+    </>
+  ),
 }))
 
 // jsdom lacks native modal lifecycle. Chromium exercises the actual focus trap and Escape.
 beforeEach(() => {
+  // The title bar tooltip measures its anchor through ResizeObserver.
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  )
   const proto = HTMLDialogElement.prototype
   if (proto.showModal === undefined) {
     Object.defineProperty(proto, 'showModal', {
@@ -61,8 +76,20 @@ it('filters locally, never chooses an ambiguous task and navigates once on expli
   const read = vi.fn()
   vi.stubGlobal('fetch', read)
   const choose = vi.fn()
+  function Fixture() {
+    const trigger = useRef<HTMLButtonElement>(null)
+    const search = useRef<{ open: () => void }>(null)
+    return (
+      <>
+        <button ref={trigger} onClick={() => search.current?.open()}>
+          Find settings
+        </button>
+        <SettingsFind admin ref={search} trigger={trigger} choose={choose} />
+      </>
+    )
+  }
   const user = userEvent.setup()
-  renderPage(<SettingsFind admin compact choose={choose} />)
+  renderPage(<Fixture />)
   await user.click(screen.getByRole('button', { name: 'Find settings' }))
   const input = screen.getByRole('textbox', { name: 'Find settings' })
   expect(input).toHaveFocus()

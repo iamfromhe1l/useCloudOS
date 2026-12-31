@@ -1,9 +1,10 @@
 import * as Tabs from '@radix-ui/react-tabs'
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigationType, useSearchParams } from 'react-router-dom'
 
 import { AppWindow } from '@/entities/application'
-import { AppLayout, Icon } from '@/shared/ui'
+import { useCompactShell } from '@/shared/lib'
+import { AppLayout, Icon, PillButton, Tooltip } from '@/shared/ui'
 
 import { destinations } from './settings-tasks'
 import { SettingsFind } from './SettingsFind'
@@ -17,9 +18,37 @@ export function SettingsShell({
   subject?: string
   admin?: boolean
 }) {
+  const [compact, setCompact] = useState(true)
+  const compactShell = useCompactShell()
+  const findButton = useRef<HTMLButtonElement>(null)
+  // Escape and a shell resize can commit in either order. Follow the trigger
+  // only if it still held focus when the old slot was removed.
+  const restoreTrigger = useRef(false)
+  const attachTrigger = useCallback((button: HTMLButtonElement | null) => {
+    if (!button) restoreTrigger.current = document.activeElement === findButton.current
+    findButton.current = button
+    if (button && restoreTrigger.current) {
+      restoreTrigger.current = false
+      if (document.activeElement === document.body) button.focus()
+    }
+  }, [])
+  const search = useRef<{ open: () => void }>(null)
+  const trigger = (
+    <PillButton
+      ref={attachTrigger}
+      iconOnly={compact}
+      tone={compactShell ? 'neutral' : 'quiet'}
+      aria-haspopup="dialog"
+      aria-label="Find settings"
+      className="shrink-0"
+      onClick={() => search.current?.open()}
+    >
+      <Icon name="search" className="size-5" />
+      {!compact && 'Find settings'}
+    </PillButton>
+  )
   const layout = useRef<HTMLDivElement>(null)
   const unit = useRef<HTMLSpanElement>(null)
-  const [compact, setCompact] = useState(true)
   useLayoutEffect(() => {
     const box = layout.current
     const rem = unit.current
@@ -66,7 +95,7 @@ export function SettingsShell({
       pending.current = null
       if (document.activeElement !== previous && document.activeElement !== document.body) return
       if (returning) {
-        const trigger = layout.current?.querySelector<HTMLElement>('[data-settings-find]')
+        const trigger = findButton.current
         trigger?.focus({ preventScroll: true })
         trigger?.scrollIntoView?.({ block: 'nearest' })
         return
@@ -134,7 +163,17 @@ export function SettingsShell({
       focused.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [compact])
   return (
-    <AppWindow appId="settings">
+    <AppWindow
+      appId="settings"
+      actions={compactShell ? undefined : <Tooltip label="Find settings">{trigger}</Tooltip>}
+    >
+      <SettingsFind
+        key={JSON.stringify([subject, params.toString()])}
+        ref={search}
+        trigger={findButton}
+        admin={Boolean(subject && admin)}
+        choose={choose}
+      />
       <Tabs.Root
         value={selected}
         onValueChange={selectSection}
@@ -156,12 +195,7 @@ export function SettingsShell({
                   : 'flex flex-col gap-1'
               }
             >
-              <SettingsFind
-                key={JSON.stringify([subject, params.toString()])}
-                admin={Boolean(subject && admin)}
-                compact={compact}
-                choose={choose}
-              />
+              {compactShell && trigger}
               <Tabs.List
                 ref={navigation}
                 aria-label="Settings sections"
