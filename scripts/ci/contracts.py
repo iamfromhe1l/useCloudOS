@@ -4,6 +4,11 @@ from pathlib import Path
 import sys
 
 REQUIRED = {
+    ("internal/platform", "TestFamilyEffectivePermissions"),
+    ("internal/platform", "TestFamilyEffectivePermissions/folder_rights"),
+    ("internal/platform", "TestStorageHealthContract"),
+    ("internal/gateway", "TestFamilyFilesThroughGateway"),
+    ("internal/gateway", "TestFilesCopyAndSearchThroughGateway"),
     ("internal/database", "TestPostgresRegistryAndSessions"),
     ("internal/database", "TestPostgresFamilyMigrationAndReopen"),
     ("internal/database", "TestPostgresFamilyMigrationAndProcessRestart"),
@@ -17,8 +22,6 @@ REQUIRED = {
 }
 OPT_IN = {
     ("internal/buildinfo", "TestLiveFixturePackageIdentity"),
-    ("internal/gateway", "TestFamilyFilesThroughGateway"),
-    ("internal/gateway", "TestFilesCopyAndSearchThroughGateway"),
 }
 
 

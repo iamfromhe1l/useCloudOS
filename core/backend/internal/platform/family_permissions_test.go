@@ -80,6 +80,8 @@ func TestFamilyEffectivePermissions(t *testing.T) {
 		h.FamilyEnabled = true
 		handler := h.Bind(http.NotFoundHandler())
 		login := httptest.NewRequest("POST", h.Auth.Origin+"/api/v1/login", strings.NewReader(`{"username":"reader","password":"synthetic-test-only"}`))
+		// Isolate this household from the process-wide per-peer login limit.
+		login.RemoteAddr = "192.0.2.194:1234"
 		login.Header.Set("Origin", h.Auth.Origin)
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, login)
@@ -243,6 +245,7 @@ func testFamilyActions(t *testing.T, h HTTP, reader *http.Cookie) {
 	call := func(cookie *http.Cookie, method, path, body string, status int) *httptest.ResponseRecorder {
 		t.Helper()
 		req := httptest.NewRequest(method, h.Auth.Origin+path, strings.NewReader(body))
+		req.RemoteAddr = "192.0.2.195:1234"
 		req.Header.Set("Origin", h.Auth.Origin)
 		if cookie != nil {
 			req.AddCookie(cookie)

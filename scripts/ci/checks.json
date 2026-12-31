@@ -35,10 +35,11 @@
   },
   "core-backend.yml": {
     "job": "native",
-    "sha256": "93abbb09710ee8b9e3a36b6fbf3195a5b01ab42d2601048cdcd8633e21189cc5",
+    "sha256": "26c7dc520ae06af4783b67c71899de4cb9fed4b21cffe0eca5e841609a2a0eb9",
     "paths": [
       ".github/workflows/core-backend.yml",
       "core/backend/**",
+      "apps/files/backend/**",
       "apps/files/manifest/manifest.yaml",
       "packages/manifest/**",
       "scripts/ci/contracts.py",
