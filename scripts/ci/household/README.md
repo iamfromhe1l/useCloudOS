@@ -36,3 +36,13 @@ clean exit and race output even with a zero exit code. Both real services run
 with race instrumentation and halt on detection. The browser completion line
 is intermediate. Only after both waits and closed-log checks can the runner
 print the final marker. Browser failure diagnostics use counts only.
+
+The snapshot job runs `bash scripts/ci/household/check.sh` after its existing
+checks. Only this entry point reuses the two app builds made earlier in that
+job. It builds Core and starts its own disposable services. It requires the
+entire runner to exit successfully and emit exactly one final marker, and
+rejects skipped tests. Use the standalone command above outside the job.
+
+The only added path trigger is this harness directory. Existing snapshot
+triggers continue to apply. A Core UI-only change outside those triggers
+does not start this job.

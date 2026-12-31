@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/snapshot-bridge.yml'
       - 'scripts/ci/snapshot-bridge/**'
+      - 'scripts/ci/household/**'
       - 'apps/backup/backend/**'
       - 'apps/files/backend/**'
       - 'apps/backup/manifest/manifest.yaml'
@@ -178,3 +179,5 @@ jobs:
           persist-credentials: false
       - name: Verify protected snapshot copies with private PostgreSQL and Unix sockets
         run: bash scripts/ci/snapshot-bridge/run.sh
+      - name: Verify household recovery through the built shell
+        run: PATH="/usr/lib/postgresql/16/bin:$PATH" bash scripts/ci/household/check.sh

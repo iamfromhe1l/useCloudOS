@@ -126,10 +126,11 @@
   },
   "snapshot-bridge.yml": {
     "job": "snapshot",
-    "sha256": "45114d067158b6002c83bfb6a70325af08d9373dadf8821b7d17dcb62f4d216a",
+    "sha256": "a931841d2085ff31a7368ea027b386389f2dd080f6043b15f35551dcced979f8",
     "paths": [
       ".github/workflows/snapshot-bridge.yml",
       "scripts/ci/snapshot-bridge/**",
+      "scripts/ci/household/**",
       "apps/backup/backend/**",
       "apps/files/backend/**",
       "apps/backup/manifest/manifest.yaml",

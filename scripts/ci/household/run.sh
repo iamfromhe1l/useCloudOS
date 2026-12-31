@@ -3,7 +3,15 @@ set -euo pipefail
 umask 077
 cd "$(dirname "$0")/../../.."
 src=$PWD/scripts/ci/household
-[[ $# == 0 && $EUID != 0 ]]
+[[ $EUID != 0 ]]
+build=(core apps/files apps/backup)
+if (( $# )); then
+  [[ $# == 1 && $1 == --reuse-app-builds ]]
+  for app in files backup; do
+    [[ -s apps/$app/frontend/dist/index.js ]]
+  done
+  build=(core)
+fi
 for key in ${!PG@}; do unset "$key"; done
 unset USECLOUD_TEST_DATABASE_URL CLOUD_CORE_DATABASE_URL USECLOUD_TEST_RESTIC
 export GOTOOLCHAIN=local
@@ -23,7 +31,7 @@ cleanup() {
 }
 trap cleanup EXIT
 export JOURNEY=$work TMPDIR=$work
-for ui in core apps/files apps/backup; do
+for ui in "${build[@]}"; do
   (cd "$ui/frontend" && npm run build)
 done
 bk=$PWD/apps/backup/backend/cmd/backup-service

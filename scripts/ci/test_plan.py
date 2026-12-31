@@ -63,6 +63,15 @@ class Matrix(unittest.TestCase):
         with self.assertRaises(ValueError):
             classify("scripts/build/unreviewed.mjs")
 
+    def test_household_journey(self):
+        for name in ("check.sh", "run.sh", "services.sh", "services-test.sh",
+                     "backup.go.txt", "core.go.txt", "browser.mjs", "README.md"):
+            with self.subTest(name=name):
+                result = classify("scripts/ci/household/" + name)
+                self.assertIn("snapshot-bridge.yml/snapshot", required(result))
+                with self.assertRaises(ValueError):
+                    plan.verify(result, [])
+
     def test_snapshot_bridge(self):
         job = "snapshot-bridge.yml/snapshot"
         for path in ["scripts/ci/snapshot-bridge/run.sh", "scripts/ci/snapshot-bridge/gateway.go.txt",
