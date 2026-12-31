@@ -23,6 +23,7 @@ backend:
     - { method: POST, path: /backup, permission: background.run }
     - { method: POST, path: /cancel, permission: background.run }
     - { method: POST, path: /check, permission: background.run }
+    - { method: POST, path: /check-subset, permission: background.run }
     - { method: GET, path: /restore, permission: background.run }
     - { method: POST, path: /restore, permission: background.run }
     - { method: GET, path: /recovery, permission: background.run }

@@ -4,8 +4,17 @@ export const kinds = {
   manual: 'Manual backup',
   scheduled: 'Scheduled backup',
   check: 'Integrity check',
+  subset: 'Partial check',
   unknown: 'Unknown operation',
 }
+export const icons = {
+  manual: 'backup',
+  scheduled: 'backup',
+  check: 'storage',
+  subset: 'storage',
+  unknown: 'info',
+} as const
+
 export const outcomes = {
   running: 'Running',
   succeeded: 'Succeeded',
@@ -20,16 +29,28 @@ export const defaultReview = { kind: '', outcome: '', order: 'newest', page: 0 }
 
 function classify(job: Job, index: number, latest?: OperationSummary) {
   const kind =
-    job.kind === 'check'
-      ? 'check'
-      : job.kind === 'backup'
-        ? job.scheduled
-          ? 'scheduled'
-          : 'manual'
-        : 'unknown'
+    job.kind === 'check-subset'
+      ? 'subset'
+      : job.kind === 'check'
+        ? 'check'
+        : job.kind === 'backup'
+          ? job.scheduled
+            ? 'scheduled'
+            : 'manual'
+          : 'unknown'
   const unconfirmed =
     job.status === 'running' &&
-    (index !== 0 || latest?.status !== 'running' || latest.kind !== job.kind)
+    (index !== 0 ||
+      latest?.status !== 'running' ||
+      latest.kind !== job.kind ||
+      (kind === 'subset' &&
+        (!Number.isInteger(job.part) ||
+          !job.part ||
+          job.part < 1 ||
+          job.part > 8 ||
+          latest.part !== job.part ||
+          !job.time ||
+          latest.startedAt !== job.time)))
   const outcome = unconfirmed || !Object.hasOwn(outcomes, job.status) ? 'unknown' : job.status
   return { job, index, kind, outcome, unconfirmed } as const
 }
