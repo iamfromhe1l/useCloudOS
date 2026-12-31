@@ -14,7 +14,7 @@ describe('Compose preview input', () => {
     const result = within(screen.getByRole('region', { name: 'Compose preview' }))
     await user.type(source, 'services:\n  web:\n    image: example/web:1')
     await user.click(screen.getByRole('button', { name: 'Preview', exact: true }))
-    expect(result.getByText('example/web:1')).toBeInTheDocument()
+    expect(await result.findByText('example/web:1')).toBeInTheDocument()
     await user.clear(source)
     expect(result.getByText('No preview yet')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Preview', exact: true })).toBeDisabled()
