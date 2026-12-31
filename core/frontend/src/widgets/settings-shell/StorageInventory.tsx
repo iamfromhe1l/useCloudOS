@@ -66,7 +66,7 @@ function DeviceRow({ device: d }: { device: StorageDevice }) {
 
 function Reading({ adminId }: { adminId: string }) {
   const query = useStorageDevices(adminId)
-  const choose = useRef<((name: string) => void) | null>(null)
+  const choose = useRef<((name?: string) => void) | null>(null)
   const refresh = useRef<HTMLButtonElement>(null)
   const denied = query.data?.denied
   const data = query.data?.inventory
@@ -150,7 +150,11 @@ function Reading({ adminId }: { adminId: string }) {
       )}
       {data && !stale && devices.length > 0 && (
         <>
-          <DeviceActivity key={query.dataUpdatedAt} onDenied={deny} />
+          <DeviceActivity
+            health={devices.some((d) => d.kind === 'disk') ? () => choose.current?.() : undefined}
+            key={query.dataUpdatedAt}
+            onDenied={deny}
+          />
           <DeviceHealth
             key={query.data?.generation}
             replaceInventory={query.replaceInventory}
@@ -186,7 +190,7 @@ export function StorageInventory({ adminId }: { adminId: string }) {
           {open ? 'Hide devices' : 'View devices'}
         </PillButton>
       </div>
-      <div id={id}>{open && <Reading adminId={adminId} />}</div>
+      <div id={id}>{open && <Reading key={adminId} adminId={adminId} />}</div>
     </section>
   )
 }

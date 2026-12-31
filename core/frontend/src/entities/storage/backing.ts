@@ -19,7 +19,7 @@ function trace(
       if (device.kind === 'disk') disks.push(name)
       else unresolved.push(name)
     }
-    for (const source of sources) if (!previous.has(source)) previous.set(source, name)
+    for (const source of [...sources].sort()) if (!previous.has(source)) previous.set(source, name)
   }
   return { root, disks: disks.sort(), unresolved: unresolved.sort(), previous }
 }
@@ -50,6 +50,7 @@ export function backingPaths(reading: Inventory, stale: boolean) {
   const disks = new Set(right.disks)
   const common = left.disks.filter((d) => disks.has(d))
   return {
+    layers: { system: [...left.previous.keys()], data: [...right.previous.keys()] },
     system: summarize(left, common[0]),
     data: summarize(right, common[0]),
     common,

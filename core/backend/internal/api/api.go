@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"usecloudos/backend/internal/auth"
 	"usecloudos/backend/internal/buildinfo"
@@ -160,6 +161,20 @@ func (a *API) activity(w http.ResponseWriter, r *http.Request) {
 	}
 	if reader, ok := a.systemService.(system.ActivityReader); ok {
 		if result, e := reader.Activity(r.Context()); e == nil && r.Context().Err() == nil {
+			// Protect authenticated the original request. After the blocking sample,
+			// confirm the same session generation, principal and role before release.
+			// Preserve legacy counters without adding location data to development mode.
+			if a.healthAuth == nil || a.healthAuth.Pool == nil {
+				result.Inventory = nil
+			} else {
+				ctx, cancel := context.WithTimeout(r.Context(), time.Second)
+				defer cancel()
+				_, deadline, live := a.healthAuth.CurrentAdminSessionDeadline(ctx)
+				if !live || !time.Now().Before(deadline) {
+					writeError(w, http.StatusForbidden, "PERMISSION_DENIED", "Current administrator session required")
+					return
+				}
+			}
 			writeJSON(w, http.StatusOK, result)
 			return
 		}
