@@ -7,11 +7,12 @@ import { BackupActivity } from './BackupActivity'
 import { BackupCopyStatus } from './BackupCopyStatus'
 import { BackupPlanFeedback } from './BackupPlanFeedback'
 import { BackupPlanOverview } from './BackupPlanOverview'
-import { BackupRepositorySettings } from './BackupRepositorySettings'
+import { BackupRepositorySettings, subsetLabel } from './BackupRepositorySettings'
 import { BackupRestore } from './BackupRestore'
 import { BackupRetentionSettings } from './BackupRetentionSettings'
 import { BackupScheduleSettings } from './BackupScheduleSettings'
 import { BackupSectionNavigation, useBackupSectionNavigation } from './BackupSectionNavigation'
+import { usePartialCheck } from './usePartialCheck'
 import styles from './Workspace.module.css'
 
 type BackupPlanProps = {
@@ -74,7 +75,7 @@ export function BackupPlan({ planId, reloadPlans, header, pageError }: BackupPla
   async function act(
     route: string,
     body: Record<string, string | number | boolean> = {},
-    parameters = {},
+    parameters: Record<string, string> = {},
   ) {
     const signal = scope.current?.signal
     if (!signal || signal.aborted) return false
@@ -96,6 +97,7 @@ export function BackupPlan({ planId, reloadPlans, header, pageError }: BackupPla
   }
 
   const jobs = state?.jobs ?? []
+  const partial = usePartialCheck(planId, scope, readPlan, setPending, jobs)
   const latestJob = jobs[0]
   const scheduledBackupFailed =
     latestJob?.kind === 'backup' && latestJob.scheduled && latestJob.status === 'failed'
@@ -145,6 +147,7 @@ export function BackupPlan({ planId, reloadPlans, header, pageError }: BackupPla
       {!scheduledBackupFailed &&
         (latestJob?.status === 'failed' || latestJob?.status === 'skipped') &&
         latestJob.error &&
+        !(tab === 'Settings' && latestJob.kind === 'check-subset') &&
         tab !== 'Activity' && (
           <p role="alert" className="text-error first-letter:uppercase">
             {latestJob.error}
@@ -162,7 +165,7 @@ export function BackupPlan({ planId, reloadPlans, header, pageError }: BackupPla
             <div className={styles.panel + ' flex flex-wrap items-center gap-3'}>
               <BackupCopyStatus
                 progress={state.copyProgress}
-                checking={jobs[0]?.kind === 'check'}
+                checking={jobs[0]?.kind === 'check' || jobs[0]?.kind === 'check-subset'}
               />
               <Button
                 className="rounded-shape-control"
@@ -245,6 +248,8 @@ export function BackupPlan({ planId, reloadPlans, header, pageError }: BackupPla
                 check={check}
                 disabled={!last || Boolean(repositoryBlockedReason)}
                 runCheck={() => void act('check')}
+                {...partial}
+                subset={subsetLabel(state, !!loadError)}
               />
             </div>
           )}

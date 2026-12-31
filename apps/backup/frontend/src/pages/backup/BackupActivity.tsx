@@ -3,7 +3,7 @@ import { useId, useRef, useState } from 'react'
 
 import type { Job, OperationSummary } from '@/shared/api'
 
-import { activityHistory, defaultReview, kinds, outcomes } from './activityHistory'
+import { activityHistory, defaultReview, icons, kinds, outcomes } from './activityHistory'
 import { LatestOperation } from './LatestOperation'
 
 const notice =
@@ -220,12 +220,13 @@ export function BackupActivity({
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                         <span className="flex flex-wrap items-center gap-2 font-semibold">
                           <Icon
-                            name={
-                              kind === 'check' ? 'storage' : kind === 'unknown' ? 'info' : 'backup'
-                            }
+                            name={icons[kind]}
                             className="size-5 shrink-0 text-on-surface-variant"
                           />
-                          <span>{kinds[kind]}</span>
+                          <span>
+                            {kinds[kind]}
+                            {kind === 'subset' && job.part && ` · Group ${job.part} of 8`}
+                          </span>
                         </span>
                         <time
                           className="text-body-small text-on-surface-variant"
