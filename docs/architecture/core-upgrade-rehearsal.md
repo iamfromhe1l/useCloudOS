@@ -23,8 +23,10 @@ changes during the run and does not establish provenance.
 2. Release two Open calls waiting on the actual migration lock. Require exactly
    001–008, distinct session generations, pin constraints and stable registry,
    grants, publisher trust, Family membership and install attempts after reopen.
-3. Restore into a different empty database in one transaction. Reject damaged
-   input, the source and a second restore. Compare the original column metadata,
+3. Create the recovery database from `template0` immediately before a
+   single-transaction restore. Reject damaged input, the source and any
+   existing target, including an empty database, a non-public schema with a
+   table or a standalone public function. Preserve both test sentinels. Compare the original column metadata,
    ordered journal and seeded rows. Confirm the restored membership trigger,
    detect deliberately altered grants and check the upgraded source again.
 

@@ -89,12 +89,12 @@ func (r rehearsal) records(c *pgx.Conn) [32]byte {
 func TestCoreUpgradeRecovery(t *testing.T) {
 	r := newRehearsal(t)
 	src := r.connect("rehearsal_source")
-	dst := r.connect("rehearsal_restore")
+	admin := r.connect("postgres")
 	names := r.seed(src)
 	baseline := r.records(src)
 	dump := r.run("pg_dump", "--format=custom", "--no-owner", "--no-privileges", "--dbname", r.url("rehearsal_source"))
 	sum := sha256.Sum256(dump)
-	if len(dump) == 0 || !errors.Is(r.restore(dst, dump[:len(dump)-1], sum), errDamage) {
+	if len(dump) == 0 || !errors.Is(r.restore(admin, dump[:len(dump)-1], sum), errDamage) {
 		t.Fatal("damaged dump")
 	}
 	if !errors.Is(r.restore(src, dump, sum), errTarget) {
@@ -109,11 +109,12 @@ func TestCoreUpgradeRecovery(t *testing.T) {
 	catalog := r.scalar(src, catalogSQL)
 	r.upgrade(src, names, baseline, catalog)
 	upgraded := r.upgradedState(src)
-	if err := r.restore(dst, dump, sum); err != nil {
+	if err := r.restore(admin, dump, sum); err != nil {
 		t.Fatal(err)
 	}
+	dst := r.connect("rehearsal_restore")
 	r.verifyOld(dst, names, baseline, catalog)
-	if !errors.Is(r.restore(dst, dump, sum), errTarget) {
+	if !errors.Is(r.restore(admin, dump, sum), errTarget) {
 		t.Fatal("nonempty restore target")
 	}
 	r.exec(dst, "BEGIN; UPDATE app_permissions SET granted=true")
@@ -130,4 +131,37 @@ func TestCoreUpgradeRecovery(t *testing.T) {
 		t.Fatal("source changed during recovery")
 	}
 	t.Log("damaged dump, wrong target, repeat restore and grant drift rejected; independent 001–006 recovery verified")
+
+	t.Run("existing_target", func(t *testing.T) { checkExistingTargets(t, dump, sum) })
+}
+
+func checkExistingTargets(t *testing.T, dump []byte, sum [32]byte) {
+	for _, tc := range []struct{ name, seed, read string }{
+		{name: "already_empty"},
+		{"other_schema", `CREATE SCHEMA retained; CREATE TABLE retained.sentinel(value text); INSERT INTO retained.sentinel VALUES ('preserved')`, `SELECT value FROM retained.sentinel`},
+		{"public_function", `CREATE FUNCTION public.sentinel() RETURNS text LANGUAGE SQL AS $$ SELECT 'preserved'::text $$`, `SELECT public.sentinel()`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newRehearsal(t)
+			admin := r.connect("postgres")
+			r.exec(admin, "CREATE DATABASE rehearsal_restore TEMPLATE template0")
+			dst := r.connect("rehearsal_restore")
+			if tc.seed != "" {
+				r.exec(dst, tc.seed)
+			}
+			// An attempted pg_restore would now fail with an executable lookup
+			// error instead of the required errTarget.
+			t.Setenv("PATH", t.TempDir())
+			err := r.restore(admin, dump, sum)
+			if !errors.Is(err, errTarget) {
+				t.Errorf("expected errTarget, got %v", err)
+			}
+			if tc.read != "" && r.scalar(dst, tc.read) != "preserved" {
+				t.Fatal("lost sentinel")
+			}
+			if r.scalar(dst, "SELECT (to_regclass('public.users') IS NULL)::text") != "true" {
+				t.Fatal("existing database was modified")
+			}
+		})
+	}
 }

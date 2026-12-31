@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // Only an ephemeral Unix socket in a private, newly created directory.
@@ -79,7 +80,6 @@ func newRehearsal(t *testing.T) rehearsal {
 	r.run("pg_ctl", "-D", data, "-l", filepath.Join(socket, "server.log"), "-w", "start")
 	admin := r.connect("postgres")
 	r.exec(admin, "CREATE DATABASE rehearsal_source TEMPLATE template0")
-	r.exec(admin, "CREATE DATABASE rehearsal_restore TEMPLATE template0")
 	return r
 }
 
@@ -114,20 +114,24 @@ func (r rehearsal) exec(c *pgx.Conn, sql string, args ...any) {
 }
 
 var errDamage = errors.New("dump checksum mismatch")
-var errTarget = errors.New("restore requires the empty recovery database")
+var errTarget = errors.New("restore requires a newly created recovery database")
 
-func (r rehearsal) restore(c *pgx.Conn, dump []byte, expected [32]byte) error {
+func (r rehearsal) restore(admin *pgx.Conn, dump []byte, expected [32]byte) error {
 	if sha256.Sum256(dump) != expected {
 		return errDamage
 	}
-	var empty bool
-	err := c.QueryRow(r.ctx, `SELECT current_database()='rehearsal_restore' AND NOT EXISTS (
- SELECT FROM pg_class WHERE relnamespace='public'::regnamespace)`).Scan(&empty)
-	if err != nil {
-		return err
-	}
-	if !empty {
+	// Never infer emptiness from a subset of catalogs. Only this call can
+	// create the target in the rehearsal's private cluster. No reuse or cleanup
+	// of an existing database, even if a previous restore failed.
+	if admin.Config().Database != "postgres" || admin.Config().Host != r.socket {
 		return errTarget
+	}
+	if _, err := admin.Exec(r.ctx, "CREATE DATABASE rehearsal_restore TEMPLATE template0"); err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "42P04" {
+			return errTarget
+		}
+		return err
 	}
 	cmd := exec.CommandContext(r.ctx, "pg_restore", "--single-transaction", "--exit-on-error", "--no-owner", "--no-privileges", "--dbname", r.url("rehearsal_restore"))
 	cmd.Stdin = bytes.NewReader(dump)
