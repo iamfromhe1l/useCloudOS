@@ -10,6 +10,7 @@ import { rememberPlanPackage } from './plan-package-focus'
 import { setupProgress } from './setup-progress'
 import { SetupPlanReviewRow } from './SetupPlanReviewRow'
 import { SetupProgressPanel } from './SetupProgressPanel'
+import { unique } from './version-check'
 
 export interface SetupPlan {
   profileId: string
@@ -88,6 +89,8 @@ function SetupPlanView({
     registry.isSuccess && registry.fetchStatus === 'idle' ? registry.data : undefined,
   )
   const { registryConfirmed, catalogConfirmed, step } = progress
+  const retained =
+    catalogConfirmed && registryConfirmed ? undefined : unique(catalog.data?.applications ?? [])
   const pending = selected.filter((app) => step(app.id).action)
   const next =
     pending.find((app) => app.id === plan.preferred) ??
@@ -228,12 +231,9 @@ function SetupPlanView({
                       registryConfirmed={registryConfirmed}
                       step={step(app.id)}
                       next={app === next}
-                      retained={
-                        (!catalogConfirmed || !registryConfirmed) &&
-                        !!catalog.data?.applications?.some(
-                          (item) => item.manifest.metadata.id === app.id,
-                        )
-                      }
+                      retained={!!retained?.has(app.id)}
+                      checking={catalog.isFetching || registry.isFetching}
+                      deferRef={rememberPlanPackage(packageRefs, headingRef, 'defer:' + app.id)}
                       defer={
                         app === next && following
                           ? () => {

@@ -166,3 +166,29 @@ it('waits for a fresh registry before resuming and never submits from the plan',
   expect(await screen.findByText('1 of 1 installed · 0 not installed')).toBeVisible()
   expect(screen.queryByText('Next up · Files')).toBeNull()
 })
+
+it('discards review actions when a refreshed offer loses its manifest identity', async () => {
+  const valid = storeFetch({ catalog })
+  let broken = false
+  vi.stubGlobal('fetch', (input: RequestInfo | URL) =>
+    broken && String(input).endsWith('/api/v1/catalog')
+      ? jsonResponse({ applications: [null, {}], source: 'local' })
+      : valid(input),
+  )
+  const user = userEvent.setup()
+  renderPage(<StoreApp />)
+  await user.click(await screen.findByRole('button', { name: 'Plan my setup' }))
+  await user.click(screen.getByRole('radio', { name: 'Family' }))
+  await user.click(screen.getByRole('switch', { name: 'Include Files' }))
+  await user.click(screen.getByRole('button', { name: 'Review plan' }))
+  expect(await screen.findByText('Next up · Files')).toBeVisible()
+  broken = true
+  await user.click(screen.getByRole('button', { name: 'Refresh catalog' }))
+  expect(await screen.findByText('Check app status')).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Review Files in Store' })).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'All applications' }))
+  expect(
+    await screen.findByText('Catalog unavailable. Installed applications remain usable.'),
+  ).toBeVisible()
+  expect(screen.queryByText('Local catalog is empty')).toBeNull()
+})

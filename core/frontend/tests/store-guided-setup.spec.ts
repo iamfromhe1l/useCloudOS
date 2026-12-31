@@ -5,6 +5,7 @@ import { chromium, expect, test } from '@playwright/test'
 import { parse } from 'yaml'
 
 import { preparePage } from './helpers'
+import { checkPlanFocus } from './store-guided-focus'
 
 for (const theme of ['light', 'dark'])
   for (const mode of ['normal', 'small', 'root', 'zoom']) {
@@ -29,6 +30,8 @@ for (const theme of ['light', 'dark'])
             .first()
             .selectOption({ label: '200%' })
         }
+        const checkPoll = mode === 'normal' || mode === 'zoom'
+        if (checkPoll) await page.clock.install()
         await preparePage(page, theme)
         const offers = await Promise.all(
           ['files', 'backup'].map(async (id, i) => ({
@@ -114,6 +117,7 @@ for (const theme of ['light', 'dark'])
         expect(
           result.violations.filter((v) => v.impact === 'critical' || v.impact === 'serious'),
         ).toEqual([])
+        if (checkPoll) await checkPlanFocus(page, writes, shot)
         await button('Do later').press('Enter')
         await expect(button('Review Backup in Store')).toBeFocused()
         await button('Do later').press('Enter')

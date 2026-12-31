@@ -1,4 +1,4 @@
-import type { RefCallback } from 'react'
+import { type RefCallback, useState } from 'react'
 
 import { PillButton } from '@/shared/ui'
 
@@ -12,6 +12,8 @@ export function SetupPlanReviewRow({
   reviewRef,
   onReview,
   next,
+  checking,
+  deferRef,
   defer,
 }: {
   app: { name: string }
@@ -21,6 +23,8 @@ export function SetupPlanReviewRow({
   reviewRef: RefCallback<HTMLButtonElement>
   onReview: () => void
   next: boolean
+  checking: boolean
+  deferRef: RefCallback<HTMLButtonElement>
   defer?: () => void
 }) {
   const enabled = registryConfirmed && step.offered
@@ -60,13 +64,34 @@ export function SetupPlanReviewRow({
           >
             Review {app.name} in Store
           </PillButton>
-          {defer && (
-            <PillButton tone="quiet" onClick={defer}>
-              Do later
-            </PillButton>
-          )}
+          {(defer || checking) && <DeferAction action={defer} buttonRef={deferRef} />}
         </div>
       )}
     </div>
+  )
+}
+
+// Keep only the focused control during revalidation. A changed plan unmounts
+// this component and the shared ref moves stranded focus to the plan heading.
+function DeferAction({
+  action,
+  buttonRef,
+}: {
+  action?: () => void
+  buttonRef: RefCallback<HTMLButtonElement>
+}) {
+  const [focused, setFocused] = useState(false)
+  if (!action && !focused) return null
+  return (
+    <PillButton
+      ref={buttonRef}
+      tone="quiet"
+      aria-disabled={!action || undefined}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      onClick={action}
+    >
+      Do later
+    </PillButton>
   )
 }
