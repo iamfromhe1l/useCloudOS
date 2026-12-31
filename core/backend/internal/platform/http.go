@@ -55,7 +55,13 @@ func (h HTTP) bind(system http.Handler, github http.RoundTripper) http.Handler {
 	protected.HandleFunc("DELETE /api/v1/publishers/{id}/impact", h.publisherImpact)
 	protected.HandleFunc("PUT /api/v1/apps/{id}/permissions/{permission}", h.permission)
 	protected.HandleFunc("POST /api/v1/logout", h.Auth.Logout)
-	protected.HandleFunc("GET /api/v1/apps", h.list)
+	appsGateway := gateway.Gateway{
+		FilesDB:         h.Database,
+		SearchDB:        h.Database,
+		CompareSession:  h.Auth.CurrentAdminSessionDeadline,
+		CompareSnapshot: h.Database.BackupComparisonSnapshot,
+		Repository:      h.Manager.Repository, SocketRoot: h.SocketRoot, KeyAllowed: h.Database.KeyAllowed, Audit: h.Auth.Audit, AllowUntrusted: h.Manager.AllowUnsignedEmbedded, FamilyDirectory: auth.PostgresHousehold{Pool: h.Auth.Pool}, FamilyEnabled: h.FamilyEnabled}
+	protected.HandleFunc("GET /api/v1/apps", func(w http.ResponseWriter, r *http.Request) { h.list(w, r, appsGateway) })
 	protected.HandleFunc("GET /api/v1/apps/{id}/update-history", h.updateHistory)
 	protected.HandleFunc("GET /api/v1/apps/{id}/install-attempt/{attempt}", h.installAttempt)
 	protected.HandleFunc("GET /api/v1/apps/{id}/update-attempt/{attempt}", h.updateAttempt)
@@ -80,12 +86,7 @@ func (h HTTP) bind(system http.Handler, github http.RoundTripper) http.Handler {
 	protected.HandleFunc("GET /api/v1/notifications", h.notifications)
 	protected.HandleFunc("GET /api/v1/events", h.events)
 	protected.HandleFunc("POST /api/v1/apps/{id}/notifications", h.notify)
-	protected.Handle("/api/apps/", gateway.Gateway{
-		FilesDB:         h.Database,
-		SearchDB:        h.Database,
-		CompareSession:  h.Auth.CurrentAdminSessionDeadline,
-		CompareSnapshot: h.Database.BackupComparisonSnapshot,
-		Repository:      h.Manager.Repository, SocketRoot: h.SocketRoot, KeyAllowed: h.Database.KeyAllowed, Audit: h.Auth.Audit, AllowUntrusted: h.Manager.AllowUnsignedEmbedded, FamilyDirectory: auth.PostgresHousehold{Pool: h.Auth.Pool}, FamilyEnabled: h.FamilyEnabled})
+	protected.Handle("/api/apps/", appsGateway)
 	protected.HandleFunc("GET /app-assets/{id}/{version}/{asset...}", h.asset)
 	protected.Handle("/", system)
 	public := http.NewServeMux()
@@ -94,6 +95,9 @@ func (h HTTP) bind(system http.Handler, github http.RoundTripper) http.Handler {
 	public.HandleFunc("GET /api/v1/version", func(w http.ResponseWriter, r *http.Request) { system.ServeHTTP(w, r) })
 	authorized := h.Auth.Protect(protected)
 	public.Handle("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/v1/apps" {
+			w.Header().Set("Cache-Control", "no-store")
+		}
 		if r.URL.Path == gateway.FilesDuplicatePath || r.URL.Path == gateway.FilesFolderComparePath || r.URL.Path == gateway.FilesIntegrityPath || r.URL.Path == gateway.FilesTreePath {
 			w.Header().Set("Cache-Control", "no-store")
 		}
@@ -151,7 +155,7 @@ func admin(w http.ResponseWriter, r *http.Request) bool {
 	}
 	return true
 }
-func (h HTTP) list(w http.ResponseWriter, r *http.Request) {
+func (h HTTP) list(w http.ResponseWriter, r *http.Request, appsGateway gateway.Gateway) {
 	apps, err := h.Manager.Repository.List(r.Context())
 	if err != nil {
 		gateway.Error(w, 503, "REGISTRY_UNAVAILABLE", "Application registry unavailable")
@@ -168,7 +172,15 @@ func (h HTTP) list(w http.ResponseWriter, r *http.Request) {
 		apps[i].UpdateSnapshot = apps[i].Snapshot()
 		apps[i].EffectivePermissions = []string{}
 		for _, p := range apps[i].Grants {
-			if auth.Allowed(auth.User(r.Context()), p) {
+			var allowed bool
+			if p == manifest.FamilyPermission {
+				// Keep the stored service status for the gateway check. The live
+				// runtime observation may only further restrict visibility.
+				allowed = apps[i].Status == "running" && appsGateway.FamilyVisible(r.Context(), apps[i])
+			} else {
+				allowed = auth.Allowed(auth.User(r.Context()), p)
+			}
+			if allowed {
 				apps[i].EffectivePermissions = append(apps[i].EffectivePermissions, p)
 			}
 		}
