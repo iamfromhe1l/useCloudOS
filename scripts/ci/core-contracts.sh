@@ -19,7 +19,9 @@ trap cleanup EXIT
   -o "-c listen_addresses='' -k $work" -w -t 30 start
 export USECLOUD_TEST_DATABASE_URL="postgres:///postgres?host=$work&sslmode=disable"
 export USECLOUD_TEST_POSTGRES_BIN="$bin"
-# Do not opt in to a running Core or to the separate Files service fixture.
+# Only the checkout's Files binary, using disposable roots and Unix sockets.
 unset USECLOUDOS_DISPOSABLE_CORE_RELATIONSHIP USECLOUD_TEST_FILES_SERVICE
+go build -o "$work/files-service" ./apps/files/backend/cmd/files-service
+export USECLOUD_TEST_FILES_SERVICE="$work/files-service"
 go test -race -count=1 -json ./core/backend/... | python3 -I scripts/ci/contracts.py go
 go vet ./core/backend/...

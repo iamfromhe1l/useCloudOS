@@ -21,6 +21,33 @@ export function folderSummary(folder: FolderViewData): FamilyFolderSummary | und
   }
 }
 
+// A recipient list must never introduce owner controls. Disambiguate before
+// filtering so the selected label stays the same on the way in and back.
+export function receivedFolders(rows: readonly FolderViewData[]) {
+  if (!Array.isArray(rows)) return undefined
+  const ids = new Set<string>()
+  for (const row of rows) {
+    const access = row?.capabilities
+    if (
+      typeof row?.id !== 'string' ||
+      !row.id.trim() ||
+      ids.has(row.id) ||
+      typeof row.name !== 'string' ||
+      !row.name.trim() ||
+      row.owned !== false ||
+      access?.view !== true ||
+      typeof access.edit !== 'boolean' ||
+      access.share !== false ||
+      (access.delete !== undefined && access.delete !== false)
+    )
+      return undefined
+    ids.add(row.id)
+  }
+  return distinctLabels(rows.map((row) => ({ ...row, name: row.name.normalize('NFC') }))).flatMap(
+    (folder) => folderSummary(folder) ?? [],
+  )
+}
+
 export function entrySummary(entry: EntryViewData): FamilyEntry {
   return {
     path: entry.path,
@@ -29,14 +56,20 @@ export function entrySummary(entry: EntryViewData): FamilyEntry {
   }
 }
 
+export function folderLabelKey(value: string) {
+  return value.normalize('NFC').replace(/\s+/gu, ' ').trim()
+}
+
 // Reserve every real name, including folders without grants. Ordinals are
 // presentation only, stable across reordering, never mutation identifiers.
 export function distinctLabels<T extends { id: string; name: string }>(roster: readonly T[]): T[] {
   const groups = new Map<string, string[]>()
   for (const { id, name } of roster) {
-    const group = groups.get(name) ?? []
+    // Accessible names fold whitespace, including in a real ordinal suffix.
+    const key = folderLabelKey(name)
+    const group = groups.get(key) ?? []
     group.push(id)
-    groups.set(name, group)
+    groups.set(key, group)
   }
   const labels = new Map<string, string>()
   for (const [name, ids] of groups) {
@@ -47,11 +80,11 @@ export function distinctLabels<T extends { id: string; name: string }>(roster: r
       do {
         label = name + ' · ' + ++ordinal
       } while (groups.has(label))
-      labels.set(id, label)
+      labels.set(id, ' · ' + ordinal)
     }
   }
   return roster.map((item) =>
-    labels.has(item.id) ? { ...item, name: labels.get(item.id)! } : item,
+    labels.has(item.id) ? { ...item, name: item.name + labels.get(item.id)! } : item,
   )
 }
 
