@@ -90,6 +90,7 @@ export function GoToFolder({
           ref={trigger}
           iconOnly
           tone="quiet"
+          data-folder-trigger=""
           aria-label="Go to folder"
           title="Go to folder"
         >
