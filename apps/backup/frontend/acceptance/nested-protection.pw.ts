@@ -97,3 +97,61 @@ for (const theme of ['light', 'dark'] as const) {
     expect(unexpected).toEqual([])
   })
 }
+
+for (const status of [401, 403]) {
+  for (const opened of [false, true]) {
+    test(`clears version and stops polling on ${status} (opened: ${opened})`, async ({ page }) => {
+      await prepareBackup(page, status === 401 ? 'light' : 'dark')
+      const snapshot = 'b'.repeat(64)
+      const latestBackup = {
+        kind: 'backup',
+        status: 'succeeded',
+        snapshot,
+        time: '2026-10-12T06:00:00Z',
+      }
+      const plans = [
+        { id: 'a', name: 'Private archive', source: 'private', latestBackup, protection: {} },
+      ]
+      let selected = false
+      let denied = false
+      let retry = false
+      const later: string[] = []
+      await page.clock.install()
+      await page.route('**/api/apps/**', (r) => {
+        const u = new URL(r.request().url())
+        if (denied && !retry) later.push(u.search)
+        if (r.request().method() !== 'GET' || u.pathname !== '/api/apps/backup/state')
+          return r.abort()
+        if (u.search === '?plans=1') return r.fulfill({ json: { plans, mediaConfigured: true } })
+        if (selected && !retry) {
+          denied = true
+          return r.fulfill({ status, json: {} })
+        }
+        return r.fulfill({ json: { source: 'private', jobs: [latestBackup] } })
+      })
+      await page.goto('/apps/backup')
+      const entry = page.getByRole('button', { name: 'Restore readiness' })
+      await entry.press('Enter')
+      await page.getByText('Version details').press('Enter')
+      const date = page.getByLabel('Backup date')
+      selected = !opened
+      await page.getByRole('button', { name: 'Review version' }).press('Enter')
+      if (opened) {
+        await expect(date).toHaveValue(snapshot)
+        selected = true
+      }
+      await expect(page.getByText('Access to Backup status was denied.')).toBeVisible()
+      const button = page.getByRole('button', { name: 'Retry', exact: true })
+      await expect(button).toBeFocused()
+      await expect(page.getByText('Private archive', { exact: false })).toHaveCount(0)
+      await expect(date).toHaveCount(0)
+      await expect(entry).toHaveCount(0)
+      await page.clock.fastForward(5000)
+      expect(later).toEqual([])
+      retry = true
+      await button.press('Enter')
+      await expect(entry).toBeVisible()
+      await expect(date).toHaveCount(0)
+    })
+  }
+}

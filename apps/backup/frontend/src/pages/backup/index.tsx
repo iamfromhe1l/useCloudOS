@@ -2,7 +2,7 @@ import { AppLayout, Button, Field, Icon, Skeleton } from '@usecloud/ui'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { CopySession } from '@/features/restore-copy'
-import { type PlanList, type PlanSummary, request } from '@/shared/api'
+import { BackupResponseError, type PlanList, type PlanSummary, request } from '@/shared/api'
 
 import { BackupPlan } from './BackupPlan'
 import { BackupSetup } from './BackupSetup'
@@ -45,7 +45,11 @@ function Workspace() {
     if (!next.plans.length) setReadiness(false)
   }, [])
 
+  const catalogRead = useRef<AbortController | null>(null)
+  const retryControl = useRef<HTMLButtonElement>(null)
   const denyCatalog = useCallback((message: string) => {
+    catalogRead.current?.abort()
+    setCreating(false)
     setReadiness(false)
     setReview(undefined)
     setPlanId('')
@@ -53,17 +57,29 @@ function Workspace() {
     setError(message)
   }, [])
   const loadPlans = useCallback(async () => {
+    catalogRead.current?.abort()
+    const controller = new AbortController()
+    catalogRead.current = controller
     setError('')
     try {
-      acceptCatalog(await request<PlanList>('state?plans=1'))
+      const next = await request<PlanList>('state?plans=1', undefined, controller.signal)
+      if (!controller.signal.aborted) acceptCatalog(next)
     } catch (failure) {
+      if (controller.signal.aborted) return
+      if (failure instanceof BackupResponseError && [401, 403].includes(failure.status))
+        return denyCatalog(failure.message)
       setError((failure as Error).message)
     }
-  }, [acceptCatalog])
+  }, [acceptCatalog, denyCatalog])
 
   useEffect(() => {
     void loadPlans()
+    return () => catalogRead.current?.abort()
   }, [loadPlans])
+
+  useLayoutEffect(() => {
+    if (!catalog && error && document.activeElement === document.body) retryControl.current?.focus()
+  }, [catalog, error])
 
   async function savePlan(plan: Record<string, string>) {
     if (!catalog) return
@@ -171,6 +187,7 @@ function Workspace() {
         key={planId}
         planId={planId}
         review={review?.id === planId ? review : undefined}
+        onDenied={denyCatalog}
         reloadPlans={loadPlans}
         header={header}
         pageError={error}
@@ -198,7 +215,14 @@ function Workspace() {
             <Icon name="error" className="size-10 text-error" />
             <h2>Can’t load backup plans</h2>
             <p role="alert">{error}</p>
-            <Button tone="primary" onClick={() => void loadPlans()}>
+            <Button
+              ref={retryControl}
+              tone="primary"
+              onClick={() => {
+                restoreHeaderFocus.current = 'plan'
+                void loadPlans()
+              }}
+            >
               Retry
             </Button>
           </section>
