@@ -190,7 +190,7 @@ export function StoreApp() {
               />
             )}
             {installedOnly && <UpdateInbox inbox={inbox} search={search} open={setSelected} />}
-            {guide && <FirstAppGuide />}
+            {guide && <FirstAppGuide plan={() => openLocalView('profiles')} />}
             {showResults && featured && (
               <CatalogCard
                 candidate={featured}

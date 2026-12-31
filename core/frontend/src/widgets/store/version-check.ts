@@ -48,7 +48,7 @@ export function compareVersions(installed: string, catalog: string) {
 
 type Catalog = { source: string; applications: PackageMetadata[] }
 type Registry = { applications: InstalledApplication[]; systemApplications: unknown[] }
-function unique<T extends PackageMetadata>(items: T[]) {
+export function unique<T extends PackageMetadata>(items: T[]) {
   if (!Array.isArray(items)) return
   const ids = new Map<string, T>()
   for (const item of items) {

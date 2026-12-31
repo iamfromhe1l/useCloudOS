@@ -109,3 +109,39 @@ it('does not offer a package when catalog status is unknown', async () => {
   expect(within(files).queryByRole('button')).not.toBeInTheDocument()
   expect(within(files).getByText('Not installed')).toBeVisible()
 })
+
+it('waits for a fresh registry before resuming and never submits from the plan', async () => {
+  let hold = false
+  let finish!: (response: Response) => void
+  const pending = new Promise<Response>((resolve) => {
+    finish = resolve
+  })
+  const initial = storeFetch()
+  const fetch = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+    expect(init?.method ?? 'GET').toBe('GET')
+    return hold && String(input).endsWith('/api/v1/apps') ? pending : initial(input)
+  })
+  vi.stubGlobal('fetch', fetch)
+  const user = userEvent.setup()
+  renderPage(<StoreApp />)
+  await user.click(await screen.findByRole('button', { name: 'Plan my setup' }))
+  await user.click(screen.getByRole('radio', { name: 'Family' }))
+  await user.click(screen.getByRole('switch', { name: 'Include Files' }))
+  await user.click(screen.getByRole('button', { name: 'Review plan' }))
+  expect(await screen.findByText('Next up · Files')).toBeVisible()
+  hold = true
+  await user.click(screen.getByRole('button', { name: 'Refresh installed apps' }))
+  expect(await screen.findByText('Checking apps…')).toBeVisible()
+  const review = screen.getByRole('button', { name: 'Review Files in Store' })
+  expect(review).toHaveAttribute('aria-disabled', 'true')
+  await user.click(review)
+  expect(screen.queryByText('Requested access')).toBeNull()
+  finish(
+    await jsonResponse({
+      systemApplications: [],
+      applications: [installedEntry('files', 'Files')],
+    }),
+  )
+  expect(await screen.findByText('1 of 1 installed · 0 not installed')).toBeVisible()
+  expect(screen.queryByText('Next up · Files')).toBeNull()
+})

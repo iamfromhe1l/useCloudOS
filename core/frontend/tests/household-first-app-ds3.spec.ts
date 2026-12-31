@@ -168,7 +168,10 @@ test.describe('functional', () => {
       })
       state.registryMode = 'hold'
       const reads = state.registryReads
-      await page.clock.setFixedTime(new Date('2026-10-14T20:43:20Z'))
+      // Details can refresh the registry on mount. Age that read past its 5 s TTL
+      // relative to the page clock, even when the keyboard journey took over 20 s.
+      const now = await page.evaluate(() => Date.now())
+      await page.clock.setFixedTime(new Date(now + 6000))
       await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
       await expect.poll(() => state.registryReads).toBeGreaterThan(reads)
       await expect(guide).toHaveCount(0)
