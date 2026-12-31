@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import type { FileEntry } from '@/entities/file-entry'
 
 import { checkBytes, integrityQuery, maximum } from './integrity'
+import { LocalCopy } from './LocalCopy'
 
 const messages = {
   pending: 'Reading file…',
@@ -56,7 +57,7 @@ export function FileIntegrity({ entry, hidden }: { entry: FileEntry; hidden: boo
   const digest = result && typeof result === 'object' ? result.digest : null
   const input = expected.trim()
   const valid = /^[0-9a-fA-F]{64}$/.test(input)
-  return (
+  const shared = (
     <section
       aria-label="File integrity"
       className="min-w-0 space-y-2 text-body-small wrap-anywhere"
@@ -95,5 +96,11 @@ export function FileIntegrity({ entry, hidden }: { entry: FileEntry; hidden: boo
         </>
       )}
     </section>
+  )
+  return (
+    <>
+      {shared}
+      {query && digest && <LocalCopy digest={digest} size={entry.size} />}
+    </>
   )
 }
