@@ -26,6 +26,10 @@ func (p *linuxProvider) readInventory(ctx context.Context, check *healthRequest)
 		return Inventory{}, err
 	}
 	defer root.Close()
+	return inventoryAt(ctx, root, check)
+}
+
+func inventoryAt(ctx context.Context, root *os.Root, check *healthRequest) (Inventory, error) {
 	before := readPlacement(statLocation)
 	var mounts []mountInfo
 	if f, e := os.Open("/proc/self/mountinfo"); e == nil {

@@ -2,7 +2,38 @@ import { expect, type Locator, type Page } from '@playwright/test'
 
 type CatalogMode = 'full' | 'failed' | 'without-files'
 
-export async function mockPlanCatalog(page: Page, candidates: unknown[]) {
+export async function mockPlanCatalog(
+  page: Page,
+  candidates: { manifest: { permissions: string[] }; digest: string; trust: string }[],
+) {
+  const installed = candidates[0]!
+  await page.route('**/api/v1/apps', (route) =>
+    route.fulfill({
+      json: {
+        systemApplications: ['home', 'settings', 'store'].map((id, i) => ({
+          id,
+          name: id[0]!.toUpperCase() + id.slice(1),
+          route: i ? '/' + id : '/',
+          icon: id === 'store' ? 'apps' : id,
+          colorRole: ['primary', 'secondary', 'tertiary'][i],
+          desktop: i !== 0,
+          dock: true,
+        })),
+        applications: [
+          {
+            manifest: installed.manifest,
+            digest: installed.digest,
+            trust: installed.trust,
+            status: 'running',
+            grants: installed.manifest.permissions,
+            updateSnapshot: 'd'.repeat(64),
+            installedAt: '2026-10-14T00:00:00Z',
+            updatedAt: '2026-10-14T00:00:00Z',
+          },
+        ],
+      },
+    }),
+  )
   let catalogMode: CatalogMode = 'full'
   await page.route('**/api/v1/catalog', (route) =>
     catalogMode === 'failed'

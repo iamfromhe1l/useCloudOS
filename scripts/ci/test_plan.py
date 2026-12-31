@@ -455,6 +455,17 @@ class Matrix(unittest.TestCase):
         self.assertTrue(any(path in args and "tests/store-install-decision.spec.ts" in args
                             for args in selectors))
 
+    def test_store_guided_setup(self):
+        path = "tests/store-guided-setup.spec.ts"
+        jobs = required(classify("core/frontend/" + path))
+        self.assertIn("oci-frontend.yml/frontend", jobs)
+        self.assertIn("storage-frontend.yml/frontend", jobs)
+        workflow = (plan.ROOT / ".github/workflows/storage-frontend.yml").read_text()
+        launcher = "        run: >-\n          npm run visual:test -w @usecloud/core-frontend --\n"
+        selectors = [block.splitlines()[0].split() for block in workflow.split(launcher)[1:]]
+        self.assertTrue(any(path in args and "tests/store-profile-preview.spec.ts" in args
+                            for args in selectors))
+
     def test_shared(self):
         result = classify("packages/manifest/testdata/oci-config.json")
         self.assertEqual(required(result), [
@@ -475,6 +486,8 @@ class Matrix(unittest.TestCase):
         self.assertEqual(required(classify("scripts/ci/contracts.py")),
                          ["core-backend.yml/native", "storage-frontend.yml/frontend"])
         self.assertEqual(required(classify("scripts/ci/core-contracts.sh")), ["core-backend.yml/native"])
+        for path in ("scripts/core-beta.py", "scripts/core-beta-test.py"):
+            self.assertEqual(required(classify(path)), ["core-backend.yml/native"])
 
     def test_core(self):
         for path in ["internal/database/db.go", "cmd/cloud-core/main.go", "internal/platform/x.go",

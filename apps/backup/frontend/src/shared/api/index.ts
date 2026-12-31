@@ -1,5 +1,6 @@
 export type Job = {
-  kind: 'backup' | 'check'
+  kind: 'backup' | 'check' | 'check-subset'
+  part?: number
   status: 'running' | 'succeeded' | 'failed' | 'interrupted' | 'cancelled' | 'skipped'
   time: string
   scheduled?: boolean
@@ -33,6 +34,7 @@ export type TrialAttempt = {
 }
 
 export type OperationSummary = {
+  part?: number
   kind: string
   status: string
   startedAt?: string
@@ -106,4 +108,31 @@ export async function request<T>(
     )
   }
   return (response.status === 204 ? undefined : await response.json()) as T
+}
+
+export async function checkSubset(plan: string, part: number, signal: AbortSignal) {
+  if (!plan || !Number.isInteger(part) || part < 1 || part > 8)
+    throw new Error('Choose a group from 1 to 8.')
+  let response: Response
+  try {
+    response = await fetch(
+      '/api/apps/backup/' + planRoute('check-subset', plan, { part: String(part) }),
+      {
+        method: 'POST',
+        cache: 'no-store',
+        redirect: 'error',
+        signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+      },
+    )
+  } catch {
+    throw new Error('Start not confirmed. Review Activity before trying again.')
+  }
+  if (response.status === 204) return
+  if (response.status === 403)
+    throw new Error('Administrator access and permission to run Backup are required.')
+  if (response.status === 404 || response.status === 405)
+    throw new Error('Partial checks are unavailable for this plan or Backup version.')
+  if (response.status === 409)
+    throw new Error('Check the selected plan and wait for other repository work to finish.')
+  throw new Error('Start not confirmed. Review Activity before trying again.')
 }

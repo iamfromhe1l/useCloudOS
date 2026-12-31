@@ -4,13 +4,26 @@ import { afterEach, expect, it, vi } from 'vitest'
 
 import { jsonResponse, renderPage } from '@/shared/test/render'
 
-import { counter, installedEntry, storeFetch } from './store.test.fixtures'
+import { counter, entry, installedEntry, storeFetch } from './store.test.fixtures'
 import { StoreApp } from './StoreApp'
 
 afterEach(() => vi.unstubAllGlobals())
 
+const catalog = [
+  { ...entry('files', 'Files'), sizeBytes: 4096, digest: 'a'.repeat(64) },
+  { ...entry('containers', 'Containers'), sizeBytes: 4096, digest: 'b'.repeat(64) },
+]
+const installed = (id: string, name: string) => ({
+  ...installedEntry(id, name),
+  digest: (id === 'files' ? 'a' : 'b').repeat(64),
+  updateSnapshot: 'd'.repeat(64),
+})
+
 it('keeps optional choices, ordinary package navigation, search, filter and focus', async () => {
-  vi.stubGlobal('fetch', storeFetch({ installed: [installedEntry('containers', 'Containers')] }))
+  vi.stubGlobal(
+    'fetch',
+    storeFetch({ catalog, installed: [installed('containers', 'Containers')] }),
+  )
   const user = userEvent.setup()
   renderPage(<StoreApp />)
   await screen.findByText('2 apps')
@@ -63,7 +76,15 @@ it('distinguishes confirmed empty catalog from unavailable registry and recovers
     if (String(input).endsWith('/api/v1/apps'))
       return registryAvailable
         ? jsonResponse({
-            applications: installed ? [installedEntry('backup', 'Backup')] : [],
+            applications: installed
+              ? [
+                  {
+                    ...installedEntry('backup', 'Backup'),
+                    digest: 'c'.repeat(64),
+                    updateSnapshot: 'b'.repeat(64),
+                  },
+                ]
+              : [],
             systemApplications: [],
           })
         : jsonResponse({ error: { message: 'unavailable' } }, 503)
@@ -108,4 +129,66 @@ it('does not offer a package when catalog status is unknown', async () => {
   expect(within(files).getByText('Catalog availability unknown.')).toBeVisible()
   expect(within(files).queryByRole('button')).not.toBeInTheDocument()
   expect(within(files).getByText('Not installed')).toBeVisible()
+})
+
+it('waits for a fresh registry before resuming and never submits from the plan', async () => {
+  let hold = false
+  let finish!: (response: Response) => void
+  const pending = new Promise<Response>((resolve) => {
+    finish = resolve
+  })
+  const initial = storeFetch({ catalog })
+  const fetch = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+    expect(init?.method ?? 'GET').toBe('GET')
+    return hold && String(input).endsWith('/api/v1/apps') ? pending : initial(input)
+  })
+  vi.stubGlobal('fetch', fetch)
+  const user = userEvent.setup()
+  renderPage(<StoreApp />)
+  await user.click(await screen.findByRole('button', { name: 'Plan my setup' }))
+  await user.click(screen.getByRole('radio', { name: 'Family' }))
+  await user.click(screen.getByRole('switch', { name: 'Include Files' }))
+  await user.click(screen.getByRole('button', { name: 'Review plan' }))
+  expect(await screen.findByText('Next up · Files')).toBeVisible()
+  hold = true
+  await user.click(screen.getByRole('button', { name: 'Refresh installed apps' }))
+  expect(await screen.findByText('Checking apps…')).toBeVisible()
+  const review = screen.getByRole('button', { name: 'Review Files in Store' })
+  expect(review).toHaveAttribute('aria-disabled', 'true')
+  await user.click(review)
+  expect(screen.queryByText('Requested access')).toBeNull()
+  finish(
+    await jsonResponse({
+      systemApplications: [],
+      applications: [installed('files', 'Files')],
+    }),
+  )
+  expect(await screen.findByText('1 of 1 installed · 0 not installed')).toBeVisible()
+  expect(screen.queryByText('Next up · Files')).toBeNull()
+})
+
+it('discards review actions when a refreshed offer loses its manifest identity', async () => {
+  const valid = storeFetch({ catalog })
+  let broken = false
+  vi.stubGlobal('fetch', (input: RequestInfo | URL) =>
+    broken && String(input).endsWith('/api/v1/catalog')
+      ? jsonResponse({ applications: [null, {}], source: 'local' })
+      : valid(input),
+  )
+  const user = userEvent.setup()
+  renderPage(<StoreApp />)
+  await user.click(await screen.findByRole('button', { name: 'Plan my setup' }))
+  await user.click(screen.getByRole('radio', { name: 'Family' }))
+  await user.click(screen.getByRole('switch', { name: 'Include Files' }))
+  await user.click(screen.getByRole('button', { name: 'Review plan' }))
+  expect(await screen.findByText('Next up · Files')).toBeVisible()
+  broken = true
+  await user.click(screen.getByRole('button', { name: 'Refresh catalog' }))
+  expect(await screen.findByText('Check app status')).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Review Files in Store' })).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'All applications' }))
+  expect(
+    await screen.findByText('Catalog unavailable. Installed applications remain usable.'),
+  ).toBeVisible()
+  expect(screen.queryByText('Local catalog is empty')).toBeNull()
 })
