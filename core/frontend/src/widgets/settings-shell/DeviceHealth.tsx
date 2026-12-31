@@ -121,7 +121,7 @@ export function DeviceHealth({
   onDenied,
 }: {
   inventory: Inventory
-  ref: Ref<(disk: string) => void>
+  ref: Ref<(disk?: string) => void>
   replaceInventory: (inventory: Inventory) => boolean
   onDenied: (focused: boolean) => void
 }) {
@@ -154,8 +154,8 @@ export function DeviceHealth({
     set('idle')
   }
   useImperativeHandle(ref, () => (disk) => {
-    if (!disks.some((d) => d.name === disk)) return
-    if (disk !== name) choose(disk)
+    if (disk !== undefined && !disks.some((d) => d.name === disk)) return
+    if (disk !== undefined && disk !== name) choose(disk)
     picker.current?.focus()
     picker.current?.scrollIntoView({ block: 'center' })
   })
