@@ -35,7 +35,7 @@
   },
   "core-backend.yml": {
     "job": "native",
-    "sha256": "93abbb09710ee8b9e3a36b6fbf3195a5b01ab42d2601048cdcd8633e21189cc5",
+    "sha256": "36d954df8d84fee2241efd55bce19d5bb6c99ee97b6c52ccf74d4c0ddc089237",
     "paths": [
       ".github/workflows/core-backend.yml",
       "core/backend/**",

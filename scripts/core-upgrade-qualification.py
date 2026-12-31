@@ -49,7 +49,11 @@ def unique(items):
 
 
 def events(raw):
-    running = set()
+    # The rehearsal has serial subtests (no pause/cont events). A parent
+    # stays active until every required descendant has finished.
+    running = []
+    passed = set()
+    required = results["REQUIRED"]
     for index, line in enumerate(raw.decode().splitlines()):
         event = json.loads(line, object_pairs_hook=unique)
         action = event["Action"]
@@ -58,13 +62,21 @@ def events(raw):
                 raise ValueError("missing package start")
         elif action == "run":
             name = event["Test"]
-            if name not in results["REQUIRED"] or name in running:
-                raise ValueError("unexpected test")
-            running.add(name)
+            parent = name.rpartition("/")[0] if isinstance(name, str) else None
+            if (name not in required or name in passed
+                    or parent != (running[-1] if running else "")):
+                raise ValueError("unexpected test or inactive parent")
+            running.append(name)
         elif action == "pass":
             if "Test" in event:
-                running.remove(event["Test"])
-            elif running:
+                name = event["Test"]
+                if not running or name != running[-1]:
+                    raise ValueError("out-of-order pass")
+                if any(t.startswith(name + "/") for t in required - passed):
+                    raise ValueError("unfinished descendants")
+                running.pop()
+                passed.add(name)
+            elif running or passed != required:
                 raise ValueError("unfinished tests")
         elif action != "output":
             raise ValueError("unexpected action")

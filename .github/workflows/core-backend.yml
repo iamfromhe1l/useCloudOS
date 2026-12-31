@@ -54,3 +54,4 @@ jobs:
           python3 scripts/core-deb-inspect-test.py
           CORE_BETA_BUILD=1 python3 scripts/core-beta-test.py
           python3 scripts/core-deployment-check-test.py
+          python3 scripts/core-upgrade-qualification-test.py
