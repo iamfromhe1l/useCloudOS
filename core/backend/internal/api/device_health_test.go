@@ -135,6 +135,7 @@ func TestHealthSession(t *testing.T) {
 			request(t, h, cookie, 404)
 			target = original
 			sql := func(query string) { _, err := db.Pool.Exec(ctx, query); must(err) }
+			testLocatedActivity(t, a, cookie, sql)
 			// Hold the observation while a separate connection revokes its session.
 			started := make(chan struct{})
 			revoked := make(chan error, 1)
