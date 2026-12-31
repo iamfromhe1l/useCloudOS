@@ -6,7 +6,7 @@ import { InstallApp } from '@/features/install-app'
 import { useConfirmedRead } from '@/shared/lib'
 import { AppLayout, EmptyState, ErrorState, PillButton, Skeleton } from '@/shared/ui'
 
-import { selectCatalog } from './catalog-discovery'
+import { catalogView, selectCatalog } from './catalog-discovery'
 import { CatalogCard } from './CatalogCard'
 import { CatalogDetail } from './CatalogDetail'
 import { CatalogFilters, CatalogLinks, CatalogResultCount } from './CatalogFilters'
@@ -42,9 +42,9 @@ export function StoreApp() {
   const recipesRef = useRef<HTMLButtonElement>(null)
   const profilesRef = useRef<HTMLButtonElement>(null)
   const restoreLocalFocus = useRef<LocalView | null>(null)
-  const catalogRetry = useRetrySearchFocus(catalog.isError, catalog.refetch, searchRef)
+  const { apps, failed, available } = catalogView(catalog)
+  const catalogRetry = useRetrySearchFocus(failed, catalog.refetch, searchRef)
   const registryRetry = useRetrySearchFocus(registry.isError, registry.refetch, searchRef)
-  const apps = Array.isArray(catalog.data?.applications) ? catalog.data.applications : []
   const installedIds = installedOnly
     ? new Set(registry.data?.applications?.map((app) => app.manifest.metadata.id))
     : undefined
@@ -52,12 +52,12 @@ export function StoreApp() {
   const filtered = search.trim().length > 0
   const visibleCount = results.length + (featured ? 1 : 0)
   const awaitingRegistry = installedOnly && !registry.data
-  const showResults = !inbox.active && !awaitingRegistry && !!catalog.data
+  const showResults = !inbox.active && !awaitingRegistry && available
   // A failed refresh leaves stale data on screen; the status must not assert it as current.
   // Zero matches keep the live region mounted so the empty result is announced, not just shown.
   const showStatus = showResults && !catalog.isError && !(installedOnly && registry.isError)
   const firstApp = useConfirmedRead(registry) && registry.data?.applications.length === 0
-  const catalogConfirmed = useConfirmedRead(catalog)
+  const catalogConfirmed = useConfirmedRead(catalog) && available
   const guide = firstApp && catalogConfirmed && !filtered && !installedOnly && visibleCount > 0
   const detail = apps.find((a) => a.manifest.metadata.id === selected)
   useEffect(() => {
@@ -150,11 +150,11 @@ export function StoreApp() {
               </section>
             )}
             {catalog.isPending && <CatalogSkeleton />}
-            {catalog.isError && (
+            {failed && (
               <ErrorState
-                title={catalog.data ? 'Could not refresh the catalog' : 'Unable to load'}
+                title={available ? 'Could not refresh the catalog' : 'Unable to load'}
                 message={
-                  catalog.data
+                  available
                     ? 'Showing last known results.'
                     : 'Catalog unavailable. Installed applications remain usable.'
                 }
@@ -190,7 +190,7 @@ export function StoreApp() {
               />
             )}
             {installedOnly && <UpdateInbox inbox={inbox} search={search} open={setSelected} />}
-            {guide && <FirstAppGuide />}
+            {guide && <FirstAppGuide plan={() => openLocalView('profiles')} />}
             {showResults && featured && (
               <CatalogCard
                 candidate={featured}

@@ -1,3 +1,22 @@
+import type { useCatalog } from '@/entities/application'
+
+// Never treat an unidentified record as an empty catalog or a partial list.
+export function catalogView(catalog: ReturnType<typeof useCatalog>) {
+  const items = catalog.data?.applications
+  const invalidCatalog =
+    !!catalog.data &&
+    (!Array.isArray(items) ||
+      items.some(
+        (item) =>
+          typeof item?.manifest?.metadata?.id !== 'string' || !item.manifest.metadata.id.trim(),
+      ))
+  return {
+    apps: !invalidCatalog && items ? items : [],
+    failed: catalog.isError || invalidCatalog,
+    available: !!catalog.data && !invalidCatalog,
+  }
+}
+
 export function selectCatalog<
   T extends {
     manifest: { metadata: { id: string; name: string; description: string; author: string } }

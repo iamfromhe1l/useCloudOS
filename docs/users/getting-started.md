@@ -130,20 +130,24 @@ availability guarantee.
    actual installed version and reported state. An installed entry does not
    by itself establish that the service is working.
 
-### What a setup profile means today
+### Set up one app at a time
 
-In **Store → Setup profiles**, optionally compare **Family** and
-**Home Server**. The preview explains suggested applications and what they
-are for; nothing is installed, applied or removed by choosing a profile.
-The preview does not look up package availability or installed status. You may leave
-without choosing either, and return to the same search and filter to review
-individual packages separately.
+1. In **Store**, open **Setup profiles**. With an empty registry and an
+   available catalog, you can also choose **Plan my setup**. Select **Family**
+   or **Home Server** and include only the apps you want. All switches start
+   off. Changing profiles clears your choices.
+2. Choose **Review plan**. The plan checks the local catalog and installed
+   apps separately. If a check fails, refresh that list. A newer catalog
+   version still needs review. **Do later** moves to another pending app
+   without removing your choice.
+3. Open **Review … in Store**. Review the package and requested permissions.
+   Only an administrator can confirm an installation or update. Use **Back
+   to setup plan** to see progress from the registry. Installed apps may
+   still require configuration or access.
 
-The earlier isolated Storybook illustration in the
-[setup profile design](../design/profile-preview.md) still uses synthetic
-availability values and example selections. Those values do not appear in
-the Store preview or describe your actual registry. Neither mode grants
-access or configures apps.
+You can leave via **All applications**. Choices last only while Store stays
+open. Choosing a profile never installs, removes or grants anything. The
+[Storybook illustration](../design/profile-preview.md) uses example data.
 
 For a prepared private evaluation of the family workflow, see the
 [household pilot guide (Russian)](household-pilot.md). It is a separate

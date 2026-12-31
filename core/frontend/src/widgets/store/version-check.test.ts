@@ -101,7 +101,16 @@ it('compares signed packages only with compatible publisher and trust', () => {
   Object.assign(old, { trust: 'verified', publisherKey: keyId })
   Object.assign(next, {
     trust: 'verified',
-    signature: { algorithm: 'Ed25519', keyId, digest: 'c'.repeat(64) },
+    signature: {
+      formatVersion: 1,
+      algorithm: 'Ed25519',
+      keyId,
+      digest: 'd'.repeat(64),
+      publisherId: 'demo',
+      publisherName: 'Demo',
+      publicKey: btoa('k'.repeat(32)),
+      signature: btoa('s'.repeat(64)),
+    },
   })
   expect(read()?.status).toBe('Newer')
   Object.assign(old, { publisherKey: 'b'.repeat(64) })
