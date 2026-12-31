@@ -170,13 +170,17 @@ func (h HTTP) list(w http.ResponseWriter, r *http.Request, appsGateway gateway.G
 			apps[i].LastError = "Publisher key revoked or trust store unavailable"
 		}
 		apps[i].UpdateSnapshot = apps[i].Snapshot()
+	}
+	// Finish all potentially slow probes before re-reading the Files grant,
+	// directory and exact session. This projection does not authorize requests.
+	for i := range apps {
 		apps[i].EffectivePermissions = []string{}
 		for _, p := range apps[i].Grants {
 			var allowed bool
 			if p == manifest.FamilyPermission {
 				// Keep the stored service status for the gateway check. The live
 				// runtime observation may only further restrict visibility.
-				allowed = apps[i].Status == "running" && appsGateway.FamilyVisible(r.Context(), apps[i])
+				allowed = apps[i].Status == "running" && appsGateway.FamilyVisible(r.Context(), apps[i]) && h.Auth.CurrentFamilySession(r.Context())
 			} else {
 				allowed = auth.Allowed(auth.User(r.Context()), p)
 			}

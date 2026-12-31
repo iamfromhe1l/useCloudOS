@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"errors"
+	"time"
 )
 
 var ErrFamilyIdentityUnavailable = errors.New("family identity unavailable")
@@ -60,4 +61,23 @@ func ResolveFamilyIdentity(ctx context.Context, directory FamilyDirectory) (Fami
 		return FamilyIdentity{}, ErrFamilyIdentityUnavailable
 	}
 	return result, nil
+}
+
+// CurrentFamilySession confirms the original Protect session after runtime
+// probes. It neither enrolls a member nor grants access to any folder.
+func (a Auth) CurrentFamilySession(ctx context.Context) bool {
+	if ctx == nil || ctx.Err() != nil || a.Pool == nil {
+		return false
+	}
+	proof, ok := ctx.Value(sessionKey{}).(sessionProof)
+	if !ok || proof.pool != a.Pool || proof.principal != User(ctx) ||
+		!proof.generation.Valid || proof.generation.Bytes == ([16]byte{}) {
+		return false
+	}
+	p := proof.principal
+	var deadline time.Time
+	err := a.Pool.QueryRow(ctx, `SELECT LEAST(s.expires_at,s.last_seen_at+interval '12 hours')`+liveSession+`
+ AND s.generation=$1 AND u.id=$2 AND u.role=$3 AND u.family_subject::text=$4`,
+		proof.generation, p.ID, p.Role, p.FamilySubject).Scan(&deadline)
+	return err == nil && ctx.Err() == nil && time.Now().Before(deadline)
 }
