@@ -9,6 +9,9 @@ export function useFolderFocus(loading: boolean, confirmedOffset?: number) {
   function cancel() {
     pending.current = null
   }
+  function fromFolder(source: HTMLHeadingElement) {
+    if (loading) pending.current = { source }
+  }
   function begin(offset?: number) {
     const root = heading.current?.getRootNode()
     const source =
@@ -33,5 +36,5 @@ export function useFolderFocus(loading: boolean, confirmedOffset?: number) {
     else if (action.offset !== undefined && confirmedOffset === action.offset)
       heading.current?.focus()
   }, [loading, confirmedOffset])
-  return { heading, refresh, begin, cancel }
+  return { heading, refresh, begin, cancel, fromFolder }
 }

@@ -8,6 +8,7 @@ on:
     paths:
       - '.github/workflows/core-backend.yml'
       - 'core/backend/**'
+      - 'apps/files/backend/**'
       - 'apps/files/manifest/manifest.yaml'
       - 'packages/manifest/**'
       - 'scripts/ci/contracts.py'

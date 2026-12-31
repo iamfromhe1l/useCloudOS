@@ -5,8 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import { familyApi, familyAttachmentURL } from '@/shared/api/family'
 
-import { confirmed, viewState } from './family-query-state'
-import { distinctLabels, folderSummary } from './family-view-adapter'
+import { confirmed, folderList } from './family-query-state'
 import { FamilySharingPanel } from './FamilySharingPanel'
 import { FamilySpace } from './FamilySpace'
 import { FolderDiscovery } from './FolderDiscovery'
@@ -47,14 +46,7 @@ export function ConnectedFamilySpace({
     setRefreshing(true)
     void folders.refetch().finally(() => setRefreshing(false))
   }
-  const list = viewState(
-    folders,
-    (value) =>
-      (section === 'mine' ? distinctLabels(value.myFolders) : value.sharedWithMe).flatMap(
-        (folder) => folderSummary(folder) ?? [],
-      ),
-    unavailable,
-  )
+  const list = folderList(folders, section, unavailable)
   const selected =
     list.status === 'ready' ? list.value.find((item) => item.id === folderId) : undefined
   const { entries, page, results, apply, filter, navigate } = useFolderEntries(
@@ -130,7 +122,7 @@ export function ConnectedFamilySpace({
             ref={focus.refresh}
             disabled={busy}
             onClick={() => {
-              void folders.refetch()
+              refreshReport()
               move(undefined)
             }}
           >
@@ -191,8 +183,10 @@ export function ConnectedFamilySpace({
       }
       section={section}
       hideSectionSelector
-      folders={list}
+      folders={refreshing ? { status: 'loading' } : list}
       selected={folderView}
+      focusListOnMount={section === 'shared' && refreshing}
+      onFolderFocus={section === 'shared' ? focus.fromFolder : undefined}
       contentsHeading={focus.heading}
       discovery={
         selected && (
@@ -249,7 +243,7 @@ export function ConnectedFamilySpace({
       onCreateDirectory={add}
       onUpload={(file) => add(file.name, file)}
       onDownload={attachment}
-      onRetryFolders={() => void folders.refetch()}
+      onRetryFolders={refreshReport}
       onRetryEntries={() => void entries.refetch()}
       onRetrySharing={retrySharing}
       onSaveSharing={(member, access) => void updateShare(member, access)}
