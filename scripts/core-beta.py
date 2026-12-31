@@ -2,6 +2,7 @@
 """Build, verify or plan an offline Core fixture. Never installs or starts it."""
 import argparse
 import datetime
+from itertools import islice
 import hashlib
 import json
 import os
@@ -41,8 +42,8 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def read(path, limit):
-    fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
+def read(path, limit, *, parent=None):
+    fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW, dir_fd=parent)
     with os.fdopen(fd, "rb") as stream:
         info = os.fstat(fd)
         require(stat.S_ISREG(info.st_mode) and info.st_size <= limit, "invalid file")
@@ -74,7 +75,9 @@ def verify(folder, expected):
     run("dpkg", "--validate-version", info["version"])
     require(raw == encode(info), "unexpected manifest")
     name = filename(info)
-    require(set(os.listdir(folder)) == {name, "manifest.json"}, "unexpected bundle layout")
+    with os.scandir(folder) as entries:
+        require({entry.name for entry in islice(entries, 3)} == {name, "manifest.json"},
+                "unexpected bundle layout")
     args = argparse.Namespace(archive=folder / name, architecture=m["architecture"],
                               version=m["version"], fixture_service=True,
                               fixture_build_commit=m["commit"], binary_sha256=m["binary_sha256"])
@@ -123,29 +126,85 @@ def build(folder, version, arch):
 
 def port_busy(tables):
     busy = False
-    for table in tables:
+    for width, table in zip((8, 32), tables, strict=True):
         lines = table.splitlines()
-        require(lines and "local_address" in lines[0], "socket inventory unavailable")
+        header = "sl local_address rem_address st tx_queue rx_queue tr tm->when retrnsmt uid timeout inode"
+        require(table.endswith("\n") and lines[0].split() in (
+            header.split(), header.replace("rem_", "remote_").split()), "socket inventory unavailable")
+        endpoint = rf"[0-9A-F]{{{width}}}:[0-9A-F]{{4}}"
         for row in lines[1:]:
             fields = row.split()
-            require(len(fields) >= 4 and re.fullmatch(r"[0-9A-F]+:[0-9A-F]{4}", fields[1]),
+            require(len(fields) >= 10 and re.fullmatch(r"[0-9]+:", fields[0])
+                    and all(re.fullmatch(endpoint, value) for value in fields[1:3])
+                    and re.fullmatch(r"0[1-9A-C]", fields[3])
+                    and re.fullmatch(r"[0-9A-F]{8}:[0-9A-F]{8}", fields[4])
+                    and re.fullmatch(r"[0-9A-F]{2}:[0-9A-F]{8}", fields[5])
+                    and re.fullmatch(r"[0-9A-F]{8}", fields[6])
+                    and all(re.fullmatch("[0-9]+", value) for value in fields[7:10]),
                     "socket inventory invalid")
             busy |= fields[3] == "0A" and fields[1].endswith(":1F90")
     return busy
 
 
-def storage(root):
-    # Check the fixed package and state parents, not an arbitrary operator path.
-    capacities = {}
-    for target in ("usr/lib", "var/lib", "var/lib/usecloudos-core-fixture"):
-        path = root / target
-        if target.endswith("-fixture") and not present(path):
-            continue
-        require(path.resolve(strict=True) == path and path.is_dir(), "unexpected storage path")
-        fs = os.statvfs(path)
-        require(not fs.f_flag & os.ST_RDONLY, "read-only destination")
-        capacities[path.stat().st_dev] = fs.f_bavail * fs.f_frsize
-    return min(capacities.values())
+def probe(root, relative, *, capacities=None, limit=None, state=False):
+    """Walk fixed host paths. Never resolve through a symlink, even on replacement."""
+    parts = Path(relative).parts
+    flags = os.O_PATH | os.O_NOFOLLOW
+    fd = os.open(root, flags | os.O_DIRECTORY)
+    try:
+        for index, part in enumerate(parts):
+            last = index == len(parts) - 1
+            if last and limit is not None:
+                return read(part, limit, parent=fd)
+            try:
+                child = os.open(part, flags, dir_fd=fd)
+            except FileNotFoundError:
+                require(limit is None, "missing inventory")
+                mode = 0
+                break
+            os.close(fd)
+            fd = child
+            mode = os.fstat(fd).st_mode
+            if not last:
+                require(stat.S_ISDIR(mode), "unexpected parent")
+            elif state and stat.S_ISLNK(mode):
+                target = os.readlink("", dir_fd=fd)
+                require(target in ("private/usecloudos-core-fixture",
+                                    "/var/lib/private/usecloudos-core-fixture"), "unexpected state link")
+                return mode
+            else:
+                require(not stat.S_ISLNK(mode), "unexpected link")
+        if capacities is not None:
+            fs = os.statvfs(fd)
+            require(not fs.f_flag & os.ST_RDONLY, "read-only destination")
+            capacities.append(fs.f_bavail * fs.f_frsize)
+        return mode
+    finally:
+        os.close(fd)
+
+
+def destinations(root, installed, blockers):
+    capacities = []
+    for key in ("FIXTURE_BINARY", "FIXTURE_METADATA", "FIXTURE_UNIT"):
+        mode = probe(root, STAGE[key], capacities=capacities)
+        if installed and not stat.S_ISREG(mode):
+            blockers.append("incomplete-install")
+        if not installed and mode:
+            blockers.append("unmanaged-files")
+    mode = probe(root, "var/lib/usecloudos-core-fixture", capacities=capacities, state=True)
+    require(not mode or stat.S_ISDIR(mode) or stat.S_ISLNK(mode), "unexpected state")
+    if not installed and mode:
+        blockers.append("existing-state")
+    if stat.S_ISLNK(mode):
+        # Walk the expected target independently, never through the observed link.
+        try:
+            private = probe(root, "var/lib/private/usecloudos-core-fixture", capacities=capacities)
+        except PermissionError:
+            private = 0
+        if not stat.S_ISDIR(private):
+            blockers.append("private-state-unconfirmed")
+    if capacities and min(capacities) < INSPECT["MAX_BINARY"] + INSPECT["MAX_ARCHIVE"]:
+        blockers.append("space-below-staging-reserve")
 
 
 def present(path):
@@ -157,8 +216,8 @@ def present(path):
 
 
 def observe(root, packages, machine):
-    release = read(root / "usr/lib/os-release", 16384).decode().splitlines()
-    system = read(root / "proc/1/comm", 128).strip()
+    release = probe(root, "usr/lib/os-release", limit=16384).decode().splitlines()
+    system = probe(root, "proc/1/comm", limit=128).strip()
     rows = {}
     for line in packages.splitlines():
         name, arch, state, version = line.split("|")
@@ -173,36 +232,27 @@ def observe(root, packages, machine):
         if matches not in ([f"{key}={value}"], [f'{key}="{value}"']):
             blockers.append("not-debian-13")
             break
-    if system != b"systemd" or not (root / "run/systemd/system").is_dir():
+    if system != b"systemd" or not stat.S_ISDIR(probe(root, "run/systemd/system")):
         blockers.append("systemd-inactive")
     if {"x86_64": "amd64", "aarch64": "arm64"}.get(machine) != arch:
         blockers.append("kernel-architecture")
     for name in ("systemd", "postgresql-17"):
         if rows.get(name, ())[:2] != (arch, "install ok installed"):
             blockers.append(name + "-dependency")
-    if STAGE["PACKAGE_NAME"] in rows or any(present(root / p) for p in (
+    if STAGE["PACKAGE_NAME"] in rows or any(probe(root, p) for p in (
             "usr/local/bin/cloud-core", "usr/bin/cloud-core", "etc/cloud-core",
             "etc/systemd/system/cloud-core.service", "var/lib/usecloud",
             "etc/systemd/system/usecloudos-core-fixture.service",
             "etc/systemd/system/usecloudos-core-fixture.service.d")):
         blockers.append("existing-install-or-override")
     installed = rows.get(PACKAGE)
-    for key in ("FIXTURE_BINARY", "FIXTURE_METADATA", "FIXTURE_UNIT"):
-        path = root / STAGE[key]
-        if installed and (path.is_symlink() or not path.is_file()):
-            blockers.append("incomplete-install")
-        if not installed and present(path):
-            blockers.append("unmanaged-files")
-    if not installed and present(root / "var/lib/usecloudos-core-fixture"):
-        blockers.append("existing-state")
+    destinations(root, installed, blockers)
     if installed and installed[:2] != (arch, "install ok installed"):
         blockers.append("package-state")
-    if port_busy([read(root / "proc/net" / name, 4 * MIB).decode() for name in ("tcp", "tcp6")]):
+    net = f"proc/{os.getpid()}/net" if root == Path("/") else "proc/net"
+    if port_busy([probe(root, f"{net}/{name}", limit=4 * MIB).decode() for name in ("tcp", "tcp6")]):
         blockers.append("port-8080-in-use")
-    if storage(root) < INSPECT["MAX_BINARY"] + INSPECT["MAX_ARCHIVE"]:
-        blockers.append("space-below-staging-reserve")
-    config = root / "etc/usecloudos-core-fixture.env"
-    if config.is_symlink() or not config.is_file():
+    if not stat.S_ISREG(probe(root, "etc/usecloudos-core-fixture.env")):
         blockers.append("external-configuration-missing")
     return arch, installed, blockers
 

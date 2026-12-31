@@ -465,6 +465,8 @@ class Matrix(unittest.TestCase):
         self.assertEqual(required(classify("scripts/ci/contracts.py")),
                          ["core-backend.yml/native", "storage-frontend.yml/frontend"])
         self.assertEqual(required(classify("scripts/ci/core-contracts.sh")), ["core-backend.yml/native"])
+        for path in ("scripts/core-beta.py", "scripts/core-beta-test.py"):
+            self.assertEqual(required(classify(path)), ["core-backend.yml/native"])
 
     def test_core(self):
         for path in ["internal/database/db.go", "cmd/cloud-core/main.go", "internal/platform/x.go",

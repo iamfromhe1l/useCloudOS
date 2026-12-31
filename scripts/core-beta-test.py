@@ -17,6 +17,14 @@ beta = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(beta)
 
 
+HEADER = "sl local_address rem_address st tx_queue rx_queue tr tm->when retrnsmt uid timeout inode\n"
+
+
+def socket_row(width):
+    return ("0: " + "0"*width + ":1F90 " + "0"*width +
+            ":0000 0A 00000000:00000000 00:00000000 00000000 0 0 42\n")
+
+
 class Rehearsal(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -33,7 +41,7 @@ class Rehearsal(unittest.TestCase):
         self.write("usr/lib/os-release", 'ID=debian\nVERSION_ID="13"\n')
         self.write("proc/1/comm", "systemd\n")
         for name in ("tcp", "tcp6"):
-            self.write("proc/net/" + name, "sl local_address rem_address st\n")
+            self.write("proc/net/" + name, HEADER)
         self.write("etc/usecloudos-core-fixture.env", "DO_NOT_DISCLOSE")
         for directory in ("run/systemd/system", "var/lib"):
             (self.root / directory).mkdir(parents=True)
@@ -69,8 +77,65 @@ class Rehearsal(unittest.TestCase):
 
     def test_legacy_conflict_and_port(self):
         self.write("usr/local/bin/cloud-core", "private")
-        self.write("proc/net/tcp6", "sl local_address remote_address st\n0: " + "0"*32 + ":1F90 0 0A")
+        self.write("proc/net/tcp6", HEADER.replace("rem_", "remote_") + socket_row(32))
         self.assertEqual(self.check()["blockers"], ["existing-install-or-override", "port-8080-in-use"])
+
+    def test_invalid_socket_rows(self):
+        for name, width in (("tcp", 8), ("tcp6", 32)):
+            row = socket_row(width)
+            for invalid in (row.replace("0A", "ZZ"), row.replace("0A", "FF"),
+                            row.replace(":1F90", "0:1F90"), row.replace(":0000 ", ":XX00 "),
+                            row.rstrip(), row.split(" 0A")[0] + " 0A\n"):
+                with self.subTest(name=name, invalid=invalid), self.assertRaises(ValueError):
+                    self.write("proc/net/" + name, HEADER + invalid)
+                    self.check()
+            self.write("proc/net/" + name, HEADER + row)
+            self.assertIn("port-8080-in-use", self.check()["blockers"])
+            self.write("proc/net/" + name, HEADER)
+
+    def test_redirected_package_parent(self):
+        for directory in ("usr/lib/usecloudos-core-fixture", "usr/lib/systemd"):
+            with self.subTest(directory=directory):
+                link = self.root / directory
+                link.symlink_to(self.root / "var/lib")
+                with self.assertRaises(ValueError):
+                    self.check()
+                link.unlink()
+
+    def test_destination_space(self):
+        unit_dir = self.root / "usr/lib/systemd/system"
+        unit_dir.mkdir(parents=True)
+        def space(fd):
+            if isinstance(fd, int) and os.path.samestat(os.fstat(fd), unit_dir.stat()):
+                return os.statvfs_result((4096, 4096, 0, 0, 0, 0, 0, 0, 0, 255))
+            return self.fs
+        with patch.object(beta.os, "statvfs", side_effect=space):
+            self.assertIn("space-below-staging-reserve", self.check()["blockers"])
+
+    def test_dynamic_user(self):
+        self.installed("0.9")
+        name = "usecloudos-core-fixture"
+        link = self.root / "var/lib" / name
+        link.symlink_to("private/" + name)
+        self.assertIn("private-state-unconfirmed", self.check()["blockers"])
+        target = link.parent / "private" / name
+        target.mkdir(parents=True)
+        self.assertEqual(self.check()["blockers"], [])
+        link.unlink()
+        link.symlink_to("/var/lib/private/" + name)
+        self.assertEqual(self.check()["blockers"], [])
+        target.rmdir()
+        target.symlink_to(self.root)
+        with self.assertRaises(ValueError):
+            self.check()
+
+    def test_private_parent_redirect(self):
+        self.installed("0.9")
+        parent = self.root / "var/lib"
+        (parent / "private").symlink_to(self.root)
+        (parent / "usecloudos-core-fixture").symlink_to("private/usecloudos-core-fixture")
+        with self.assertRaises(ValueError):
+            self.check()
 
     def test_unreadable_inventory(self):
         self.write("proc/net/tcp", "sl local_address\n0: malformed")
@@ -111,6 +176,10 @@ class Rehearsal(unittest.TestCase):
         cli("build", a, *args, success=False)
         pin = ("--manifest-sha256", report["manifest_sha256"])
         self.assertFalse(cli("verify", a, *pin)["signed"])
+        extra = a / "extra"
+        extra.touch()
+        cli("verify", a, *pin, success=False)
+        extra.unlink()
         cli("verify", a, pin[0], "0"*64, success=False)
         # Exercise preflight dispatch without reading host state.
         actual = beta.observe
