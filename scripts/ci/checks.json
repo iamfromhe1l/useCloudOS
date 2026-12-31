@@ -35,7 +35,7 @@
   },
   "core-backend.yml": {
     "job": "native",
-    "sha256": "d04a3688d8c0caaa707af411e2f1f625eeadb6c1937f5a0f5974a27604bda515",
+    "sha256": "93abbb09710ee8b9e3a36b6fbf3195a5b01ab42d2601048cdcd8633e21189cc5",
     "paths": [
       ".github/workflows/core-backend.yml",
       "core/backend/**",
@@ -45,7 +45,8 @@
       "scripts/ci/core-contracts.sh",
       "go.work",
       "go.work.sum",
-      "scripts/core-*.py"
+      "scripts/core-*.py",
+      "scripts/core-upgrade-rehearsal.sh"
     ]
   },
   "core-containers-frontend.yml": {

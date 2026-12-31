@@ -24,6 +24,17 @@ def required(result):
 
 
 class Matrix(unittest.TestCase):
+    def test_upgrade_rehearsal(self):
+        runner = "scripts/core-upgrade-rehearsal.sh"
+        self.assertEqual(required(classify(runner)), ["core-backend.yml/native"])
+        self.assertEqual(required(classify("scripts/core-upgrade-results.py")), ["core-backend.yml/native"])
+        for file in ("rehearsal_checks", "rehearsal_cluster", "upgrade_rehearsal"):
+            result = classify(runner, f"core/backend/internal/database/{file}_test.go")
+            self.assertEqual(result["gaps"], [])
+            self.assertEqual(required(result), ["core-backend.yml/native", "snapshot-bridge.yml/snapshot"])
+        with self.assertRaises(ValueError):
+            classify("scripts/core-unrelated.sh")
+
     def test_docs_and_ci(self):
         result = classify("docs/users/read me.md", "scripts/ci/plan.py", ".github/workflows/pr-plan.yml")
         self.assertEqual(result, dict(areas=["ci", "documentation"], path_count=3, gaps=[],
