@@ -1,5 +1,32 @@
 import { readFile } from 'node:fs/promises'
-import { expect } from '@playwright/test'
+import { errors, expect } from '@playwright/test'
+
+export async function deniedPlan(page) {
+  await expect(page.getByRole('alert')).toContainText('Access to Backup status was denied.')
+  const retry = page.getByRole('button', { name: 'Retry', exact: true })
+  await expect(retry).toBeFocused()
+  await expect(page.getByRole('region', { name: 'Trial restore' })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Recovery kit' })).toHaveCount(0)
+  await expect(page.getByLabel('Backup date')).toHaveCount(0)
+  await expect(page.getByRole('combobox', { name: 'Backup plan' })).toHaveCount(0)
+  await expect(
+    page.getByText(
+      /Family photos|Trial restore passed|SHA-256 matches|Result not confirmed|Missing fields/,
+    ),
+  ).toHaveCount(0)
+  // Observe beyond the 1.5 s plan polling interval. Only an explicit Retry can restart reads.
+  const read = await page
+    .waitForRequest(
+      (r) => r.method() === 'GET' && new URL(r.url()).pathname.startsWith('/api/apps/backup/'),
+      { timeout: 2000 },
+    )
+    .catch((error) => {
+      if (!(error instanceof errors.TimeoutError)) throw error
+    })
+  expect(read).toBeUndefined()
+  await expect(retry).toBeFocused()
+  return retry
+}
 
 export async function recoveryReport(
   page,
@@ -102,11 +129,18 @@ export async function recoveryReport(
   await expect(button('Save metadata report')).toBeVisible()
   setUnavailable(403)
   await expect(summary).toHaveCount(0)
-  await expect(kit).toBeFocused()
-  await capture('denied', kit)
+  const retry = await deniedPlan(page)
+  await capture('denied', retry)
   await expect(button('Save metadata report')).toHaveCount(0)
   setUnavailable(false)
+  await retry.press('Enter')
+  await expect(page.getByRole('combobox', { name: 'Backup plan' })).toBeFocused()
+  await expect(date).toHaveCount(0)
+  await sections.getByRole('button', { name: 'Restore', exact: true }).press('Enter')
+  await date.selectOption('b'.repeat(64))
+  await expect(date).toHaveValue('b'.repeat(64))
   await expect(summary).toBeVisible()
+  await expect(kit.getByText(/Missing fields|^Match ·|^No match/)).toHaveCount(0)
   await expect(button('Save metadata report')).toHaveCount(0)
 
   await choose()
