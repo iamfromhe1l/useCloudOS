@@ -150,7 +150,6 @@ export function StorageSettings({
         </PillButton>
       </header>
       {adminId && <StorageInventory key={adminId} adminId={adminId} />}
-      {adminId && !denied && <PackageSpace key={`packages:${adminId}`} owner={adminId} />}
       {paused && (
         <LoadingState
           message={
@@ -228,6 +227,7 @@ export function StorageSettings({
         </section>
       )}
       {subject && !denied && <StorageComparison key={subject} checking={checking} />}
+      {adminId && !denied && <PackageSpace key={`packages:${adminId}`} owner={adminId} />}
     </div>
   )
 }
