@@ -56,8 +56,18 @@ try {
           (u.searchParams.has('mode') ? ' ' + u.searchParams.get('mode') : ''),
       )
     if (path === '/api/apps/files/restore-copy') copy.push(req)
-    if (path === '/api/apps/backup/restore' && u.searchParams.get('copy') === 'entry')
-      reads.push(req)
+    // Only directory listings are metadata. Count whole archives, picks,
+    // direct files, subtree and all other restore variants as reads.
+    if (path === '/api/apps/backup/restore') {
+      const q = u.searchParams
+      const listing =
+        q.get('browse') === '1' &&
+        q.get('plan') === plan &&
+        q.get('snapshot') === 'fixture' &&
+        [...q.keys()].every((k) => ['browse', 'plan', 'snapshot', 'folder', 'after'].includes(k))
+      if (!listing) reads.push(req)
+    }
+    if (path === '/api/apps/backup/recovery-kit') unexpected.push(path)
     return route.continue()
   })
   page.on('response', (r) => {
@@ -190,7 +200,8 @@ try {
     list.sharedWithMe.map((f) => f.id),
     [INVITATION],
   )
-  assert.equal(list.sharedWithMe[0].capabilities.edit, false)
+  for (const right of ['edit', 'share', 'delete'])
+    assert.equal(list.sharedWithMe[0].capabilities[right], false)
   const entries = (id) =>
     page.request.get(
       '/api/apps/files/family/entries?folder=' +
@@ -198,7 +209,11 @@ try {
         '&path=&offset=0&limit=100',
     )
   assert.equal((await entries(INVITATION)).status(), 200)
-  assert.equal((await entries(privateID)).status(), 403)
+  const denied = await entries(privateID)
+  assert.equal(denied.status(), 403)
+  assert.deepEqual(await denied.json(), {
+    error: { code: 'ACCESS_DENIED', message: 'Family operation could not be completed' },
+  })
   expected.push('POST /api/v1/logout', 'POST /api/v1/login')
   assert.deepEqual(writes, expected)
   assert.equal(reads.length, 1)
@@ -210,10 +225,15 @@ try {
     dst,
   ])
   assert.deepEqual(unexpected, [])
-  console.log('HOUSEHOLD_RECOVERY_PASS')
+  console.log('HOUSEHOLD_BROWSER_COMPLETE')
 } catch (e) {
-  console.error(writes, (await page.locator('body').ariaSnapshot()).slice(-1900))
-  throw e
+  console.error('Journey failed', {
+    assertion: e instanceof assert.AssertionError,
+    writes: writes.length,
+    reads: reads.length,
+    unexpected: unexpected.length,
+  })
+  process.exitCode = 1
 } finally {
   await browser.close()
 }

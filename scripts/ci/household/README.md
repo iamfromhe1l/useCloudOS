@@ -29,3 +29,10 @@ checks anonymous denial and logs in as the reader. Core currently withholds
 the Files Family switcher from ordinary users. The reader's incoming list
 and allowed/denied entries are checked via the browser context's authenticated
 API, independently of the read-only Shared UI.
+
+The runner first exercises its own shutdown checks with Python 3 children.
+It requires orderly shutdown and rejects either service failing, a premature
+clean exit and race output even with a zero exit code. Both real services run
+with race instrumentation and halt on detection. The browser completion line
+is intermediate. Only after both waits and closed-log checks can the runner
+print the final marker. Browser failure diagnostics use counts only.
