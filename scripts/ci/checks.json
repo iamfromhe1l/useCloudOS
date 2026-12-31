@@ -1,7 +1,7 @@
 {
   "backup-frontend.yml": {
     "job": "frontend",
-    "sha256": "ba938ac0b5f538a21c79ee6de4b9edec16c32e95dbd333e946a99e0c34e34012",
+    "sha256": "2477a224b83383a125dcc8a8276c1ae6919e794d06ee3f57409162fc1a76c753",
     "paths": [
       ".github/workflows/backup-frontend.yml",
       "apps/backup/frontend/**",
@@ -229,7 +229,7 @@
   },
   "storage-frontend.yml": {
     "job": "frontend",
-    "sha256": "49303b9dce7c3e47b95c05f1cf0a1466a022ccd4696912fc7700e68ecd1569da",
+    "sha256": "b96cfc489ac6aa5b20f2aa73d9ef15e5240505e7a4526c8598ce967469bdea6d",
     "paths": [
       ".github/workflows/storage-frontend.yml",
       "core/frontend/**",

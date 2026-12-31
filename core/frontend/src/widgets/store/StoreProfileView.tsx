@@ -7,12 +7,16 @@ import { SegmentedControl, Switch } from '@/shared/ui/selection'
 
 import { CatalogDetail } from './CatalogDetail'
 import { rememberPlanPackage } from './plan-package-focus'
+import { setupProgress } from './setup-progress'
 import { SetupPlanReviewRow } from './SetupPlanReviewRow'
+import { SetupProgressPanel } from './SetupProgressPanel'
+import { unique } from './version-check'
 
 export interface SetupPlan {
   profileId: string
   selected: string[]
   reviewing: boolean
+  preferred?: string
 }
 
 export function StoreProfileView({
@@ -28,7 +32,10 @@ export function StoreProfileView({
   const registry = useApplicationRegistry()
   const [detailId, setDetailId] = useState<string | null>(null)
   const [returnId, setReturnId] = useState<string | null>(null)
-  const candidate = catalog.data?.applications.find((app) => app.manifest.metadata.id === detailId)
+  const candidate =
+    detailId && setupProgress(catalog.data, registry.data).step(detailId).offered
+      ? catalog.data?.applications.find((app) => app.manifest.metadata.id === detailId)
+      : undefined
   const backToPlan = () => {
     setReturnId(detailId)
     setDetailId(null)
@@ -77,29 +84,40 @@ function SetupPlanView({
   const profile = CURATED_SETUP_PROFILES.find((candidate) => candidate.id === plan.profileId)
   const entries = profile ? resolveRecommendations(profile) : []
   const selected = entries.filter((app) => plan.selected.includes(app.id))
-  const registryConfirmed = registry.isSuccess && registry.fetchStatus === 'idle'
-  const catalogConfirmed = catalog.isSuccess && catalog.fetchStatus === 'idle'
-  const installed = new Set(registry.data?.applications.map((app) => app.manifest.metadata.id))
-  const offered = new Set(catalog.data?.applications.map((app) => app.manifest.metadata.id))
-  const installedCount = selected.filter((app) => installed.has(app.id)).length
+  const progress = setupProgress(
+    catalog.isSuccess && catalog.fetchStatus === 'idle' ? catalog.data : undefined,
+    registry.isSuccess && registry.fetchStatus === 'idle' ? registry.data : undefined,
+  )
+  const { registryConfirmed, catalogConfirmed, step } = progress
+  const retained =
+    catalogConfirmed && registryConfirmed ? undefined : unique(catalog.data?.applications ?? [])
+  const pending = selected.filter((app) => step(app.id).action)
+  const next =
+    pending.find((app) => app.id === plan.preferred) ??
+    pending.find((app) => step(app.id).action === 'install') ??
+    pending[0]
+  const following =
+    next && pending.length > 1 ? pending[(pending.indexOf(next) + 1) % pending.length] : undefined
+
   useEffect(() => {
     if (returnId) (packageRefs.current.get(returnId) ?? headingRef.current)?.focus()
     else backRef.current?.focus()
   }, [returnId])
 
   const review = (reviewing: boolean) => {
-    setPlan({ ...plan, reviewing })
+    setPlan({ ...plan, preferred: undefined, reviewing })
     // The heading remains mounted across steps and is the next reading location.
     headingRef.current?.focus()
   }
 
   return (
-    <div className="mx-auto max-w-4xl min-w-0 space-y-4">
+    <div className="@container/setup mx-auto max-w-4xl min-w-0 space-y-4 wrap-anywhere">
       <PillButton
         ref={backRef}
         tone="quiet"
+        className="@max-[17rem]/setup:px-0"
         onClick={back}
-        icon={<Icon name="arrowBack" className="size-5" />}
+        icon={<Icon name="arrowBack" className="hidden size-5 @min-[17rem]/setup:block" />}
       >
         All applications
       </PillButton>
@@ -109,8 +127,9 @@ function SetupPlanView({
             {plan.reviewing ? 'Review your setup plan' : 'Choose your setup plan'}
           </h2>
           <p className="mt-1 text-body-small text-on-surface-variant">
-            Optional suggestions for your cloud. Nothing is installed or removed by this plan. Your
-            choices stay in Store until you leave Store.
+            {plan.reviewing
+              ? 'Review one app at a time. Installed apps may still need setup.'
+              : 'Optional · Choose what you need. Nothing installs automatically.'}
           </p>
         </header>
         {!plan.reviewing ? (
@@ -131,12 +150,12 @@ function SetupPlanView({
               />
             ) : (
               <>
-                <TonalSurface className="space-y-2">
+                <TonalSurface className="space-y-2 @max-[17rem]/setup:px-1">
                   <h3 className="text-title-medium font-semibold">{profile.label}</h3>
                   <p className="text-body-medium">{profile.tagline}</p>
                   <p className="text-body-small text-on-surface-variant">{profile.guidance}</p>
                 </TonalSurface>
-                <TonalSurface className="divide-y divide-outline-variant py-0">
+                <TonalSurface className="divide-y divide-outline-variant py-0 @max-[17rem]/setup:px-1">
                   {entries.map((app) => (
                     <div
                       key={app.id}
@@ -162,20 +181,34 @@ function SetupPlanView({
                         />
                       </div>
                       <p className="text-body-small text-on-surface-variant">{app.description}</p>
+                      <p className="text-label-large text-primary">
+                        {!registryConfirmed
+                          ? 'Installed status unknown'
+                          : step(app.id).installed
+                            ? 'Installed'
+                            : 'Not installed'}{' '}
+                        · {step(app.id).note}
+                      </p>
                     </div>
                   ))}
                 </TonalSurface>
                 <p role="status" className="text-body-small">
                   {selected.length} of {entries.length} suggested applications selected
                 </p>
-                <PillButton onClick={() => review(true)}>Review plan</PillButton>
+                <PillButton tone="primary" onClick={() => review(true)}>
+                  Review plan
+                </PillButton>
               </>
             )}
           </>
         ) : (
           <>
-            <p className="text-title-medium">{profile?.label}</p>
-            <PillButton onClick={() => review(false)}>Edit choices</PillButton>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-title-medium">{profile?.label}</p>
+              <PillButton tone="quiet" onClick={() => review(false)}>
+                Edit choices
+              </PillButton>
+            </div>
             {selected.length === 0 ? (
               <EmptyState
                 title="No apps selected"
@@ -183,46 +216,32 @@ function SetupPlanView({
               />
             ) : (
               <>
-                <p role="status" className="text-body-medium">
-                  {registryConfirmed
-                    ? `${installedCount} of ${selected.length} installed · ${selected.length - installedCount} not installed`
-                    : `${selected.length} selected · installed status unknown`}
-                </p>
-                <p className="text-body-small text-on-surface-variant">
-                  Installed status only describes the package in the registry, not whether it is
-                  running or configured. Open each available package to review it separately using
-                  the normal Store flow.
-                </p>
-                <TonalSurface className="flex flex-wrap items-center gap-2">
-                  {!registryConfirmed && <p>Installed apps are not confirmed.</p>}
-                  <PillButton
-                    aria-disabled={registry.isFetching || undefined}
-                    onClick={() => {
-                      if (!registry.isFetching) void registry.refetch()
-                    }}
-                  >
-                    Refresh installed apps
-                  </PillButton>
-
-                  {!catalogConfirmed && <p>Catalog availability is unknown.</p>}
-                  <PillButton
-                    aria-disabled={catalog.isFetching || undefined}
-                    onClick={() => {
-                      if (!catalog.isFetching) void catalog.refetch()
-                    }}
-                  >
-                    Refresh catalog
-                  </PillButton>
-                </TonalSurface>
-                <TonalSurface className="divide-y divide-outline-variant py-0">
+                <SetupProgressPanel
+                  selected={selected}
+                  next={next?.name}
+                  progress={progress}
+                  catalog={catalog}
+                  registry={registry}
+                />
+                <TonalSurface className="divide-y divide-outline-variant py-0 @max-[17rem]/setup:px-1">
                   {selected.map((app) => (
                     <SetupPlanReviewRow
                       key={app.id}
                       app={app}
                       registryConfirmed={registryConfirmed}
-                      installed={installed.has(app.id)}
-                      catalogConfirmed={catalogConfirmed}
-                      offered={offered.has(app.id)}
+                      step={step(app.id)}
+                      next={app === next}
+                      retained={!!retained?.has(app.id)}
+                      checking={catalog.isFetching || registry.isFetching}
+                      deferRef={rememberPlanPackage(packageRefs, headingRef, 'defer:' + app.id)}
+                      defer={
+                        app === next && following
+                          ? () => {
+                              setPlan({ ...plan, preferred: following.id })
+                              packageRefs.current.get(following.id)?.focus()
+                            }
+                          : undefined
+                      }
                       reviewRef={rememberPlanPackage(packageRefs, headingRef, app.id)}
                       onReview={() => openPackage(app.id)}
                     />

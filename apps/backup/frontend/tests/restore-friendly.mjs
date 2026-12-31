@@ -7,7 +7,7 @@ import { readdir } from 'node:fs/promises'
 import AxeBuilder from '@axe-core/playwright'
 import { chromium, expect } from '@playwright/test'
 
-import { recoveryReport } from './recovery-report.mjs'
+import { deniedPlan, recoveryReport } from './recovery-report.mjs'
 import { restoreCopy } from './restore-copy.mjs'
 
 const app = 'apps/backup/frontend'
@@ -241,10 +241,7 @@ try {
         globalThis.document.documentElement.style.fontSize = ''
       })
       unavailable = 403
-      await expect(page.getByRole('alert')).toContainText('Access to Backup status was denied.')
-      await expect(region.getByRole('button', { name: 'Run trial restore' })).toBeDisabled()
-      await expect(region.getByRole('button', { name: /Go to recovery kit/ })).toHaveCount(0)
-      await expect(region.getByText(/Trial restore passed|SHA-256 matches/)).toHaveCount(0)
+      await deniedPlan(page)
       page.off('download', onDownload)
       expect(downloads).toEqual([])
       expect(trialRequests).toBe(0)
