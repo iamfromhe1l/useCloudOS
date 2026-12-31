@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 
 import { measurePackages } from '@/entities/storage'
 import { ApiError } from '@/shared/api'
@@ -13,7 +13,7 @@ export function PackageSpace({ owner }: { owner: string }) {
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const [all, setAll] = useState(false)
-  const action = useRef<HTMLButtonElement>(null)
+  const listId = useId()
   function clear() {
     task.current?.abort()
     task.current = null
@@ -90,11 +90,11 @@ export function PackageSpace({ owner }: { owner: string }) {
     <TonalSurface
       role="region"
       aria-label="Installed packages"
-      className="@container min-w-0 space-y-3 max-[220px]:px-1! [overflow-wrap:anywhere]"
+      className="@container min-w-0 space-y-3 [overflow-wrap:anywhere] max-[220px]:px-1!"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-title-large font-semibold">Installed packages</h3>
-        <PillButton ref={action} tone="primary" onClick={() => void measure()}>
+        <PillButton tone="primary" onClick={() => void measure()}>
           {busy ? 'Cancel' : 'Measure sizes'}
         </PillButton>
       </div>
@@ -115,7 +115,19 @@ export function PackageSpace({ owner }: { owner: string }) {
               <strong className="text-primary tabular-nums">{formatBytes(report.total)}</strong>
             </p>
           )}
-          <ul className="space-y-1">
+          {report.rows.length > 5 && (
+            <div>
+              <PillButton
+                tone="neutral"
+                aria-controls={listId}
+                aria-expanded={all}
+                onClick={() => setAll((expanded) => !expanded)}
+              >
+                {all ? 'Show fewer' : 'Show all ' + report.rows.length}
+              </PillButton>
+            </div>
+          )}
+          <ul id={listId} className="space-y-1">
             {report.rows.slice(0, all ? undefined : 5).map((row) => (
               <li
                 key={row.id}
@@ -138,18 +150,6 @@ export function PackageSpace({ owner }: { owner: string }) {
               </li>
             ))}
           </ul>
-          {report.rows.length > 5 && (
-            <PillButton
-              tone="neutral"
-              aria-expanded={all}
-              onClick={() => {
-                setAll(!all)
-                if (all) action.current?.focus()
-              }}
-            >
-              {all ? 'Show fewer' : 'Show all ' + report.rows.length}
-            </PillButton>
-          )}
         </>
       )}
     </TonalSurface>

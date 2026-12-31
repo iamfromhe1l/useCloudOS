@@ -52,3 +52,34 @@ it('discards a late result after cancellation and aborts on unmount', async () =
   view.unmount()
   expect(get.mock.calls[1][1].signal.aborted).toBe(true)
 })
+
+it('keeps the keyboard toggle before the package list across expansion and collapse', async () => {
+  const packages = Array.from({ length: 12 }, (_, i) => ({
+    id: 'app-' + i,
+    version: '1.0.0',
+    expandedBytes: i === 11 ? null : 1024,
+  }))
+  const get = vi.fn().mockResolvedValueOnce(jsonResponse({ owner: 'owner', packages }))
+  vi.stubGlobal('fetch', get)
+  const user = userEvent.setup()
+  renderPage(<PackageSpace owner="owner" />)
+  await user.click(screen.getByRole('button', { name: 'Measure sizes' }))
+  const toggle = await screen.findByRole('button', { name: 'Show all 12' })
+  const list = screen.getByRole('list')
+  expect(screen.getByText('Partial · no total')).toBeVisible()
+  expect(screen.getAllByRole('listitem')).toHaveLength(5)
+  await user.tab()
+  expect(toggle).toHaveFocus()
+  await user.keyboard('{Enter}')
+  expect(screen.getByRole('button', { name: 'Show fewer' })).toBe(toggle)
+  expect(toggle).toHaveFocus()
+  expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  expect(screen.getAllByRole('listitem')).toHaveLength(12)
+  expect(toggle.compareDocumentPosition(list)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  expect(toggle).toHaveAttribute('aria-controls', list.id)
+  await user.keyboard(' ')
+  expect(toggle).toHaveFocus()
+  expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  expect(screen.getAllByRole('listitem')).toHaveLength(5)
+  expect(get).toHaveBeenCalledTimes(1)
+})
