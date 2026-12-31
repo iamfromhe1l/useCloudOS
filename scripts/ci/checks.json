@@ -1,7 +1,7 @@
 {
   "backup-frontend.yml": {
     "job": "frontend",
-    "sha256": "ba938ac0b5f538a21c79ee6de4b9edec16c32e95dbd333e946a99e0c34e34012",
+    "sha256": "2477a224b83383a125dcc8a8276c1ae6919e794d06ee3f57409162fc1a76c753",
     "paths": [
       ".github/workflows/backup-frontend.yml",
       "apps/backup/frontend/**",
