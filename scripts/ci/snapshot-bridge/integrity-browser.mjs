@@ -113,6 +113,20 @@ export function fileIntegrity(page) {
     await check(0, 'success')
     await expect(code).toHaveText(hashes[0])
     const reads = traffic.length
+    const local = page.getByRole('region', { name: 'Local copy' })
+    async function compare(buffer, message) {
+      const before = traffic.length
+      await local.locator('input[type=file]').setInputFiles({
+        name: 'local-only.bin',
+        mimeType: 'application/octet-stream',
+        buffer,
+      })
+      await local.getByRole('button', { name: 'Compare', exact: true }).press('Enter')
+      await expect(local.getByRole('status')).toContainText(message)
+      assert.equal(traffic.length, before)
+    }
+    await compare(Buffer.from(bytes[0]), 'Copy matches')
+    await compare(Buffer.from('xyz'), 'Copy differs')
     await input.fill('bad')
     await expect(section.getByRole('alert')).toHaveText('Enter 64 hex digits.')
     await input.fill(mismatch)
@@ -127,12 +141,14 @@ export function fileIntegrity(page) {
     await check(1, 'success')
     await expect(code).toHaveText(hashes[1])
     await expect(input).toHaveValue('')
+    await compare(Buffer.alloc(0), 'Copy matches')
     for (const [action, message] of [
       ['malformed', 'Could not check this file.'],
       ['deny', 'Access denied.'],
     ]) {
       await check(1, action)
       await expect(section.getByText(message)).toBeVisible()
+      await expect(local).toHaveCount(0)
       await expect(code).toHaveCount(0)
       await expect(input).toHaveCount(0)
     }
