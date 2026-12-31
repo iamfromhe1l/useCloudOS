@@ -105,6 +105,8 @@ def category(path):
         return "tooling"
     if re.fullmatch(r"scripts/(core-[^/]+\.py|backup-restore-smoke(-test)?\.mjs)", path):
         return "tooling"
+    if path == "scripts/core-upgrade-rehearsal.sh":
+        return "tooling"
     raise ValueError("unclassified path: " + ascii(path))
 
 

@@ -87,6 +87,7 @@ on:
       - 'apps/files/frontend/src/entities/file-entry/**'
       - 'apps/files/frontend/e2e/compare-fixture.ts'
       - 'apps/files/frontend/e2e/folder-compare.spec.ts'
+      - 'apps/files/frontend/e2e/tree-search.spec.ts'
       - 'apps/files/frontend/e2e/integrity.spec.ts'
       - 'apps/files/frontend/e2e/duplicate-insights.spec.ts'
       - 'apps/files/frontend/src/style.css'
