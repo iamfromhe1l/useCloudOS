@@ -1,0 +1,31 @@
+# Household recovery journey
+
+Run `bash scripts/ci/household/run.sh` as a non-root cloud test user with
+locked workspace dependencies, Chromium for Playwright, the repository Go
+toolchain and PostgreSQL tools on PATH. Use a short absolute TMPDIR on an
+executable filesystem. This standalone check takes no arguments or external
+database URL. Success requires both the race-enabled Go test and the exact
+`HOUSEHOLD_RECOVERY_PASS` line. No retries or skipped prerequisites.
+
+The harness builds Core, Files and Backup. One Chromium context visits the
+built shell over an ephemeral loopback TLS listener. The test certificate is
+accepted only in that context. There are no mocked browser API responses.
+The temporary database contains two pre-registered apps, a fixture publisher,
+an owner and a reader enrolled in Family. The Store inspects inert local
+update offers signed with an ephemeral test key. The runtime only reports
+status. Installation, real publisher trust, real system/storage telemetry,
+and production deployment are outside this check.
+
+The Files process and Backup handler use private Unix sockets and the same
+temporary Shared directory. An existing unscheduled Album plan uses the
+Backup package's synthetic stdin/dump engine. Only after a UI upload and an
+explicit backup does the harness change one byte of the original on disk.
+It checks preview, confirmation, exact snapshot selection, transfer checksum,
+file bytes and the entire final Shared tree. No real Restic is required.
+
+Owner-only and explicitly shared Family folders are separate fixtures. No
+Shared file is shared implicitly. After UI sign-out, the same browser
+checks anonymous denial and logs in as the reader. Core currently withholds
+the Files Family switcher from ordinary users. The reader's incoming list
+and allowed/denied entries are checked via the browser context's authenticated
+API, independently of the read-only Shared UI.

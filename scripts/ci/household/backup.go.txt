@@ -1,0 +1,39 @@
+package main
+
+import (
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+// Only the engine is synthetic. The service must build the archive from the
+// browser's upload, not from a preloaded snapshot or a second fixture root.
+func TestHouseholdService(t *testing.T) {
+	s := newFixture(t)
+	work := os.Getenv("JOURNEY")
+	if work == "" || !filepath.IsAbs(work) || work != os.Getenv("TMPDIR") {
+		t.Fatal("private journey directory required")
+	}
+	s.root = filepath.Join(work, "shared")
+	s.engine = filepath.Join(s.data, "fixture")
+	if err := os.WriteFile(s.engine, []byte(contentFixture), 0700); err != nil {
+		t.Fatal(err)
+	}
+	plans, err := loadPlans(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := plans.handler()
+	id := createTestPlan(t, h, `{"source":"Album","sourceKind":"directory"}`)
+	if err := os.WriteFile(filepath.Join(work, "plan"), []byte(id), 0600); err != nil {
+		t.Fatal(err)
+	}
+	l, err := net.Listen("unix", filepath.Join(work, "run/backup/backup.sock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	t.Fatal(http.Serve(l, h))
+}

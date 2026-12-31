@@ -1,0 +1,153 @@
+package platform
+
+import (
+	"context"
+	"crypto/ed25519"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+	"usecloudos/backend/internal/apppackage"
+
+	"usecloudos/backend/internal/appmanager"
+	"usecloudos/backend/internal/auth"
+	"usecloudos/backend/internal/database"
+	"usecloudos/backend/internal/manifest"
+	"usecloudos/backend/internal/registry"
+)
+
+type journeyRuntime struct{ appmanager.Runtime }
+
+func (journeyRuntime) Status(context.Context, registry.Application) string { return "running" }
+
+func TestHouseholdJourney(t *testing.T) {
+	ctx := t.Context()
+	work, repo := os.Getenv("JOURNEY"), os.Getenv("JOURNEY_REPO")
+	if work == "" || repo == "" || !filepath.IsAbs(work) || work != os.Getenv("TMPDIR") {
+		t.Fatal("private journey directory required")
+	}
+	must := func(e error) {
+		t.Helper()
+		if e != nil {
+			t.Fatal(e)
+		}
+	}
+	db, err := database.Open(ctx, "postgres:///postgres?sslmode=disable&host="+url.QueryEscape(work))
+	must(err)
+	defer db.Pool.Close()
+	srv := httptest.NewUnstartedServer(nil)
+	origin := "https://" + srv.Listener.Addr().String()
+	a := auth.Auth{Pool: db.Pool, Origin: origin, SecureCookie: true}
+	must(a.Bootstrap(ctx, "synthetic-test-only"))
+	_, err = db.Pool.Exec(ctx, `INSERT INTO users(id,username,password_hash,role) SELECT 'reader','reader',password_hash,'user' FROM users WHERE id='owner';
+`)
+	must(err)
+	public, private, err := ed25519.GenerateKey(nil)
+	must(err)
+	key := apppackage.Fingerprint(public)
+	_, err = db.Pool.Exec(ctx, `INSERT INTO publisher_keys(key_id,publisher_id,publisher_name,public_key,trusted,source) VALUES ($1,'sample','sample',$2,true,'test')`, key, base64.StdEncoding.EncodeToString(public))
+	must(err)
+	catalog := filepath.Join(work, "catalog")
+	must(os.Mkdir(catalog, 0700))
+	family := auth.PostgresHousehold{Pool: db.Pool}
+	for _, id := range []string{"owner", "reader"} {
+		must(family.Enroll(ctx, id))
+	}
+	for i, id := range []string{"files", "backup"} {
+		src := filepath.Join(repo, "apps", id)
+		raw, e := os.ReadFile(filepath.Join(src, "manifest/manifest.yaml"))
+		must(e)
+		m, e := manifest.Parse(raw)
+		must(e)
+		// Real local catalog inspection, ephemeral signing key and inert update payloads.
+		offer := t.TempDir()
+		for name, data := range map[string]string{
+			"manifest.yaml":      strings.Replace(string(raw), "version: "+m.Metadata.Version, "version: 9.1.0", 1),
+			m.Backend.Executable: "fixture", m.Frontend.Entry: "fixture", "frontend/style.css": "/* fixture */"} {
+			file := filepath.Join(offer, name)
+			must(os.MkdirAll(filepath.Dir(file), 0700))
+			must(os.WriteFile(file, []byte(data), 0600))
+		}
+		archive, e := apppackage.Pack(offer)
+		must(e)
+		signed, e := apppackage.Sign(archive, private, "sample", "sample")
+		must(e)
+		must(os.WriteFile(filepath.Join(catalog, id+".usecloud"), signed, 0600))
+		path := filepath.Join(work, "installed", id, m.Metadata.Version)
+		must(os.MkdirAll(path, 0700))
+		must(os.Symlink(filepath.Join(src, "frontend/dist"), filepath.Join(path, "frontend")))
+		grants := []string{"storage.shared.read", "background.run"}
+		if id == "files" {
+			grants = []string{"storage.shared.read", "storage.shared.write", manifest.FamilyPermission}
+		}
+		now := time.Now()
+		must(db.Save(ctx, registry.Application{Manifest: m, InstallPath: path, Grants: grants, Status: "running", Trust: "verified", PublisherKey: key, Digest: strings.Repeat(fmt.Sprint(i+1), 64), InstalledAt: now, UpdatedAt: now}))
+	}
+	h := HTTP{CatalogRoot: catalog, Manager: &appmanager.Manager{Repository: db, Runtime: journeyRuntime{}}, Auth: a, Database: db, SocketRoot: filepath.Join(work, "run"), FamilyEnabled: true}
+	api := h.Bind(http.NotFoundHandler())
+	// Prepare a real grant and a private sibling through the same protected handlers.
+	login := httptest.NewRecorder()
+	req := httptest.NewRequest("POST", origin+"/api/v1/login", strings.NewReader(`{"username":"owner","password":"synthetic-test-only"}`))
+	req.Header.Set("Origin", origin)
+	api.ServeHTTP(login, req)
+	if login.Code != 200 {
+		t.Fatal(login.Code)
+	}
+	seed := func(method, path, body string, status int) string {
+		req := httptest.NewRequest(method, origin+"/api/apps/files/family/"+path, strings.NewReader(body))
+		req.Header.Set("Origin", origin)
+		req.AddCookie(login.Result().Cookies()[0])
+		w := httptest.NewRecorder()
+		api.ServeHTTP(w, req)
+		if w.Code != status {
+			t.Fatal(path, w.Code)
+		}
+		return w.Body.String()
+	}
+	var subject string
+	must(db.Pool.QueryRow(ctx, "SELECT family_subject::text FROM users WHERE id='reader'").Scan(&subject))
+	var f struct{ ID string }
+	must(json.Unmarshal([]byte(seed("POST", "folders", `{"name":"Invitation"}`, 201)), &f))
+	seed("PUT", "grants?folder="+f.ID, fmt.Sprintf(`{"member":"%s","access":"view"}`, subject), 204)
+	seed("POST", "folders", `{"name":"Owner only"}`, 201)
+	_, err = db.Pool.Exec(ctx, "UPDATE sessions SET revoked_at=now()")
+	must(err)
+	dist := filepath.Join(repo, "core/frontend/dist")
+	static := http.FileServer(http.Dir(dist))
+	srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p := r.URL.Path
+		if r.Method != "GET" {
+			switch r.Method + " " + p {
+			case "POST /api/v1/login", "POST /api/v1/logout", "PUT /api/apps/files/content", "POST /api/apps/backup/backup", "POST /api/apps/files/restore-copy":
+			default:
+				t.Errorf("unexpected write %s %s", r.Method, p)
+				http.Error(w, "blocked", 403)
+				return
+			}
+		}
+		if strings.HasPrefix(p, "/api/") || strings.HasPrefix(p, "/app-assets/") {
+			api.ServeHTTP(w, r)
+			return
+		}
+		if strings.HasPrefix(p, "/assets/") {
+			static.ServeHTTP(w, r)
+			return
+		}
+		http.ServeFile(w, r, filepath.Join(dist, "index.html"))
+	})
+	srv.StartTLS()
+	defer srv.Close()
+	cmd := exec.CommandContext(ctx, "node", filepath.Join(repo, "scripts/ci/household/browser.mjs"))
+	cmd.Env = append(os.Environ(), "JOURNEY_URL="+origin, "INVITATION="+f.ID)
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	must(cmd.Run())
+}
