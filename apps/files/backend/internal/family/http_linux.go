@@ -13,6 +13,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 )
@@ -238,6 +239,9 @@ func (d *Documents) Handler(identity IdentityResolver, picker MemberPicker) http
 		r.Body = http.MaxBytesReader(w, r.Body, d.storage.MaxUpload+1)
 		q := r.URL.Query()
 		if err := d.Upload(r.Context(), actor, q.Get("folder"), q.Get("path"), r.Body); err != nil {
+			if errors.Is(err, ErrDenied) {
+				discardDeniedUpload(w, r)
+			}
 			return err
 		}
 		w.WriteHeader(204)
@@ -259,4 +263,30 @@ func (d *Documents) Handler(identity IdentityResolver, picker MemberPicker) http
 		})
 	})
 	return mux
+}
+
+// With Connection: close the Unix server can return before the gateway
+// finishes writing, turning an access denial into a proxy transport error.
+// Only discard small, already expected bodies after the access decision.
+func discardDeniedUpload(w http.ResponseWriter, r *http.Request) {
+	if !r.Close || r.ContentLength <= 0 || r.ContentLength > 4096 || len(r.Header.Values("Expect")) != 0 || r.Context().Err() != nil {
+		return
+	}
+	deadline := time.Now().Add(250 * time.Millisecond)
+	if limit, ok := r.Context().Deadline(); ok && limit.Before(deadline) {
+		deadline = limit
+	}
+	controller := http.NewResponseController(w)
+	if controller.SetReadDeadline(deadline) != nil {
+		return
+	}
+	defer controller.SetReadDeadline(time.Time{})
+	remaining := make([]byte, r.ContentLength)
+	for len(remaining) > 0 && r.Context().Err() == nil {
+		n, err := r.Body.Read(remaining)
+		if err != nil || n == 0 {
+			return
+		}
+		remaining = remaining[n:]
+	}
 }

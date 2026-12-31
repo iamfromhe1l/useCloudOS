@@ -41,6 +41,78 @@ func Error(w http.ResponseWriter, status int, code, message string) {
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(map[string]any{"error": map[string]string{"code": code, "message": message}})
 }
+
+type routeDenial struct {
+	status        int
+	code, message string
+}
+
+// FamilyVisible projects only the Files landing request. It never forwards a
+// request or returns the directory. Every actual operation is checked anew.
+func (g Gateway) FamilyVisible(ctx context.Context, app registry.Application) bool {
+	if app.Manifest.Metadata.ID != "files" || !g.FamilyEnabled || g.Repository == nil || g.KeyAllowed == nil {
+		return false
+	}
+	// Runtime probes may have taken time since List. Do not project a
+	// stale grant or use the observed runtime status as the registry state.
+	current, err := g.Repository.Get(ctx, "files")
+	if err != nil || current.Manifest.Metadata.ID != "files" || current.Snapshot() != app.Snapshot() {
+		return false
+	}
+	_, identity, denied := g.resolveRoute(ctx, current, "files", http.MethodGet, "/family/folders")
+	return denied == nil && identity != ""
+}
+
+func (g Gateway) resolveRoute(ctx context.Context, app registry.Application, id, method, requestPath string) (string, string, *routeDenial) {
+	permission, ok := app.Manifest.RequiredPermission(method, requestPath)
+	familyRoute := id == "files" && strings.HasPrefix(requestPath, "/family/")
+	allowed := ok && app.Has(permission) && auth.Allowed(auth.User(ctx), permission)
+	var familyContext string
+	if familyRoute || permission == manifest.FamilyPermission {
+		allowed = false
+		if familyRoute && ok && permission == manifest.FamilyPermission && app.Has(permission) && manifest.FamilyRoute(method, requestPath) && app.Manifest.Runtime.Type == "native" && g.FamilyEnabled {
+			identity, err := auth.ResolveFamilyIdentity(ctx, g.FamilyDirectory)
+			if err == nil {
+				encoded, err := json.Marshal(identity)
+				if err == nil && len(encoded) <= 32<<10 {
+					familyContext = base64.RawURLEncoding.EncodeToString(encoded)
+					allowed = true
+				}
+			}
+		}
+	}
+	if !allowed {
+		return "", "", &routeDenial{403, "PERMISSION_DENIED", "Application permission denied"}
+	}
+	if g.KeyAllowed != nil && !g.KeyAllowed(ctx, app.PublisherKey) {
+		return "", "", &routeDenial{403, "PUBLISHER_REVOKED", "Application publisher key revoked"}
+	}
+	if !g.AllowUntrusted && (app.Trust != "verified" || app.PublisherKey == "") {
+		return "", "", &routeDenial{403, "UNTRUSTED_APPLICATION", "Application is not trusted under current platform policy"}
+	}
+	if app.Manifest.Backend == nil || app.Status == "failed" || app.Status == "stopped" {
+		return "", "", &routeDenial{503, "APP_UNAVAILABLE", "Application service unavailable"}
+	}
+	socket := filepath.Join(g.SocketRoot, app.Manifest.Metadata.ID, app.Manifest.Backend.Socket)
+	if app.Manifest.Runtime.Type != "native" || app.Manifest.Backend.Type != "native" || app.Manifest.Backend.Socket != app.Manifest.Metadata.ID+".sock" {
+		return "", "", &routeDenial{503, "APP_UNAVAILABLE", "Invalid service metadata"}
+	}
+	info, err := os.Lstat(socket)
+	if err != nil || info.Mode()&os.ModeSocket == 0 || info.Mode().Perm()&0002 != 0 {
+		return "", "", &routeDenial{503, "APP_UNAVAILABLE", "Application socket unavailable"}
+	}
+	parent, err := os.Lstat(filepath.Dir(socket))
+	if err != nil || !parent.IsDir() || parent.Mode().Perm()&0007 != 0 {
+		return "", "", &routeDenial{503, "APP_UNAVAILABLE", "Unsafe service directory"}
+	}
+	owner, okOwner := info.Sys().(*syscall.Stat_t)
+	directoryOwner, okDirectory := parent.Sys().(*syscall.Stat_t)
+	if !okOwner || !okDirectory || owner.Uid != directoryOwner.Uid {
+		return "", "", &routeDenial{503, "APP_UNAVAILABLE", "Invalid socket owner"}
+	}
+	return socket, familyContext, nil
+}
+
 func (g Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	suffix := strings.TrimPrefix(r.URL.Path, "/api/apps/")
 	parts := strings.SplitN(suffix, "/", 2)
@@ -96,61 +168,12 @@ func (g Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	permission, ok := app.Manifest.RequiredPermission(r.Method, requestPath)
-	familyRoute := parts[0] == "files" && strings.HasPrefix(requestPath, "/family/")
-	allowed := ok && app.Has(permission) && auth.Allowed(auth.User(r.Context()), permission)
-	var familyContext string
-	if familyRoute || permission == manifest.FamilyPermission {
-		allowed = false
-		if familyRoute && ok && permission == manifest.FamilyPermission && app.Has(permission) && manifest.FamilyRoute(r.Method, requestPath) && app.Manifest.Runtime.Type == "native" && g.FamilyEnabled {
-			identity, err := auth.ResolveFamilyIdentity(r.Context(), g.FamilyDirectory)
-			if err == nil {
-				encoded, err := json.Marshal(identity)
-				if err == nil && len(encoded) <= 32<<10 {
-					familyContext = base64.RawURLEncoding.EncodeToString(encoded)
-					allowed = true
-				}
-			}
-		}
-	}
-	if !allowed {
-		if g.Audit != nil {
+	socket, familyContext, denied := g.resolveRoute(r.Context(), app, parts[0], r.Method, requestPath)
+	if denied != nil {
+		if denied.code == "PERMISSION_DENIED" && g.Audit != nil {
 			g.Audit(r, "app.request.denied", parts[0], "denied")
 		}
-		Error(w, 403, "PERMISSION_DENIED", "Application permission denied")
-		return
-	}
-	if g.KeyAllowed != nil && !g.KeyAllowed(r.Context(), app.PublisherKey) {
-		Error(w, 403, "PUBLISHER_REVOKED", "Application publisher key revoked")
-		return
-	}
-	if !g.AllowUntrusted && (app.Trust != "verified" || app.PublisherKey == "") {
-		Error(w, 403, "UNTRUSTED_APPLICATION", "Application is not trusted under current platform policy")
-		return
-	}
-	if app.Manifest.Backend == nil || app.Status == "failed" || app.Status == "stopped" {
-		Error(w, 503, "APP_UNAVAILABLE", "Application service unavailable")
-		return
-	}
-	socket := filepath.Join(g.SocketRoot, app.Manifest.Metadata.ID, app.Manifest.Backend.Socket)
-	if app.Manifest.Runtime.Type != "native" || app.Manifest.Backend.Type != "native" || app.Manifest.Backend.Socket != app.Manifest.Metadata.ID+".sock" {
-		Error(w, 503, "APP_UNAVAILABLE", "Invalid service metadata")
-		return
-	}
-	info, err := os.Lstat(socket)
-	if err != nil || info.Mode()&os.ModeSocket == 0 || info.Mode().Perm()&0002 != 0 {
-		Error(w, 503, "APP_UNAVAILABLE", "Application socket unavailable")
-		return
-	}
-	parent, err := os.Lstat(filepath.Dir(socket))
-	if err != nil || !parent.IsDir() || parent.Mode().Perm()&0007 != 0 {
-		Error(w, 503, "APP_UNAVAILABLE", "Unsafe service directory")
-		return
-	}
-	owner, okOwner := info.Sys().(*syscall.Stat_t)
-	directoryOwner, okDirectory := parent.Sys().(*syscall.Stat_t)
-	if !okOwner || !okDirectory || owner.Uid != directoryOwner.Uid {
-		Error(w, 503, "APP_UNAVAILABLE", "Invalid socket owner")
+		Error(w, denied.status, denied.code, denied.message)
 		return
 	}
 	transport := &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {

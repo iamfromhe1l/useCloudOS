@@ -1,6 +1,6 @@
 import { usePermission } from '@usecloud/app-sdk/react'
 import { ActionGroup, AppLayout, Button, Icon } from '@usecloud/ui'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 
 import { ConnectedFamilySpace } from '@/widgets/family-space'
 import { FileBrowser } from '@/widgets/file-browser'
@@ -17,6 +17,29 @@ export function FilesPage({ portal }: { portal: HTMLElement }) {
   const [familyPending, setFamilyPending] = useState(false)
   const [area, setArea] = useState<(typeof areas)[number]['value']>(storage ? 'storage' : 'mine')
   const current = area === 'storage' && !storage ? 'mine' : area
+  // React detaches this ref before removing the Family subtree. Capture the
+  // actual focused node inside the app's shadow root, not the host element.
+  const lost = useRef<Element | null>(null)
+  const trackFamily = useCallback((node: HTMLDivElement | null) => {
+    if (!node) return
+    return () => {
+      const root = node.getRootNode()
+      const active =
+        root instanceof ShadowRoot || root instanceof Document ? root.activeElement : null
+      lost.current = node.contains(active) ? active : null
+    }
+  }, [])
+  const fallback = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const previous = lost.current
+    lost.current = null
+    if (family || !previous || previous.isConnected || document.activeElement !== document.body)
+      return
+    const target = fallback.current
+    if (!target) return
+    if (!storage) target.focus()
+    else target.querySelector<HTMLButtonElement>('[data-folder-trigger]')?.focus()
+  }, [current, family, storage])
   const selected = useRef<HTMLButtonElement>(null)
   const restoreFocus = useRef(false)
   useLayoutEffect(() => {
@@ -36,7 +59,6 @@ export function FilesPage({ portal }: { portal: HTMLElement }) {
     })
     return () => cancelAnimationFrame(frame)
   }, [current, family])
-  if (!family) return <FileBrowser portal={portal} />
   const switcher = (openRoot?: () => void) => (
     <ActionGroup aria-label="File area" className="files-areas min-w-0">
       {(storage ? areas : areas.slice(1)).map((item) => (
@@ -69,9 +91,14 @@ export function FilesPage({ portal }: { portal: HTMLElement }) {
       ))}
     </ActionGroup>
   )
-  if (current === 'storage') return <FileBrowser portal={portal} renderAreas={switcher} />
+  if (!family || current === 'storage')
+    return (
+      <div ref={fallback} className="h-full min-h-0" role="group" aria-label="Files" tabIndex={-1}>
+        <FileBrowser portal={portal} renderAreas={family ? switcher : undefined} />
+      </div>
+    )
   return (
-    <div className="flex h-full min-h-0 min-w-0 flex-col">
+    <div key="family" ref={trackFamily} className="flex h-full min-h-0 min-w-0 flex-col">
       <header className="shrink-0 px-3 py-2">
         {switcher()}
         {familyPending && (

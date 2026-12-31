@@ -91,3 +91,27 @@ class ContractEvidence(unittest.TestCase):
                                           dict(assertionResults=[extra])]
             with self.subTest(status=status), self.assertRaises(ValueError):
                 contracts.check_manifest(self.report, self.cases)
+
+    def test_family_failure_diagnostics_are_allowlisted(self):
+        name = "TestFamilyEffectivePermissions/folder_rights"
+        case = next(row for row in self.go if row.get("Test") == name)
+        rest = [row for row in self.go if row != case]
+        prefix = "    family_permissions_test.go:214: family-step "
+        for message, expected in [
+            ("socket-too-long status 0", "Family step: socket-too-long"),
+            ("edit-upload status 403", "Family step: edit-upload, HTTP 403"),
+            ("secret status 403", None),
+            ("login status 999", None),
+            ("login status 401 /private token", None),
+            ("login status 401\nsecret", None),
+        ]:
+            output = dict(case, Action="output", Output=prefix + message + "\n")
+            log = io.StringIO()
+            with self.subTest(message=message), redirect_stdout(log), self.assertRaises(ValueError) as error:
+                contracts.check_go(rest + [output, dict(case, Action="fail")])
+            self.assertEqual(log.getvalue(), "")
+            lines = str(error.exception).splitlines()
+            self.assertIn("Failed: internal/platform " + name, lines)
+            self.assertEqual([line for line in lines if line.startswith("Family step:")],
+                             [expected] if expected else [])
+            self.assertNotRegex(str(error.exception), "secret|private|token|999")
