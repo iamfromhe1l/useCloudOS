@@ -10,12 +10,12 @@ import { DesktopApplications } from './Desktop'
 
 afterEach(() => vi.unstubAllGlobals())
 
-function setup(count = 9) {
+function setup(count = 9, extra: string[] = []) {
   const applications = Array.from({ length: count + 1 }, (_, index) => ({
     manifest: {
       metadata: {
         id: 'service-' + index,
-        name: ['Hidden', 'Café', 'Cafe\u0301', 'Тест', 'Straße'][index] ?? 'App ' + index,
+        name: ['Hidden', 'Café', 'Cafe\u0301', 'Тест', 'Straße', ...extra][index] ?? 'App ' + index,
       },
       navigation: { desktop: index > 0, icon: 'apps', colorRole: 'primary' },
     },
@@ -96,4 +96,33 @@ it('forgets the term on account, role or session loss without fetching', async (
     else expect(screen.queryByRole('searchbox')).toBeNull()
   }
   expect(fetch).toHaveBeenCalledOnce()
+})
+
+it('reserves original labels before assigning IDs, even when filtering and normalizing Unicode', async () => {
+  setup(9, [
+    'Photos',
+    'Photos',
+    'Photos · service-5',
+    'CAFÉ  · service-1',
+    'Photos · ID: service-5',
+  ])
+  const field = await screen.findByRole('searchbox')
+  const nav = within(screen.getByRole('navigation'))
+  const labels = nav
+    .getAllByRole('link')
+    .map((link) => link.textContent!.normalize('NFC').toUpperCase().replace(/\s+/g, ' '))
+  expect(new Set(labels).size).toBe(labels.length)
+  expect(nav.getByRole('link', { name: 'Photos · service-5' })).toHaveAttribute(
+    'href',
+    '/apps/service-7',
+  )
+  fireEvent.change(field, { target: { value: 'service-5' } })
+  expect(nav.getByRole('link', { name: 'Photos · ID 2: service-5' })).toHaveAttribute(
+    'href',
+    '/apps/service-5',
+  )
+  expect(nav.getByRole('link', { name: 'Photos · service-5' })).toHaveAttribute(
+    'href',
+    '/apps/service-7',
+  )
 })

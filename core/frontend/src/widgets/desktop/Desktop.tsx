@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useCallback, useRef, useState, useSyncExternalStore } from 'react'
+import { Component, createRef, useCallback, useRef, useState, useSyncExternalStore } from 'react'
 import { Link } from 'react-router-dom'
 
 import {
@@ -53,8 +53,8 @@ export function DesktopApplications() {
   // Keep short grids scannable. Unmount the filter on stale or denied inventory.
   const searchable = Boolean(owner) && registry.isSuccess && apps.length > 8
   return (
-    <section aria-labelledby="home-apps">
-      <h2 id="home-apps" className={styles.heading}>
+    <LauncherRegion>
+      <h2 id="home-apps" className={styles.heading} tabIndex={-1}>
         Your apps
       </h2>
       {blocked ? (
@@ -62,7 +62,7 @@ export function DesktopApplications() {
           {blocked === 'denied' ? 'App list access denied.' : 'App list unavailable.'}
         </p>
       ) : (
-        <Launchers key={searchable ? owner : 'grid'} apps={apps} searchable={searchable} />
+        <Launchers key={owner} apps={apps} searchable={searchable} />
       )}
       {!blocked && registry.isError && (
         <p role="status">
@@ -83,23 +83,63 @@ export function DesktopApplications() {
           No installed apps yet. <Link to="/store">Explore the Store</Link>
         </p>
       )}
-    </section>
+    </LauncherRegion>
   )
 }
+
+// Capture the actual focused node just before React changes the registry grid.
+// A blur or intentional move while a refresh is pending must win.
+class LauncherRegion extends Component<React.PropsWithChildren> {
+  private region = createRef<HTMLElement>()
+  getSnapshotBeforeUpdate() {
+    const focused = document.activeElement
+    return this.region.current?.contains(focused) ? focused : null
+  }
+  componentDidUpdate(_props: React.PropsWithChildren, _state: unknown, previous: Element | null) {
+    if (!previous || previous.isConnected || document.activeElement !== document.body) return
+    const section = this.region.current
+    const target = section?.querySelector('input') ?? section?.querySelector('h2')
+    target?.focus({ preventScroll: true })
+    target?.scrollIntoView({ block: 'center' })
+  }
+  render() {
+    return (
+      <section ref={this.region} aria-labelledby="home-apps">
+        {this.props.children}
+      </section>
+    )
+  }
+}
+
 function fold(value: string) {
   return value.normalize('NFC').toUpperCase()
+}
+
+function labelKey(name: string) {
+  return fold(name.trim().replace(/\s+/g, ' '))
 }
 
 function Launchers({ apps, searchable }: { apps: Application[]; searchable: boolean }) {
   const [query, setQuery] = useState('')
   const input = useRef<HTMLInputElement>(null)
+  if (!searchable && query) setQuery('')
   const term = searchable ? fold(query.trim()) : ''
   const names = new Set<string>()
   const collisions = new Set<string>()
   for (const app of apps) {
-    const key = fold(app.name)
+    const key = labelKey(app.name)
     if (names.has(key)) collisions.add(key)
     names.add(key)
+  }
+  // Reserve every original name before filtering. The final ID is unique in
+  // the registry, but a literal name can itself contain any generated suffix.
+  function launcherName(app: Application) {
+    if (!collisions.has(labelKey(app.name))) return app.name
+    let label = app.name + ' · ' + app.id
+    for (let n = 1; names.has(labelKey(label)); n++) {
+      label = app.name + ' · ID' + (n === 1 ? '' : ' ' + n) + ': ' + app.id
+    }
+    return label
   }
   const matches = apps.filter((app) => fold(app.name).includes(term) || fold(app.id).includes(term))
   function clear() {
@@ -148,7 +188,7 @@ function Launchers({ apps, searchable }: { apps: Application[]; searchable: bool
       )}
       <nav className={styles.launchers} aria-label="Desktop applications">
         {matches.map((app) => {
-          const name = collisions.has(fold(app.name)) ? app.name + ' · ' + app.id : app.name
+          const name = launcherName(app)
           // A newly visible result must not trigger a lazy app asset request.
           const display = { ...app, name, iconURL: term ? undefined : app.iconURL }
           return <DesktopAppIcon key={app.id} application={display} />
