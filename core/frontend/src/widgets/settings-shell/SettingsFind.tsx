@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 
 import { Icon, PillButton, TextField, TonalSurface } from '@/shared/ui'
 
@@ -24,8 +24,21 @@ export function SettingsFind({
     }
   }, [visible])
   const matches = findSettings(query ?? '', admin)
-  function open(task: (typeof matches)[number]) {
+  // React detaches the ref before removing a result. Only recover focus
+  // from that exact button while the dialog is still open.
+  const keepFocus = useCallback((button: HTMLButtonElement | null) => {
+    if (!button) return
+    return () => {
+      if (dialog.current?.open && document.activeElement === button) input.current?.focus()
+    }
+  }, [])
+  function dismiss() {
+    // The native close event is queued and can arrive after a new Enter.
     dialog.current?.close()
+    setQuery(null)
+  }
+  function open(task: (typeof matches)[number]) {
+    dismiss()
     choose(task.id, task.view)
   }
   return (
@@ -47,7 +60,10 @@ export function SettingsFind({
           ref={dialog}
           aria-label="Find settings"
           className="mx-auto mt-[5dvh] mb-auto max-h-[90dvh] w-[min(28rem,94vw)] max-w-none rounded-shape-window bg-surface text-on-surface backdrop:bg-black/45"
-          onClose={() => setQuery(null)}
+          onCancel={(event) => {
+            event.preventDefault()
+            dismiss()
+          }}
         >
           <TonalSurface className="space-y-3 [overflow-wrap:anywhere] max-[320px]:px-2!">
             <TextField
@@ -70,7 +86,7 @@ export function SettingsFind({
                     : matches.length + ' destinations'
                   : 'No matches. Try a section name.'}
               </span>
-              <PillButton tone="quiet" onClick={() => dialog.current?.close()}>
+              <PillButton tone="quiet" onClick={dismiss}>
                 Close
               </PillButton>
             </div>
@@ -78,6 +94,7 @@ export function SettingsFind({
               {matches.map((task) => (
                 <li key={task.title}>
                   <button
+                    ref={keepFocus}
                     type="button"
                     className="flex w-full min-w-0 items-center gap-3 rounded-shape-panel-inner bg-surface-container-high p-3 text-left hover:bg-secondary-container focus-visible:outline-offset-[-3px] max-[220px]:p-1"
                     onClick={() => open(task)}
