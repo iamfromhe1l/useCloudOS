@@ -3,6 +3,7 @@
 @import '@usecloud/theme/tailwind';
 @source './';
 :host {
+  position: relative;
   container-type: inline-size;
   display: block;
   block-size: 100%;
@@ -28,5 +29,23 @@ a {
   *::after {
     transition-duration: 0ms !important;
     animation: none !important;
+  }
+}
+
+/* Keep the modal scrollport inside the app, below Core chrome and above the dock. */
+.uc-dialog-backdrop:has(> .published-ports) {
+  position: absolute;
+  scroll-padding-block: var(--space-2);
+}
+@container (max-width: 20rem) {
+  .uc-dialog-backdrop:has(> .published-ports) {
+    padding: var(--space-1);
+  }
+  .published-ports {
+    --dialog-inset: var(--space-2);
+  }
+  .published-ports label:has(input[type='checkbox']) {
+    padding-inline: var(--space-1);
+    gap: var(--space-1);
   }
 }

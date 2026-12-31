@@ -105,7 +105,10 @@ export function ContainersApplication({ portalContainer }: { portalContainer: HT
         <MemoryRouter initialEntries={['/containers' + (host.route === '/' ? '' : host.route)]}>
           <ReportRoute />
           <Routes>
-            <Route path="/containers" element={<ContainersPage />} />
+            <Route
+              path="/containers"
+              element={<ContainersPage canRead={host.permissions.includes('docker.read')} />}
+            />
             <Route
               path="/containers/compose-preview"
               element={

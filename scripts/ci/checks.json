@@ -52,7 +52,7 @@
   },
   "core-containers-frontend.yml": {
     "job": "browser",
-    "sha256": "cc5c615aab9e2ab3a5ae514b2712faccb80da8dd3927c0b3731f6ea95e05ea0b",
+    "sha256": "e934c8c266e8917b4666bef6c4a2b0916db9864d98e2e1cb94f4729a4179a565",
     "paths": [
       ".github/workflows/core-containers-frontend.yml",
       ".github/workflows/oci-frontend.yml",

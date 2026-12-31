@@ -12,7 +12,9 @@ describe('versioned SDK', () => {
       ),
     )
     vi.stubGlobal('fetch', fetchMock)
-    await expect(createUseCloudClient('hello').request('/items')).rejects.toBeInstanceOf(ApiError)
+    const result = createUseCloudClient('hello').request('/items')
+    await expect(result).rejects.toBeInstanceOf(ApiError)
+    await expect(result).rejects.toMatchObject({ message: 'Denied', status: 403, code: 'DENIED' })
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/apps/hello/items',
       expect.objectContaining({ credentials: 'same-origin' }),
@@ -28,5 +30,25 @@ describe('versioned SDK', () => {
     expect(hasPermission({ permissions: [] } as unknown as HostContext, 'docker.manage')).toBe(
       false,
     )
+  })
+})
+
+it.each([
+  'null',
+  'false',
+  '42',
+  '"oops"',
+  '[]',
+  '{',
+  '',
+  '{"error":null}',
+  '{"error":{"message":{},"code":[]}}',
+])('keeps HTTP status on malformed error body %#', async (body) => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body, { status: 403 })))
+  await expect(createUseCloudClient('hello').request('/items')).rejects.toMatchObject({
+    name: 'ApiError',
+    status: 403,
+    code: 'REQUEST_FAILED',
+    message: 'Application request failed',
   })
 })
